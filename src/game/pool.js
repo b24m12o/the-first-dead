@@ -20,7 +20,7 @@ import { glint } from '../render/glint.js';
 import { flashLight, floatText, part, ring, shake, sparks } from '../render/effects.js';
 import { sfx } from '../audio/sfx.js';
 import { thr } from '../audio/audio.js';
-import { radio, RADIO } from '../audio/radio.js';
+import { RADIO, tellPlace } from '../audio/radio.js';
 import { showStreak } from '../ui/callouts.js';
 import { hurtEnemy, hurtPlayer } from './combat.js';
 
@@ -209,13 +209,7 @@ export function tickPool(dt) {
   } // (a new night: the breaker's in)
   if (B.rest > 0) B.rest = Math.max(0, B.rest - dt);
   B.near = Math.hypot(P.x - POOL.cx, P.y - POOL.cy);
-  if (live() && B.near < 460) {
-    const T = (GS.RUN.told = GS.RUN.told || {});
-    if (!T.pool) {
-      T.pool = 1;
-      radio(RADIO.place.pool, 'Reyes', 2);
-    }
-  }
+  if (live() && B.near < 460) tellPlace('pool', RADIO.place.pool);
   if (B.st === 'fall') {
     B.t += dt;
     const was = B.fell;

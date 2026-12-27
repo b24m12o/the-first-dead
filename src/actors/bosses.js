@@ -9,6 +9,7 @@ import { CHASE, chaseCatchUp, chaseLead, chaseTarget, truckHit } from '../game/c
 import { R } from '../render/atlas.js';
 import { MH, MW, TILE, WH, WW, cars, grid, lamps, ttype } from '../world/map.js';
 import { los, solidPt } from '../world/nav.js';
+import { roofBreak, roofOver, roofShed } from '../world/roofs.js';
 import { noise, spat, thr, tone } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
 import { showStreak } from '../ui/callouts.js';
@@ -1695,6 +1696,10 @@ export function bossLeap(dist, dt, e, ph) {
   e.vx = e.tvx;
   e.vy = e.tvy;
   e.z = Math.sin(t * Math.PI) * (e.btype === 'pz' ? 90 : 170) * GK;
+  if (roofOver(e.tx, e.ty)) {
+    if (e.stT <= 0) roofBreak(e.x, e.y, true);
+    else roofShed(e.tx, e.ty, dt);
+  } // under a roof you've time to hear it coming, and to get out
   e.face = Math.atan2(e.ty - e.sy, e.tx - e.sx);
   if (e.stT <= 0 && e.btype === 'pz') {
     e.z = 0;

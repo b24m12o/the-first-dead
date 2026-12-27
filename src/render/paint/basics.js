@@ -1,5 +1,6 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // The atlas: the small shared pieces: pixels, limbs, glows, bullets, muzzle flashes, decals
+import { paintPuffs } from '../flames.js';
 import { circ, ell, grad, radial, region, rgrad, rr, shape } from '../atlas.js';
 import { TAU, pick, rand } from '../../core/util.js';
 import { bloodPicture } from '../../world/stains.js';
@@ -125,21 +126,7 @@ export function paintBasics() {
     1,
     0
   );
-  region(
-    'dust',
-    64,
-    64,
-    a => {
-      for (let i = 0; i < 8; i++)
-        radial(a, rand(-10, 10), rand(-10, 10), rand(13, 20), [
-          [0, 'rgba(236,224,196,0.5)'],
-          [1, 'rgba(236,224,196,0)'],
-        ]);
-    },
-    0,
-    1.5,
-    0
-  );
+  paintPuffs();
   region(
     'cloud',
     256,
@@ -177,6 +164,115 @@ export function paintBasics() {
     0.05,
     0.8,
     1.5
+  );
+  // a roof a boss has gone through (world/roofs.js): the hole, dark, its edge splintered board by board and two joists
+  // snapped off across it; and what came down, a length of beam and a lump of boards with the felt still on it
+  region(
+    'rfhole',
+    132,
+    112,
+    a => {
+      const rim = (k, n, j) => {
+        a.beginPath();
+        for (let i = 0; i < n; i++) {
+          const g = (i / n) * TAU,
+            r = k * (1 - (i % 2) * j - Math.random() * j);
+          a.lineTo(Math.cos(g) * 62 * r, Math.sin(g) * 52 * r);
+        }
+        a.closePath();
+        a.fill();
+      };
+      a.fillStyle = 'rgba(30,26,23,0.55)';
+      rim(1, 44, 0.09); // (the felt torn back)
+      a.fillStyle = '#6b563f';
+      rim(0.93, 58, 0.12); // (raw wood)
+      a.fillStyle = '#3a2d21';
+      rim(0.85, 52, 0.1);
+      a.fillStyle = '#060608';
+      rim(0.78, 40, 0.08);
+      for (const [x, l, s] of [
+        [-20, 0.42, 1],
+        [14, 0.3, 1],
+        [-2, 0.26, -1],
+        [30, 0.34, -1],
+      ]) {
+        const y0 = -s * 40,
+          y1 = y0 + s * 80 * l;
+        a.fillStyle = '#4b3a29';
+        a.beginPath();
+        a.moveTo(x - 3.4, y0);
+        a.lineTo(x + 3.4, y0);
+        a.lineTo(x + 3, y1 - s * 5);
+        a.lineTo(x + 0.6, y1 + s * 3);
+        a.lineTo(x - 0.8, y1 - s * 6);
+        a.lineTo(x - 3, y1);
+        a.fill();
+        a.fillStyle = '#7d6549';
+        a.fillRect(x - 3.4, Math.min(y0, y1), 1.4, Math.abs(y1 - y0) - 3);
+      }
+    },
+    0.05,
+    0.8,
+    1
+  );
+  region(
+    'rfbeam',
+    52,
+    11,
+    a => {
+      a.fillStyle = '#4a3827';
+      a.beginPath();
+      a.moveTo(-25, -1);
+      a.lineTo(-19, -4);
+      a.lineTo(20, -4);
+      a.lineTo(25, -2);
+      a.lineTo(20, 0);
+      a.lineTo(24, 3);
+      a.lineTo(18, 4);
+      a.lineTo(-20, 4);
+      a.lineTo(-24, 2);
+      a.lineTo(-18, 1);
+      a.fill();
+      a.fillStyle = '#7a6146';
+      a.fillRect(-19, -4, 39, 2.4);
+      a.strokeStyle = 'rgba(20,14,9,0.5)';
+      a.lineWidth = 0.6;
+      for (let i = 0; i < 4; i++) {
+        a.beginPath();
+        a.moveTo(rand(-18, 0), rand(-1, 3));
+        a.lineTo(rand(2, 18), rand(-1, 3));
+        a.stroke();
+      }
+    },
+    0.1,
+    1,
+    1.2
+  );
+  region(
+    'rfslab',
+    34,
+    28,
+    a => {
+      a.beginPath();
+      for (let i = 0; i < 11; i++) {
+        const g = (i / 11) * TAU,
+          r = rand(0.7, 1);
+        a.lineTo(Math.cos(g) * 15 * r, Math.sin(g) * 12 * r);
+      }
+      a.closePath();
+      a.fillStyle = '#7b7368';
+      a.fill();
+      a.save();
+      a.clip();
+      a.fillStyle = '#5a5046';
+      for (let i = 0; i < 4; i++) a.fillRect(-16, -12 + i * 5, 32, 2.2); // (the laths it was on)
+      a.fillStyle = '#9a9184';
+      for (let i = 0; i < 16; i++) a.fillRect(rand(-14, 13), rand(-2, 11), rand(1, 3), rand(1, 2));
+      a.restore();
+    },
+    0.08,
+    1,
+    1.4
   );
   // blood on the ground: what's flung from a wound, and what runs out of a body that lies still (world/stains.js)
   for (let k = 0; k < 4; k++) {

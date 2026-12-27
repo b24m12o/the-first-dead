@@ -1,8 +1,9 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { BARREL, BOSS, CRATE, GK, PEOPLE, TILT, WCASE, figK } from '../core/scale.js';
+import { drawFlames, drawPuff } from './flames.js';
 import { boonBlink } from '../game/boons.js';
 import { GS } from '../core/gs.js';
-import { angDiff, clamp, d2, lerp, rand } from '../core/util.js';
+import { angDiff, clamp, d2, lerp } from '../core/util.js';
 import { opt } from '../core/settings.js';
 import { gl, hasCBF } from './gl.js';
 import { PICK_K, pickZ, pickup3D } from './pickups3d.js';
@@ -89,7 +90,7 @@ import {
   pickTurn,
 } from './fig3d.js';
 import { occTex } from './lampocc.js';
-import { WINDX, hazeCollect, hazeSrc } from '../world/physics.js';
+import { hazeCollect, hazeSrc } from '../world/physics.js';
 import {
   chuteGeom,
   drawCasters,
@@ -608,7 +609,7 @@ export function render() {
         sc = q.size * (0.6 + t * q.grow * 1.5);
       const tc = q.c || [1, 1, 1];
       const em = (q.em || 0) * a; // spores glow faintly sick, so you can see the cloud in the dark and keep out of it
-      quad(R.dust, q.x, q.y, q.rot, sc, sc, tc[0], tc[1], tc[2], q.c ? a * 0.9 : a, em, em, em * 0.45, 0);
+      drawPuff(q, t, sc, sc, tc[0], tc[1], tc[2], q.c ? a * 0.9 : a, em, em, em * 0.45);
     }
   if (GS.boss && !GS.boss.dead && GS.boss.signAt && !(GS.boss.st === 'act' && GS.boss.act === 'pull')) {
     const sa = GS.boss.signAt,
@@ -730,9 +731,54 @@ export function render() {
       quad(R.blob, b.x, b.y, a, 0.8, 0.34 * w, 0, 0, 0, 0.8, 0, 0, 0, 0);
       quad(R.drop, b.x, b.y, a + 0.12 * Math.sin(b.life * 31), 3.1, 1.05 * w, 0.5, 0.46, 0.1, 1, 0, 0, 0, 0);
       quad(R.glow, b.x, b.y, a, 0.22, 0.09 * w, 0, 0, 0, 0, 0.17, 0.16, 0.02, 0);
-    } else if (b.k === 'acid')
-      quad(R.acid, b.x, b.y, GS.time * 5, (b.r / 7.5) * pu, (b.r / 7.5) * pu, 1, 1, 1, 1, 1.6, 1.6, 1.6, 0);
-    else if (b.k === 'rock')
+    } else if (b.k === 'acid') {
+      // a gob of it, stretched along the way it flies and never the same shape twice, strings and drops coming off
+      // behind (it was a round yellow sweet, spinning)
+      const a = Math.atan2(b.vy, b.vx),
+        z = b.r / 7.5,
+        wob = Math.sin(b.life * 23 + b.x * 0.05),
+        out = clamp((GS.time - (b.t0 ??= GS.time)) / 0.12, 0, 1), // (its tail draws out as it goes)
+        c = Math.cos(a),
+        s = Math.sin(a);
+      quad(R.blob, b.x, b.y + 5, a, z * 0.62, z * 0.36, 0, 0, 0, 0.55, 0, 0, 0, 0);
+      quad(
+        R.drop,
+        b.x - c * 11 * z * out,
+        b.y - s * 11 * z * out,
+        a + wob * 0.16,
+        (0.8 + 2.6 * out) * z,
+        1.05 * z,
+        0.62,
+        0.56,
+        0.16,
+        0.85,
+        0.05,
+        0.05,
+        0.01,
+        0
+      );
+      for (let i = 0; i < 2; i++) {
+        const d = (19 + i * 9 + wob * 3) * z * out,
+          o = (i ? -3 : 3.5) * z * wob;
+        quad(
+          R.drop,
+          b.x - c * d - s * o,
+          b.y - s * d + c * o,
+          a,
+          (1.1 - i * 0.35) * z,
+          (0.62 - i * 0.2) * z,
+          0.6,
+          0.54,
+          0.15,
+          0.8,
+          0.04,
+          0.04,
+          0,
+          0
+        );
+      }
+      quad(R.acid, b.x, b.y, a, z * (0.98 + 0.12 * wob), z * (0.66 - 0.1 * wob), 1, 1, 1, 1, 1.15, 1.15, 1.1, 0);
+    } else if (b.k === 'rock')
       quad(
         R.rockchip,
         b.x,
@@ -822,6 +868,7 @@ export function render() {
     heliRotor(e);
   } // airborne: above the roofs (canopies too) and the tree crowns
   drawChutes(); // canopies are the highest thing in the sky: above lamps and roofs
+  drawFlames();
   flush();
   // additive glow pass
   bset(GS.texAtlA, GS.texAtlE, GS.texAtlN, true);
@@ -1071,110 +1118,18 @@ export function render() {
       quad(R.glow, q.x, q.y - q.z, 0, q.size, q.size, 0, 0, 0, Math.min(1, q.life * 2), 0.45, 0.55, 0.65, 0);
   for (const q of GS.parts)
     if (q.k === 13) {
-      // a billow of the fireball: a lumpy puff (the smoke texture) burning from white-yellow through orange to dull
-      // red, then cooling into the soot it is made of, so the fire turns into its own smoke instead of blinking out
       const f = q.life / q.max,
-        t = 1 - f,
-        sc = q.size * (0.5 + t * 1.5),
-        h = clamp((f - 0.15) / 0.85, 0, 1),
-        // heat to colour: yellow-white, orange, dull red, then nothing but soot
-        u = h > 0.8 ? (h - 0.8) / 0.2 : h > 0.45 ? (h - 0.45) / 0.35 : h / 0.45,
-        // the billows overlap a dozen deep, so each one is dim on its own; together they make the blaze
-        er = (h > 0.8 ? lerp(1.0, 1.1, u) : h > 0.45 ? lerp(0.62, 1.0, u) : lerp(0, 0.62, u)) * 0.3,
-        eg = (h > 0.8 ? lerp(0.34, 0.6, u) : h > 0.45 ? lerp(0.1, 0.34, u) : lerp(0, 0.1, u)) * 0.27,
-        eb = (h > 0.8 ? lerp(0.05, 0.22, u) : h > 0.45 ? lerp(0.01, 0.05, u) : lerp(0, 0.01, u)) * 0.24,
-        al = Math.min(1, t * 14) * Math.min(1, f * 2.2) * (0.62 + 0.3 * h),
-        so = 0.015 + 0.11 * (1 - h) * (1 - h); // black while it burns (the colour is all its own light), grey soot once cool
-      quad(R.dust, q.x, q.y, q.rot, sc * 0.62, sc * 0.58, so, so * 0.95, so * 0.9, al, er, eg, eb, 0);
-      if (h > 0.6)
-        quad(R.glow, q.x, q.y, 0, sc * 0.4, sc * 0.4, 0, 0, 0, al * (h - 0.6), er * 0.4, eg * 0.4, eb * 0.3, 0);
-    }
+        h = clamp((f - 0.45) / 0.55, 0, 1),
+        sc = q.size * (0.5 + (1 - f) * 1.5);
+      if (h > 0) quad(R.glow, q.x, q.y, 0, sc * 0.8, sc * 0.8, 0, 0, 0, h * 0.05, 1.3, 0.45, 0.08, 0);
+    } // what a fireball throws round itself (the ball: flames.js)
   fireBeds();
-  for (const q of GS.parts)
-    if (q.k === 10) {
-      const f = q.life / q.max,
-        sc = q.size * (0.7 + (1 - f) * 0.7),
-        lean = Math.atan2(q.vy, q.vx + WINDX * 0.6) + Math.PI / 2,
-        fl = 1 + Math.sin(GS.time * 23 + q.x) * 0.12,
-        al = Math.min(1, f * 2.2) * Math.min(1, (1 - f) * 8 + 0.2);
-      const wob = Math.sin(GS.time * 13 + q.x * 0.7) * 0.14,
-        sw = 1 + Math.sin(GS.time * 17 + q.y) * 0.1; // each tongue sways and breathes on its own
-      quad(
-        R.ftongue,
-        q.x,
-        q.y - sc * 7,
-        lean + wob,
-        sc * 1.6 * sw,
-        sc * 1.8 * fl,
-        0,
-        0,
-        0,
-        al * 0.5,
-        0.95 * f + 0.22,
-        0.24 * f + 0.04,
-        0.03,
-        0
-      ); // the outer flame: broad and dull red, cooling to smoke-red as it rises
-      quad(
-        R.ftongue,
-        q.x,
-        q.y - sc * 6,
-        lean + wob * 0.6,
-        sc * 1.05,
-        sc * 1.35 * fl,
-        0,
-        0,
-        0,
-        al * 0.7,
-        1.35,
-        0.55 + 0.25 * f,
-        0.1,
-        0
-      ); // the body: orange
-      if (f > 0.3)
-        quad(
-          R.ftongue,
-          q.x,
-          q.y - sc * 4.5,
-          lean + wob * 0.3,
-          sc * 0.55,
-          sc * 0.8 * fl,
-          0,
-          0,
-          0,
-          al * 0.9,
-          1.7,
-          1.25 + 0.2 * f,
-          0.55,
-          0
-        );
-    } // the hot core: small, yellow-white, low down
-  for (const g of GS.grassFire) {
-    if (g.fs === undefined) {
-      g.fs = rand(0.6, 1.35);
-      g.fl = rand(-0.35, 0.35);
+  for (const g of GS.grassFire)
+    if (g.fs > 1.05) {
+      const fk = 0.75 + Math.sin(GS.time * 19 + g.ph * 5) * 0.25,
+        sc = g.fs * Math.min(1, g.burn / 1.2);
+      quad(R.glow, g.x, g.y - 2, 0, 0.5 * sc, 0.35 * sc, 0, 0, 0, 0.6, 0.5 * fk, 0.2 * fk, 0.04, 0);
     }
-    const fk = 0.75 + Math.sin(GS.time * 19 + g.ph * 5) * 0.25,
-      h = Math.min(1, g.burn / 1.2),
-      sc = g.fs * h; // each tuft burns at its own size and lean
-    if (g.fs > 1.05) quad(R.glow, g.x, g.y - 2, 0, 0.5 * sc, 0.35 * sc, 0, 0, 0, 0.6, 0.5 * fk, 0.2 * fk, 0.04, 0);
-    quad(
-      R.ftongue,
-      g.x + Math.sin(GS.time * 7 + g.ph) * 1.5,
-      g.y - 7 * sc,
-      Math.sin(GS.time * (4 + g.fs * 2) + g.ph) * 0.22 + g.fl + WINDX * 0.012,
-      0.38 * sc,
-      0.5 * sc * fk,
-      0,
-      0,
-      0,
-      1,
-      1.4,
-      0.55 + g.fs * 0.08,
-      0.12,
-      0
-    );
-  }
   for (const q of GS.parts) {
     if (q.k === 0) {
       const f = q.life / q.max;
@@ -1240,7 +1195,22 @@ export function render() {
     const t = 1 - r.life / r.max,
       k = 1 - (1 - t) * (1 - t),
       sc = lerp(r.r0, r.r1, k) / 58;
-    quad(R.ring, r.x, r.y, 0, sc, sc, 0, 0, 0, (r.life / r.max) * r.w, r.c[0], r.c[1], r.c[2], 0);
+    quad(
+      r.front ? R.shock : R.ring,
+      r.x,
+      r.y,
+      r.a || 0,
+      sc,
+      sc,
+      0,
+      0,
+      0,
+      (r.life / r.max) * r.w,
+      r.c[0],
+      r.c[1],
+      r.c[2],
+      0
+    );
   }
   for (const c of crystals) {
     if (!c.alive || Math.sin(GS.time * 5 + c.x) < 0.3) continue;
@@ -1549,7 +1519,14 @@ export function render() {
     gl.uniform1f(P_FINAL.u.uVisOn, visTex && visNeed && GS.visOn > 0.01 ? GS.visOn : 0);
     gl.useProgram(P_FINAL.p);
   }
-  gl.uniform1f(P_FINAL.u.uHurt, clamp((0.3 - hpR) * 1.2, 0, 0.3) + GS.P.hurt * 1.2);
+  const hA = GS.P.hurtA;
+  gl.uniform1f(P_FINAL.u.uHurt, clamp((0.3 - hpR) * 1.2, 0, 0.3) + GS.P.hurt * (hA == null ? 1.2 : 0.35));
+  gl.uniform3f(
+    P_FINAL.u.uHurtA,
+    Math.cos(hA || 0),
+    -Math.sin(hA || 0),
+    hA == null ? 0 : GS.P.hurt * (opt.flash ? 0.8 : 1.5)
+  );
   gl.uniform1f(P_FINAL.u.uBloomK, gfxPreset().bloom);
   gl.uniform1f(P_FINAL.u.uTime, GS.time);
   gl.uniform1f(P_FINAL.u.uGrain, opt.grain ? 0.045 : 0);

@@ -7,6 +7,7 @@ import { viewH, viewW } from '../render/sprites.js';
 import { TAU, angDiff, clamp, d2, rand, randi } from '../core/util.js';
 import { MH, MW, TILE, WH, WW } from '../world/map.js';
 import { flowBig, gblk } from '../world/nav.js';
+import { roofBreak } from '../world/roofs.js';
 import { MUS, noise, spat, thr, tone } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
 import { showStreak } from '../ui/callouts.js';
@@ -283,6 +284,7 @@ export function updateQueen(e, dt, ux, uy, dist) {
     e.stT -= dt;
     e.face = Math.atan2(e.ty - e.y, e.tx - e.x);
     if (e.stT <= 0) {
+      roofBreak(e.x, e.y, false); // (in a building: up out through its roof)
       e.st = 'leap';
       e.stT = e.ldur;
       e.sx = e.x;

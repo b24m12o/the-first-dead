@@ -25,7 +25,7 @@ import { camKick } from '../render/camera.js';
 import { AIMON } from '../actors/player-weapons.js';
 import { radarTile } from '../ui/radar.js';
 import { sfx } from '../audio/sfx.js';
-import { RADIO, radio } from '../audio/radio.js';
+import { RADIO, tellPlace } from '../audio/radio.js';
 import { explode, hurtPlayer } from './combat.js';
 import { LOUD, makeNoise } from './noise.js';
 import { freshWave, outOfView } from './restock.js';
@@ -284,13 +284,8 @@ export function tickGuard(dt) {
         15
       );
     }
-  if (live() && Math.min(d, Math.hypot(P.x - 30.5 * TILE, P.y - 30.5 * TILE)) < 560) {
-    const T = (GS.RUN.told = GS.RUN.told || {});
-    if (!T.guard) {
-      T.guard = 1;
-      radio(RADIO.placeHawk.guard, 'Hawk', 2);
-    }
-  }
+  if (live() && Math.min(d, Math.hypot(P.x - 30.5 * TILE, P.y - 30.5 * TILE)) < 560)
+    tellPlace('guard', RADIO.placeHawk.guard, 'Hawk');
 }
 
 // ---- the mines ----

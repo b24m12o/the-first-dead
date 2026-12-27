@@ -18,7 +18,7 @@ import { TILT } from '../core/scale.js';
 import { dust, floatText, ring, shake } from '../render/effects.js';
 import { sfx } from '../audio/sfx.js';
 import { thr } from '../audio/audio.js';
-import { radio, RADIO } from '../audio/radio.js';
+import { RADIO, tellPlace } from '../audio/radio.js';
 import { showStreak } from '../ui/callouts.js';
 import { radarTile } from '../ui/radar.js';
 import { startFlare } from './gadgets.js';
@@ -175,13 +175,7 @@ export function tickSpan(dt) {
   if (B.rest > 0) B.rest = Math.max(0, B.rest - dt);
   const near = Math.hypot(P.x - B.x, P.y - B.y);
   B.near = near < 54;
-  if (live() && near < 420) {
-    const T = (GS.RUN.told = GS.RUN.told || {});
-    if (!T.span) {
-      T.span = 1;
-      radio(RADIO.placeHawk.span, 'Hawk', 2);
-    }
-  }
+  if (live() && near < 420) tellPlace('span', RADIO.placeHawk.span, 'Hawk');
   if (B.st === 'down') {
     const still = B.near && live() && !(B.rest > 0) && Math.hypot(P.vx || 0, P.vy || 0) < 24 && !P.held;
     B.work = clamp(B.work + (still ? dt / BRIDGE.hold : -dt * 2), 0, 1);

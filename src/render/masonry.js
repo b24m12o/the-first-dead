@@ -758,6 +758,8 @@ export function drawRoof(o, k) {
   bset(GS.texAtlA, GS.texAtlE, GS.texAtlN, false);
   return true;
 }
+// how far up the screen a roof's middle is from the floor under it
+export const roofUp = r => TOP * T + 4 + r.rise * 0.5;
 // how far a door is hung from the middle of its tile: where the wall it's in stands (draw-props.js)
 export function doorSet(b) {
   const tx = Math.floor(b.x / TILE),

@@ -1,7 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { bloodPicture } from '../world/stains.js';
 import { GS } from '../core/gs.js';
-import { TAU, d2, keepIf, rand, randi } from '../core/util.js';
+import { TAU, clamp, d2, keepIf, rand, randi } from '../core/util.js';
 import { opt } from '../core/settings.js';
 import { R } from './atlas.js';
 import { MH, MW, ROAD, TILE } from '../world/map.js';
@@ -203,7 +203,40 @@ export function floatText(x, y, txt, col, size) {
   return t;
 } // a sentence stays up long enough to read
 export function ring(x, y, r0, r1, life, col, w = 1) {
-  GS.rings.push({ x, y, r0: r0 * GK, r1: r1 * GK, life, max: life, c: col, w: w * GK });
+  const o = { x, y, r0: r0 * GK, r1: r1 * GK, life, max: life, c: col, w: w * GK };
+  GS.rings.push(o);
+  if (r1 < 60) return; // (a drop in a puddle: that is a ring)
+  // a blast, a stamp, a roar: the front of it goes out as torn grit, no brighter than the street it lifts it off
+  // (render/flames.js), and what lies loose is picked up as it passes
+  const k = Math.min(1, 0.5 / Math.max(...col));
+  o.front = true;
+  o.a = rand(0, TAU);
+  o.c = col.map(v => v * k);
+  o.w = Math.min(1, w * 1.3) * GK;
+  if (w < 0.6) return;
+  const n = Math.round(clamp(r1 / 11, 6, 18));
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU + rand(-0.25, 0.25),
+      cs = Math.cos(a),
+      sn = Math.sin(a),
+      d = r1 * rand(0.35, 0.6) * GK,
+      v = (r1 * rand(1, 1.7)) / 1.2;
+    part({
+      k: 2,
+      x: x + cs * d,
+      y: y + sn * d,
+      vx: cs * v,
+      vy: sn * v,
+      life: rand(0.5, 1),
+      max: 1,
+      size: rand(0.45, 0.85),
+      grow: rand(1, 1.6),
+      rot: rand(0, TAU),
+      vr: rand(-1, 1),
+      drag: 3.4,
+      c: null,
+    });
+  }
 }
 
 /* ---------- Combat ---------- */

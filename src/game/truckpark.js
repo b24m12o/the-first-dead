@@ -30,7 +30,7 @@ import { bleed, chips, dust, floatText, part, shake, sparks } from '../render/ef
 import { radarTile } from '../ui/radar.js';
 import { sfx } from '../audio/sfx.js';
 import { thr } from '../audio/audio.js';
-import { RADIO, radio } from '../audio/radio.js';
+import { RADIO, tellPlace } from '../audio/radio.js';
 import { makeEnemy } from '../actors/enemies.js';
 import { hurtEnemy, hurtPlayer, tripOver } from './combat.js';
 import { freshWave, outOfView } from './restock.js';
@@ -193,11 +193,7 @@ function runDry() {
     c.t = COLD.warn + c.i * 0.35;
     sfx.motorDies(c.x, c.y - 200);
   }
-  const T = (GS.RUN.told = GS.RUN.told || {});
-  if (n.length && !T.thaw) {
-    T.thaw = 1;
-    radio(RADIO.place.thaw, 'Reyes', 2);
-  }
+  if (n.length) tellPlace('thaw', RADIO.place.thaw);
 }
 
 // ---- what a round or a blast does to the chains ----
@@ -619,11 +615,7 @@ export function tickPark(dt) {
           sfx.boxBang(c.x, c.y);
         }
       } // (the warmer they get, the harder they beat on it)
-      if (d < 520 && live() && !T.cold) {
-        T.cold = 1;
-        K.said = GS.time;
-        radio(RADIO.place.cold, 'Reyes', 2);
-      }
+      if (d < 520 && live() && tellPlace('cold', RADIO.place.cold)) K.said = GS.time;
       if (c.st === 'cold' && live() && !T.show && seen(c) && GS.time - (K.said ?? GS.time) > 6) {
         T.show = 1;
         c.show = COLD.show;

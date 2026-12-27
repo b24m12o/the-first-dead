@@ -63,7 +63,7 @@ void main(){ vec3 c=texture(uSrc,vUv).rgb*4.0;
 export const FINAL_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uScene; uniform sampler2D uBloom; uniform vec4 uWaves[8]; uniform int uWaveN; uniform vec4 uHaze[6]; uniform int uHazeN;
-uniform float uAspect; uniform float uChroma; uniform float uHurt; uniform float uBloomK; uniform float uTime; uniform float uGrain;
+uniform float uAspect; uniform float uChroma; uniform float uHurt; uniform vec3 uHurtA; uniform float uBloomK; uniform float uTime; uniform float uGrain;
 uniform vec2 uTexel; uniform float uSharpen;
 uniform sampler2D uVis; uniform float uVisOn; uniform vec4 uWx; uniform vec2 uVisTx;
 in vec2 vUv; out vec4 o;
@@ -106,5 +106,6 @@ void main(){
   // Cool shadow tint and gently compressed highlights help the street lights stand apart from darkness.
   float shadowTint=(1.0-smoothstep(0.06,0.38,l))*0.055;
   c*=mix(vec3(1.0),vec3(0.90,0.98,1.08),shadowTint);
-  if(uHurt>0.0){ float e=smoothstep(0.35,0.95,length(vd)); c=mix(c,vec3(0.75,0.05,0.12),e*uHurt); }
+  if(uHurt+uHurtA.z>0.0){ float r=length(vd), e=smoothstep(0.35,0.95,r); // badly hurt: all round; a hit: from the side it came from
+    float s=smoothstep(-0.25,1.0,dot(vd/max(r,0.001),uHurtA.xy)); c=mix(c,vec3(0.62,0.035,0.07),min(0.6,e*uHurt+smoothstep(0.3,1.0,r)*s*uHurtA.z)); }
   o=vec4(c,1.0); }`;

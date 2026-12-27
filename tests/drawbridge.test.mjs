@@ -38,6 +38,17 @@ export async function run(b) {
     go(14); out.down = B.st + solid(); out.rest = Math.round(B.rest); go(2); out.st2 = B.st; out.again = raiseSpan();
     go(9, () => { P.x = B.x - 60; P.y = B.y + 60; }); out.crossed = far.filter(e => e.dead || e.x < SPAN.cx).length;
     B.rest = 0; go(1.6); out.byStanding = B.st;
+    go(14); // (down again, and quiet: its noise draws them)
+    // the banks: pushed at the river from either side, nobody stands on the water, or stops short of it at a tile's corner
+    let wet = 0, dry = 0, at0 = null; const bank = (o, y, side) => riverAt(y / TILE)[side] * TILE;
+    for (let y = 5.3; y < 55; y += 0.37) { if (y > 24.5 && y < 36.5) continue; for (const side of [0, 1]) {
+      const d = side ? -1 : 1, X = bank(P, y * TILE, side) - d * 50; if (blockPt(X, y * TILE)) continue;
+      P.x = X; P.y = y * TILE; for (let i = 0; i < 40; i++) { P.x += d * 2; P.vx = d * 120; P.vy = 0; collide(P); }
+      const in0 = d * (P.x - bank(P, P.y, side)); wet = Math.max(wet, in0); if (in0 < -14 && Math.abs(P.y - y * TILE) < 1) dry++;
+      if (!at0 && y > 10 && side === 0 && ttype[((P.y / TILE) | 0) * MW + ((P.x / TILE) | 0)] === 11) at0 = [P.x, P.y]; } }
+    out.wet = Math.round(wet); out.dry = dry;
+    // and on the water's edge, over a tile the map has down as river, they still find their way to you
+    B.rest = 99; GS.flares.length = 0; GS.enemies.length = 0; if (at0) { const e = mk(at0[0] - 240, at0[1] + 20); e.aw = 99; let best = 999; go(9, () => { cam.x = at0[0] - viewW / 2; cam.y = at0[1] - viewH / 2; P.x = at0[0]; P.y = at0[1]; if (!e.dead) best = Math.min(best, Math.hypot(e.x - P.x, e.y - P.y)); }); out.near = Math.round(best); }
     return JSON.stringify(out); })()`)
   );
   await pg.close();
@@ -57,6 +68,8 @@ export async function run(b) {
   check(o.down === 'down0' && o.rest > 30 && o.st2 === 'down' && o.again === false, 'down again: ' + s);
   check(o.crossed >= 3, 'they never came over once it was down: ' + s);
   check(o.byStanding === 'warn' || o.byStanding === 'rise', 'standing at the box: ' + s);
+  check(o.wet <= 2 && o.dry <= 3, 'the edge of the water: ' + s);
+  check(o.near === undefined || o.near < 40, 'at the edge of the water they never reach you: ' + s);
   check(!errs.length, 'page errors: ' + errs.join(' | '));
   return `5 drowned, 4 slid back, ${o.edge} of 6 at the water, ${o.crossed} over once it was down`;
 }

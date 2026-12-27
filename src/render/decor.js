@@ -7,7 +7,7 @@ import { TAU, angDiff, clamp, d2, pick, rand, randi } from '../core/util.js';
 import { SUNV, addLight, lineQ, quad, scaleNow, scaled, setH, viewH, viewW } from './sprites.js';
 import { PROP_K, TILT } from '../core/scale.js';
 import { R } from './atlas.js';
-import { MAS, drawRoof } from './masonry.js';
+import { MAS, drawRoof, roofUp } from './masonry.js';
 import { stoneShake } from '../game/ways-up.js';
 import { stoneOver } from '../game/headstones.js';
 import { drawStreet3D, figFlush, pick3dOn, streetTop } from './fig3d.js';
@@ -925,6 +925,7 @@ function builtRoof(o) {
   o.fade += ((inside ? 0.12 : 1) - o.fade) * (GS.fadeK || 0.15);
   GS.gA = o.fade;
   drawRoof(o, 1.3);
+  if (o.holes) for (const h of o.holes) quad(R.rfhole, h.x, h.y - roofUp(r), h.r, h.s, h.s, 1, 1, 1, 1, 0, 0, 0, 0); // (where a boss went through it: world/roofs.js)
   GS.gA = 1;
   return true;
 }

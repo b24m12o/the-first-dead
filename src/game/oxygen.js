@@ -20,7 +20,7 @@ import { drawStreet3D, figFlush } from '../render/fig3d.js';
 import { glint } from '../render/glint.js';
 import { bleed, dust, part, shake, sparks } from '../render/effects.js';
 import { sfx } from '../audio/sfx.js';
-import { RADIO, radio } from '../audio/radio.js';
+import { RADIO, tellPlace } from '../audio/radio.js';
 import { hurtEnemy, hurtPlayer, tripOver } from './combat.js';
 import { LOUD, makeNoise } from './noise.js';
 import { freshWave, outOfView } from './restock.js';
@@ -273,13 +273,7 @@ export function tickOxygen(dt) {
     if (!o.z) round(o.x, o.y, JET.r); // (on a trolley, the trolley's in the way)
   }
   for (const [x, y] of OXY.carts) round(x, y, 13);
-  if (near < 260 && live()) {
-    const T = (GS.RUN.told = GS.RUN.told || {});
-    if (!T.oxy) {
-      T.oxy = 1;
-      radio(RADIO.place.oxy, 'Reyes', 2);
-    }
-  }
+  if (near < 260 && live()) tellPlace('oxy', RADIO.place.oxy);
 }
 
 // ---- drawn ----

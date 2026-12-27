@@ -18,7 +18,7 @@ import { glint } from '../render/glint.js';
 import { bleed, distort, dust, flashLight, part, shake, sparks } from '../render/effects.js';
 import { shockStreet } from '../world/shock.js';
 import { sfx } from '../audio/sfx.js';
-import { RADIO, radio } from '../audio/radio.js';
+import { RADIO, tellPlace } from '../audio/radio.js';
 import { hurtEnemy, hurtPlayer, tripOver } from './combat.js';
 import { makeNoise } from './noise.js';
 
@@ -209,11 +209,7 @@ export function tickFace(dt) {
   F.near = d < FACE.near;
   if (live()) F.on = (F.on || 0) + dt;
   if (live() && (d < 420 || F.on > 14)) {
-    const T = (GS.RUN.told = GS.RUN.told || {});
-    if (!T.shot && left(F)) {
-      T.shot = 1;
-      radio(RADIO.place.shot, 'Reyes', 2);
-    }
+    if (left(F)) tellPlace('shot', RADIO.place.shot);
   }
   if (F.st === 'lit') {
     F.t += dt;

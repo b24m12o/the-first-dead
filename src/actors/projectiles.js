@@ -24,6 +24,7 @@ import {
   distort,
   dust,
   flashLight,
+  part,
   glowBurst,
   ring,
   shake,
@@ -350,11 +351,31 @@ export function bossSlam(e, harm = true) {
   shake(0.7);
   GS.hitstop = Math.max(GS.hitstop, 0.06);
   distort(e.x, e.y, 0.06, 1.1, 0.6);
-  ring(e.x, e.y, 20, 150 * 1.2, 0.45, [1.6, 1.38, 1.1], 1.4);
-  dust(e.x, e.y, 22, 220, 2, 1.6);
+  ring(e.x, e.y, 60, 150 * 1.2, 0.3, [0.34, 0.31, 0.27], 0.9); // (the ground's jolt, barely: it was a bright hoop)
+  // the dust it drives out from under it, all round and low, thinning as it goes (it was one ball of it on its back)
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * TAU + rand(-0.12, 0.12),
+      c = Math.cos(a),
+      s = Math.sin(a),
+      v = rand(150, 330);
+    part({
+      k: 2,
+      x: e.x + c * rand(45, 80) * GK,
+      y: e.y + s * rand(45, 80) * GK,
+      vx: c * v,
+      vy: s * v,
+      life: rand(0.8, 1.5),
+      max: 1.5,
+      size: rand(0.8, 1.5),
+      grow: rand(1, 1.8),
+      rot: rand(0, TAU),
+      vr: rand(-0.8, 0.8),
+      drag: 3.2,
+      c: null,
+    });
+  }
   chips(e.x, e.y, 22, null, 4, 460);
   decal(R.hole, e.x, e.y, 3.6, [1, 1, 1, 0.95], [0, 0, 0], 40);
-  flashLight(e.x, e.y, 420, [1.4, 0.4, 0.2], 0.35);
   if (!harm) return;
   if (GS.state === 'play' && d2(e.x, e.y, GS.P.x, GS.P.y) < (R0 + GS.P.r * 0.3) ** 2)
     hurtPlayer(e.dmg * 1.35 * bigHit(e), e.x, e.y);

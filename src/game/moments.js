@@ -22,7 +22,7 @@ import { carBlastR, ignite } from '../world/fire.js';
 import { chips, floatText, sparks } from '../render/effects.js';
 import { PANE, behindGlass } from '../render/fig3d.js';
 import { sfx } from '../audio/sfx.js';
-import { RADIO, radio } from '../audio/radio.js';
+import { RADIO, bossOn, tellPlace } from '../audio/radio.js';
 import { showStreak } from '../ui/callouts.js';
 import { SWIPE } from '../actors/enemy-shape.js';
 import { makeEnemy } from '../actors/enemies.js';
@@ -46,13 +46,7 @@ GS.bell = null;
 GS.canopy = null;
 
 const live = () => GS.nightLive && !GS.nightDone && GS.state === 'play' && !(GS.RUN && GS.RUN.tut);
-const say = key => {
-  // each explained once a run
-  const T = (GS.RUN.told = GS.RUN.told || {});
-  if (T[key]) return;
-  T[key] = 1;
-  radio(RADIO.place[key], 'Reyes', 2); // (Hawk only has the channel later, nights 11 and 12)
-};
+const say = key => tellPlace(key, RADIO.place[key]); // each explained once a run (Hawk only has the channel later, nights 11 and 12)
 // a new map: what of the three it has (run.js, once its doors are hung)
 export function momentsReset() {
   GS.diner = GS.bell = GS.canopy = null;
@@ -381,7 +375,7 @@ function ringBell() {
   if (!B || ringing(B)) return;
   B.f = startFlare(B.x, B.y + 60, true, true, { dur: BELL.dur, reach: BELL.reach, school: true });
   say('bell');
-  showStreak('The school bell', 'The dead walk to the sound · shoot the bell to stop it', true);
+  if (!bossOn()) showStreak('The school bell', 'The dead walk to the sound · shoot the bell to stop it', true);
 }
 // a round in the wall it hangs on (wear.js)
 export function bellHit(i, x) {
@@ -418,7 +412,8 @@ function canopyOn() {
   C.f = startFlare(C.x, C.y + 105, true, false, { dur: CANOPY.dur, reach: CANOPY.reach, light: true });
   sfx.zap();
   say('canopy');
-  showStreak('The gas station lights', 'The dead walk to the light, by the pumps · stay out of it', true);
+  if (!bossOn())
+    showStreak('The gas station lights', 'The dead walk to the light, by the pumps · stay out of it', true);
 }
 // the breaker box by the shop, shot (lights.js boxCut), or the tanks catching: dark for the night
 export function canopyCut(x, y) {

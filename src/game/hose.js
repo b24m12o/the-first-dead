@@ -21,7 +21,7 @@ import { drawStreet3D, figFlush } from '../render/fig3d.js';
 import { decal, floatText, part, shake, sparks } from '../render/effects.js';
 import { showStreak } from '../ui/callouts.js';
 import { sfx } from '../audio/sfx.js';
-import { RADIO, radio } from '../audio/radio.js';
+import { RADIO, tellPlace } from '../audio/radio.js';
 import { tripOver } from './combat.js';
 import { LOUD, makeNoise } from './noise.js';
 
@@ -453,13 +453,7 @@ export function tickHose(dt) {
   }
   if (H.jet.length) fly(H, dt);
   if (H.hits.size > 60) H.hits.clear();
-  if (live() && Math.min(near, Math.hypot(P.x - H.x, P.y - H.y)) < 330) {
-    const T = (GS.RUN.told = GS.RUN.told || {});
-    if (!T.hose) {
-      T.hose = 1;
-      radio(RADIO.place.hose, 'Reyes', 2);
-    }
-  }
+  if (live() && Math.min(near, Math.hypot(P.x - H.x, P.y - H.y)) < 330) tellPlace('hose', RADIO.place.hose);
 }
 // a round at the nozzle where it lies (actors/player-weapons.js): it rings, and it's said how it's picked up
 export function hoseShot(b) {
@@ -573,7 +567,7 @@ function drawJet(H) {
       my = (y + to[1]) / 2,
       c = Math.cos(a),
       s = Math.sin(a),
-      G = R.dust, // (a glow's only light: the water has to be seen by yours)
+      G = R.puff0, // (a glow's only light: the water has to be seen by yours)
       soft = (dx, dy, l, wide, r, g, b, al, e) =>
         quad(G, mx + dx, my + dy, a, l / G.w, wide / G.h, r, g, b, al * w.k, e, e * 1.2, e * 1.4, 0);
     soft(0, 0, L * 1.8 + wd * 2, wd * 4.6, 0.4, 0.48, 0.6, 0.18 + 0.2 * far, 0);

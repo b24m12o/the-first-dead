@@ -97,13 +97,19 @@ import { landShove } from '../game/abilities.js';
 // Bodies shove each other apart, the lighter giving way. A fine grid of its own (cells as wide as two walkers) in flat
 // arrays: a horde of 400 packed round you is ~30 neighbours each to check, not ~120 through a callback
 const SEP = 40 * GK,
+  // On their way to you they also keep a little room between them, an arm's length more or less, given up as they press in
+  // on you: held only at the shoulders, a horde came across the map as one ball of arms, standing through each other
+  ROOM = 1.38, // how far apart they like to be, in touching distances (no more: the 3 × 3 cells see no further)
+  ROOM_K = 9, // how quickly they make it, a second
+  ROOM_IN = 60 * GK, // and how near you they've stopped caring, up to ROOM_OUT
+  ROOM_OUT = 260 * GK,
   SEP_R = 20 * GK; // walkers up to this size use the 3 × 3 cells round them; anything bigger searches further
 let sepHead = null,
   sepNext = new Int32Array(512),
   sepW = 0,
   sepH = 0;
 const sepW8 = e => (e.type === 'queen' || e.type === 'flower' || e.type === 'egg' ? 0 : 1 / (e.r * e.r));
-function separate(L) {
+function separate(L, dt) {
   if (!sepHead || sepW !== Math.ceil(WW / SEP)) {
     sepW = Math.ceil(WW / SEP);
     sepH = Math.ceil(WH / SEP);
@@ -120,9 +126,13 @@ function separate(L) {
     sepHead[c] = i;
     if (e.r > rMax) rMax = e.r;
   }
+  const px = GS.P.x,
+    py = GS.P.y;
   for (let i = 0; i < L.length; i++) {
     const a = L[i];
     if (a.dead || a.st === 'jump') continue;
+    const near = Math.sqrt(d2(a.x, a.y, px, py)),
+      room = a.st === 'move' && !a.fly ? 1 + (ROOM - 1) * clamp((near - ROOM_IN) / (ROOM_OUT - ROOM_IN), 0, 1) : 1;
     const reach = a.r + (a.r > SEP_R ? rMax : Math.min(rMax, SEP_R)),
       n = Math.ceil(reach / SEP),
       cx = clamp(Math.floor(a.x / SEP), 0, sepW - 1),
@@ -141,12 +151,12 @@ function separate(L) {
             dx = a.x - b.x,
             dy = a.y - b.y,
             dd = dx * dx + dy * dy;
-          if (dd >= rr * rr || dd <= 0.01) continue;
+          if (dd >= rr * rr * room * room || dd <= 0.01) continue;
           const wb = sepW8(b),
             tot = wa + wb;
           if (!tot) continue;
           const d = Math.sqrt(dd),
-            k = (rr - d) / d / tot;
+            k = (d < rr ? rr - d : aBig || b.r > SEP_R ? 0 : (rr * room - d) * Math.min(0.4, ROOM_K * dt)) / d / tot;
           a.x += dx * k * wa;
           a.y += dy * k * wa;
           b.x -= dx * k * wb;
@@ -872,7 +882,7 @@ export function update(dt) {
         updateEnemy(e, aiDt * 2, p);
       } else updateEnemy(e, aiDt, p);
     } // well off the screen, a zombie thinks every other frame (for twice as long): nobody sees it, and a horde is half off-screen
-    separate(GS.enemies);
+    separate(GS.enemies, dt);
   }
   for (const b of GS.barrels) {
     if (b.dead) continue;

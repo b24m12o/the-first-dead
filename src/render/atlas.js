@@ -44,7 +44,7 @@ function fitIn(w, h, name) {
 export const regionScale = name =>
   /^(cloud|ring$|scorch)/.test(name)
     ? Math.min(AS, 1.5)
-    : /^(rf_|wb_|puddle|splat|pool)/.test(name)
+    : /^(rf_|wb_|puddle|splat|pool|puff|wisp|shock)/.test(name)
       ? Math.min(AS, 2)
       : /^canopy/.test(name)
         ? Math.min(AS, 2.5)

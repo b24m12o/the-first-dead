@@ -4,6 +4,7 @@ import { GK } from '../core/scale.js';
 import { clamp, d2 } from '../core/util.js';
 import { gl } from '../render/gl.js';
 import { rigNose } from '../game/truck-dims.js';
+import { SPAN, riverAt } from './layouts.js';
 import { MH, MW, TILE, TRAD, WH, WW, cars, grid, isWall, ttype } from './map.js';
 export function texFromCanvas(c, mip, premul = true) {
   const t = gl.createTexture();
@@ -182,6 +183,20 @@ function pushOutCar(o, r, c) {
   }
   return true;
 }
+// Mill River: you're stopped at the water's edge as it's drawn, not at its tiles' corners (half a tile's width of river
+// could be stood on in one bend, and the next bend's bank couldn't be walked on)
+function bankOut(o, r) {
+  if (onDeck(Math.floor(o.y / TILE))) return false;
+  const [l, w] = riverAt(o.y / TILE),
+    x0 = l * TILE - r * 0.7,
+    x1 = w * TILE + r * 0.7;
+  if (o.x <= x0 || o.x >= x1) return false;
+  const left = o.x - x0 < x1 - o.x;
+  o.x = left ? x0 : x1;
+  if (left ? o.vx > 0 : o.vx < 0) o.vx = 0;
+  return true;
+}
+const onDeck = ty => ty >= SPAN.y0 && ty < SPAN.y1; // the rows the bridge takes
 export function collide(o, r = o.cr || o.r, only = null) {
   let hit = false;
   {
@@ -189,7 +204,12 @@ export function collide(o, r = o.cr || o.r, only = null) {
       cy = Math.floor(o.y / TILE);
     if (
       isWall(cx, cy) &&
-      (cx < 0 || cy < 0 || cx >= MW || cy >= MH || SQUARE(ttype[cy * MW + cx]) || ttype[cy * MW + cx] === 11)
+      (cx < 0 ||
+        cy < 0 ||
+        cx >= MW ||
+        cy >= MH ||
+        SQUARE(ttype[cy * MW + cx]) ||
+        (ttype[cy * MW + cx] === 11 && (!SPAN.on || onDeck(cy))))
     )
       return unstick(o);
   } // the centre is inside solid wall (or off the map): back to open ground, not on through the wall
@@ -221,6 +241,7 @@ export function collide(o, r = o.cr || o.r, only = null) {
       const inside = tx >= 0 && ty >= 0 && tx < MW && ty < MH,
         t = inside ? ttype[ty * MW + tx] : 1;
       if (only && !only(t)) continue;
+      if (t === 11 && SPAN.on && !onDeck(Math.floor(o.y / TILE))) continue; // (the bank, below)
       if (t === 9 && fenceRun(tx, ty)) {
         // a run of fence is a line along the tile, edge to edge: the posts used to be round blocks with gaps between
         // them a person at life size could slip through
@@ -306,6 +327,7 @@ export function collide(o, r = o.cr || o.r, only = null) {
         hit = true;
       }
     }
+  if (SPAN.on && (!only || only(11)) && bankOut(o, r)) hit = true;
   return hit;
 }
 export function solidPt(x, y) {

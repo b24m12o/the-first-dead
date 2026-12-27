@@ -47,6 +47,7 @@ import { hitSign, signKnocked, toWorld } from '../actors/projectiles.js';
 import { STAGGERABLE, breakLantern, interruptBoss, slabHit, tankHit } from '../actors/bosses.js';
 import { BLOOD, ZSKIN } from '../render/draw-enemies.js';
 import { blow } from '../render/draw-player.js';
+import { camJolt } from '../render/camera.js';
 import { DOWN_T, downAt, lyAngle, pantsOf, supOK } from '../render/draw-bodies.js';
 import { scorchWalls, wallHit } from '../world/wear.js';
 import { WINDX, blastWorld } from '../world/physics.js';
@@ -1133,7 +1134,7 @@ export function hurtPlayer(dmg, sx, sy, why, bump = false) {
   if (GS.RUN && GS.RUN.metrics) GS.RUN.metrics.damageTaken += Math.max(0, dmg);
   GS.nightHit = true;
   if (sx !== undefined) {
-    GS.hitDirs.push({ a: Math.atan2(sy - GS.P.y, sx - GS.P.x), life: 0.8 });
+    GS.hitDirs.push({ a: Math.atan2(sy - GS.P.y, sx - GS.P.x), life: 0.8, k: clamp(dmg / (S.maxHp * 0.32), 0, 1) });
     if (GS.hitDirs.length > 6) GS.hitDirs.shift();
   }
   if (sx !== undefined) blow(GS.P, sx, sy, 22, clamp(0.75 + dmg / 45, 0.8, 1.5));
@@ -1159,12 +1160,29 @@ export function hurtPlayer(dmg, sx, sy, why, bump = false) {
   if (GS.P.hp > 0 && GS.P.hp < S.maxHp * 0.35) tip('hurt');
   if (GS.RUN.practice) GS.RUN.taken = (GS.RUN.taken || 0) + dmg;
   GS.P.inv = 0.9;
-  GS.P.hurt = 0.18;
-  shake(0.35);
-  GS.hitstop = Math.max(GS.hitstop, 0.05);
-  GS.chroma = 0.008;
-  sfx.hurt();
-  sparks(GS.P.x, GS.P.y, [1, 0.6, 0.4], 12, 340);
+  // all of it as hard as the hit: a swipe that takes a tenth of you is a knock, a slam that takes a third stops the
+  // night for a moment (they were the same shake, the same flash and the same sound)
+  const hard = clamp(dmg / (S.maxHp * 0.32), 0, 1);
+  GS.P.hurt = 0.13 + 0.2 * hard;
+  GS.P.hurtA = sx !== undefined ? Math.atan2(sy - GS.P.y, sx - GS.P.x) : null; // (the red comes in from that side)
+  shake(0.24 + 0.36 * hard);
+  if (sx !== undefined) camJolt(GS.P.hurtA, 3 + 8 * hard);
+  GS.hitstop = Math.max(GS.hitstop, 0.03 + 0.065 * hard);
+  GS.chroma = 0.004 + 0.01 * hard;
+  sfx.hurt(hard);
+  // (blood, thrown the way the blow went: it was a shower of sparks, as off a car door)
+  if (sx !== undefined)
+    bleed(
+      GS.P.x,
+      GS.P.y,
+      18,
+      GS.P.x - sx,
+      GS.P.y - sy,
+      Math.round(4 + 11 * hard),
+      BLOOD,
+      170 + 170 * hard,
+      0.9 + 0.4 * hard
+    );
   floatText(GS.P.x, GS.P.y - 34, '-' + Math.round(dmg), '#ff3d5a', 20);
   GS.combo = 0;
   if (sx !== undefined) {

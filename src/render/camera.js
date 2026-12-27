@@ -96,11 +96,16 @@ export function camKick(a, g) {
   const k = KICK[g] || 1.5;
   GS.kick = { x: -Math.cos(a) * k, y: -Math.sin(a) * k, t: GS.time };
 }
+// a blow you take: the view knocked the way it knocked you, and back in a tenth of a second or two (a: where it came from)
+export function camJolt(a, k) {
+  if (!opt.shake) return;
+  GS.kick = { x: Math.cos(a) * k, y: Math.sin(a) * k, t: GS.time, r: 13 };
+}
 export function shakeOff() {
   const t2 = GS.trauma * GS.trauma,
     m = 9 * t2,
     K = GS.kick,
-    kf = K ? Math.exp(-Math.max(0, GS.time - K.t) * 32) : 0;
+    kf = K ? Math.exp(-Math.max(0, GS.time - K.t) * (K.r || 32)) : 0;
   return [
     m * (Math.sin(GS.time * 47) * 0.6 + Math.sin(GS.time * 29 + 1.3) * 0.4) + (K ? K.x * kf : 0),
     m * (Math.sin(GS.time * 41 + 2.1) * 0.6 + Math.sin(GS.time * 23) * 0.4) + (K ? K.y * kf : 0),

@@ -183,9 +183,10 @@ export function drawUI() {
     for (const h of GS.hitDirs) {
       const al = h.life / 0.8;
       ui.strokeStyle = `rgba(255,61,90,${al * 0.9})`;
-      ui.lineWidth = 6;
+      const kh = h.k ?? 0.3; // (as thick and as wide as the hit was hard)
+      ui.lineWidth = 3.5 + 6 * kh;
       ui.beginPath();
-      ui.arc(px, py, 58 * Math.max(0.85, ZOOM * GK), h.a - 0.45, h.a + 0.45);
+      ui.arc(px, py, 58 * Math.max(0.85, ZOOM * GK), h.a - 0.36 - 0.3 * kh, h.a + 0.36 + 0.3 * kh);
       ui.stroke();
       ui.strokeStyle = `rgba(255,255,255,${al * 0.5})`;
       ui.lineWidth = 2;

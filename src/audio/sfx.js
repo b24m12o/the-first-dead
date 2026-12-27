@@ -882,10 +882,14 @@ export const sfx = {
     noise(0.2, 0.05, 2400, 600, 'bandpass'); // the cards slide in: a soft swish and a low tap, nothing musical, so it
     tone(150, 0.14, 'sine', 0.05, 0.6, 0.02); // never lands off the beat or out of key over the band
   },
-  hurt() {
-    noise(0.25, 0.28, 1200, 120);
-    tone(140, 0.25, 'square', 0.05, 0.5, 0, 900);
-    duck();
+  // you're hit (hard: 0 a swipe, 1 a boss's slam): the blow on you, close and dry, cloth and the thud of it; a hard one
+  // has weight under it, and takes the music down for longer
+  hurt(hard = 0.3) {
+    const got = playR('fhit', 0.16 + 0.12 * hard, undefined, undefined, 0.92 - 0.2 * hard);
+    noise(0.12 + 0.13 * hard, got ? 0.12 + 0.12 * hard : 0.28, 1100, 120);
+    tone(105 - 35 * hard, 0.16 + 0.22 * hard, 'sine', 0.16 + 0.16 * hard, 0.45);
+    if (hard > 0.55) playR('fbody', 0.26 * hard, undefined, undefined, 0.75);
+    duck(0.56 - 0.22 * hard, 0.12 + 0.2 * hard, 0.35 + 0.35 * hard);
   },
   dash() {
     noise(0.22, 0.14, 600, 4800, 'bandpass');
@@ -908,6 +912,25 @@ export const sfx = {
     noise(0.07, 0.12, 420, 140, 'lowpass', 0, b);
     tone(92, 0.09, 'sine', 0.05, 0.7, 0, 0, b);
     noise(0.02, 0.04, 3000, 1500, 'bandpass', 0.05, b);
+  },
+  // a ceiling with something heavy on it: a joist giving, a dry creak and a crack in it
+  joist(x, y) {
+    if (!thr('joist', 180)) return;
+    const b = spat(x, y),
+      f = rand(150, 230);
+    tone(f, 0.28, 'sawtooth', 0.05, rand(0.6, 0.8), 0, 900, b);
+    noise(0.03, 0.09, 2600, 900, 'bandpass', rand(0.05, 0.2), b);
+  },
+  // and giving way (k: 1 the whole of it, less what was left hanging)
+  roofBreak(x, y, k = 1) {
+    if (!thr('rfbreak', 200)) return;
+    const b = spat(x, y);
+    noise(0.7, 0.34 * k, 900, 110, 'lowpass', 0, b);
+    tone(70, 0.45, 'sine', 0.24 * k, 0.45, 0, 0, b);
+    for (let i = 0; i < 7; i++)
+      noise(0.05, 0.16 * k, rand(1300, 3000), 500, 'bandpass', 0.03 + i * rand(0.04, 0.09), b);
+    playR('fglass', 0.1 * k, x, y, 0.8, 0.12);
+    for (let i = 0; i < 4; i++) playR('fbody', 0.16 * k, x, y, rand(0.8, 1.3), 0.25 + i * 0.13); // (boards coming down after it)
   },
   doorBreak(x, y) {
     if (!thr('dbreak', 120)) return;

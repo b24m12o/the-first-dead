@@ -12,7 +12,7 @@ import { R } from '../render/atlas.js';
 import { carTop } from '../render/fig3d.js';
 import { glint } from '../render/glint.js';
 import { sfx } from '../audio/sfx.js';
-import { RADIO, radio } from '../audio/radio.js';
+import { RADIO, tellPlace } from '../audio/radio.js';
 import { hordeLive } from '../game/horde.js';
 
 const TANK = c => (c.truck ? [-54, 26, 19] : [-36, 6, 15]); // (from here to there along it, and half its width)
@@ -46,12 +46,8 @@ export function tickFuel(dt) {
         firePool(c.x + Math.cos(g) * 52, c.y + Math.sin(g) * 40, 26 + 14 * c.fuel, 6);
       }
   } // the pool catches with it
-  const T = (GS.RUN.told = GS.RUN.told || {});
-  if (!T.tanker && GS.nightLive && !GS.nightDone && !(GS.RUN && GS.RUN.tut) && d < 380 && hordeLive()) {
-    T.tanker = 1;
-    const hawk = GS.RUN.voice === 'Hawk';
-    radio(RADIO.place.tanker, hawk ? 'Hawk' : 'Reyes', 2);
-  } // (on a horde's night, when it's worth the most)
+  if (GS.nightLive && !GS.nightDone && !(GS.RUN && GS.RUN.tut) && d < 380 && hordeLive())
+    tellPlace('tanker', RADIO.place.tanker, GS.RUN.voice === 'Hawk' ? 'Hawk' : 'Reyes'); // (on a horde's night, when it's worth the most)
 }
 // under everything (render.js): the pool of it, dark and wet, with the colours fuel has on water
 export function fuelGround(vis) {

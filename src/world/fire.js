@@ -1,6 +1,6 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { engineBlast } from '../actors/chief-moves.js';
-import { GK } from '../core/scale.js';
+import { BARREL, GK } from '../core/scale.js';
 import { GS } from '../core/gs.js';
 import { TAU, clamp, d2, lerp, rand } from '../core/util.js';
 import { quad, viewH, viewW } from '../render/sprites.js';
@@ -35,8 +35,8 @@ export function fireBeds() {
   // under each fire, a bed of embers that glows and flickers; the flames stand on it
   const bed = (x, y, r, k) => {
     const fk = k * (0.8 + Math.sin(GS.time * 9 + x * 0.3) * 0.12 + Math.sin(GS.time * 23 + y) * 0.08);
-    quad(R.glow, x, y, 0, r / 26, r / 34, 0, 0, 0, 0.7 * fk, 0.9, 0.26, 0.04, 0);
-    quad(R.glow, x, y, 0, r / 60, r / 76, 0, 0, 0, 0.9 * fk, 1.5, 0.72, 0.2, 0);
+    quad(R.glow, x, y, 0, r / 26, r / 34, 0, 0, 0, 0.62 * fk, 0.8, 0.22, 0.03, 0);
+    quad(R.glow, x, y, 0, r / 60, r / 76, 0, 0, 0, 0.4 * fk, 1.3, 0.5, 0.1, 0);
   };
   for (const o of houses)
     if (o.burning)
@@ -48,7 +48,7 @@ export function fireBeds() {
         bed(c.x + Math.cos(c.a) * d, c.y + Math.sin(c.a) * d - 8, 15 * k, 1);
       }
   for (const fp of GS.firePools) bed(fp.x, fp.y, fp.r * 0.9, Math.min(1, fp.life / 1.5));
-  for (const f of fires) bed(f.x, f.y - 14, 18, 0.9 * drumLit(f));
+  for (const f of fires) bed(f.x, f.y - 20 * BARREL, 14, 0.9 * drumLit(f));
 }
 function ember(x, y) {
   part({
@@ -381,7 +381,7 @@ export function updateFire(dt) {
       Math.abs(f.y - cam.y - viewH / 2) < viewH &&
       Math.random() < dt * 26
     ) {
-      flame(f.x, f.y - 20, 1, 5, 1.15);
+      flame(f.x, f.y - 17 * BARREL, 1, 5, 1.15);
       if (Math.random() < 0.15)
         part({
           k: 2,
@@ -456,7 +456,7 @@ export function updateFire(dt) {
     const k = Math.min(1, fp.life / 1.5);
     const area = ((fp.r * fp.r) / 2500) * (fp.line ? 3 : 1), // (a line of it stands up as a wall, not a row of embers)
       onS = Math.abs(fp.x - cam.x - viewW / 2) < viewW && Math.abs(fp.y - cam.y - viewH / 2) < viewH;
-    if (onS && Math.random() < dt * 34 * area * k) {
+    if (onS && Math.random() < dt * 34 * Math.max(0.3, area) * k) {
       const a = rand(0, TAU),
         d = Math.sqrt(Math.random()) * fp.r * 0.9;
       flame(fp.x + Math.cos(a) * d, fp.y + Math.sin(a) * d, 1, 4, rand(0.9, 1.5) * (1 - (d / fp.r) * 0.4));
@@ -503,8 +503,14 @@ export function burnTick(e, dt) {
   if (!(e.burn > 0)) return;
   e.burn -= dt;
   e.burnT -= dt;
-  if (Math.random() < dt * 22)
-    flame(e.x + rand(-e.r * 0.5, e.r * 0.5), e.y - e.z + rand(-e.r * 0.5, e.r * 0.3), 1, 3, e.r / 14);
+  if (Math.random() < dt * 30)
+    flame(
+      e.x + rand(-e.r * 0.7, e.r * 0.7),
+      e.y - e.z + rand(-e.r * 1.3, e.r * 0.4),
+      1,
+      2,
+      Math.max(0.7, e.r / 9) * rand(0.7, 1.2)
+    ); // clothes well alight, not sparks at its feet
   if (e.burnT <= 0) {
     e.burnT = 0.3;
     hurtEnemy(e, (5 + GS.wave * 0.9) * (e.type === 'queen' ? 2 : 1), false, 0, 0, 0, 'fire', e.x, e.y);
