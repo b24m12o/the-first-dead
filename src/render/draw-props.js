@@ -6,6 +6,7 @@ import { faceProps } from '../game/quarryshot.js';
 import { magProps } from '../game/magnet.js';
 import { guardProps } from '../game/guardpost.js';
 import { oxyProps } from '../game/oxygen.js';
+import { wardProps } from '../world/wardlights.js';
 import { hoseProps } from '../game/hose.js';
 import { doorFrames, doorSet, drawWall } from './masonry.js';
 import { youRing } from './render.js';
@@ -603,6 +604,7 @@ export function drawCasters() {
   parkProps(push, vis); // the truck stop's trailers and logs
   guardProps(push, vis); // the Guard's gun and mines at Mill River
   oxyProps(push, vis); // St. Mary's oxygen
+  wardProps(push, vis); // the hospital's emergency lights
   hoseProps(push, vis); // the fire station's hose
   DQ.sort((a, b) => a.y - b.y);
   const stones = graves3D();

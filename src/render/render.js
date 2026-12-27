@@ -65,11 +65,10 @@ import {
 } from '../world/map.js';
 import { S, cam } from '../game/state.js';
 import { HUMAN } from './effects.js';
-import { WCOL } from '../actors/bosses.js';
 import { shakeOff } from './camera.js';
 import { CHEM, NIGHT, lampHot, lampK } from './draw-player.js';
 import { BILE, GIANT } from './draw-enemies.js';
-import { bakeRemains, bodyAO } from './remains.js';
+import { bakeRemains, bodyAO, drawMarks } from './remains.js';
 import { drawMoths } from '../world/life.js';
 import { atmosLights, drawAsh, drawAshGlow, shaftGlow } from '../world/wear.js';
 import { fuelGround } from '../world/fuel.js';
@@ -105,6 +104,7 @@ import { drawUI } from '../ui/draw-ui.js';
 import { buildVisGPU, visH, visTex, visW } from './visgpu.js';
 import { drawRoof } from './masonry.js';
 import { LAMPV, POLE_H, decorLights, drawHouseRoofs, roofShadows, streetLampHead } from './decor.js';
+import { drawWarns } from './warns.js';
 import { drumLit, fireBeds } from '../world/fire.js';
 import { shockLean, shocking } from '../world/shock.js';
 import { drawPuddles } from '../world/weather.js';
@@ -328,26 +328,8 @@ export function render() {
   parkGround(near); // (the truck stop's frost)
   faceGround(near); // (the wire to the quarry's charges)
   fuelGround(near); // (and what the tanker has lost)
-  for (const d of GS.decals) {
-    const f = Math.min(1, d.life / 5),
-      g = d.life / d.max;
-    quad(
-      d.reg,
-      d.x,
-      d.y,
-      d.rot,
-      d.s,
-      d.s,
-      d.tint[0],
-      d.tint[1],
-      d.tint[2],
-      d.tint[3] * f,
-      d.emit[0] * g,
-      d.emit[1] * g,
-      d.emit[2] * g,
-      0
-    );
-  }
+  drawMarks(GS.decals, true);
+  drawWarns();
   {
     // contact shadows: soft occlusion where bodies meet the ground
     const ao = (x, y, r, al, a = 0, ex = 1) => quad(R.blob, x, y, a, (r * ex) / 15, r / 15, 0, 0, 0, al, 0, 0, 0, 0);
@@ -928,34 +910,7 @@ export function render() {
   for (const f of fires) {
     const fk = (0.75 + Math.sin(GS.time * 17 + f.ph) * 0.15 + Math.sin(GS.time * 7.3 + f.ph) * 0.1) * drumLit(f);
     if (fk <= 0) continue;
-    quad(R.glow, f.x, f.y - 26 * BARREL, 0, 0.5 * fk, 0.62 * fk, 0, 0, 0, 1, 0.55 * fk, 0.25 * fk, 0.07, 0); // over a drum's mouth
-  }
-  for (const w of GS.warns) {
-    // a steady outline that fills in as the moment nears, and brightens only in the last instant
-    const t = clamp(w.t / w.dur, 0, 1),
-      late = w.dur - w.t < 0.15 ? 1.6 : 1,
-      C = WCOL[w.k] || WCOL.slam,
-      x = w.follow ? w.follow.x : w.x,
-      y = w.follow ? w.follow.y : w.y;
-    if (w.lane) continue; // (a move down a line isn't drawn on the ground: the body shows it, the wind-up and the turn)
-    quad(R.ring, x, y, 0, w.r / 58, w.r / 58, 0, 0, 0, 0.6, C[0] * 0.6 * late, C[1] * 0.6 * late, C[2] * 0.6 * late, 0);
-    if (w.k !== 'friend')
-      quad(
-        R.glow,
-        x,
-        y,
-        0,
-        (w.r / 32) * t,
-        (w.r / 32) * t,
-        0,
-        0,
-        0,
-        0.35 + 0.25 * t,
-        C[0] * 0.4 * late,
-        C[1] * 0.4 * late,
-        C[2] * 0.4 * late,
-        0
-      );
+    quad(R.glow, f.x, f.y - 30 * BARREL, 0, 0.5 * fk, 0.62 * fk, 0, 0, 0, 1, 0.3 * fk, 0.13 * fk, 0.035, 0); // over a drum's mouth
   }
   for (const m of GS.mortars)
     if (m.flare) {
@@ -1110,9 +1065,9 @@ export function render() {
     if (b.k !== 'tire' && b.k !== 'sign' && b.k !== 'rock')
       quad(R.glow, b.x, b.y, 0, 0.32, 0.32, 0, 0, 0, 1, b.c[0] * 0.18, b.c[1] * 0.18, b.c[2] * 0.18, 0);
   for (const g of GS.bangs)
-    if (g.t >= g.dur && Math.sin(GS.time * 50) > 0) quad(R.glow, g.x, g.y, 0, 0.25, 0.25, 0, 0, 0, 1, 2.4, 2.2, 1.6, 0);
+    if (g.t >= g.dur && Math.sin(GS.time * 50) > 0) quad(R.glow, g.x, g.y, 0, 0.08, 0.08, 0, 0, 0, 1, 2.6, 2.1, 1.3, 0); // (its fuse)
   for (const m of GS.darts)
-    if (m.t >= m.dur && Math.sin(GS.time * 40) > 0) quad(R.glow, m.x, m.y, 0, 0.3, 0.3, 0, 0, 0, 1, 2.6, 0.3, 0.2, 0);
+    if (m.t >= m.dur && Math.sin(GS.time * 40) > 0) quad(R.glow, m.x, m.y, 0, 0.1, 0.1, 0, 0, 0, 1, 2.6, 0.3, 0.2, 0);
   for (const q of GS.parts)
     if (q.k === 11)
       quad(R.glow, q.x, q.y - q.z, 0, q.size, q.size, 0, 0, 0, Math.min(1, q.life * 2), 0.45, 0.55, 0.65, 0);

@@ -25,7 +25,6 @@ import {
   dust,
   flashLight,
   part,
-  glowBurst,
   ring,
   shake,
   sparks,
@@ -43,8 +42,7 @@ export function shellBoom(x, y, R0, dmg, main) {
   shake((main ? 0.14 : 0.05) * (GS.P ? clamp(1.25 - Math.hypot(x - GS.P.x, y - GS.P.y) / (600 * GK), 0.2, 1) : 1));
   distort(x, y, main ? 0.02 : 0.01, 0.8, 0.35);
   flashLight(x, y, R0 * 2.6, [2.2, 1.2, 0.8], 0.3);
-  glowBurst(x, y, [1, 0.5, 0.6], main ? 22 : 10, R0 * 4, 0.45, 0.7);
-  sparks(x, y, [1, 0.8, 0.5], main ? 16 : 8, R0 * 5);
+  sparks(x, y, [1, 0.72, 0.36], main ? 24 : 12, R0 * 5);
   dust(x, y, main ? 8 : 4, R0, 1.3, 1.2);
   decal(R.scorch, x, y, R0 / 60, [1, 1, 1, 0.75], [0, 0, 0], 20);
   ring(x, y, 8, R0, 0.28, [2.4, 1.2, 1.4], 1);
@@ -130,8 +128,9 @@ export function pumpDrop(e, b) {
 export function fragBurst(x, y, b, skipId) {
   const R0 = (34 + S.frag * 14) * (b.pellet ? 0.6 : 1),
     Rg = R0 * GK;
-  glowBurst(x, y, [0.5, 1, 1], 6, 180, 0.25, 0.4);
-  ring(x, y, 4, R0, 0.18, [0.8, 1.8, 1.8], 0.6);
+  flashLight(x, y, R0 * 2, [1.2, 0.8, 0.4], 0.1);
+  sparks(x, y, [1, 0.75, 0.4], 7, R0 * 7);
+  dust(x, y, 2, R0, 0.8, 0.5);
   query(x, y, Rg + 30 * GK, e => {
     if (!e.dead && e.id !== skipId && d2(x, y, e.x, e.y) < (Rg + e.r) ** 2)
       hurtEnemy(e, b.dmg * (0.12 + 0.16 * S.frag) * (b.pellet ? 0.5 : 1), false, e.x - x, e.y - y, 0.4, 'frag');

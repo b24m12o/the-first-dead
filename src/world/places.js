@@ -16,6 +16,7 @@ import { faceLights } from '../game/quarryshot.js';
 import { magLights } from '../game/magnet.js';
 import { guardLights } from '../game/guardpost.js';
 import { oxyLights } from '../game/oxygen.js';
+import { wardLights } from './wardlights.js';
 
 // what the place does to the moon (sun) and to the sky's fill: red, green, blue, times these
 export const PLACE_LOOK = {
@@ -42,6 +43,7 @@ export function placeLights() {
   magLights();
   guardLights();
   oxyLights();
+  wardLights();
   const id = placeId();
   if (!id) return;
   const dark = GS.ev === 'blackout',

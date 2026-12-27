@@ -360,7 +360,7 @@ function poseLive(e) {
     // after its hands as a lizard's does, its head held steady against it
     const up = (F[0] + F[1] + F[2] + F[3]) / 2,
       w = F[0] - F[1];
-    z = STAND + 0.6 - 2.6 * up;
+    z = STAND + 1.4 - 6.2 * up; // (its weight takes a moment to follow: about a quarter of this is seen)
     bw = -0.13 * w;
     yo = 0.05 * w;
     roll = 0.07 * w;

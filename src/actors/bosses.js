@@ -23,7 +23,6 @@ import {
   dust,
   flashLight,
   floatText,
-  glowBurst,
   part,
   ring,
   shake,
@@ -38,14 +37,6 @@ import { carAt, damageCar, firePool, flame, ignite, smoke } from '../world/fire.
 import { makeNoise, startAlarm } from '../game/noise.js';
 import { chiefOut } from '../game/hose.js';
 import { radarTile } from '../ui/radar.js';
-export const WCOL = {
-  friend: [0.7, 0.62, 0.45],
-  dust: [0.8, 0.68, 0.5],
-  slam: [2.0, 0.32, 0.22],
-  bile: [1.0, 1.7, 0.25],
-  rock: [1.7, 1.05, 0.4],
-  dead: [1.4, 1.0, 0.6],
-};
 GS.curBoss = null;
 // a heavy body gets up to speed over a few strides: a charge starts at a third of its pace and is flat out in 0.4 s
 export const runUp = e => Math.min(1, 0.35 + (e.stAge || 0) / 0.4);
@@ -451,7 +442,7 @@ function ruptureTank(e) {
   const bx = e.x - Math.cos(e.a) * 30 * GK,
     by = e.y - Math.sin(e.a) * 30 * GK;
   ring(bx, by, 10, 150, 0.35, [1.6, 1.6, 1.6], 0.8);
-  glowBurst(bx, by, [0.9, 0.9, 0.9], 20, 300, 0.5, 0.6);
+  dust(bx, by, 16, 260, 1.5, 0.9, [0.92, 0.95, 1]); // the air rushing out of it
   chips(bx, by, 12, [0.8, 0.8, 0.76], 3, 380);
   shake(0.5);
   GS.hitstop = Math.max(GS.hitstop, 0.06);

@@ -267,7 +267,6 @@ import {
   dust,
   flashLight,
   floatText,
-  glowBurst,
   part,
   ring,
   shake,
@@ -1054,7 +1053,6 @@ export function updateMortar(m, dt, p) {
   } else if (t >= 1) {
     m.done = true;
     sfx.splat();
-    glowBurst(m.tx, m.ty, [0.25, 0.45, 0.06], 8, 200, 0.4, 0.5);
     bleed(m.tx, m.ty, 10, 0, 0, 10, BILE, 200);
     ring(m.tx, m.ty, 8, 70, 0.3, [0.6, 1.4, 0.2], 0.9);
     GS.pools.push({

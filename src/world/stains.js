@@ -113,7 +113,9 @@ export function puddlePicture(a, v) {
 // run: a pool that has spread from a body, smooth, with a tongue where the ground falls away. Otherwise a splash: a
 // small ragged middle and drops flung one way, longer and finer the further they flew. Thin at the edge, where the
 // ground shows through it, dark where it's deep, and a darker line just inside the edge where it has begun to clot
-export function bloodPicture(a, size, sc, seed, run) {
+// core: only its deep middle, thinning out toward the edge. Laid over all the pools once they're all down, it hides
+// the edges of the ones they ran into, so that pools that meet are one pool with one edge
+export function bloodPicture(a, size, sc, seed, run, core) {
   const r = dice(seed * 31 + 5, run ? 11 : 3),
     W = Math.ceil(size * sc),
     dir = run ? r(0, TAU) : 0, // (a splash goes off to the right: turned the way it was flung as it's drawn)
@@ -168,12 +170,13 @@ export function bloodPicture(a, size, sc, seed, run) {
         if (e > f) f = e;
       }
       if (f < -0.3) continue;
+      if (core && f < 0.9) continue;
       const deep = step(0.4, run ? 9 : 6, f + (noise(x * 0.24, y * 0.24, seed + 9) - 0.5) * 3),
-        clot = step(0.1, 0.7, f) * (1 - step(0.9, 2.4, f)),
+        clot = core ? 0 : step(0.1, 0.7, f) * (1 - step(0.9, 2.4, f)),
         v = 1 - 0.42 * deep - 0.3 * clot,
         q = (j * W + i) * 4;
       o[q] = o[q + 1] = o[q + 2] = 255 * v;
-      o[q + 3] = 255 * step(-0.3, 0.35, f) * (0.87 + 0.12 * Math.max(deep, clot));
+      o[q + 3] = core ? 255 * step(0.9, 5, f) : 255 * step(-0.3, 0.35, f) * (0.87 + 0.12 * Math.max(deep, clot));
     }
   c.putImageData(im, 0, 0);
   a.drawImage(pix, -size / 2, -size / 2, size, size);

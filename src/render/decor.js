@@ -856,8 +856,12 @@ export function decorLights() {
       }
     }
     if (c.police) {
-      const on = Math.sin(GS.time * 14) > 0;
-      addLight(c.x, c.y, 300, on ? 0.12 : 0.75, 0.08, on ? 0.85 : 0.12);
+      // its two lamps turn, one red, one blue, and what they throw goes round over the street (they flicked on and off
+      // together, and four cars of it flooded a whole crossing in blue)
+      const a = GS.time * 5.2 + c.x * 0.37;
+      addLight(c.x, c.y, 430, 1.2, 0.13, 0.12, a, 0.83);
+      addLight(c.x, c.y, 430, 0.16, 0.3, 1.15, a + Math.PI, 0.83);
+      addLight(c.x, c.y, 110, 0.26, 0.06, 0.3);
     }
     if (c.lights) headBeams(c, 1.0, 0.95, 0.8, 0);
   }

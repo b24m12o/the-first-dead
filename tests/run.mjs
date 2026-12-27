@@ -75,6 +75,7 @@ const ALL = [
   'guns',
   'handling',
   'roofbreak',
+  'tidy',
   'closein',
   'readouts',
   'bossmoves',

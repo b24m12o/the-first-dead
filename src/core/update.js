@@ -50,7 +50,8 @@ import { lvCan, lvWait, openLevel } from '../game/upgrades.js';
 import { asRunner, makeElite, makeEnemy } from '../actors/enemies.js';
 import { siegeK } from '../game/siege.js';
 import { bossNight, crowdK, sinceBoss, spawnPoint, spawnRing } from '../game/waves.js';
-import { chips, decal, dust, floatText, glowBurst, part, pool, ring } from '../render/effects.js';
+import { warnGrit } from '../render/warns.js';
+import { bleed, chips, decal, dust, flashLight, floatText, glowBurst, part, pool, ring } from '../render/effects.js';
 import { bossOf, explode, hurtPlayer, makeLurker, makeShield, updateCrates } from '../game/combat.js';
 import { mouse, moveInput } from './input.js';
 import { PK } from '../ui/hangar.js';
@@ -957,8 +958,9 @@ export function update(dt) {
         b.life = 0;
         continue;
       }
-      glowBurst(b.x, b.y, b.c, 3, 80, 0.25, 0.35);
+      if (b.k !== 'acid') glowBurst(b.x, b.y, b.c, 3, 80, 0.2, 0.2);
       if (b.k === 'acid') {
+        bleed(b.x, b.y, 3, 0, 0, 4, BILE, 80);
         pool(b.x, b.y, 0.35, BILE, 12);
         if (b.pool)
           GS.pools.push({
@@ -999,7 +1001,7 @@ export function update(dt) {
         ? false // always worth having
         : k.k === 'hp'
           ? hpRoom - cl < Math.min(12, k.v * 0.5)
-          : (k.at ? ammoRoomFor(k) : ammoRoom) - cl < 0.35 * (k.v || 1);
+          : (k.at ? ammoRoomFor(k) : ammoRoom) - cl < 0.35 * Math.min(1.5, k.v || 1);
     if (!full && !p.ride && ((dd < S.magnet && k.t > 0.25) || k.pull)) claim[ck] = cl + (k.v || 1);
     if (full) {
       if (k.pull) k.vx = k.vy = 0; // it was on its way and there's no room after all: it stops where it is, not flung past you
@@ -1039,9 +1041,37 @@ export function update(dt) {
           }
         }
     } // thrown into a wall: it comes out on the nearest open ground, where you can get to it
+    // where many fell in one spot, their rounds end up in a few boxes, not a heap of a dozen glowing ones: a box that has
+    // come to rest goes into one of its own kind lying beside it (nothing's lost)
+    if (!k.put && k.t > 0.9 && !k.pull && k.k === 'ammo') {
+      k.put = true;
+      const o = GS.pickups.find(
+        q =>
+          q !== k &&
+          q.put &&
+          !q.got &&
+          !q.pull &&
+          q.k === k.k &&
+          q.at === k.at &&
+          q.v + k.v <= 3 &&
+          d2(q.x, q.y, k.x, k.y) < (110 * GK) ** 2
+      );
+      if (o) {
+        o.v += k.v;
+        o.t = Math.min(o.t, k.t);
+        k.got = true;
+        continue;
+      }
+    }
     if (!full && dd < p.r + 10 * GK) {
       k.got = true;
-      if (k.k === 'ammo') {
+      const fits = k.k === 'ammo' && k.at && k.v > 1.5 ? ammoRoomFor(k) : k.v;
+      if (fits < k.v - 0.3) {
+        addAmmoType(k.at, fits); // a full box, and room for some of it: the rest stays in it
+        k.v -= fits;
+        k.got = k.pull = false;
+        k.vx = k.vy = 0;
+      } else if (k.k === 'ammo') {
         if (k.at) addAmmoType(k.at, k.v);
         else addAmmo(k.v);
       } else if (k.k === 'pouch') takePouch(k);
@@ -1051,7 +1081,7 @@ export function update(dt) {
         p.hp = Math.min(S.maxHp, p.hp + hv);
         sfx.heal();
         floatText(p.x, p.y - 34, `+${hv} health`, '#8ef0b8', 18);
-        glowBurst(p.x, p.y, [0.4, 1, 0.7], 14, 160, 0.5, 0.5);
+        flashLight(p.x, p.y, 120, [0.3, 0.7, 0.48], 0.5);
       }
     }
   }
@@ -1094,6 +1124,7 @@ export function update(dt) {
   for (const m of GS.mortars) updateMortar(m, dt, p);
   keepIf(GS.mortars, m => !m.done);
   for (const w of GS.warns) w.t += dt;
+  warnGrit(dt);
   keepIf(GS.warns, w => w.t < w.dur);
   for (const pl of GS.pools) {
     pl.life -= dt;
@@ -1118,7 +1149,7 @@ export function update(dt) {
       GS.lvCalm = GS.time;
       floatText(p.x, p.y - 34, 'Level up', '#ffd27a', 15); // a word that drifts up and fades: nothing on the ground that reads as a target
       sfx.ting();
-      if (!GS.RUN.lvTold) {
+      if (!GS.RUN.lvTold && !(GS.boss && !GS.boss.dead)) {
         GS.RUN.lvTold = 1;
         showStreak(
           'Level up',

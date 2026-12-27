@@ -99,6 +99,40 @@ export function paintBasics() {
     1,
     0
   );
+  // the edge of the ground something is about to come down on: grit shaken into a rough line, broken, thicker here and
+  // thinner there, no clean circle (render/warns.js)
+  region(
+    'grit',
+    128,
+    128,
+    (a, e) => {
+      const thick = g => 0.5 + 0.5 * Math.sin(g * 3 + 1) * Math.sin(g * 5 + 2.2);
+      for (let i = 0; i < 46; i++) {
+        // the dust it stands in
+        const g = (i / 46) * TAU,
+          x = Math.cos(g) * 56,
+          y = Math.sin(g) * 56,
+          r = rand(4, 7);
+        radial(e, x, y, r, [
+          [0, `rgba(255,255,255,${0.06 + 0.16 * thick(g)})`],
+          [1, 'rgba(255,255,255,0)'],
+        ]);
+      }
+      for (let i = 0; i < 1500; i++) {
+        const g = rand(0, TAU),
+          k = thick(g);
+        if (Math.random() > 0.25 + 0.75 * k) continue;
+        const d = 57 - (rand(-1, 1) + rand(-1, 1)) * (1.2 + 2.2 * k) - 1,
+          q = rand(0.25, 0.62) * (Math.random() < 0.1 ? 1.7 : 1);
+        e.fillStyle = `rgba(255,255,255,${rand(0.2, 0.95)})`;
+        circ(e, Math.cos(g) * d, Math.sin(g) * d, q);
+        e.fill();
+      }
+    },
+    0,
+    1,
+    0
+  );
   region(
     'muzzle',
     40,
@@ -253,21 +287,67 @@ export function paintBasics() {
     34,
     28,
     a => {
-      a.beginPath();
-      for (let i = 0; i < 11; i++) {
-        const g = (i / 11) * TAU,
-          r = rand(0.7, 1);
-        a.lineTo(Math.cos(g) * 15 * r, Math.sin(g) * 12 * r);
+      // a slab of ceiling, plaster side up: broken along straight lines, a crack or two through it, and the ends of
+      // the laths it hung on sticking out from under one side (it was a round thing with stripes, like a shell)
+      const P = [
+        [-14, -5],
+        [-9, -11],
+        [1, -10],
+        [4, -12],
+        [12, -7],
+        [13, 1],
+        [8, 5],
+        [9, 9],
+        [-2, 11],
+        [-6, 8],
+        [-12, 7],
+      ];
+      for (const [y, x0, w] of [
+        [-6, 8, 8.5],
+        [-1.5, 8, 6.5],
+        [3, 5, 10],
+      ]) {
+        a.fillStyle = '#4f3d2b';
+        a.fillRect(x0, y, w, 2.2);
+        a.fillStyle = '#7d654a';
+        a.fillRect(x0, y, w, 0.7);
       }
+      a.beginPath();
+      P.forEach(([x, y]) => a.lineTo(x + rand(-0.8, 0.8), y + rand(-0.8, 0.8)));
       a.closePath();
-      a.fillStyle = '#7b7368';
-      a.fill();
+      a.fillStyle = '#4b453d';
+      a.fill(); // (its broken edge, in shade)
       a.save();
+      a.translate(-0.7, -0.9);
+      a.scale(0.94, 0.92);
+      a.fillStyle = '#8a8276';
+      a.fill();
       a.clip();
-      a.fillStyle = '#5a5046';
-      for (let i = 0; i < 4; i++) a.fillRect(-16, -12 + i * 5, 32, 2.2); // (the laths it was on)
-      a.fillStyle = '#9a9184';
-      for (let i = 0; i < 16; i++) a.fillRect(rand(-14, 13), rand(-2, 11), rand(1, 3), rand(1, 2));
+      for (let i = 0; i < 90; i++) {
+        a.fillStyle = Math.random() < 0.5 ? 'rgba(160,152,138,0.22)' : 'rgba(70,62,52,0.2)';
+        circ(a, rand(-14, 14), rand(-12, 12), rand(0.4, 2.2));
+        a.fill();
+      }
+      a.strokeStyle = 'rgba(40,33,27,0.8)';
+      a.lineWidth = 0.6;
+      for (const L of [
+        [
+          [-12, -2],
+          [-5, 0],
+          [-1, -3],
+          [6, 0],
+          [12, -1],
+        ],
+        [
+          [-1, -3],
+          [1, 4],
+          [-1, 11],
+        ],
+      ]) {
+        a.beginPath();
+        for (const [x, y] of L) a.lineTo(x, y);
+        a.stroke();
+      }
       a.restore();
     },
     0.08,
@@ -278,6 +358,7 @@ export function paintBasics() {
   for (let k = 0; k < 4; k++) {
     region('splat' + k, 76, 76, a => bloodPicture(a, 76, 2, k, false), 0.6, 0.12, 0);
     region('pool' + k, 76, 76, a => bloodPicture(a, 76, 2, k + 20, true), 0.62, 0.12, 0);
+    region('poolc' + k, 76, 76, a => bloodPicture(a, 76, 2, k + 20, true, true), 0.62, 0.12, 0);
   }
   for (let k = 0; k < 3; k++)
     region(

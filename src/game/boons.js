@@ -10,7 +10,7 @@ import { GS } from '../core/gs.js';
 import { $ } from '../core/errors.js';
 import { d2 } from '../core/util.js';
 import { sfx } from '../audio/sfx.js';
-import { floatText, glowBurst, ring } from '../render/effects.js';
+import { flashLight, floatText, ring } from '../render/effects.js';
 import { showStreak } from '../ui/callouts.js';
 import { GUNS } from './arsenal.js';
 import { S, ammoMax, ammoNeed, equip } from './state.js';
@@ -95,7 +95,7 @@ function take(id) {
     sfx.heal();
   }
   showStreak(B.name, B.sub);
-  glowBurst(P.x, P.y, [1, 0.85, 0.45], 18, 200, 0.5, 0.5);
+  flashLight(P.x, P.y, 120, [0.75, 0.6, 0.34], 0.5);
 }
 // the drum is spent: the gun goes, and you're back on the one you had before
 function dropTemp(P) {

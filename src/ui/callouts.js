@@ -176,6 +176,9 @@ let lineT = 0,
   lineAt = 0,
   lineQ = [],
   line = null;
+// what was said about a boss's fight goes with the boss: "It is stunned · Shoot now" stood over its body
+const bossUp = () => !!GS.boss && !GS.boss.dead,
+  stale = q => q.boss && !q.keep && !bossUp();
 const lineUp = () => !!line && $('ticker').classList.contains('show');
 export function ticker(t, sub) {
   if (!$('ticker')) return;
@@ -189,6 +192,7 @@ export function ticker(t, sub) {
       keep: !sub,
       at: GS.time,
       live: !!GS.nightLive && !GS.nightDone,
+      boss: bossUp(),
       min: Math.max(2, n * 0.045),
       max: Math.max(4, n * 0.065),
     };
@@ -243,11 +247,11 @@ function lineTick() {
   }
   line.up += dt;
   const night = !!GS.nightLive && !GS.nightDone;
-  lineQ = lineQ.filter(q => q.keep || (GS.time - q.at < LINE_WAIT && q.live === night));
-  if (lineQ.length && line.up >= line.min) {
+  lineQ = lineQ.filter(q => q.keep || (GS.time - q.at < LINE_WAIT && q.live === night && !stale(q)));
+  if (lineQ.length && (line.up >= line.min || stale(line))) {
     const i = lineQ.findIndex(q => !q.keep);
     lineShow(lineQ.splice(Math.max(0, i), 1)[0]);
-  } else if (line.up >= line.max) {
+  } else if (line.up >= line.max || stale(line)) {
     $('ticker').classList.remove('show');
     clearInterval(lineT);
     line = null;

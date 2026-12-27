@@ -193,6 +193,7 @@ export function generateMap() {
   POST.on = false;
   OXY.on = false;
   WARD.lamps = [];
+  WARD.spots = [];
   HOSE.on = false;
   SHOT.on = false;
   SCAN.on = false;
@@ -2189,40 +2190,36 @@ function bakeMap() {
         circ(h, x, y, 13);
         h.fill();
       } else if (t === 7) {
-        circ(a, x, y, 15);
-        a.fillStyle = grad(a, x - 15, y - 15, x + 15, y + 15, [
-          [0, '#7a4a30'],
-          [1, '#3a2418'],
+        // under a burning drum (the drum is modelled, drawn standing here): the ground it has scorched and sooted, darkest
+        // right under it, ash that has blown off it, and charred ends of what they fed it
+        const r1 = rand(24, 30);
+        a.fillStyle = rgrad(a, x, y, r1, [
+          [0, 'rgba(12,9,7,0.8)'],
+          [0.28, 'rgba(14,11,9,0.62)'],
+          [0.6, 'rgba(24,19,16,0.24)'],
+          [1, 'rgba(30,24,20,0)'],
         ]);
+        circ(a, x, y, r1);
         a.fill();
-        a.strokeStyle = '#1a100a';
-        a.lineWidth = 2.6;
-        a.stroke();
-        circ(a, x, y, 11);
-        a.fillStyle = '#1a120c';
-        a.fill();
-        for (let k = 0; k < 7; k++) {
-          a.fillStyle = pick(['#ff9a30', '#ffcf60', '#c84a10']);
-          circ(a, x + rand(-7, 7), y + rand(-7, 7), rand(2, 4));
+        for (let k = 0; k < 26; k++) {
+          const g = rand(0, TAU),
+            d = 7 + Math.abs(rand(0, 9) + rand(0, 12));
+          a.fillStyle = k % 3 ? `rgba(120,114,106,${rand(0.12, 0.32)})` : 'rgba(10,8,7,0.6)';
+          circ(a, x + Math.cos(g) * d, y + Math.sin(g) * d, rand(0.35, 1));
           a.fill();
         }
-        e.fillStyle = rgrad(e, x, y, 12, [
-          [0, 'rgba(255,170,60,1)'],
-          [1, 'rgba(255,90,20,0.4)'],
-        ]);
-        circ(e, x, y, 11);
-        e.fill();
-        a.fillStyle = 'rgba(30,24,20,0.5)';
-        for (let k = 0; k < 10; k++) {
-          circ(a, x + rand(-30, 30), y + rand(-30, 30), rand(2, 5));
-          a.fill();
+        for (let k = 0; k < 3; k++) {
+          const g = rand(0, TAU),
+            d = rand(9, 14);
+          a.save();
+          a.translate(x + Math.cos(g) * d, y + Math.sin(g) * d);
+          a.rotate(rand(0, TAU));
+          a.fillStyle = '#17110d';
+          a.fillRect(-3.2, -0.7, 6.4, 1.4);
+          a.fillStyle = 'rgba(96,84,72,0.7)';
+          a.fillRect(1.6, -0.7, 1.6, 0.6);
+          a.restore();
         }
-        h.fillStyle = 'rgb(200,40,0)';
-        circ(h, x, y, 15);
-        h.fill();
-        h.fillStyle = 'rgb(120,40,0)';
-        circ(h, x, y, 11);
-        h.fill();
       }
     }
   // under each car, what's on the street there (the car itself is its mesh, drawn standing on it: nothing of it painted

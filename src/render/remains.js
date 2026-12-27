@@ -150,8 +150,45 @@ function flatten(e) {
   }
 }
 const digs = d => d.reg === R.crater_a || d.reg === R.crater_c || d.reg === R.crater_d;
-function drawMark(d) {
-  quad(d.reg, d.x, d.y, d.rot, d.s, d.s, d.tint[0], d.tint[1], d.tint[2], d.tint[3], 0, 0, 0, 0);
+function drawMark(d, reg = d.reg, al = d.tint[3], g = 0) {
+  quad(
+    reg,
+    d.x,
+    d.y,
+    d.rot,
+    d.s,
+    d.s,
+    d.tint[0],
+    d.tint[1],
+    d.tint[2],
+    al,
+    d.emit[0] * g,
+    d.emit[1] * g,
+    d.emit[2] * g,
+    0
+  );
+}
+// blood lies on the ground itself, under whatever else is on it: its pools and splashes first, then the pools' deep
+// middles over all of them (world/stains.js), so that pools that ran into each other are one
+let deeps = null;
+export function drawMarks(list, live) {
+  deeps =
+    deeps ||
+    new Map([
+      ...[0, 1, 2, 3].map(k => [R['pool' + k], R['poolc' + k]]),
+      ...[0, 1, 2, 3].map(k => [R['splat' + k], null]),
+    ]);
+  for (let pass = 0; pass < 3; pass++)
+    for (const d of list) {
+      const deep = deeps.get(d.reg); // (undefined: not blood)
+      if (pass < 2 ? deep === undefined || (pass && !deep) : deep !== undefined) continue;
+      drawMark(
+        d,
+        pass === 1 ? deep : d.reg,
+        live ? d.tint[3] * Math.min(1, d.life / 5) : d.tint[3],
+        live ? d.life / d.max : 0
+      );
+    }
 }
 // one size of one ground texture: the patch as it is, the remains over it, and the result copied back
 function pass(tex, size, level, att, box, draw, shade) {
@@ -227,7 +264,7 @@ export function bakeRemains() {
         (d.bake || B.some(e => d2(d.x, d.y, e.x, e.y) < (bodyR(e) + markR(d)) ** 2))
     );
     const draw = shade => {
-      for (const d of M) if (!digs(d)) drawMark(d);
+      drawMarks(M.filter(d => !digs(d)));
       // a hole goes through the surface: no asphalt, no paint and no grass left where it is (as under a body, below)
       flush();
       if (shade) gl.blendEquationSeparate(gl.FUNC_ADD, gl.FUNC_REVERSE_SUBTRACT);

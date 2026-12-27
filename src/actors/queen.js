@@ -13,7 +13,7 @@ import { sfx } from '../audio/sfx.js';
 import { showStreak } from '../ui/callouts.js';
 import { makeEnemy } from './enemies.js';
 import { banner } from '../game/waves.js';
-import { chips, dust, glowBurst, part, ring, shake } from '../render/effects.js';
+import { bleed, chips, dust, part, ring, shake } from '../render/effects.js';
 import { crushCrystals, hurtPlayer } from '../game/combat.js';
 import { toWorld } from './projectiles.js';
 import {
@@ -78,7 +78,7 @@ export function updateQueen(e, dt, ux, uy, dist) {
       for (const b of GS.ebullets)
         if (!b.owner || b.owner === e) {
           b.life = 0;
-          glowBurst(b.x, b.y, b.c || BILE, 2, 60, 0.2, 0.3);
+          bleed(b.x, b.y, 2, 0, 0, 3, b.c || BILE, 60);
         }
       for (let k = Math.max(1, e.ph + 1); k <= ph; k++) arenaPhase(e, k, k < ph);
       MUS.phJump = ph;

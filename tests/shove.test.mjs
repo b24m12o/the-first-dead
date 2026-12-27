@@ -20,6 +20,8 @@ export async function run(b) {
       for (let a = 0; a < 6.28 && ok; a += 0.4) for (const d of [40, 90, 160]) if (blockPt(x + Math.cos(a) * d, y + Math.sin(a) * d)) { ok = false; break; }
       // and nothing the shove could throw them into: a wreck or a fence isn't in the wall grid, but it blocks the view
       for (let a = -0.7; a <= 0.7 && ok; a += 0.1) if (!los(x, y, x + Math.cos(a) * 260, y + Math.sin(a) * 260)) ok = false;
+      // nor a mailbox, a hydrant or a lamp post among them, which would push you and them about
+      if (ok && [...GS.decor.map(d => [d.x, d.y]), ...lamps.map(l => [l.bx, l.by])].some(([u, v]) => Math.hypot(u - x, v - y) < 110)) ok = false;
       if (ok) { P.x = x; P.y = y; break; }
     }
     P.vx = P.vy = 0; P.aimA = 0; P.dashT = 0; P.shoveCd = 0;

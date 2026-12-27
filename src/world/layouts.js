@@ -104,7 +104,7 @@ export const PARK = {
 // what's inside St. Mary's (tools/mesh/ward.mjs): the ward's beds, along its two long walls, the aisle between them
 // clear to fight in; the front desk, its back to the wall, with a lantern on it, and one on the ward's floor; and the seats you waited on. Each as
 // solid as a car, and as low: you shoot over it
-export const WARD = { lamps: [] }; // (its lanterns: where, how far each lights, and how high its flame is)
+export const WARD = { lamps: [], spots: [] }; // (its lanterns: where, how far each lights, and how high its flame is)
 const putIn =
   k =>
   (kind, tx, ty, a, tiles, dx = 0, dy = 0) => {
@@ -188,6 +188,16 @@ function wards(k) {
     [15.4 * TILE, 14.7 * TILE, 230, 3.6],
     [43.4 * TILE, 14.9 * TILE, 230, 3.6],
   ];
+  // the emergency lights, on the walls (world/wardlights.js); bad: the ones that keep failing
+  WARD.spots = [
+    [15.5, 9.05, 1],
+    [21.6, 9.05, 1, true],
+    [29.5, 13.05, 1],
+    [37.5, 9.05, 1, true],
+    [43.6, 9.05, 1],
+    [21, 20.95, -1],
+    [38, 20.95, -1],
+  ].map(([x, y, s, bad]) => ({ x: x * TILE, y: y * TILE, a: (s * Math.PI) / 2, bad: !!bad }));
 }
 // St. Mary's oxygen (game/oxygen.js): where each bottle stands, in px, and how high (on a trolley); the trolleys; and the spots a
 // night's job is done at, in squares

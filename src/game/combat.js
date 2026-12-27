@@ -799,7 +799,7 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
     if (ammoNeed() > 0.6) dropAmmo(e.x, e.y, 1.5, 80);
     if ((!INF(4) || Math.random() < 0.5) && GS.P && GS.P.hp < S.maxHp * 0.9)
       GS.pickups.push({ k: 'hp', v: 25, x: e.x, y: e.y, vx: rand(-60, 60), vy: rand(-60, 60), t: 0 });
-    glowBurst(e.x, e.y, [1, 0.85, 0.3], 30, 320, 0.8, 0.7);
+    dust(e.x, e.y, 7, 90, 1.1, 0.9); // (a heavy one going down. It burst into a cloud of yellow balls of light)
   }
   const mult = 1 + Math.min(4, Math.floor(GS.combo / 10) * 0.5),
     pts = Math.round(e.score * mult * (1 + GS.wave * 0.1));
@@ -1052,7 +1052,6 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
     if (GS.RUN.practice) for (const z of GS.enemies) if (!z.dead && z.type !== 'queen') killEnemy(z, 999, 'boom');
     bossDown(e, !GS.boss);
     if (!GS.boss) {
-      for (const b of GS.ebullets) glowBurst(b.x, b.y, [0.5, 0.9, 0.15], 3, 80, 0.3, 0.4);
       GS.ebullets.length = 0;
       GS.mortars.length = 0;
       GS.warns.length = 0;
@@ -1431,7 +1430,7 @@ function shatterCrystal(c) {
       },
     });
   } else boxCut(c.x, c.y); // an electrical box: the lamps on its block go out (lights.js)
-  glowBurst(c.x, c.y - 6, col, 4, 160, 0.35, 0.25);
+  flashLight(c.x, c.y - 6, 150, [0.9, 1.1, 1.6], 0.16);
   chips(c.x, c.y, 18, col, 3, 380);
   sparks(c.x, c.y, [col[0] + 0.3, col[1] + 0.3, 1], 30, 520);
   smoke(c.x, c.y, 6, 60, true);
@@ -1660,7 +1659,7 @@ export function updateCrates(dt) {
           } else if (GS.state === 'levelup' || GS.state === 'pause') GS.later.push({ t: 0.1, fn: go });
         };
       GS.later.push({ t: 0.15, fn: go });
-      glowBurst(c.x, c.y, [1, 0.8, 0.3], 22, 240, 0.5, 0.6);
+      dust(c.x, c.y, 6, 80, 0.9, 0.8);
       chips(c.x, c.y, 10, [0.45, 0.5, 0.3], 3, 260);
     } else if (
       GS.state === 'play' &&
@@ -1691,7 +1690,7 @@ export function updateCrates(dt) {
         giveGun(c.alt && GS.P.owned.includes(c.gun) ? c.alt : c.gun);
         if (c.lgun) GS.RUN.lgun = null; // the loadout's gun, in your hands at last
       }
-      glowBurst(c.x, c.y, [1, 0.8, 0.3], 22, 240, 0.5, 0.6);
+      dust(c.x, c.y, 6, 80, 0.9, 0.8);
       chips(c.x, c.y, 10, [0.45, 0.5, 0.3], 3, 260);
     } else if (
       GS.state === 'play' &&
@@ -1703,7 +1702,7 @@ export function updateCrates(dt) {
       c.open = true;
       for (const t of new Set(GS.P.owned.map(g => GUNS[g].ammo).filter(Boolean)))
         GS.pickups.push({ k: 'ammo', at: t, v: 1.35, x: c.x, y: c.y, vx: rand(-140, 140), vy: rand(-140, 140), t: 0 }); // a box for every kind of round you carry: about what the crate used to add invisibly
-      glowBurst(c.x, c.y, [1, 0.7, 0.3], 18, 220, 0.5, 0.5);
+      dust(c.x, c.y, 6, 80, 0.9, 0.8);
       chips(c.x, c.y, 10, [0.85, 0.7, 0.45], 3, 260);
       if (c.trapKit) {
         GS.RUN.kitDue = null;

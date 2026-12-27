@@ -33,10 +33,10 @@ export function hotSpots(o, n, w, h) {
 } // where a fire actually burns: a few fixed seats, not the whole area at once
 export function fireBeds() {
   // under each fire, a bed of embers that glows and flickers; the flames stand on it
-  const bed = (x, y, r, k) => {
+  const bed = (x, y, r, k, h = 1) => {
     const fk = k * (0.8 + Math.sin(GS.time * 9 + x * 0.3) * 0.12 + Math.sin(GS.time * 23 + y) * 0.08);
-    quad(R.glow, x, y, 0, r / 26, r / 34, 0, 0, 0, 0.62 * fk, 0.8, 0.22, 0.03, 0);
-    quad(R.glow, x, y, 0, r / 60, r / 76, 0, 0, 0, 0.4 * fk, 1.3, 0.5, 0.1, 0);
+    quad(R.glow, x, y, 0, r / 26, r / 34, 0, 0, 0, 0.62 * fk, 0.8 * h, 0.22 * h, 0.03 * h, 0);
+    quad(R.glow, x, y, 0, r / 60, r / 76, 0, 0, 0, 0.4 * fk, 1.3 * h, 0.5 * h, 0.1 * h, 0);
   };
   for (const o of houses)
     if (o.burning)
@@ -48,7 +48,7 @@ export function fireBeds() {
         bed(c.x + Math.cos(c.a) * d, c.y + Math.sin(c.a) * d - 8, 15 * k, 1);
       }
   for (const fp of GS.firePools) bed(fp.x, fp.y, fp.r * 0.9, Math.min(1, fp.life / 1.5));
-  for (const f of fires) bed(f.x, f.y - 20 * BARREL, 14, 0.9 * drumLit(f));
+  for (const f of fires) bed(f.x, f.y - 20 * BARREL, 9, 0.9, 0.35 * drumLit(f)); // (its embers are drawn in its mouth: only their glow)
 }
 function ember(x, y) {
   part({

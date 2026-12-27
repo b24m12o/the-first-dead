@@ -143,7 +143,7 @@ function drawCar0(c) {
     quad(R.lightbar2, c.x + Math.cos(c.a) * 34, yU + Math.sin(c.a) * 34, c.a, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0); // its dead lightbar, over the cab
   }
   if (c.police && !c.burnt) {
-    const on = Math.sin(GS.time * 14) > 0;
+    const on = Math.sin(GS.time * 5.2 + c.x * 0.37) > 0;
     setH(16);
     quad(
       on ? R.lightbar : R.lightbar2,
@@ -210,7 +210,7 @@ function carMarks(c) {
   } // whose it is
   if (c.deer && !c.burnt) deerMarks(c, (u, v) => carTop(c, u, v) * TILT);
   if (c.police && !c.burnt && !(c.fire > 0.5)) {
-    const on = Math.sin(GS.time * 14) > 0,
+    const on = Math.sin(GS.time * 5.2 + c.x * 0.37) > 0,
       u = -4,
       z = (carTop(c, u, 0) + 0.5) * TILT;
     for (const s of [-1, 1])

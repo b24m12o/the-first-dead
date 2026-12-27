@@ -201,7 +201,7 @@ export function tickDoors(dt) {
     onBreak: doorDown,
   });
   for (const b of shut)
-    if (b.hitT > 0.2 && !b.told && P && d2(P.x, P.y, b.x, b.y) < (260 * GK) ** 2) {
+    if (b.hitT > 0.2 && !b.told && P && !(GS.boss && !GS.boss.dead) && d2(P.x, P.y, b.x, b.y) < (260 * GK) ** 2) {
       b.told = true;
       if (!(GS.meta.tips && GS.meta.tips.doors) && GS.state === 'play') {
         GS.meta.tips = GS.meta.tips || {};
