@@ -2,6 +2,41 @@
 // The atlas: the survivors you play and lead, seen from above, facing +x
 import { circ, ell, grad, radial, region, rgrad, rr, shape } from '../atlas.js';
 import { TAU, pick, rand } from '../../core/util.js';
+// the helicopter's four blades as the eye has them at speed: each smeared over the arc it sweeps in a blink, soft at both
+// ends, thinner toward the tip where it goes fastest, the painted tips drawing a faint pale ring. (They were four hard
+// dark bars with three ghosts behind each.)
+function rotorDisc(n) {
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const g = c.getContext('2d'),
+    im = g.createImageData(n, n),
+    st = (a, b, x) => {
+      const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    },
+    ARC = 0.62;
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const u = ((x + 0.5) / n) * 2 - 1,
+        v = ((y + 0.5) / n) * 2 - 1,
+        r = Math.hypot(u, v) / 0.98,
+        i = (y * n + x) * 4;
+      if (r > 1) continue;
+      const q = (((Math.atan2(v, u) + Math.PI * 2) % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2),
+        t = q / ARC, // through the arc: 1 where the blade is now, 0 where it was
+        sweep = t > 1 ? st(1 + 0.05 / Math.max(r, 0.12), 1, t) : st(0, 0.55, t) * (0.55 + 0.45 * t),
+        thick = Math.min(0.75, 0.3 + 0.05 / Math.max(r, 0.04)),
+        tip = st(0.93, 0.955, r) * st(1, 0.985, r),
+        al = (sweep * thick + 0.05) * st(0.03, 0.07, r) * st(1, 0.985, r),
+        k = 18 + 150 * tip;
+      im.data[i] = k;
+      im.data[i + 1] = k;
+      im.data[i + 2] = k * 0.92;
+      im.data[i + 3] = 255 * Math.min(1, al + tip * 0.06);
+    }
+  g.putImageData(im, 0, 0);
+  return c;
+}
 export function paintSurvivors() {
   /* ----- Survivors (hero), facing +x ----- */
   /* superseded: h_foot */
@@ -726,6 +761,51 @@ export function paintSurvivors() {
     0.5,
     1
   );
+  // the placard on a gas drum: a flame in a yellow diamond, scuffed
+  region(
+    'gasmark',
+    16,
+    16,
+    g => {
+      g.save();
+      g.rotate(Math.PI / 4);
+      g.fillStyle = '#16130c';
+      g.fillRect(-5.2, -5.2, 10.4, 10.4);
+      g.fillStyle = '#c99a1e';
+      g.fillRect(-4.5, -4.5, 9, 9);
+      g.restore();
+      g.fillStyle = '#17130d';
+      g.beginPath();
+      g.moveTo(0.3, -4.3);
+      g.bezierCurveTo(0.6, -2.2, 2.9, -1.2, 2.6, 1.2);
+      g.bezierCurveTo(2.4, 3, 1, 3.6, 0, 3.6);
+      g.bezierCurveTo(-1.4, 3.6, -2.7, 2.7, -2.6, 0.9);
+      g.bezierCurveTo(-2.5, -0.5, -1.6, -0.9, -1.4, -2);
+      g.bezierCurveTo(-0.8, -1.4, -0.5, -1, -0.5, -0.4);
+      g.bezierCurveTo(0.4, -1.4, 0.6, -2.8, 0.3, -4.3);
+      g.fill();
+      g.fillStyle = '#c99a1e';
+      g.beginPath();
+      g.ellipse(0.1, 2.1, 0.8, 1.2, 0, 0, TAU);
+      g.fill();
+      g.globalAlpha = 0.45;
+      g.fillStyle = '#5c2417';
+      for (const [x, y, r] of [
+        [-3.4, 1.6, 0.9],
+        [2.2, -3.4, 0.7],
+        [3.9, 0.9, 0.8],
+        [-1.2, 4.9, 0.7],
+      ]) {
+        g.beginPath();
+        g.arc(x, y, r, 0, TAU);
+        g.fill();
+      }
+    },
+    0.3,
+    0.4,
+    1
+  );
+  region('rotor', 128, 128, (g, e, w, h) => g.drawImage(rotorDisc(256), -w / 2, -h / 2, w, h), 0, 0.5, 1);
   region(
     'carburn',
     84,

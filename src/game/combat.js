@@ -1167,7 +1167,7 @@ export function hurtPlayer(dmg, sx, sy, why, bump = false) {
   shake(0.24 + 0.36 * hard);
   if (sx !== undefined) camJolt(GS.P.hurtA, 3 + 8 * hard);
   GS.hitstop = Math.max(GS.hitstop, 0.03 + 0.065 * hard);
-  GS.chroma = 0.004 + 0.01 * hard;
+  GS.blur = 0.004 + 0.01 * hard;
   sfx.hurt(hard);
   // (blood, thrown the way the blow went: it was a shower of sparks, as off a car door)
   if (sx !== undefined)
@@ -1595,7 +1595,7 @@ export function updateCrates(dt) {
           cy: c.y,
           crate: c,
           t: 0,
-          life: 10,
+          life: 2,
           s: c.gun ? 1.2 : 1,
           rot: c.rot,
           a: rand(-0.35, 0.35),
@@ -1743,33 +1743,33 @@ export function updateCrates(dt) {
       c.flare -= dt;
       const fx = c.x + 20 * CRATE,
         fy = c.y + 12 * CRATE; // the flare strapped to its corner (the box at life size: core/scale.js)
-      if (Math.random() < dt * 14)
+      if (Math.random() < dt * 11)
         part({
           k: 2,
           x: fx,
           y: fy - 4,
           vx: WINDX * 1.4 + rand(-6, 6),
           vy: rand(-22, -10),
-          life: rand(1.4, 2.4),
-          max: 2.4,
-          size: rand(0.35, 0.6),
-          grow: 1.8,
+          life: rand(1.6, 2.8),
+          max: 2.8,
+          size: rand(0.2, 0.36),
+          grow: 2.4,
           drag: 0.6,
           rot: rand(0, TAU),
           vr: rand(-1, 1),
-          c: [0.62, 0.22, 0.2],
+          c: [0.4, 0.25, 0.235],
           wind: 1,
         });
       if (Math.random() < dt * 10)
         part({
           k: 0,
-          x: fx,
-          y: fy,
-          vx: rand(-30, 30),
-          vy: rand(-50, -10),
-          life: 0.4,
+          x: fx + 2.4,
+          y: fy + 2,
+          vx: rand(5, 70),
+          vy: rand(-20, 60),
+          life: rand(0.15, 0.4),
           max: 0.4,
-          size: 0.08,
+          size: rand(0.035, 0.06),
           drag: 2,
           c: [1, 0.45, 0.3],
         });
@@ -1778,7 +1778,8 @@ export function updateCrates(dt) {
   GS.crates = GS.crates.filter(c => !c.open);
   for (const h of GS.chutesDown) {
     h.t += dt;
-    if (h.t > 1) h.life -= dt;
+    // it lies there till you're well away from it: cloth doesn't melt into the road (it did, after ten seconds)
+    if (h.t > 25 && GS.P && d2(h.cx, h.cy, GS.P.x, GS.P.y) > (900 * GK) ** 2) h.life = 0;
   }
   GS.chutesDown = GS.chutesDown.filter(h => h.life > 0);
 }

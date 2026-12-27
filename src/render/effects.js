@@ -5,7 +5,8 @@ import { TAU, clamp, d2, keepIf, rand, randi } from '../core/util.js';
 import { opt } from '../core/settings.js';
 import { R } from './atlas.js';
 import { MH, MW, ROAD, TILE } from '../world/map.js';
-import { inPool } from '../world/layouts.js';
+import { inPool, inRiver } from '../world/layouts.js';
+import { riverStain } from '../world/river.js';
 import { BILE, BLOOD } from './draw-enemies.js';
 import { GK } from '../core/scale.js';
 export function part(o) {
@@ -143,6 +144,11 @@ let WET = null;
 const wetMarks = () => (WET = WET || Object.keys(R).flatMap(k => (/^(splat|pool|speck)\d$/.test(k) ? [R[k]] : [])));
 export function decal(reg, x, y, scale, tint, emit, life = 30) {
   if (inPool(x, y)) return {}; // (nothing lies on the motel's pool: blood goes into the water, pool.js)
+  if (inRiver(x, y)) {
+    if (tint && Math.max(tint[0], tint[1]) > tint[2] * 2.5 && reg && wetMarks().includes(reg))
+      riverStain(x, y, clamp(scale * 60, 4, 20), tint, 0.4);
+    return {}; // (nor on the river)
+  }
   if (
     scale < 0.26 &&
     reg &&

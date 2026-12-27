@@ -470,6 +470,13 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
       float a=v3(p*0.12+w)*0.6+v3(p*0.5+w)*0.4; c=mix(vec3(0.25,0.13,0.075),vec3(0.36,0.33,0.3),smoothstep(0.5,0.68,a)); c=mix(c,vec3(0.05,0.045,0.04),clamp(smoothstep(0.5,0.3,a)+seam*0.5+smoothstep(13.0,4.0,p.z)*0.6,0.0,0.9));
       if(R==32) c*=0.35; float fl=v3(p*1.6+w); c*=0.75+0.5*fl; h=fl*0.16*fd(1.6,px)+(v3(p*0.2+w)-0.5)*0.9; sp=0.08; rk=0.1; return; }
     if(R==31) c=vec3(0.02,0.026,0.032); else if(R==32&&R0!=32) c=vec3(0.018); else if(R==41) c=vec3(0.62,0.62,0.56); else if(R==38&&R0!=38) c=vec3(0.3,0.31,0.32); else if(R==30&&R0!=30) c=vSk; }
+  if(car==1&&vE.x<-0.5&&R!=99){ // a truck, a van or a tanker burnt out: bare metal, rusted and ashen, its glass and its tyres gone, sooted from below and out of every opening
+    if(R==31){ c=vec3(0.012,0.011,0.01)+0.03*smoothstep(0.55,0.75,v3(p*0.35+w)); sp=0.05; rk=0.02; return; }
+    float a=v3(p*0.07+w)*0.6+v3(p*0.32+w)*0.4, up=smoothstep(0.4,0.9,normalize(vN).z), lum=clamp(dot(c,vec3(0.4,0.4,0.2))*1.6,0.0,0.4);
+    c=mix(vec3(0.25,0.13,0.075),vec3(0.36,0.33,0.3),smoothstep(0.48,0.66,a))*(0.8+lum);
+    c=mix(c,vec3(0.05,0.045,0.04),clamp(smoothstep(0.46,0.26,a)*0.85+(1.0-up)*0.35+smoothstep(14.0,4.0,p.z)*0.5,0.0,0.88));
+    if(R==32||R==33||R==28) c*=0.4;
+    float fl=v3(p*1.4+w), rib=v3(vec3(p.x*0.5,p.y*0.06,p.z*0.06)+w); c*=(0.75+0.5*fl)*(0.88+0.24*rib); h=fl*0.16*fd(1.4,px)+(v3(p*0.13+w)-0.5)*1.1+rib*0.3; sp=0.08; rk=0.1; return; }
   if(car==1&&(R==30||R==36||R==39||R==41||R==38||R==40||R>=57&&R<=59)){ // a car's skin: dust along its flanks, chalked and scratched paint, rust coming through
     c*=0.88+0.2*fbm(p.xy*0.06+p.z*0.05+seed);
     float n1=v3(p*0.16+w), n2=v3(p*0.9+w), low=smoothstep(14.0,3.0,p.z);
@@ -5160,10 +5167,7 @@ function poseCar(c, D, o) {
   const q = o + NB * 12,
     t = c.police ? [0.07, 0.08, 0.1] : c.tint || [0.8, 0.8, 0.8],
     pk = c.police ? 1 : 0.82, // the paint: its tint over a pale grey, as the pictures have it
-    hk =
-      burnt && !c.burnt
-        ? 0.5
-        : (c.burnt ? (c.truck || c.tanker ? 0.3 : 1) : 0.62 + 0.38 * clamp(c.hp / c.max, 0, 1)) * (c.fire ? 0.85 : 1),
+    hk = burnt && !c.burnt ? 0.5 : (c.burnt ? 1 : 0.62 + 0.38 * clamp(c.hp / c.max, 0, 1)) * (c.fire ? 0.85 : 1),
     lit = c.lights && !burnt ? (c.hp < c.max * 0.5 ? looseLamp(c) : 1) : 0;
   D.set([c.x, c.y + 40, 1, c.flash > 0 ? 0.12 : 0], q);
   D.set([t[0] * pk * hk, t[1] * pk * hk, t[2] * pk * hk, 0], q + 4); // (its paint again: for the shader's coachwork)
@@ -5173,6 +5177,7 @@ function poseCar(c, D, o) {
   D.set([hk, hk * (c.fire ? 0.9 : 1), hk * (c.fire ? 0.82 : 1), 0], q + 20);
   D.set([0, 0, 0, -1], q + 24); // (-1: a car, see FS)
   D.set([1.6 * lit, 1.5 * lit, 1.25 * lit, lit ? 1 : 0], q + 28);
+  if (c.burnt) D[q + 28] = -1; // (burnt out: see matter(); its lamps are dark for good, so nothing else reads this)
 }
 // ---------- the things to pick up and the supply drops: one rigid bone, at the size their pictures are drawn ----------
 // (k.pk: its turn (9), where it is (3), its scale across and up (2), how solid, where its shine is; set by drawPick3D)

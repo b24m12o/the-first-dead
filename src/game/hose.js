@@ -55,25 +55,45 @@ export const REACH = SEG * (N - 1);
 GS.hose = null;
 const live = () => GS.nightLive && !GS.nightDone && GS.state === 'play' && !(GS.RUN && GS.RUN.tut);
 
-// laid out from the hydrant to where they dropped the nozzle, back and forth across the apron in slack loops, its joints
-// evenly along it
+// laid out from the hydrant to where they dropped the nozzle, as it came off the men's shoulders: one big slack loop
+// near the hydrant that crosses itself, then bends no two alike, and the last of it dragged nearly straight. Its joints
+// are evenly along it. (It was four even waves, like a child's drawing of a snake)
+const LAID = [
+  [0, 0],
+  [0.05, 26],
+  [0.2, 47],
+  [0.34, 22],
+  [0.31, -22],
+  [0.14, -34],
+  [0.1, -4],
+  [0.27, 16],
+  [0.45, 4],
+  [0.52, -30],
+  [0.62, -44],
+  [0.7, -20],
+  [0.71, 14],
+  [0.8, 27],
+  [0.89, 12],
+  [1, 0],
+]; // (how far along to the nozzle, and how far to the side, px)
 function lay(H) {
   const dx = H.nx - H.x,
     dy = H.ny - H.y,
     L = Math.hypot(dx, dy),
+    knots = LAID.map(([u, w]) => ({ x: H.x + dx * u - (dy / L) * w, y: H.y + dy * u + (dx / L) * w })),
     way = [];
   let len = 0;
-  for (let i = 0; i <= 200; i++) {
-    const u = i / 200,
-      w = Math.sin(u * Math.PI) ** 0.5 * Math.sin(u * TAU * 2.5) * 40,
-      x = H.x + dx * u - (dy / L) * w,
-      y = H.y + dy * u + (dx / L) * w,
-      q = way[i - 1];
-    if (q) len += Math.hypot(x - q.x, y - q.y);
-    way.push({ x, y, len });
-  }
+  for (let i = 0; i < knots.length - 1; i++)
+    for (let u = 0; u < 1; u += 0.05) {
+      const [x, y] = bend(knots, i, u),
+        q = way[way.length - 1];
+      if (q) len += Math.hypot(x - q.x, y - q.y);
+      way.push({ x, y, len });
+    }
+  way.push({ x: H.nx, y: H.ny, len: len + 2 });
+  len += 2;
   H.pts = Array.from({ length: N }, (_, i) => {
-    const q = way.find(w => w.len >= (len * i) / (N - 1) - 0.01) || way[200];
+    const q = way.find(w => w.len >= (len * i) / (N - 1) - 0.01) || way[way.length - 1];
     return { x: q.x, y: q.y };
   });
 }

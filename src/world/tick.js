@@ -268,7 +268,7 @@ export function tickWorld(dt) {
   }
   GS.trauma = Math.max(0, GS.trauma - dt * 2);
   GS.shakeLoad = Math.max(0, GS.shakeLoad - dt * 0.6);
-  GS.chroma = opt.flash ? 0 : Math.max(0, GS.chroma - dt * 0.04);
+  GS.blur = opt.flash ? 0 : Math.max(0, GS.blur - dt * 0.04);
   {
     // threat: how many aware zombies are close, plus your own gunfire; rises fast, settles slowly. The band follows it.
     let th = 0;

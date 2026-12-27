@@ -42,6 +42,9 @@ import {
 import { drawCrate3D, drawPickup, pickup3D } from './pickups3d.js';
 import { boonBlink } from '../game/boons.js';
 import { drawBlock } from './blocks.js';
+import { drawGear } from './gear3d.js';
+import { carTop } from './fig3d.js';
+import { tongue } from './flames.js';
 import { carKey, drawCar, drawWreck } from './cars.js';
 import {
   STONE_K,
@@ -56,7 +59,7 @@ import {
   propShadow,
 } from './decor.js';
 import { HATCHES } from '../world/sewers.js';
-import { liveBlock, wreckPose } from '../world/nav.js';
+import { liveBlock, solidPt, wreckPose } from '../world/nav.js';
 import { drawTruckGun } from '../game/truckgun.js';
 import { fuelRow, truckCans } from '../game/journey.js';
 const DQ = [];
@@ -65,6 +68,8 @@ const FL_CAP = 48; // zombies whose shadows the flashlight throws, nearest first
 // a crate and its parachute at life size (core/scale.js): the long weapon case a little smaller than the supply box
 const crateK = c => (c && c.gun ? WCASE : CRATE);
 function drawCrate(c) {
+  if (c.landed && c.flare > 0 && !GS.SHMODE)
+    drawGear((c.fl ??= {}), 'flare', c.x + 20 * CRATE, c.y + 12 * CRATE, 0.5, 0.78, 0, 1.2); // (the flare that came down with it, knocked off its corner and still burning)
   if (!(GS.SHMODE && !c.landed) && drawCrate3D(c, crateK(c))) return;
   return scaled(c.x, c.y - c.z, crateK(c), drawCrate0, c);
 }
@@ -143,7 +148,7 @@ function drawChuteDown0(h) {
   const f = clamp(h.t / 1.1, 0, 1),
     e = f * f * (3 - 2 * f),
     fade = clamp(h.life / 1.5, 0, 1),
-    L = 62 * h.s + 10,
+    L = 66 * h.s + 16,
     ca = Math.cos(h.a),
     sa = Math.sin(h.a);
   const tx = h.cx + ca * L,
@@ -151,8 +156,8 @@ function drawChuteDown0(h) {
     x = lerp(h.x, tx, e),
     y = lerp(h.y, ty, e),
     z = h.z * (1 - e),
-    axn = x - ca * 60 * h.s,
-    ayn = y - sa * 60 * h.s;
+    axn = x - ca * 50 * h.s,
+    ayn = y - sa * 50 * h.s; // (its near edge, where the lines are)
   if (GS.SHMODE) {
     if (e > 0.6) {
       setH(4);
@@ -625,74 +630,38 @@ export function drawCasters() {
     const front = e =>
       !e.dead && !(e.emerge < 1) && e.y > P.y && e.y - P.y < 26 && Math.abs(e.x - P.x) < (e.r || 6) + 12;
     const mob = GS.enemies.some(front) || GS.buddies.some(front);
-    if (GS.enemies.some(over) || GS.corpses.some(over) || mob) {
+    // and whatever's solid just south of you (a trailer, a van, a wall): it stands up over you on the screen, and a man
+    // behind a high trailer was gone altogether
+    const wall = !P.ride && [10, 24, 38].some(d => solidPt(P.x, P.y + d));
+    if (GS.enemies.some(over) || GS.corpses.some(over) || mob || wall) {
       GS.xray = 0.5;
       drawOver(drawRanger, P);
       GS.xray = 0;
       GS.gA = 1;
-      if (mob) youRing(P, 0.55);
+      if (mob || wall) youRing(P, 0.55);
     }
-  } // a boss standing over you, alive or dead, never hides you: you show through it, faintly
+  } // a boss standing over you, alive or dead, or a trailer, never hides you: you show through it, faintly
   for (const g of GS.bangs) {
     const [gx, gy, gz, gs] = thrownAt(g, GS.P);
     setH(gz + 3);
-    if (g.dyn && !g.frag)
-      scaled(
-        gx,
-        gy - gz,
-        GEAR * gs,
-        quad,
-        R.pipebomb,
-        gx,
-        gy - gz,
-        g.spin,
-        1.05,
-        1.2,
-        0.85,
-        0.3,
-        0.24,
-        1,
-        0.3,
-        0.1,
-        0.05,
-        0
-      );
-    else if (g.flare)
-      scaled(
-        gx,
-        gy - gz,
-        GEAR * gs,
-        quad,
-        R.pipebomb,
-        gx,
-        gy - gz,
-        g.spin,
-        0.8,
-        0.6,
-        1,
-        0.35,
-        0.3,
-        1,
-        2.2,
-        0.5,
-        0.35,
-        0
-      );
-    else scaled(gx, gy - gz, GEAR * gs, quad, R.flashbang, gx, gy - gz, g.spin, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0);
+    const what = g.frag ? 'frag' : g.dyn ? 'dyna' : g.flare ? 'flare' : 'flash';
+    if (!drawGear(g, what, gx, gy, gz + 2, g.a0 ?? (g.a0 = g.spin), gz > 0.5 ? g.spin : 0, gs))
+      scaled(gx, gy - gz, GEAR * gs, quad, R.flashbang, gx, gy - gz, g.spin, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0);
   }
   for (const f of GS.flares) {
     if (f.noise) continue;
     setH(3);
     const fl = 0.8 + 0.2 * Math.sin(f.t * 31);
-    scaled(f.x, f.y, GEAR, quad, R.pipebomb, f.x, f.y, 0.6, 0.8, 0.6, 1, 0.35, 0.3, 1, 1.4, 0.3, 0.2, 0);
+    if (!drawGear(f, 'flare', f.x, f.y, 0.5, 0.3))
+      scaled(f.x, f.y, GEAR, quad, R.pipebomb, f.x, f.y, 0.6, 0.8, 0.6, 1, 0.35, 0.3, 1, 1.4, 0.3, 0.2, 0);
     scaled(
       f.x,
       f.y,
       GEAR,
       quad,
       R.glow,
-      f.x + 6,
-      f.y - 2,
+      f.x + 3.5,
+      f.y + 0.6,
       0,
       0.35 * fl,
       0.35 * fl,
@@ -709,31 +678,14 @@ export function drawCasters() {
   for (const g of GS.tthrows) {
     const [gx, gy, gz, gs] = thrownAt(g, GS.P);
     setH(gz + 3);
-    scaled(
-      gx,
-      gy - gz,
-      GEAR * gs,
-      quad,
-      R.pipebomb,
-      gx,
-      gy - gz,
-      g.spin,
-      0.8,
-      0.8,
-      g.kind === 'mine' ? 0.45 : 0.75,
-      g.kind === 'mine' ? 0.5 : 0.7,
-      0.4,
-      1,
-      0,
-      0,
-      0,
-      0
-    );
+    const mine = g.kind === 'mine';
+    if (!drawGear(g, mine ? 'mine' : 'clock', gx, gy, gz + 1, g.spin * 0.6, mine ? 0.25 : g.spin * 0.7, gs))
+      scaled(gx, gy - gz, GEAR * gs, quad, R.pipebomb, gx, gy - gz, g.spin, 0.8, 0.8, 0.6, 0.6, 0.4, 1, 0, 0, 0, 0);
   } // a mine or a noise maker in the air
   for (const m of GS.lmines) {
     setH(3);
-    scaled(m.x, m.y, GEAR, quad, R.pixel, m.x, m.y, 0, 3.6, 2.6, 0.32, 0.36, 0.28, 1, 0, 0, 0, 0);
-    scaled(m.x, m.y, GEAR, quad, R.pixel, m.x, m.y - 1, 0, 2, 1.4, 0.45, 0.5, 0.4, 1, 0, 0, 0, 0);
+    if (!drawGear(m, 'mine', m.x, m.y, 0, m.x * 0.7))
+      scaled(m.x, m.y, GEAR, quad, R.pixel, m.x, m.y, 0, 3.6, 2.6, 0.32, 0.36, 0.28, 1, 0, 0, 0, 0);
     if (m.arm <= 0 && Math.sin(GS.time * 7 + m.x) > 0.4)
       scaled(m.x, m.y, GEAR, quad, R.glow, m.x, m.y - 2, 0, 0.07, 0.07, 0, 0, 0, 1, 2.8, 0.25, 0.15, 0);
   } // a land mine, dug in flat, its light blinking once armed
@@ -742,48 +694,43 @@ export function drawCasters() {
       // (the noise maker's little clock on the ground: a shop's bell rings high up on its wall, not drawn)
       setH(5);
       const sh = Math.sin(GS.time * 60) * 0.6;
-      scaled(f.x, f.y, GEAR, quad, R.pixel, f.x + sh, f.y, 0, 2.6, 2.6, 0.75, 0.72, 0.62, 1, 0, 0, 0, 0);
-      scaled(f.x, f.y, GEAR, quad, R.pixel, f.x + sh - 3, f.y - 4, 0, 1.2, 1.2, 0.8, 0.75, 0.4, 1, 0, 0, 0, 0);
-      scaled(f.x, f.y, GEAR, quad, R.pixel, f.x + sh + 3, f.y - 4, 0, 1.2, 1.2, 0.8, 0.75, 0.4, 1, 0, 0, 0, 0);
-      if (Math.sin(GS.time * 10) > 0)
-        scaled(f.x, f.y, GEAR, quad, R.glow, f.x, f.y - 1, 0, 0.12, 0.12, 0, 0, 0, 1, 1.4, 1.2, 0.6, 0);
+      if (!drawGear(f, 'clock', f.x + sh, f.y, 0, f.x * 0.7 + sh * 0.12, Math.sin(GS.time * 47) * 0.07))
+        scaled(f.x, f.y, GEAR, quad, R.pixel, f.x + sh, f.y, 0, 2.6, 2.6, 0.75, 0.72, 0.62, 1, 0, 0, 0, 0);
     } // the alarm clock, rattling as it rings
   for (const b of GS.barrels)
     if (b.gas && !b.dead) {
       setH(26 * BARREL);
-      quad(
-        R.pixel,
-        b.x,
-        b.y - 14 * BARREL,
-        Math.PI / 4,
-        2.2 * BARREL,
-        2.2 * BARREL,
-        0.95,
-        0.75,
-        0.1,
-        1,
-        0.25,
-        0.18,
-        0,
-        0
-      );
+      quad(R.gasmark, b.x, b.y - 14 * BARREL, 0, 0.95 * BARREL, 0.82 * BARREL, 1, 1, 1, 1, 0.12, 0.1, 0.02, 0);
     } // a hazard mark on your gas drums, so you know which to shoot
   for (const c of cars)
     if (c.rig && !c.dead) {
       setH(30);
-      scaled(c.x, c.y, GEAR, quad, R.pipebomb, c.x, c.y - 4, c.a + 0.3, 0.9, 0.9, 0.5, 0.55, 0.4, 1, 0, 0, 0, 0);
+      const z = carTop(c, 0, 0) * TILT || 4;
+      if (!drawGear(c, 'charge', c.x, c.y, z, c.a + 0.35))
+        scaled(c.x, c.y, GEAR, quad, R.pipebomb, c.x, c.y - z, c.a + 0.3, 0.9, 0.9, 0.5, 0.55, 0.4, 1, 0, 0, 0, 0);
       if (Math.sin(GS.time * 7) > 0.3)
-        scaled(c.x, c.y, GEAR, quad, R.glow, c.x + 6, c.y - 6, 0, 0.1, 0.1, 0, 0, 0, 1, 3, 0.2, 0.15, 0);
+        scaled(c.x, c.y, GEAR, quad, R.glow, c.x + 1, c.y - z - 2, 0, 0.09, 0.09, 0, 0, 0, 1, 3, 0.2, 0.15, 0);
     } // a charge taped to the roof, its light blinking
   for (const m of GS.mines) {
     setH(4);
-    scaled(m.x, m.y, GEAR, quad, R.pipebomb, m.x, m.y, m.a + Math.PI / 2, 1.3, 0.75, 0.55, 0.62, 0.42, 1, 0, 0, 0, 0);
+    if (!drawGear(m, 'clay', m.x, m.y, 0, m.a))
+      scaled(m.x, m.y, GEAR, quad, R.pipebomb, m.x, m.y, m.a + Math.PI / 2, 1.3, 0.75, 0.55, 0.62, 0.42, 1, 0, 0, 0, 0);
     if (m.arm <= 0 && Math.sin(GS.time * 6 + m.x) > 0.6)
       scaled(m.x, m.y, GEAR, quad, R.glow, m.x, m.y, 0, 0.08, 0.08, 0, 0, 0, 1, 2.5, 0.2, 0.15, 0);
   } // a claymore, curved face out, its arming light blinking
   for (const m of GS.molos) {
     setH(m.z);
-    scaled(m.x, m.y - m.z, GEAR, quad, R.molotov, m.x, m.y - m.z, m.spin, 1, 1, 1, 1, 1, 1, 1.5, 1.5, 1.5, 0);
+    if (drawGear(m, 'bottle', m.x, m.y, m.z, m.spin * 0.35, m.spin)) {
+      const l = Math.cos(m.spin) * 4.2; // the rag alight, streaming out behind
+      tongue(
+        m.x + Math.cos(m.spin * 0.35) * l,
+        m.y - m.z + Math.sin(m.spin * 0.35) * l,
+        0.3,
+        -clamp(m.vx || 0, -1, 1) * 0.9,
+        0.3,
+        1
+      );
+    } else scaled(m.x, m.y - m.z, GEAR, quad, R.molotov, m.x, m.y - m.z, m.spin, 1, 1, 1, 1, 1, 1, 1.5, 1.5, 1.5, 0);
   }
   for (const b of GS.pbullets)
     if (b.shell && b.t >= 0) {
@@ -886,26 +833,27 @@ export function drawCasters() {
       continue;
     }
     if (m.flare) {
-      scaled(
-        m.x,
-        m.y - m.z,
-        GEAR,
-        quad,
-        R.pixel,
-        m.x,
-        m.y - m.z,
-        GS.time * 9,
-        5,
-        1.3,
-        0.62,
-        0.1,
-        0.08,
-        1,
-        0.25,
-        0.04,
-        0.03,
-        0
-      ); // the stick: red paper, lit only at its end (render.js)
+      if (!drawGear(m, 'flare', m.x, m.y, m.z, GS.time * 3, GS.time * 9))
+        scaled(
+          m.x,
+          m.y - m.z,
+          GEAR,
+          quad,
+          R.pixel,
+          m.x,
+          m.y - m.z,
+          GS.time * 9,
+          5,
+          1.3,
+          0.62,
+          0.1,
+          0.08,
+          1,
+          0.25,
+          0.04,
+          0.03,
+          0
+        ); // the stick: red paper, lit only at its end (render.js)
       continue;
     }
     if (m.ext)
@@ -1077,34 +1025,22 @@ export function heliCrew(e) {
   } // the brass, out of the door and down to the street
 }
 export function heliRotor(e) {
-  // four main blades smeared by their own speed into a soft disc, the hub on the mast ahead of centre
+  // the disc of its four main blades (paint/survivors.js), the hub on the mast ahead of centre
   const S = 1 + e.z / 900,
     ha = e.ha ?? 2.4,
     cx = e.hx + Math.cos(ha) * 48 * S,
     cy = e.hy - e.z * 0.35 + Math.sin(ha) * 48 * S,
-    L = 134 * S,
-    spin = GS.time * 24;
+    k = (136 * S) / 64;
   setH(e.z + 72);
-  for (let b = 0; b < 4; b++)
-    for (let k = 0; k < (GS.SHMODE ? 1 : 4); k++) {
-      const a = spin + (b * Math.PI) / 2 - k * 0.06;
-      lineQ(
-        cx + Math.cos(a) * 6 * S,
-        cy + Math.sin(a) * 6 * S,
-        cx + Math.cos(a) * L,
-        cy + Math.sin(a) * L,
-        5 * S,
-        0.07,
-        0.075,
-        0.07,
-        GS.SHMODE ? 0.4 : [0.55, 0.32, 0.18, 0.09][k],
-        0,
-        0,
-        0,
-        0,
-        R.pixel
-      );
-    }
+  quad(R.rotor, cx, cy, GS.time * 24, k, k, 1, 1, 1, GS.SHMODE ? 0.8 : 1, 0, 0, 0, 0);
+  if (GS.SHMODE) return;
+  for (let b = 0; b < 2; b++) {
+    // the grips by the hub, slow enough at that reach to see
+    const a = GS.time * 24 + 0.62 + (b * Math.PI) / 2,
+      c = Math.cos(a) * 15 * S,
+      s = Math.sin(a) * 15 * S;
+    lineQ(cx - c, cy - s, cx + c, cy + s, 3.4 * S, 0.1, 0.105, 0.09, 0.85, 0, 0, 0, 0, R.pixel);
+  }
 }
 export const PREG = () => [null, null, null, R.chip, R.rockchip, R.leafbit, R.petalbit, R.brass, R.drop, R.g_meat0];
 GS.PARTREG = null;

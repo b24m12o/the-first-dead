@@ -222,6 +222,7 @@ function gunPanel() {
     g2.classList.toggle('riding', !!T);
     $('gauge').classList.toggle('riding', !!T);
     if (T) {
+      panelPic('st_hmg', modelPic);
       setT('gunName', T.over > 0 ? 'Too hot' : heli ? 'Door gun' : 'Truck gun');
       $('gunName').classList.toggle('rl', T.over > 0);
       if (hc.gunAmmo !== 'ride') {

@@ -8,7 +8,7 @@ export async function run(b) {
   const { pg, errs, ev } = await openGame(b, { noFrames: true, draw: true });
   await ev(`(() => { initAudio(); GS.meta.tutDone = true; begin(); GS.RUN.tut = null; GS.RUN.jobN = []; GS.state = 'play'; GS.es = []; GS.obj = null; updateHud();
     // seven things to go to, and eight of the dead, somewhere round the screen: r says where
-    const NAMES = ['HORDE', 'FUEL TANKER', 'HEAVY GUN', 'STAND HERE · RAISE THE BRIDGE', 'GENERATOR', 'RESCUE', 'HORDE'];
+    const NAMES = ['HORDE', 'FUEL TANKER', 'HEAVY GUN', 'RAISE THE BRIDGE', 'GENERATOR', 'RESCUE', 'HORDE'];
     let sd = 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
     const WAYS = { 'nothing else up': () => {},
       'the radio': () => { GS.radioQ = [{ t: 'There is a fuel truck near you, nine. Let the dead crowd around it, then shoot it. Get far back before it goes up.', who: 'Reyes', pri: 3, at: GS.time, ph: 'night' }]; GS.radioT = -1; radioTick(0.1); },

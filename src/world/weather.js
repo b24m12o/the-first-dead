@@ -1,9 +1,9 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { GS } from '../core/gs.js';
-import { TAU, d2, lerp, rand } from '../core/util.js';
+import { TAU, clamp, d2, lerp, rand } from '../core/util.js';
 import { opt } from '../core/settings.js';
 import { ui } from '../render/gl.js';
-import { VH, VW, quad, setH, softly, viewH, viewW } from '../render/sprites.js';
+import { VH, VW, quad, setH, softly, sunAt, viewH, viewW } from '../render/sprites.js';
 import { R } from '../render/atlas.js';
 import { AC, noise } from '../audio/audio.js';
 import { ring, sparks } from '../render/effects.js';
@@ -15,7 +15,39 @@ import { placeLook } from './places.js';
 import { NIGHT } from '../render/draw-player.js';
 export const NIGHT_DIM = 0.82;
 let NK = 1;
-let DAWNV = 0;
+let DAWNV = 0; // how far the morning has come, 0 to 1 (it goes on by the clock, whoever's still about)
+const DAWN = {
+  up: 10,
+  down: 4,
+  sun: [1.22, 0.9, 0.64],
+  sky: [0.46, 0.46, 0.57],
+  moonV: [0.75, 0.95],
+  sunV: [-1.75, 0.85],
+};
+// Day breaks: the moon goes, there's a flat grey light for a moment, then the sun comes up low in the east, with long
+// shadows down the street to the west, and the street lamps go out. Night falls the same way back, quicker. (The light
+// only went a little warm, and dropped back to night whenever one of the dead wandered up: 'the sun is up', in the dark)
+function sunrise(dt, sun, sky) {
+  const want = GS.state !== 'menu' && GS.nightDone && !GS.evac && !GS.queue.length;
+  DAWNV = clamp(DAWNV + dt * (want ? 1 / DAWN.up : -1 / DAWN.down), 0, 1);
+  if (GS.state === 'menu') DAWNV = 0;
+  const st = (a, b) => {
+      const t = clamp((DAWNV - a) / (b - a), 0, 1);
+      return t * t * (3 - 2 * t);
+    },
+    up = st(0.35, 1), // the sun
+    moon = 1 - st(0, 0.35),
+    fill = st(0, 0.8),
+    wet = GS.ev === 'storm' ? 0.45 : GS.ev === 'fog' ? 0.6 : 1; // (behind the rain, or the fog)
+  NIGHT.day = up;
+  NIGHT.lamps = 1 - st(0.45, 0.7);
+  sunAt(...(DAWNV > 0.35 ? DAWN.sunV : DAWN.moonV));
+  if (DAWNV <= 0) return;
+  for (let i = 0; i < 3; i++) {
+    sun[i] = sun[i] * moon + DAWN.sun[i] * up * wet;
+    sky[i] = lerp(sky[i], DAWN.sky[i], fill);
+  }
+}
 export const WXV = [0, 0, 0, 1];
 export function updateWeather(dt) {
   {
@@ -24,7 +56,7 @@ export function updateWeather(dt) {
         inRun && GS.ev === 'fog' ? 1 : GS.FOGB * 0.6,
         inRun && GS.ev === 'blood' ? 1 : 0,
         inRun && GS.ev === 'storm' ? 1 : 0,
-        1 - DAWNV,
+        1 - (NIGHT.day || 0),
       ];
     for (let i = 0; i < 4; i++) WXV[i] += (t[i] - WXV[i]) * Math.min(1, dt * 0.8);
   }
@@ -84,14 +116,7 @@ export function updateWeather(dt) {
   if (GS.ev === 'storm') {
     sun = sun.map(v => v * 0.85);
   }
-  {
-    const want = GS.state === 'play' && GS.nightDone && !GS.queue.length && !GS.enemies.length && !GS.evac ? 1 : 0;
-    DAWNV += (want - DAWNV) * Math.min(1, dt * (want ? 0.5 : 1.2)); // between nights the light warms toward sunrise
-    if (DAWNV > 0.002) {
-      sun = sun.map((v, i) => lerp(v, [0.8, 0.54, 0.42][i], DAWNV * 0.65));
-      sky = sky.map((v, i) => lerp(v, [0.44, 0.36, 0.38][i], DAWNV * 0.55));
-    }
-  }
+  sunrise(dt, sun, sky);
 
   const fl =
     GS.lightning > 0

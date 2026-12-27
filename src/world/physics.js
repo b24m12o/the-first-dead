@@ -21,6 +21,7 @@ import { WHOLES } from './wear.js';
 import { radarBg } from '../ui/radar.js';
 import { WHT, windows } from '../render/blocks.js';
 import { carAt, flame, ignite, smoke } from './fire.js';
+import { tickRiver } from './river.js';
 import { inPuddle } from './weather.js';
 import { radarTile } from '../ui/radar.js';
 export let WINDX = 14,
@@ -802,6 +803,7 @@ export function physTick(dt) {
   const pdt = dt / physSteps;
   for (let i = 0; i < physSteps; i++) {
     for (const e of GS.corpses) corpsePhys(e, pdt);
+    tickRiver(pdt);
     propsTick(pdt);
   }
   for (const L of lamps)

@@ -230,8 +230,8 @@ export function updateEvac(dt) {
   if (e.t < e.land && Math.random() < dt * 9)
     part({
       k: 2,
-      x: e.x + 40,
-      y: e.y + 26,
+      x: e.x + 80 * GK,
+      y: e.y,
       vx: WINDX * 1.6 + rand(-8, 8),
       vy: rand(-26, -12),
       life: rand(2, 3.2),

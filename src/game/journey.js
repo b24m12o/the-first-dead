@@ -2232,11 +2232,6 @@ export function journeyLights() {
       k = T.parked ? (opt.flash ? 0.8 : 0.55 + 0.45 * (Math.sin(GS.time * 5) > 0 ? 1 : 0)) : 0.8;
     addLight(bx, by, 150, 1.1 * k, 0.55 * k, 0.12 * k); // the hazards blinking at the back, where you climb in
   }
-  if (roadOutLive()) {
-    const O = GS.roadOut,
-      f = opt.flash ? 0.85 : 0.8 + Math.sin(GS.time * 13) * 0.1 + Math.sin(GS.time * 5.1) * 0.1; // steady with flashes reduced
-    addLight(O.x, O.y, 240 * f, 1.3 * f, 0.35 * f, 0.18 * f); // a road flare where the road leaves
-  }
 }
 export function clearJourney() {
   GS.truck = null;

@@ -14,7 +14,7 @@ import { ik2 } from '../actors/legs.js';
 import { solidPt } from '../world/nav.js';
 import { canopyHot } from '../game/moments.js';
 export const E1 = 1.6,
-  NIGHT = { sun: [0.33, 0.39, 0.58], sky: [0.25, 0.28, 0.4] };
+  NIGHT = { sun: [0.33, 0.39, 0.58], sky: [0.25, 0.28, 0.4], day: 0, lamps: 1 }; // (day: how far up the sun is; lamps: the street's, put out by morning)
 export function lampHot(x, y) {
   let h = canopyHot(x, y);
   for (const L of lamps) {
@@ -36,7 +36,8 @@ export function lampHot(x, y) {
 const ease = t => t * t * (3 - 2 * t),
   WARM = 1.8, // seconds from the strike to full
   dip = (t, at, w, d) => 1 - d * Math.max(0, 1 - Math.abs(t - at) / w); // a sag of depth d, w seconds to each side
-export function lampK(L) {
+export const lampK = L => lampBurn(L) * (L.lantern ? 1 : NIGHT.lamps);
+function lampBurn(L) {
   if (GS.ev === 'blackout' || L.down || L.shot) return 0; // a shot-out bulb stays dark (lights.js)
   if (L.off) {
     const t = GS.time - L.off; // (put out: a dip, a last glow, and gone)

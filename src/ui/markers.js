@@ -34,113 +34,9 @@ import { genHot } from '../game/objective-update.js';
 import { kn } from '../core/binds.js';
 import { mouse } from '../core/input.js';
 import { cabDoors } from '../game/cab.js';
-import { ROAD_OUT, riding, roadOutLive, truckCans, wayOut } from '../game/journey.js';
-import { carBlastR } from '../world/fire.js';
+import { riding, truckCans, wayOut } from '../game/journey.js';
 export function drawObjectiveGlow() {
-  if (GS.evac && !GS.evac.ride) {
-    const pu = (0.6 + Math.sin(GS.time * 6) * 0.3) * (GS.evac.t >= GS.evac.land ? 0.16 : 1); // once it is down, the ring fades so the chopper itself reads
-    quad(
-      R.ring,
-      GS.evac.x,
-      GS.evac.y,
-      GS.time * 0.5,
-      80 / 58,
-      80 / 58,
-      0,
-      0,
-      0,
-      0.8,
-      0.18 * pu,
-      0.6 * pu,
-      0.26 * pu,
-      0
-    );
-    if (GS.evac.hold > 0) quad(R.glow, GS.evac.x, GS.evac.y, 0, 1.2, 1.2, 0, 0, 0, 0.35, 0.08, 0.35, 0.12, 0);
-    quad(R.glow, GS.evac.x + 40, GS.evac.y + 30, 0, 0.4 + Math.random() * 0.1, 0.4, 0, 0, 0, 1, 1.5, 0.25, 0.18, 0);
-  }
   for (const c of truckCans()) quad(R.glow, c.x, c.y, 0, 0.6, 0.6, 0, 0, 0, 1, 0.6, 0.4, 0.1, 0);
-  if (roadOutLive()) {
-    // the road out: a stretch of road marked out in pale light, its edges dashed, and chevrons running east along it
-    // (the way you go); walk into it and you're on your way (journey.js inRoadOut)
-    const O = GS.roadOut,
-      w = ROAD_OUT.w * GK,
-      h = ROAD_OUT.h * GK,
-      pu = 0.75 + 0.25 * Math.sin(GS.time * 3),
-      x0 = O.x - w,
-      x1 = O.x + w,
-      y0 = O.y - h,
-      y1 = O.y + h,
-      C = [0.85, 0.9, 0.62];
-    lineQ(x0, O.y, x1, O.y, h * 2, 0, 0, 0, 0.1, C[0] * 0.12 * pu, C[1] * 0.12 * pu, C[2] * 0.12 * pu, 0, R.pixel); // (the stretch itself, lit faintly)
-    const dash = (ax, ay, bx, by) => {
-      const L = Math.hypot(bx - ax, by - ay),
-        n = Math.max(1, Math.round(L / 22)),
-        sh = (GS.time * 0.6) % 1;
-      for (let i = 0; i < n; i++) {
-        const f0 = (i + sh * 0.5) / n,
-          f1 = Math.min(1, f0 + 0.55 / n);
-        lineQ(
-          ax + (bx - ax) * f0,
-          ay + (by - ay) * f0,
-          ax + (bx - ax) * f1,
-          ay + (by - ay) * f1,
-          3,
-          0,
-          0,
-          0,
-          0.6,
-          C[0] * 1.3 * pu,
-          C[1] * 1.3 * pu,
-          C[2] * 1.3 * pu,
-          0,
-          R.pixel
-        );
-      }
-    };
-    dash(x0, y0, x1, y0);
-    dash(x1, y0, x1, y1);
-    dash(x1, y1, x0, y1);
-    dash(x0, y1, x0, y0);
-    if (O.east)
-      for (let k = 0; k < 3; k++) {
-        const f = (GS.time * 0.5 + k / 3) % 1,
-          cx = x0 + 18 + (w * 2 - 50) * f,
-          a = Math.sin(f * Math.PI) * pu,
-          s = h * 0.45;
-        lineQ(
-          cx - s * 0.5,
-          O.y - s,
-          cx,
-          O.y,
-          6,
-          0,
-          0,
-          0,
-          0.5 * a,
-          C[0] * 1.8 * a,
-          C[1] * 1.8 * a,
-          C[2] * 1.8 * a,
-          0,
-          R.pixel
-        );
-        lineQ(
-          cx - s * 0.5,
-          O.y + s,
-          cx,
-          O.y,
-          6,
-          0,
-          0,
-          0,
-          0.5 * a,
-          C[0] * 1.8 * a,
-          C[1] * 1.8 * a,
-          C[2] * 1.8 * a,
-          0,
-          R.pixel
-        );
-      } // (east: the way the road goes on)
-  }
   if (GS.evac)
     for (const t of GS.evac.tr) {
       const f = 1 - t.t / 0.07,
@@ -214,7 +110,6 @@ export function objectiveLights() {
   if (GS.evac) {
     const landed = GS.evac.t >= GS.evac.land;
     const e = GS.evac;
-    if (!e.ride) addLight(e.x + 40, e.y + 30, 200, 0.95, 0.17, 0.1); // the flare: a red glow on the tarmac, not a blob
     if (landed && !e.ride) addLight(e.hx, e.hy, 300, 0.85, 0.88, 0.92);
     else {
       addLight(e.hx, e.hy, 260, 0.3, 0.31, 0.33); // (the glow of it on the ground under it)
@@ -226,9 +121,11 @@ export function objectiveLights() {
     }
   }
 }
+// up on the truck's gun, or at the helicopter's door
+export const aboard = () => !!(GS.P && GS.P.ride) || !!(GS.evac && GS.evac.ride);
 export function markerList() {
   const m = [];
-  for (const k of boonDrops())
+  for (const k of aboard() ? [] : boonDrops())
     m.push({ x: k.x, y: k.y, col: BOONS[k.id].col, label: BOONS[k.id].name.toUpperCase(), low: true }); // a game changer on the ground, while it lasts
   if (GS.evac && !GS.evac.ride) {
     const n = GS.evac.crowd || 0,
@@ -295,18 +192,20 @@ export function markerList() {
         }); // tonight it's a weapon
   if (GS.horde && !GS.horde.done && GS.horde.startT <= 0 && !GS.horde.alert && GS.horde.spawned)
     for (const g of hordeMasses()) m.push({ x: g.sx, y: g.sy, col: '#ff5a48', label: 'HORDE' }); // where each mass is while it roams
-  const sm = spanMark();
-  if (sm) m.push(sm); // Mill River's drawbridge
-  const pm = poolMark();
-  if (pm) m.push(pm); // the Starlite's pool
-  const fm = faceMark();
-  if (fm) m.push(fm); // the quarry's blasting box
-  const gm = magMark();
-  if (gm) m.push(gm); // the hospital's scanner
-  m.push(...parkMarks()); // the truck stop
-  m.push(...guardMarks()); // the Guard's post at Mill River
-  m.push(...hoseMarks()); // the fire station's hose
-  m.push(...momentMarks()); // the diner, the school bell, the gas station's lights
+  if (!aboard()) {
+    const sm = spanMark();
+    if (sm) m.push(sm); // Mill River's drawbridge
+    const pm = poolMark();
+    if (pm) m.push(pm); // the Starlite's pool
+    const fm = faceMark();
+    if (fm) m.push(fm); // the quarry's blasting box
+    const gm = magMark();
+    if (gm) m.push(gm); // the hospital's scanner
+    m.push(...parkMarks()); // the truck stop
+    m.push(...guardMarks()); // the Guard's post at Mill River
+    m.push(...hoseMarks()); // the fire station's hose
+    m.push(...momentMarks()); // the diner, the school bell, the gas station's lights
+  } // (what's worked by hand: nothing to you from up on a gun)
   if (GS.obj && !GS.obj.done) {
     if (GS.obj.type === 'gen') {
       const hot = genHot();
@@ -564,26 +463,6 @@ export function drawInd() {
   IND.length = 0;
 }
 export function drawMarkersUI(toS) {
-  if (GS.state === 'play')
-    for (const c of cars) {
-      if (!c.fire || c.dead) continue;
-      const R0 = carBlastR(c) * ZOOM,
-        x = (c.x - cam.x) * ZOOM,
-        y = (c.y - cam.y) * ZOOM;
-      if (x < -R0 || y < -R0 || x > VW + R0 || y > VH + R0) continue;
-      const left = clamp(c.hp / (c.max * 0.3), 0, 1), // 1 as it catches, 0 as it goes up
-        p = 0.5 + 0.5 * Math.sin(GS.time * (5 + 9 * (1 - left))),
-        k = TS();
-      ui.lineWidth = 2 * k;
-      ui.strokeStyle = `rgba(255,120,70,${0.32 + 0.4 * p * (1.2 - left)})`;
-      ui.setLineDash([10 * k, 8 * k]);
-      ui.lineDashOffset = -GS.time * 18 * k;
-      ui.beginPath();
-      ui.arc(x, y, R0, 0, TAU);
-      ui.stroke();
-      ui.setLineDash([]);
-      ui.lineDashOffset = 0;
-    } // a burning car: how far its blast will reach, faint at first, pulsing quicker as it gets close to going up
   {
     const c = rigTarget();
     if (c) {

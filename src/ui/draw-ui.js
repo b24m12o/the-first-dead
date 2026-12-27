@@ -15,7 +15,7 @@ import { drawRadar } from './radar.js';
 import { jobBar } from './jobbar.js';
 import { drawCrosshair } from './crosshair.js';
 import { hudRects, safeLabel } from './hud.js';
-import { drawInd, drawMarkersUI, pushInd } from './markers.js';
+import { aboard, drawInd, drawMarkersUI, pushInd } from './markers.js';
 import { FPSV } from '../core/main.js';
 let wheelUp = false;
 export function drawUI() {
@@ -164,6 +164,7 @@ export function drawUI() {
       ui.fillText(lb, lx2, ly2);
       continue;
     } // while it hangs under the canopy the name goes below it
+    if (aboard()) continue; // (you can't get down to it)
     pushInd({
       a: Math.atan2(by - VH / 2, bx - VW / 2),
       kind: 'crate',

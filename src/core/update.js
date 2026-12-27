@@ -51,6 +51,7 @@ import { asRunner, makeElite, makeEnemy } from '../actors/enemies.js';
 import { siegeK } from '../game/siege.js';
 import { bossNight, crowdK, sinceBoss, spawnPoint, spawnRing } from '../game/waves.js';
 import { warnGrit } from '../render/warns.js';
+import { tickRoadFlares } from '../render/roadflares.js';
 import { bleed, chips, decal, dust, flashLight, floatText, glowBurst, part, pool, ring } from '../render/effects.js';
 import { bossOf, explode, hurtPlayer, makeLurker, makeShield, updateCrates } from '../game/combat.js';
 import { mouse, moveInput } from './input.js';
@@ -226,7 +227,7 @@ export function update(dt) {
   p.hurt = Math.max(0, p.hurt - dt);
   if (p.daze > 0) {
     p.daze -= dt;
-    GS.chroma = Math.max(GS.chroma, 0.004 * Math.min(1, p.daze));
+    GS.blur = Math.max(GS.blur, 0.004 * Math.min(1, p.daze));
   }
   if (S.regen) p.hp = Math.min(S.maxHp, p.hp + S.regen * dt);
   {
@@ -1125,6 +1126,7 @@ export function update(dt) {
   keepIf(GS.mortars, m => !m.done);
   for (const w of GS.warns) w.t += dt;
   warnGrit(dt);
+  tickRoadFlares(dt);
   keepIf(GS.warns, w => w.t < w.dur);
   for (const pl of GS.pools) {
     pl.life -= dt;

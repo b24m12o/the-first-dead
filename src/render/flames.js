@@ -220,24 +220,28 @@ export function drawFlames() {
     if (q.k === 13) {
       // a billow of the fireball: a puff lit from inside, white-yellow through orange to dull red, its hollows going out
       // first, then cooling into the soot it's made of, so the fire turns into its own smoke instead of blinking out
+      // (each cools at its own rate: some still white in the middle while the one over it is soot already. All at one
+      // heat, they added up to a flat red ball)
+      q.co ??= Math.random();
       const f = q.life / q.max,
         t = 1 - f,
         sc = q.size * (0.5 + t * 1.5),
-        h = clamp((f - 0.22) / 0.78, 0, 1),
-        c = light(0.12 + h * 0.62).map(x => (x / 255) * HOT * Math.min(1, h * 2.2) * 0.85),
-        so = 0.03 + 0.13 * (1 - h);
+        cold = 0.18 + 0.5 * q.co,
+        h = clamp((f - cold) / (1 - cold), 0, 1),
+        hot = light(0.2 + h * 0.72).map(x => (x / 255) * HOT * Math.min(1, h * h * 3.2) * (0.95 - 0.35 * q.co)),
+        so = 0.035 + 0.05 * q.co + 0.05 * (1 - h);
       drawPuff(
         q,
         t * 0.45,
         sc * 0.6,
         sc * 0.56,
         so,
-        so * 0.95,
-        so * 0.9,
-        Math.min(1, t * 14) * Math.min(1, f * 2.4) * (0.55 + 0.4 * h),
-        c[0],
-        c[1],
-        c[2]
+        so * 0.94,
+        so * 0.88,
+        Math.min(1, t * 14) * Math.min(1, f * 2.4) * (0.62 + 0.33 * h),
+        hot[0],
+        hot[1],
+        hot[2]
       );
     }
   for (const q of GS.parts)

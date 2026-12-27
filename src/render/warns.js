@@ -8,6 +8,8 @@ import { TAU, clamp, rand } from '../core/util.js';
 import { R } from './atlas.js';
 import { quad } from './sprites.js';
 import { dust, part } from './effects.js';
+import { cars } from '../world/map.js';
+import { carBlastR } from '../world/fire.js';
 
 // how the grit at the edge catches the light, and whether something comes down from above (then it has a shadow)
 const KIND = {
@@ -20,7 +22,27 @@ const KIND = {
 };
 const at = w => (w.follow ? [w.follow.x, w.follow.y] : [w.x, w.y]);
 
+// a burning car: how far its blast will reach, in scorched, glowing grit on the road. Faint while there's time, plain
+// when you're standing inside it, shivering as it comes to go up (this was a dashed ring crawling round it)
+const near = c => clamp(1 - c.hp / (c.max * 0.3), 0, 1); // 0 as it catches, 1 as it goes up
+function drawCarReach() {
+  if (GS.state !== 'play' && GS.state !== 'pause') return;
+  for (const c of cars) {
+    if (!c.fire || c.dead) continue;
+    const r = carBlastR(c),
+      d = Math.hypot(c.x - GS.P.x, c.y - GS.P.y);
+    if (d > r + 900 * GK) continue;
+    const t = near(c),
+      inside = clamp((r * 1.25 - d) / (r * 0.25), 0, 1),
+      beat = 0.5 + 0.5 * Math.sin(GS.time * (3 + 9 * t)),
+      k = 0.2 + 0.35 * inside + t * (0.35 + 0.4 * beat),
+      s = (r / 58) * (1 + 0.01 * t * Math.sin(GS.time * 61));
+    quad(R.grit, c.x, c.y, c.a * 3, s, s, 0, 0, 0, 0.4, 1.0 * k, 0.4 * k, 0.12 * k, 0);
+    quad(R.grit, c.x, c.y, c.a * 3 + 2.1, s * 0.985, s * 0.985, 0, 0, 0, 0.25, 0.6 * k, 0.2 * k, 0.05 * k, 0);
+  }
+}
 export function drawWarns() {
+  drawCarReach();
   for (const w of GS.warns) {
     if (w.lane) continue; // (a move down a line isn't drawn on the ground: the body shows it, the wind-up and the turn)
     const K = KIND[w.k] || KIND.slam,
@@ -57,6 +79,23 @@ export function drawWarns() {
 }
 // pebbles jumping on it, more of them the nearer it is
 export function warnGrit(dt) {
+  for (const c of cars) {
+    if (!c.fire || c.dead || Math.random() > dt * (3 + 22 * near(c))) continue;
+    const a = rand(0, TAU),
+      d = carBlastR(c) * Math.sqrt(rand(0.3, 1));
+    part({
+      k: 0,
+      x: c.x + Math.cos(a) * d,
+      y: c.y + Math.sin(a) * d,
+      vx: rand(-10, 22),
+      vy: rand(-26, -8),
+      life: rand(0.4, 0.9),
+      max: 0.9,
+      size: rand(0.03, 0.05),
+      c: [1, 0.45, 0.14],
+      drag: 1,
+    }); // (embers coming down inside it)
+  }
   for (const w of GS.warns) {
     if (w.lane || w.k === 'friend') continue;
     const [x, y] = at(w),

@@ -258,7 +258,7 @@ export function pzScream(e, ph) {
     seen = d < 600 * GK && los(e.x, e.y, GS.P.x, GS.P.y);
   if (GS.state === 'play' && seen) {
     GS.P.daze = Math.max(GS.P.daze || 0, 1.8);
-    GS.chroma = Math.max(GS.chroma, 0.012);
+    GS.blur = Math.max(GS.blur, 0.012);
     hurtPlayer(10 * (1 + 0.04 * GS.wave), e.x, e.y);
   } else if (GS.state === 'play' && d < 700 * GK)
     floatText(GS.P.x, GS.P.y - 44, 'It can’t see you · no harm done', '#b8e0c8', 15);

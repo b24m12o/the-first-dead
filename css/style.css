@@ -1328,7 +1328,9 @@ body:not([data-st='play']):not([data-st='wheel']):not([data-st='cine']) #radio {
   opacity: 1;
 }
 
-#gunPlate.riding #gunChips,
+#gunPlate.riding #gunChips {
+  visibility: hidden;
+}
 #gunPlate.riding #gunRow,
 #gunPlate.riding .gtrap,
 #gauge.riding .moves {

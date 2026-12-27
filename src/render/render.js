@@ -40,6 +40,7 @@ import {
   rtShadow,
   scaleAbout,
   scaled,
+  SUNV,
   setH,
   viewH,
   viewW,
@@ -105,6 +106,8 @@ import { buildVisGPU, visH, visTex, visW } from './visgpu.js';
 import { drawRoof } from './masonry.js';
 import { LAMPV, POLE_H, decorLights, drawHouseRoofs, roofShadows, streetLampHead } from './decor.js';
 import { drawWarns } from './warns.js';
+import { drawRiverRed } from '../world/river.js';
+import { drawRoadFlares, flareLights } from './roadflares.js';
 import { drumLit, fireBeds } from '../world/fire.js';
 import { shockLean, shocking } from '../world/shock.js';
 import { drawPuddles } from '../world/weather.js';
@@ -329,7 +332,9 @@ export function render() {
   faceGround(near); // (the wire to the quarry's charges)
   fuelGround(near); // (and what the tanker has lost)
   drawMarks(GS.decals, true);
+  drawRiverRed();
   drawWarns();
+  drawRoadFlares();
   {
     // contact shadows: soft occlusion where bodies meet the ground
     const ao = (x, y, r, al, a = 0, ex = 1) => quad(R.blob, x, y, a, (r * ex) / 15, r / 15, 0, 0, 0, al, 0, 0, 0, 0);
@@ -1037,7 +1042,7 @@ export function render() {
     } // caught full in the flashlight, the eyes of the ones looking at you throw it back
   for (const c of GS.crates)
     if (c.landed) {
-      const pu = 0.6 + Math.sin(GS.time * 4) * 0.25,
+      const pu = 0.5 + Math.sin(GS.time * 1.6) * 0.06, // (hardly a pulse: a lamp on it, not a beacon)
         ck = c.gun ? WCASE : CRATE;
       quad(
         R.glow,
@@ -1056,9 +1061,11 @@ export function render() {
         0
       );
       if (c.flare > 0) {
-        const fk = Math.min(1, c.flare / 1.5) * (0.75 + Math.random() * 0.25);
-        quad(R.glow, c.x + 20 * ck, c.y + 12 * ck, 0, 0.16, 0.16, 0, 0, 0, 1, 3 * fk, 1.1 * fk, 0.8 * fk, 0);
-        quad(R.glow, c.x + 20 * ck, c.y + 12 * ck, 0, 0.6, 0.6, 0, 0, 0, 1, 0.7 * fk, 0.12 * fk, 0.08 * fk, 0);
+        const fk = Math.min(1, c.flare / 1.5) * (opt.flash ? 0.9 : 0.8 + 0.2 * Math.sin(GS.time * 31 + c.x)),
+          tx = c.x + 20 * CRATE + 2.4,
+          ty = c.y + 12 * CRATE + 2.4; // (the burning end of the flare off its corner: drawCrate)
+        quad(R.glow, tx, ty, 0, 0.15, 0.15, 0, 0, 0, 0, 2.6 * fk, 1.4 * fk, 1.1 * fk, 0);
+        quad(R.glow, tx, ty, 0, 0.6, 0.5, 0, 0, 0, 0, 0.45 * fk, 0.06 * fk, 0.04 * fk, 0);
       }
     }
   for (const b of GS.ebullets)
@@ -1192,6 +1199,7 @@ export function render() {
   }
   for (const r of roofs) if (GS.ev !== 'blackout') addLight(r.x, r.y, 380, 0.9, 0.92, 0.95);
   objectiveLights();
+  flareLights();
   journeyLights();
   if (GS.menuLight && GS.state === 'menu') {
     const L = GS.menuLight;
@@ -1216,7 +1224,7 @@ export function render() {
     // (aboard the chopper, its searchlight is your light: markers.js)
     GS.FLX = GS.P.x + Math.cos(GS.P.aimA) * 8 * GK;
     GS.FLY = GS.P.y + Math.sin(GS.P.aimA) * 8 * GK;
-    const own = 1 - (GS.P._onGun || 0), // (up on the truck, taking its gun: your own light goes out)
+    const own = (1 - (GS.P._onGun || 0)) * (1 - 0.85 * NIGHT.day), // (up on the truck, taking its gun: your own light goes out; and by daylight it hardly shows)
       bk = beamK() * own,
       ba = beamA();
     // the torch: 16 m of street in a spill as wide as a street lamp's light is bright, and in the middle of it a hot
@@ -1384,7 +1392,7 @@ export function render() {
   ['uAlb', 'uEmi', 'uLight', 'uNrm', 'uShadow'].forEach((n, i) => gl.uniform1i(P_COMP.u[n], i));
   gl.uniform3f(P_COMP.u.uSun, NIGHT.sun[0], NIGHT.sun[1], NIGHT.sun[2]);
   gl.uniform3f(P_COMP.u.uSky, NIGHT.sky[0], NIGHT.sky[1], NIGHT.sky[2]);
-  const Lv = [-0.48, -0.56, 0.68],
+  const Lv = SUNV[0] < 0 ? [0.72, -0.35, 0.55] : [-0.48, -0.56, 0.68], // (the moon over your left shoulder; the sun, up in the east)
     ll = Math.hypot(...Lv);
   gl.uniform3f(P_COMP.u.uL, Lv[0] / ll, Lv[1] / ll, Lv[2] / ll);
   gl.uniform1f(P_COMP.u.uCav, gfxPreset().cav);
@@ -1459,7 +1467,8 @@ export function render() {
   gl.uniform4fv(P_FINAL.u.uHaze, hv);
   gl.uniform1i(P_FINAL.u.uHazeN, hazeSrc.length);
   gl.uniform1f(P_FINAL.u.uAspect, VW / VH);
-  gl.uniform1f(P_FINAL.u.uChroma, GS.chroma);
+  gl.uniform1f(P_FINAL.u.uDaze, GS.blur);
+  gl.uniform2f(P_FINAL.u.uEye, (GS.P.x - GS.camX) / viewW, 1 - (GS.P.y - GS.camY) / viewH);
   const hpR = GS.state === 'play' ? GS.P.hp / S.maxHp : 1;
   {
     const want = (GS.state === 'play' || GS.state === 'pause' || GS.state === 'levelup') && opt.los && GS.P ? 1 : 0,

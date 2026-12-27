@@ -1,6 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // The atlas: props and pickups
 import { OUT, circ, ell, grad, radial, region, rgrad, rr, shape } from '../atlas.js';
+import { canopyDown } from './canopy.js';
 import { TAU, lerp, pick, rand, randi } from '../../core/util.js';
 export function paintProps() {
   /* ----- Props ----- */
@@ -432,78 +433,20 @@ export function paintProps() {
   );
   region(
     'chutedn',
-    132,
-    64,
+    136,
+    88,
     a => {
-      // the canopy collapsed on the ground, as it lies after landing: narrow where the lines gather, fanning out downwind to a crumpled skirt, gores running the length of it
-      const P0 = [-60, 0],
-        top = [],
-        bot = [];
-      for (let k = 0; k <= 10; k++) {
-        const t = k / 10,
-          x = -60 + t * 116,
-          w = 3 + Math.pow(t, 0.8) * 25;
-        top.push([x, -w + Math.sin(t * 9) * 2.2 * t]);
-        bot.push([x, w + Math.sin(t * 7 + 1) * 2.4 * t]);
-      }
-      const skirt = [];
-      for (let k = 0; k <= 8; k++) {
-        const t = k / 8,
-          y = lerp(top[10][1], bot[10][1], t);
-        skirt.push([56 + Math.sin(t * 13) * 4 + (k % 2 ? 3 : -1), y]);
-      }
-      const outline = c => {
-        c.beginPath();
-        c.moveTo(...P0);
-        for (const q of top) c.lineTo(...q);
-        for (const q of skirt) c.lineTo(...q);
-        for (let k = bot.length - 1; k >= 0; k--) c.lineTo(...bot[k]);
-        c.closePath();
-      };
-      outline(a);
-      a.fillStyle = grad(a, -60, -20, 60, 20, [
-        [0, '#4e5839'],
-        [0.6, '#57613f'],
-        [1, '#4d5738'],
-      ]);
-      a.fill();
-      a.save();
-      outline(a);
-      a.clip();
-      for (let k = 0; k < 9; k++) {
-        const t = (k + 0.5) / 9,
-          y1 = lerp(top[10][1], bot[10][1], t);
-        a.strokeStyle = k % 2 ? 'rgba(0,0,0,0.26)' : 'rgba(255,255,228,0.12)';
-        a.lineWidth = k % 2 ? 1.4 : 2.2;
-        a.beginPath();
-        a.moveTo(-58, 0);
-        a.bezierCurveTo(-20, y1 * 0.35 + rand(-3, 3), 20, y1 * 0.8 + rand(-4, 4), 56, y1);
-        a.stroke();
-      }
-      for (let k = 0; k < 7; k++) {
-        const x = rand(-30, 45),
-          y = rand(-14, 14);
-        a.fillStyle = k % 2 ? 'rgba(0,0,0,0.13)' : 'rgba(255,255,230,0.08)';
-        a.beginPath();
-        a.ellipse(x, y, rand(6, 12), rand(3, 6), rand(-0.5, 0.5), 0, TAU);
-        a.fill();
-      }
-      a.restore();
-      a.strokeStyle = '#353e2a';
-      a.lineWidth = 2.6;
-      a.beginPath();
-      a.moveTo(...skirt[0]);
-      for (const q of skirt) a.lineTo(...q);
-      a.stroke();
-      outline(a);
-      a.strokeStyle = 'rgba(14,14,10,0.55)';
-      a.lineWidth = 0.9;
-      a.stroke();
+      const { w, h, o } = canopyDown(136, 88, 2.4),
+        cv = document.createElement('canvas');
+      cv.width = w;
+      cv.height = h;
+      cv.getContext('2d').putImageData(new ImageData(o, w, h), 0, 0);
+      a.drawImage(cv, -68, -44, 136, 88);
     },
     0.06,
-    0.9,
-    0.6
-  );
+    0.6,
+    0.5
+  ); // (canopy.js)
   region(
     'bf_wing',
     14,

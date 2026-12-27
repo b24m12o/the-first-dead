@@ -16,19 +16,7 @@ import { playS, thr } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
 import { S } from '../game/state.js';
 import { showStreak } from '../ui/callouts.js';
-import {
-  HUMAN,
-  bleed,
-  chips,
-  decal,
-  distort,
-  dust,
-  flashLight,
-  part,
-  ring,
-  shake,
-  sparks,
-} from '../render/effects.js';
+import { HUMAN, bleed, chips, decal, distort, dust, flashLight, part, ring, shake, sparks } from '../render/effects.js';
 import { blowBarrel, bossOf, cover, crushCrystals, hitCrystal, hurtEnemy, hurtPlayer } from '../game/combat.js';
 import { interruptBoss } from './bosses.js';
 import { BILE } from '../render/draw-enemies.js';

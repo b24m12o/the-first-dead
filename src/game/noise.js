@@ -227,7 +227,7 @@ export function screamAt(e) {
   const d = Math.hypot(GS.P.x - e.x, GS.P.y - e.y);
   if (GS.state === 'play' && d < 330 * GK && los(e.x, e.y, GS.P.x, GS.P.y)) {
     GS.P.daze = Math.max(GS.P.daze || 0, 1.9 - d / (330 * GK));
-    GS.chroma = Math.max(GS.chroma, 0.01);
+    GS.blur = Math.max(GS.blur, 0.01);
     if (d < 120 * GK) hurtPlayer(6 * (1 + 0.04 * GS.wave), e.x, e.y);
   }
   for (const o of GS.enemies)

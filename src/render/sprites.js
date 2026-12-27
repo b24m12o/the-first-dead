@@ -118,7 +118,11 @@ let idx;
 let sIBO;
 let bAdd;
 let SHX, SHY, SHH;
-export let SUNV;
+export let SUNV; // the way the moon's (at dawn, the sun's) shadows fall, for each unit of height
+export const sunAt = (x, y) => {
+  SUNV[0] = x;
+  SUNV[1] = y;
+};
 // everything drawn from here on scaled about (x, y) by k (1: as drawn): a figure painted at the pictures' size, drawn at
 // its true size in the world
 let PK = 1,

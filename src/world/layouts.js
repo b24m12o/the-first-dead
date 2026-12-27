@@ -8,6 +8,7 @@
 // k: the map builder's own tools (set, free, the arrays, bigRuin, lampAt), passed in by generateMap.
 import { TAU, pick, rand, randi } from '../core/util.js';
 import { MH, MW, ROAD, TILE, grid } from './map.js';
+import { GS } from '../core/gs.js';
 import { spray } from './marks.js';
 import { paintClues, putAmbulance, putDaniel } from './clues.js';
 
@@ -321,6 +322,14 @@ export function riverAt(y) {
     25 + Math.sin(y * 0.21 + p) * 1.4 + Math.sin(y * 0.53 + p * 2) * 0.45,
     34.5 + Math.sin(y * 0.17 + p + 2) * 1.3 + Math.sin(y * 0.61 + p * 3) * 0.4,
   ];
+}
+// in the river, m px or more out from its banks: not on the bridge, but where the middle of it's up, there too
+export function inRiver(x, y, m = 0) {
+  if (!SPAN.on) return false;
+  const [l, r] = riverAt(y / TILE);
+  if (x < l * TILE + m || x > r * TILE - m) return false;
+  if (y < SPAN.y0 * TILE - 4 || y > SPAN.y1 * TILE + 4) return true;
+  return !!(GS.span && GS.span.keep) && x > SPAN.x0 * TILE + 8 && x < SPAN.x1 * TILE - 8;
 }
 function paint(x0, y0, x1, y1, code) {
   for (let y = y0; y <= y1; y++)

@@ -63,7 +63,7 @@ void main(){ vec3 c=texture(uSrc,vUv).rgb*4.0;
 export const FINAL_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uScene; uniform sampler2D uBloom; uniform vec4 uWaves[8]; uniform int uWaveN; uniform vec4 uHaze[6]; uniform int uHazeN;
-uniform float uAspect; uniform float uChroma; uniform float uHurt; uniform vec3 uHurtA; uniform float uBloomK; uniform float uTime; uniform float uGrain;
+uniform float uAspect; uniform float uDaze; uniform vec2 uEye; uniform float uHurt; uniform vec3 uHurtA; uniform float uBloomK; uniform float uTime; uniform float uGrain;
 uniform vec2 uTexel; uniform float uSharpen;
 uniform sampler2D uVis; uniform float uVisOn; uniform vec4 uWx; uniform vec2 uVisTx;
 in vec2 vUv; out vec4 o;
@@ -77,7 +77,9 @@ void main(){
   vec3 raw=texture(uScene,uv).rgb;
   vec3 detail=vec3(0.0);
   if(uSharpen>0.001){ vec3 blur4=(texture(uScene,uv+vec2(uTexel.x,0.0)).rgb+texture(uScene,uv-vec2(uTexel.x,0.0)).rgb+texture(uScene,uv+vec2(0.0,uTexel.y)).rgb+texture(uScene,uv-vec2(0.0,uTexel.y)).rgb)*0.25; detail=clamp(raw-blur4,vec3(-0.18),vec3(0.18)); }
-  vec3 c=raw; if(uChroma>0.0){ c.r=texture(uScene,uv+cd*uChroma).r; c.b=texture(uScene,uv-cd*uChroma).b; }
+  vec3 c=raw; if(uDaze>0.0){ // a blow, a scream: your eyes lose the edges for a moment, and what's round you stays sharp
+    vec2 ed=uv-uEye; ed.x*=uAspect; float far=smoothstep(0.16,0.75,length(ed)); vec2 st=(uv-uEye)*uDaze*far;
+    if(far>0.0){ c=raw*0.28; for(int i=1;i<=3;i++){ float k=float(i); c+=(texture(uScene,uv+st*k).rgb+texture(uScene,uv-st*k).rgb)*0.12; } detail*=1.0-far; } }
   c+=detail*uSharpen;
   // Warm the emissive halo very slightly; the scene itself keeps its natural lamp/fire colours.
   vec3 bloom=texture(uBloom,uv).rgb; float bloomLum=dot(bloom,vec3(0.299,0.587,0.114));
