@@ -641,6 +641,7 @@ body:has(#hud:not([hidden])) #saveWarn {
   max-width: calc((100vw - 40px) / var(--ts, 1));
 }
 #hint {
+  box-sizing: border-box;
   white-space: normal;
   text-align: center;
   left: 20px;
@@ -673,7 +674,8 @@ body:has(#hud:not([hidden])) #saveWarn {
   position: fixed;
   left: 14px;
   bottom: calc(env(safe-area-inset-bottom, 0px) + 44px);
-  max-width: min(430px, calc(100% - 28px));
+  box-sizing: border-box;
+  max-width: min(454px, calc(100% - 28px));
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.45;
@@ -819,7 +821,7 @@ button:focus-visible {
   font-family: var(--font-hud);
   font-style: normal;
   font-weight: 600;
-  font-size: clamp(30px, 5.6vw, 62px);
+  font-size: clamp(30px, calc(5.6vw / var(--ts, 1)), 62px); /* (large already: bigger text is for the small print) */
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--cream);
@@ -1500,7 +1502,8 @@ body.pad .card:focus {
   left: 50%;
   bottom: 70px;
   transform: translate(-50%, 6px);
-  max-width: min(calc(760px * var(--ts, 1)), 80vw);
+  box-sizing: border-box;
+  max-width: min(calc(788px * var(--ts, 1)), 80vw);
   pointer-events: none;
   font-family: var(--font-mono);
   font-size: calc(14px * var(--ts, 1)); /* (it tells you what to do: it was 11 px, grey and all in capitals) */
@@ -1518,7 +1521,8 @@ body.pad .card:focus {
   text-align: center;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
+  text-wrap: balance; /* (no last word left on a line of its own) */
   overflow: hidden;
   z-index: 6;
 }

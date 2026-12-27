@@ -18,13 +18,85 @@ export function hudDomRects() {
   }
   return HUDR;
 }
+// The lines along the bottom of the screen: what the radio says (left), the line of news and the controls (middle), and
+// the gun's panel (right). A line that comes on keeps clear of whichever are up already: it narrows to stop short of the
+// gun's panel, and goes above anything still in its way. One that is up stays where it is, to be read
+const LINES = ['radio', 'ticker', 'hint'];
+const lineOn = id => {
+  const el = $(id);
+  if (!el || !el.classList.contains('show')) return false;
+  // (the controls give way to news: css)
+  return id !== 'hint' || el.classList.contains('tut') || !$('ticker').classList.contains('show');
+};
+const across = (a, b, gap) => a.left < b.right + gap && a.right > b.left - gap,
+  meets = (a, b, gap) => across(a, b, gap) && a.top < b.bottom + gap && a.bottom > b.top - gap;
+let seatN = 0;
+export function seat(id) {
+  const el = $(id);
+  if (!el) return;
+  el.style.bottom = el.style.maxWidth = '';
+  el.dataset.seat = String(++seatN);
+  if (GS.state === 'cine') return; // (there the radio is a subtitle in the lower bar, on its own)
+  const z = el.currentCSSZoom || 1,
+    g = $('gunPlate').getBoundingClientRect(),
+    low = parseFloat(getComputedStyle(el).bottom) * z;
+  let up = low,
+    r = el.getBoundingClientRect();
+  if (g.width && r.right > g.left - 8) {
+    const room = id === 'radio' ? g.left - 8 - r.left : 2 * (g.left - 8 - innerWidth / 2);
+    if (room > 260 * z) {
+      el.style.maxWidth = Math.floor(room / z) + 'px';
+      r = el.getBoundingClientRect();
+    }
+  }
+  const inWay = LINES.filter(q => q !== id && lineOn(q)).map(q => $(q).getBoundingClientRect());
+  if (g.width) inWay.push(g);
+  inWay.sort((a, b) => b.top - a.top);
+  // (by where it will stand, not where it is: it slides in)
+  for (const b of inWay)
+    if (meets({ left: r.left, right: r.right, top: innerHeight - up - r.height, bottom: innerHeight - up }, b, 6))
+      up = innerHeight - b.top + 14; // (6 of it for one still sliding in)
+  if (up !== low) el.style.bottom = Math.round(up / z) + 'px';
+}
+// and if two of them do meet (one grew, the window changed size, a scene ended), the one that came last moves
+let seatAt = 0;
+export function seatLines() {
+  const now = performance.now();
+  if (now - seatAt < 250) return;
+  seatAt = now;
+  if (GS.state === 'cine') return;
+  const on = LINES.filter(lineOn);
+  if (!on.length) return;
+  const box = Object.fromEntries(on.map(id => [id, $(id).getBoundingClientRect()])),
+    g = $('gunPlate').getBoundingClientRect();
+  let last = null;
+  for (const a of on)
+    if (
+      (g.width && meets(box[a], g, 0)) ||
+      on.some(b => b !== a && +$(b).dataset.seat < +$(a).dataset.seat && meets(box[a], box[b], 0))
+    )
+      if (!last || +$(a).dataset.seat > +$(last).dataset.seat) last = a;
+  if (last) seat(last);
+}
+// The big words in the middle (and the night's banner): under the boss's panel, and between the panel with your health
+// and the map, or under your health where there's no room between them
+export function seatBig(el, least, gap) {
+  const z = el.currentCSSZoom || 1,
+    boss = $('bossBox'),
+    b = boss && !boss.hidden ? boss.getBoundingClientRect() : null,
+    g = $('gauge').getBoundingClientRect(),
+    map = innerWidth - $('scorePlate').getBoundingClientRect().right + 144, // (under the score, 128 px of it: radarBox)
+    wide = Math.max(g.right, innerWidth - $('gunPlate').getBoundingClientRect().left, map) + 10,
+    room = innerWidth - wide * 2 > 330 * z,
+    top = Math.max(least * innerHeight, 92 * z, b ? b.bottom + gap * z : 0, room ? 0 : g.bottom + 10),
+    st = { top: Math.round(top / z) + 'px', side: Math.round((room ? wide : map) / z) + 'px' };
+  if (el.style.top !== st.top) el.style.top = st.top;
+  if (el.style.left !== st.side) el.style.left = el.style.right = st.side;
+}
 export function placeStreak() {
-  const el = $('streak'),
-    r = hudDomRects().boss,
-    top = r
-      ? Math.max(innerHeight * 0.19, r.bottom + 14 + ($('banner').classList.contains('show') ? 110 : 0)) + 'px'
-      : '';
-  if (el.style.top !== top) el.style.top = top;
+  if (performance.now() - HUDR.t < 220) return;
+  hudDomRects();
+  seatBig($('streak'), 0.19, 14 + ($('banner').classList.contains('show') ? 110 : 0));
 } // follows the boss panel as it appears, grows or moves, so the two never overlap
 // The queue of callouts waiting their turn behind a banner or each other. Each entry: [title, sub, valid, night,
 // dawn?, urgent, queued-at]. Up to six wait; when it's full the oldest ordinary one goes, never an urgent one. An
@@ -146,15 +218,7 @@ function lineShow(e) {
   lineAt = Date.now();
   el.innerHTML = e.sub ? `<b>${e.t}</b> · ${e.sub}` : `<b>${e.t}</b>`;
   el.classList.remove('show');
-  // up over the radio when a voice is on and they'd overlap (narrower than about 1600 px, the radio's box and the
-  // line ran into each other)
-  el.style.bottom = '';
-  const R = $('radio');
-  if (R && R.classList.contains('show')) {
-    const a = el.getBoundingClientRect(),
-      b = R.getBoundingClientRect();
-    if (a.left < b.right + 8) el.style.bottom = Math.round(innerHeight - b.top + 8) + 'px';
-  }
+  seat('ticker');
   void el.offsetWidth;
   el.classList.add('show');
   clearInterval(lineT);

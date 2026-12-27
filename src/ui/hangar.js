@@ -5,6 +5,7 @@ import { KITS, kitOffer } from '../game/kits.js';
 import { gearWait } from './loading.js';
 import { GS } from '../core/gs.js';
 import { offAir } from '../audio/radio.js';
+import { seat } from './callouts.js';
 import { zoomK } from '../render/sprites.js';
 import { $ } from '../core/errors.js';
 import { pick } from '../core/util.js';
@@ -194,6 +195,7 @@ export function begin() {
   $('hud').classList.remove('camp');
   ['menu', 'over', 'pause', 'levelup', 'settings'].forEach(id => ($(id).hidden = true));
   $('hint').classList.add('show');
+  seat('hint');
   clearTimeout(GS.hintTO);
   GS.hintTO = setTimeout(() => $('hint').classList.remove('show'), 9000);
   $('hud').hidden = false;

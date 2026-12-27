@@ -125,7 +125,7 @@ export function init() {
     const w = window.innerWidth,
       h = window.innerHeight,
       a = clamp(Math.round(Math.min(w / 1366, h / 768) * 20) / 20, 1, 1.4);
-    return Math.max(1, TSU() * a);
+    return Math.max(1, Math.min(TSU() * a, h / 400)); // (175% in a small window: there wasn't room for the words)
   };
   TSH = () => {
     const cap = Math.floor(((window.innerWidth / 2 - 12) / 470) * 20) / 20;

@@ -1,6 +1,6 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { farBank, riverBetween } from './drawbridge.js';
-import { requeueStreak } from '../ui/callouts.js';
+import { requeueStreak, seatBig } from '../ui/callouts.js';
 import { pitSpot } from './setpieces.js';
 import { flow, reachPt } from '../world/nav.js';
 import { GS } from '../core/gs.js';
@@ -203,12 +203,8 @@ function pointAt(minD, edge) {
     clamp(GS.P.y + Math.sin(a) * 600 * GK, 4 * TILE, WH - 4 * TILE),
   ];
 }
-export function underBoss(el) {
-  const bb = $('bossBox');
-  el.style.top = bb && !bb.hidden ? Math.max(innerHeight * 0.15, bb.getBoundingClientRect().bottom + 14) + 'px' : '';
-} // never on top of the boss panel
 export function banner(t, sub, red, dur = 2.2) {
-  underBoss($('banner'));
+  seatBig($('banner'), 0.15, 14);
   if (GS.streakT > 0 && GS.streakCur) {
     requeueStreak();
     GS.streakT = 0;

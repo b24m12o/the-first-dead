@@ -11,8 +11,7 @@ import { GUNS } from '../game/arsenal.js';
 import { ui } from '../render/gl.js';
 import { VH, VW, ZOOM } from '../render/sprites.js';
 import { S, hasAmmo, magSize, standing } from '../game/state.js';
-import { placeStreak } from './callouts.js';
-import { underBoss } from '../game/waves.js';
+import { placeStreak, seatBig, seatLines } from './callouts.js';
 import { AB, abCd, shoveCd } from '../game/abilities.js';
 import { FINAL_NIGHT } from '../game/districts.js';
 import { GARAGE } from '../world/map.js';
@@ -62,7 +61,18 @@ export function hudRects() {
   if (now - HUDF.t < 200 && HUDF.rects.length) return HUDF.rects;
   HUDF.t = now;
   if (!HUDF.els)
-    HUDF.els = ['gauge', 'gunPlate', 'wavePlate', 'scorePlate', 'bossBox', 'radio', 'lv', 'hint'].map(id => $(id)); // the level label and the controls line at the bottom count too
+    HUDF.els = [
+      'gauge',
+      'gunPlate',
+      'wavePlate',
+      'scorePlate',
+      'bossBox',
+      'radio',
+      'ticker',
+      'lv',
+      'hint',
+      'muteChip',
+    ].map(id => $(id)); // the level label and the controls line at the bottom count too
   {
     // with big HUD text the gauge runs into the night's plate in the middle: the plate steps right, clear of it
     const g = $('gauge'),
@@ -80,7 +90,7 @@ export function hudRects() {
   }
   const out = [];
   for (const el of HUDF.els) {
-    if (el.hidden || ((el.id === 'radio' || el.id === 'hint') && !el.classList.contains('show'))) continue;
+    if (el.hidden || (/^(radio|ticker|hint)$/.test(el.id) && !el.classList.contains('show'))) continue;
     const r = el.getBoundingClientRect();
     if (r.width < 2) continue;
     const o = { id: el.id, l: r.left, t: r.top, r: r.right, b: r.bottom };
@@ -105,7 +115,7 @@ export function safeLabel(txt, x, y) {
     let mv = false;
     for (const q of hudRects()) {
       if (x + w / 2 > q.l - 6 && x - w / 2 < q.r + 6 && y > q.t - 10 && y < q.b + 12) {
-        y = q.b + 16;
+        y = q.t > VH / 2 ? q.t - 16 : q.b + 16; // (one low on the screen: over it. Under it was off the edge)
         mv = true;
       }
     }
@@ -243,12 +253,12 @@ function gunPanel() {
     'gunName',
     rl
       ? 'Reloading…'
-      : G.name +
-          (GS.P.gun === 'rifle' && (standing(GS.P) || S.evo.marks) && GS.time - (GS.P.lastShotT || -9) < 1.2
-            ? ' · steady aim'
-            : GS.P.gun === 'lmg' && GS.time - (GS.P.lastShotT || -9) < 0.22
-              ? ' · slowed'
-              : '')
+      : // (what it's doing now, in place of its name: the two didn't fit, and its picture is right above)
+        GS.P.gun === 'rifle' && (standing(GS.P) || S.evo.marks) && GS.time - (GS.P.lastShotT || -9) < 1.2
+        ? 'Steady aim'
+        : GS.P.gun === 'lmg' && GS.time - (GS.P.lastShotT || -9) < 0.22
+          ? 'Slowed'
+          : G.name
   );
   $('gunName').classList.toggle('rl', rl);
   $('gunCur').classList.toggle('sw', now < (HUDF.swapT || 0));
@@ -282,6 +292,7 @@ function gunPanel() {
 const told = () => !!GS.RUN.nextSig && GS.RUN.nextSig.s === 'horde';
 export function updateHud() {
   if (GS.streakT > 0 && GS.streakCur) placeStreak();
+  seatLines();
   hudFade();
   gunPanel();
   {
@@ -533,7 +544,7 @@ export function updateHud() {
     }
     if (ct) setB('bossTank', GS.boss.tank / (GS.boss.maxHp * 0.1));
     const ht = ''; // (no how-to under its bar: the fight is to be read, not told)
-    if ($('banner').classList.contains('show')) underBoss($('banner'));
+    if ($('banner').classList.contains('show')) seatBig($('banner'), 0.15, 14);
     if (hc.bhint !== ht) {
       hc.bhint = ht;
       $('bossHint').textContent = ht;

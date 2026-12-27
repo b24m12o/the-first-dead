@@ -6,7 +6,7 @@ import { saveMeta } from '../core/settings.js';
 import { nextGuns } from './arsenal.js';
 import { sfx } from '../audio/sfx.js';
 import { magSize } from './state.js';
-import { showStreak, ticker } from '../ui/callouts.js';
+import { seat, showStreak, ticker } from '../ui/callouts.js';
 import { dirReset } from './director.js';
 import { makeEnemy } from '../actors/enemies.js';
 import { dust } from '../render/effects.js';
@@ -122,6 +122,7 @@ export function tutHint() {
   const k = T.low ? LOW : TUT[T.i].kbm;
   h.innerHTML = `<b>Training ${T.i + 1}/${TUT.length}</b>${typeof k === 'function' ? k() : k} · ${ENTER()} skips`;
   h.classList.add('show', 'tut');
+  seat('hint');
   clearTimeout(GS.hintTO);
 }
 export function tutEnd(skipped) {

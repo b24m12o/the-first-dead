@@ -1,5 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
-import { inFight, ticker } from '../ui/callouts.js';
+import { inFight, seat, ticker } from '../ui/callouts.js';
 import { GS } from '../core/gs.js';
 import { $ } from '../core/errors.js';
 import { rand } from '../core/util.js';
@@ -707,8 +707,7 @@ export function radioTick(dt) {
     l = typeof q === 'string' ? q : q.t,
     who = typeof q === 'string' ? '' : q.who;
   el.innerHTML = `<b>CH 9${who ? ' · ' + who.toUpperCase() : ''}</b>“${keyText(l)}”`; // (the keys you have: binds.js)
-  const hb = GS.RUN && GS.RUN.tut && $('hint').classList.contains('show') ? $('hint').getBoundingClientRect() : null;
-  el.style.bottom = hb && hb.height ? Math.round(innerHeight - hb.top + 8) + 'px' : ''; // (over the training's line, not across it)
+  seat('radio');
   el.classList.add('show');
   GS.radioT = Math.max(3.4 + l.length * 0.035, voxDur(voxFor(l, who)) + 1.2);
   hushBarks(); // your people stop talking when the radio comes on
