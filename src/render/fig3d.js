@@ -1183,7 +1183,8 @@ const EYE = [0, 0, 0];
 // given away.) As a hit's flare is over nought, this goes in its place under nought
 export const MOON = { k: 1.4 };
 function moonLit(e) {
-  if (e.dead || e.dying !== undefined || e.dormant || e.lurk || GS.state === 'menu') return 0;
+  if (e.dying !== undefined) return -(e._mk || 0) * clamp(1 - e.dying / 1.2, 0, 1); // (it goes out of the moonlight as it goes down, not in a frame)
+  if (e.dead || e.dormant || e.lurk || GS.state === 'menu') return 0;
   if (!(GS.time - (e._mt ?? -9) < 0.25) || GS.time < e._mt) {
     e._mt = GS.time;
     e._mh = Math.min(1, lampHot(e.x, e.y) * 1.6);
@@ -1861,7 +1862,9 @@ function poseZombie(e, D, o) {
     bald = brute || hop || spit || kd === 'blind' || kd === 'climb' || kd === 'moth' || LK.bald,
     fade = dead ? clamp(((e.keep || 0.55) - e.dying) / 1.5, 0, 1) : 1,
     fl = e.flash > 0 && !dead ? 0.12 * Math.min(1, e.flash / 0.05) : 0,
-    gT = e.lurk === 'lie' ? 0.62 : 1 - (dead ? 0.25 * Math.min(1, e.dying / 0.6) : 0); // its own, not the pictures' (GS.gT and the rest belong to whichever was drawn last)
+    // (a body on the ground is in as much light as one on its feet: the shading takes it for the dark round a
+    // figure's ankles, and it lay there black, as if burnt. This gives most of that back, by how low its hips are)
+    gT = e.lurk === 'lie' ? 0.62 : 1 + (ground ? 0.4 * clamp(1 - (Jp[2] - (e.z || 0)) / H, 0, 1) : 0); // its own, not the pictures' (GS.gT and the rest belong to whichever was drawn last)
   D.set([e.x, eyeY(e) + 40, fade * (0.3 + 0.7 * (e.sv ?? 1)), fl || moonLit(e)], q);
   const ice = e.cold > 0 ? 0.88 * frost(e) : 0, // (white with it, out of a refrigerated trailer: truckpark.js)
     rime = (c, k, w) => (ice ? c * k + (w - c * k) * ice : c * k);
@@ -2152,7 +2155,7 @@ function poseDog(e, D, o) {
   D.set([fur[0], fur[1], fur[2], -1], q + 8);
   D.set([fur[0], fur[1], fur[2], 1.1], q + 12);
   D.set([fur[0] * 0.55, fur[1] * 0.55, fur[2] * 0.55, 0], q + 16);
-  D.set([1 - fl * 0.25, 1 - fl * 0.25, 1 - fl * 0.25, -1], q + 20); // -1: its bare patches are raw
+  D.set([1, 1, 1, -1], q + 20); // -1: its bare patches are raw
   D.set([0, 0, 0, 0.4 + hsh(id, 65) * 0.4], q + 24);
   D.set([0, 0, 0, hsh(id, 67)], q + 28);
 }

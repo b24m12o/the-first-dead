@@ -21,6 +21,7 @@ import { hudRects, inRect, safeLabel } from './hud.js';
 import { budTag } from '../actors/backups.js';
 import { HELP, tending } from '../actors/posts.js';
 import { jobBar } from './jobbar.js';
+import { hudDomRects } from './callouts.js';
 import { TURN, lying } from '../actors/turned.js';
 import { drawRainUI } from '../world/weather.js';
 import { cars } from '../world/map.js';
@@ -343,79 +344,166 @@ export function markerList() {
   }
   return m;
 }
-/* off-screen indicators: one frame inset from the screen edge, kept clear of HUD panels; arrows pointing the same way merge into one with a count */
+/* off-screen indicators: arrows on one frame inset from the screen edge, each where its thing is. Those pointing the same
+way at the same kind of thing merge into one with a count; the rest each get a place of their own along the frame, and
+their names beside them, clear of the panels, the score, the big words and each other (on the horde's night a dozen at
+once lay across the score and over each other's names) */
 const IND = [];
-function edgeSpot(a) {
-  const cx = VW / 2,
+export const IND_AT = []; // where they ended up this frame: { x, y, a, txt, box, lost } (box: the name's; lost: no room for it)
+const IND_WAS = new Map(); // and where each was last frame, so it glides along the frame and doesn't hop
+const frame = () => ({ x0: 30, x1: VW - 30, y0: 30, y1: VH - 44 });
+// how far round the frame (clockwise from its top left corner) the line out from the middle at this angle meets it...
+function frameS(a) {
+  const { x0, x1, y0, y1 } = frame(),
+    cx = VW / 2,
     cy = VH / 2,
-    x0 = 30,
-    x1 = VW - 30,
-    y0 = 30,
-    y1 = VH - 38,
     c = Math.cos(a),
-    s = Math.sin(a);
-  const k = Math.min(
-    c > 1e-6 ? (x1 - cx) / c : c < -1e-6 ? (x0 - cx) / c : 1e9,
-    s > 1e-6 ? (y1 - cy) / s : s < -1e-6 ? (y0 - cy) / s : 1e9
-  );
-  let x = cx + c * k,
-    y = cy + s * k;
-  const rects = hudRects();
-  for (let it = 0; it < 4; it++) {
-    let mv = false;
-    for (const q of rects)
-      if (inRect(x, y, q, 16)) {
-        y = y > cy ? q.t - 22 : q.b + 22;
-        mv = true;
-      }
-    if (!mv) break;
+    s = Math.sin(a),
+    kx = c > 1e-6 ? (x1 - cx) / c : c < -1e-6 ? (x0 - cx) / c : 1e9,
+    ky = s > 1e-6 ? (y1 - cy) / s : s < -1e-6 ? (y0 - cy) / s : 1e9,
+    k = Math.min(kx, ky),
+    x = cx + c * k,
+    y = cy + s * k,
+    w = x1 - x0,
+    h = y1 - y0;
+  return ky <= kx ? (s < 0 ? x - x0 : w + h + (x1 - x)) : c > 0 ? w + (y - y0) : w + h + w + (y1 - y);
+}
+// ... and the point that far round it, moved in off any panel in the way
+function frameAt(d, rects) {
+  const { x0, x1, y0, y1 } = frame(),
+    w = x1 - x0,
+    h = y1 - y0,
+    L = 2 * (w + h);
+  d = ((d % L) + L) % L;
+  let [x, y] =
+    d < w
+      ? [x0 + d, y0]
+      : d < w + h
+        ? [x1, y0 + d - w]
+        : d < w + h + w
+          ? [x1 - (d - w - h), y1]
+          : [x0, y1 - (d - w - h - w)];
+  const up = y > VH / 2;
+  for (let it = 0; it < 5; it++) {
+    const q = rects.find(q => inRect(x, y, q, 16));
+    if (!q) break;
+    y = up ? q.t - 17 : q.b + 17;
   }
   return [x, y];
 }
 export function pushInd(o) {
-  const [x, y] = edgeSpot(o.a);
-  o.x = x;
-  o.y = y;
+  o.s = frameS(o.a);
   o.n = 1;
-  for (const q of IND)
-    if (q.grp === o.grp && Math.abs(q.x - x) < 34 && Math.abs(q.y - y) < 34) {
-      q.n++;
-      if (o.dist < q.dist) q.dist = o.dist;
-      q.lab = q.lab || o.lab;
-      q.pulse = q.pulse || o.pulse;
-      return;
-    }
-  for (let it = 0; it < 4; it++) {
-    const q = IND.find(q => Math.abs(q.x - o.x) < 26 && Math.abs(q.y - o.y) < 26);
-    if (!q) break;
-    const side = Math.abs(o.y - VH / 2) > (Math.abs(o.x - VW / 2) * VH) / VW;
-    if (side) o.x += o.x >= q.x ? 30 : -30;
-    else o.y += o.y >= q.y ? 30 : -30;
+  const { x0, x1, y0, y1 } = frame(),
+    L = 2 * (x1 - x0 + y1 - y0),
+    near = o.kind === 'enemy' ? 60 : 34;
+  for (const q of IND) {
+    const d = Math.abs(q.s - o.s);
+    if (q.grp !== o.grp || Math.min(d, L - d) > near) continue;
+    q.n++;
+    if (o.dist < q.dist) q.dist = o.dist;
+    q.lab = q.lab || o.lab;
+    q.pulse = q.pulse || o.pulse;
+    return;
   }
-  {
-    const rects = hudRects();
-    for (let it = 0; it < 4; it++) {
-      let mv = false;
-      for (const q of rects)
-        if (inRect(o.x, o.y, q, 16)) {
-          o.y = o.y > VH / 2 ? q.t - 22 : q.b + 22;
-          mv = true;
-        }
-      if (!mv) break;
-    }
-  } // nudged apart, then kept off the HUD again
   IND.push(o);
 }
-export function drawInd() {
-  const used = [],
-    rects = hudRects(),
-    dark = 'rgba(20,24,29,0.85)';
-  IND.sort(
-    (p, q) =>
-      (p.kind === 'marker' ? 0 : p.grp === 'boss' ? 1 : p.kind === 'crate' ? 2 : 3) -
-      (q.kind === 'marker' ? 0 : q.grp === 'boss' ? 1 : q.kind === 'crate' ? 2 : 3)
-  );
+const rank = o => (o.kind === 'marker' ? 0 : o.grp === 'boss' ? 1 : o.kind === 'crate' ? 2 : 3);
+const apart = (a, b, g) => a[0] > b[2] + g || a[2] < b[0] - g || a[1] > b[3] + g || a[3] < b[1] - g;
+// (two things of the same name, one each side of you, are two arrows)
+function keyOf(o, seen) {
+  let k = o.grp + (o.id ?? '');
+  while (seen.has(k)) k += '+';
+  return k;
+}
+// a place for each, the ones that matter most first
+function layInd() {
+  const R = [...hudRects()],
+    D = hudDomRects(),
+    now = performance.now(),
+    taken = [], // the arrows' and the names' boxes so far
+    ease = 1 - Math.exp(-(now - (IND_WAS.t || 0)) / 70);
+  for (const id of ['banner', 'streak'])
+    if (D[id]) R.push({ l: D[id].left, t: D[id].top, r: D[id].right, b: D[id].bottom });
+  const panels = R.map(q => [q.l, q.t, q.r, q.b]),
+    seen = new Set();
+  IND.sort((p, q) => rank(p) - rank(q) || p.s - q.s);
+  IND_AT.length = 0;
   for (const o of IND) {
+    o.txt =
+      o.lab || o.n > 1
+        ? [o.name, o.n > 1 ? `×${o.n}` : '', o.lab ? o.dist + ' m' : ''].filter(Boolean).join(o.name ? ' ' : ' · ')
+        : '';
+    o.fs = (o.name ? 10 : 11) * TS();
+    ui.font = `600 ${o.fs}px "JetBrains Mono", monospace`;
+    const w = o.txt ? ui.measureText(o.txt).width : 0,
+      h = o.fs,
+      free = (b, g) =>
+        b[0] > 2 &&
+        b[2] < VW - 2 &&
+        b[1] > 2 &&
+        b[3] < VH - 2 &&
+        taken.every(q => apart(b, q, g)) &&
+        panels.every(q => apart(b, q, g)),
+      icon = (x, y) => [x - 13, y - 13, x + 13, y + 13],
+      // the name: inward of the arrow if it fits there, else under it, over it, or to a side
+      name = (x, y) => {
+        const cs = Math.cos(o.a),
+          sn = Math.sin(o.a);
+        for (const [tx, ty] of [
+          [x - cs * (16 + w / 2), y - sn * 22],
+          [x, y + (y > VH / 2 ? -20 : 20) - (y > VH / 2 ? 0 : -h * 0.3)],
+          [x + 20 + w / 2, y],
+          [x - 20 - w / 2, y],
+          [x, y + (y > VH / 2 ? 24 : -20)],
+        ]) {
+          const mx = clamp(tx, w / 2 + 6, VW - w / 2 - 6),
+            b = [mx - w / 2, ty - h / 2, mx + w / 2, ty + h / 2];
+          if (free(b, 3) && apart(b, icon(x, y), 0)) return b;
+        }
+        return null;
+      },
+      key = keyOf(o, seen),
+      was = IND_WAS.get(key),
+      first = was ? Math.sign(was.off) || 1 : 1;
+    let at = null,
+      bare = null; // (a place for the arrow, but none for its name)
+    for (let k = 0; k <= 40 && !at; k++)
+      for (const sg of k ? [first, -first] : [1]) {
+        const off = sg * k * 10,
+          [x, y] = frameAt(o.s + off, R);
+        // (not so far round that it no longer points the way)
+        if (Math.cos(Math.atan2(y - VH / 2, x - VW / 2) - o.a) < 0.77 || !free(icon(x, y), 1)) continue;
+        const b = o.txt ? name(x, y) : null;
+        if (o.txt && !b) {
+          bare = bare || { x, y, off, b: null };
+          if (k > 20) at = bare;
+          continue;
+        }
+        at = { x, y, off, b };
+        break;
+      }
+    at = at || bare;
+    if (!at) continue; // (nowhere left for it: the radar has it)
+    taken.push(icon(at.x, at.y));
+    if (at.b) taken.push(at.b);
+    seen.add(key);
+    // (it glides to its place; from far off, it's just there)
+    const g = was && Math.hypot(was.x - at.x, was.y - at.y) < 260 ? was : { x: at.x, y: at.y };
+    o.x = g.x + (at.x - g.x) * ease;
+    o.y = g.y + (at.y - g.y) * ease;
+    IND_WAS.set(key, { x: o.x, y: o.y, off: at.off });
+    o.box = at.b && at.b.map((v, i) => v + (i % 2 ? o.y - at.y : o.x - at.x));
+    IND_AT.push({ x: at.x, y: at.y, a: o.a, txt: at.b ? o.txt : '', box: at.b, lost: !!o.txt && !at.b });
+  }
+  for (const k of IND_WAS.keys()) if (!seen.has(k)) IND_WAS.delete(k);
+  IND_WAS.t = now;
+}
+export function drawInd() {
+  const dark = 'rgba(20,24,29,0.85)';
+  layInd();
+  for (const o of IND) {
+    if (o.x === undefined) continue;
     ui.save();
     ui.translate(o.x, o.y);
     ui.rotate(o.a);
@@ -458,28 +546,17 @@ export function drawInd() {
       ui.fill();
     }
     ui.restore();
-    if (!o.lab && o.n < 2) continue;
-    const txt = [o.name, o.n > 1 ? `×${o.n}` : '', o.lab ? o.dist + ' m' : '']
-      .filter(Boolean)
-      .join(o.name ? ' ' : ' · ');
-    ui.font = `600 ${(o.name ? 10 : 11) * TS()}px "JetBrains Mono", monospace`;
+    if (!o.box) continue;
+    const tx = (o.box[0] + o.box[2]) / 2,
+      ty = o.box[3] - o.fs * 0.14;
+    ui.font = `600 ${o.fs}px "JetBrains Mono", monospace`;
     ui.textAlign = 'center';
-    const w = ui.measureText(txt).width;
-    let tx = o.x - Math.cos(o.a) * (16 + w / 2),
-      ty = o.y - Math.sin(o.a) * 22 + 4;
-    tx = clamp(tx, w / 2 + 6, VW - w / 2 - 6);
-    for (let it = 0; it < 3; it++) {
-      const q = rects.find(q => tx + w / 2 > q.l - 6 && tx - w / 2 < q.r + 6 && ty > q.t - 6 && ty - 10 < q.b + 6);
-      if (!q) break;
-      ty = o.y > VH / 2 ? q.t - 10 : q.b + 16;
-    }
-    if (used.some(([ux, uy, uw]) => Math.abs(ux - tx) < (uw + w) / 2 + 4 && Math.abs(uy - ty) < 14)) continue;
-    used.push([tx, ty, w]);
+    ui.textBaseline = 'alphabetic';
     ui.lineWidth = 3;
     ui.strokeStyle = dark;
-    ui.strokeText(txt, tx, ty);
+    ui.strokeText(o.txt, tx, ty);
     ui.fillStyle = o.kind === 'enemy' && o.grp !== 'boss' ? '#fff' : o.col;
-    ui.fillText(txt, tx, ty);
+    ui.fillText(o.txt, tx, ty);
   }
   IND.length = 0;
 }

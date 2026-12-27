@@ -59,6 +59,27 @@ const WATCH = `(() => {
   const B = (window.__boons = { drop: {}, took: {} }), bd0 = boonDrop, bt0 = tickBoons; // game changers: dropped, and picked up
   boonDrop = function () { const n = (GS.boonDrops || []).length, r = bd0.apply(this, arguments); if ((GS.boonDrops || []).length > n) { const k = GS.boonDrops[GS.boonDrops.length - 1]; (B.drop[GS.wave] = B.drop[GS.wave] || []).push(k.id); } return r; };
   tickBoons = function () { const n = (GS.boonDrops || []).length, ids = (GS.boonDrops || []).map(k => k.id), r = bt0.apply(this, arguments); if ((GS.boonDrops || []).length < n && GS.P) for (const id of ids) if (!GS.boonDrops.some(k => k.id === id) && ((GS.P.boons || {})[id] > 0 || id === 'bag' || id === 'drum')) (B.took[GS.wave] = B.took[GS.wave] || []).push(id); return r; };
+  // the ride with the thing after it (chase.js): how long it was up, what was left of the truck, what was shot down on its way
+  const X = (window.__chase = {}), tc0 = tickChase;
+  tickChase = function (dt) {
+    const r = tc0.apply(this, arguments), C = GS.RUN.chase, T = GS.truck;
+    if (C && T) { const n = (X[GS.wave] = X[GS.wave] || { up: 0, front: 0 }); if (C.came && !C.done) { n.up += dt; if (C.hold) n.front += dt; } n.truck = Math.round((100 * T.hp) / T.max); n.downed = C.downed || 0; n.stall = n.stall || !!T.stall; }
+    return r;
+  };
+  // the dawns: how long on foot and how long aboard, and how much of each with nothing near (seconds)
+  const Q = (window.__lull = {}), tk1 = tickWorld;
+  tickWorld = function (dt) {
+    const r = tk1.apply(this, arguments);
+    if (GS.P && GS.nightDone && GS.state === 'play') {
+      const n = (Q[GS.wave] = Q[GS.wave] || { foot: 0, footQuiet: 0, ride: 0, rideQuiet: 0, line: {} }), k = GS.P.ride ? 'ride' : 'foot',
+        near = GS.enemies.some(e => !e.dead && !e.dormant && Math.hypot(e.x - GS.P.x, e.y - GS.P.y) < 420);
+      n[k] += dt;
+      if (!near) n[k + 'Quiet'] += dt;
+      const L = k === 'ride' ? 'riding' : (w => (w && w.label) || (GS.truck ? 'truck' : 'none'))(wayOut());
+      n.line[L] = (n.line[L] || 0) + dt;
+    }
+    return r;
+  };
   const fp0 = firePool; // each patch of burning ground remembers what lit it
   firePool = function () {
     const r = fp0.apply(this, arguments), f = GS.firePools[GS.firePools.length - 1];
@@ -111,7 +132,7 @@ async function one(b, i) {
     if (VERBOSE) {
       pg.on('console', m => m.text().startsWith('sim ') && console.log(`  [${i}] ${m.text()}`));
       await ev(
-        `window.__hook = N => { if (N.w !== window.__lw) { window.__lw = N.w; console.log('sim night ' + N.w + ' t ' + Math.round(GS.time) + ' died ' + window.__died.length); } }; 1`
+        `window.__hook = N => { if (N.w !== window.__lw) { window.__lw = N.w; console.log('sim night ' + N.w + ' t ' + Math.round(GS.time) + ' died ' + window.__died.length); } return N.w > ${UNTIL} ? 'stop' : 0; }; 1`
       );
     }
     const t0 = Date.now();
@@ -119,6 +140,10 @@ async function one(b, i) {
     const died = JSON.parse(await ev('JSON.stringify(window.__died)')),
       hurt = JSON.parse(await ev('JSON.stringify(window.__hurt)')),
       how = JSON.parse(await ev('JSON.stringify(window.__how)')),
+      chase = JSON.parse(await ev('JSON.stringify(window.__chase)')),
+      lull = JSON.parse(
+        await ev('JSON.stringify(window.__lull, (k, v) => (typeof v === "number" ? Math.round(v) : v))')
+      ),
       clock = JSON.parse(await ev('JSON.stringify(window.__clock)')),
       maxHp = await ev('Math.round(S.maxHp)'),
       brk = await ev('window.__brk || null'),
@@ -144,6 +169,8 @@ async function one(b, i) {
           ...(n.stuck || n.evacStuck ? { why: JSON.stringify(n.stuck || n.evacStuck).slice(0, 5000) } : {}),
           by: hurt[w] || {},
           how: how[w] || {},
+          lull: lull[w],
+          ...(chase[w] ? { chase: chase[w] } : {}),
           fight: clock[w] && clock[w].clear ? Math.round(clock[w].clear - clock[w].start) : -1, // seconds to clear the night
           dawn: clock[w] && clock[w].clear && clock[+w + 1] ? Math.round(clock[+w + 1].start - clock[w].clear) : -1, // and the dawn after it
         };

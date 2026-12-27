@@ -27,6 +27,7 @@ const ALL = [
   'radiotime',
   'radiofit',
   'lines',
+  'arrows',
   'story',
   'moments',
   'clear',

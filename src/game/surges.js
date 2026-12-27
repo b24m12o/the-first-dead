@@ -74,17 +74,18 @@ function surgePlan(w) {
       horde: null,
       piece: null,
     };
-  if (w >= 4 && GS.RUN.sig !== 'siege' && sg.cuts.length >= 2) pairSurge(sg, w);
+  if (w >= 3 && GS.RUN.sig !== 'siege' && sg.cuts.length >= 2) pairSurge(sg, w);
   if (GS.RUN.sig === 'alarm') sg.piece = GS.RUN.sig;
   else if (w >= 6 && !GS.RUN.sig && !ownWay() && Math.random() < 0.3)
     // (not where the dead have a way up of their own: ways-up.js)
     sg.piece = Math.random() < 0.6 || !cars.some(c => c.hasAlarm && !c.alarmUsed && !c.dead) ? 'horde' : 'alarm';
   return sg;
 }
-// the middle surge of a night from the fourth on is a pairing: a wall (brutes, riot cops) comes at you from one side
+// the middle surge of a night from the third on is a pairing: a wall (brutes, riot cops) comes at you from one side
 // while flankers (dogs, climbers, a few runners) come round the other. Alone each is easy; together you can't hold a
 // line against the one while the other is at your back. The night's own brutes, cops, dogs and climbers are moved
-// into it, so nothing is added: it's the same night, arranged
+// into it, so nothing is added: it's the same night, arranged. On the third, before there are any brutes, the walkers are
+// the wall: they come from one side, and the runners round behind you
 const WALL = { beetle: 1, shield: 1 },
   FLANK = { hound: 1, climb: 1, runpack: 1 };
 function pairSurge(sg, w) {
@@ -102,7 +103,7 @@ function pairSurge(sg, w) {
   };
   const walls = take(t => WALL[t], 2 + (w >= 8 ? 1 : 0)),
     flank = take(t => FLANK[t], 3);
-  if (!walls.length) return; // nothing to hold a line with: an ordinary surge
+  if (!walls.length && w > 3) return; // nothing to hold a line with: an ordinary surge
   let runs = 2 + (w >> 2); // and a few of its walkers come as runners, round the side
   for (let i = mid.length - 1; i >= 0 && runs > 0; i--)
     if (mid[i] === 'skitter') {

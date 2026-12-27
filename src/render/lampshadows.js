@@ -20,6 +20,7 @@ export const LAMP_SH = {
   pole: 84, // how high a street lamp's head is, in the units figures are tall in (lower than the pole is drawn: the shadows are meant to be seen),
   lantern: 46, // and a hung lantern's
 };
+const FALLEN = 1.5; // seconds from its death till a body's own shadow has let go
 const lit = [];
 export function lampShadowPass() {
   lit.length = 0;
@@ -50,6 +51,10 @@ export function lampShadowPass() {
   for (const e of GS.enemies)
     if (!e.dead && !e.fly && e.z < 10 && e.emerge > 0.5 && on(e))
       who.push([e, drawEnemy, 2 + (P ? Math.hypot(e.x - P.x, e.y - P.y) : 0)]);
+  // one going down takes its shadow down with it: it draws in under the body, and lets go once that lies flat
+  for (const e of GS.corpses)
+    if (e.dying < FALLEN && !(e.z > 40) && !e.under && on(e))
+      who.push([e, drawEnemy, 2 + (P ? Math.hypot(e.x - P.x, e.y - P.y) : 0)]);
   who.sort((a, b) => a[2] - b[2]);
   const full = gfxPreset().lsh;
   let drawn = 0;
@@ -75,7 +80,11 @@ export function lampShadowPass() {
       // the lamp's light thins with distance by itself, so the shadow keeps the same share of it off all the way out and
       // only lets go at the very edge. Under several lamps it is fainter, though less than its bare share of the light:
       // a shadow you can't see grounds nobody
-      const al = LAMP_SH.dark * Math.pow(q.c / sum, 0.35) * Math.min(1, (1 - q.d / q.L.R) * 5);
+      const al =
+        LAMP_SH.dark *
+        Math.pow(q.c / sum, 0.35) *
+        Math.min(1, (1 - q.d / q.L.R) * 5) *
+        (o.dying >= 0 ? Math.min(1, (FALLEN - o.dying) / 0.6) : 1);
       if (i < full) {
         lampFrom(q.L.x, q.L.y, q.L.H);
         GS.SHMODE = 4;
@@ -89,7 +98,9 @@ export function lampShadowPass() {
         const ux = (o.x - q.L.x) / q.d,
           uy = (o.y - q.L.y) / q.d,
           rr = o.r || 16,
-          len = Math.min(120, ((30 * q.d) / Math.max(34, q.L.H - 30)) * (rr / 16));
+          len =
+            Math.min(120, ((30 * q.d) / Math.max(34, q.L.H - 30)) * (rr / 16)) *
+            (o.dying >= 0 ? Math.max(0.25, 1 - o.dying * 1.7) : 1);
         quad(
           R.blob,
           o.x + ux * (len * 0.5 + rr * 0.3),
