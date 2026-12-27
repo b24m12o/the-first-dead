@@ -102,6 +102,8 @@ const turnRate = e =>
             ? 2.2
             : 3.4;
 
+// how much of its walking pace one on its hands has: a third, and twice that as the last of the night, dragging itself at you
+const crawlK = e => (!GS.queue.length && GS.enemies.length <= 3 && !e.lurk ? 0.72 : 0.36);
 export function comeRound(e, r0 = 420, r1 = 560) {
   if (riverBetween(e.x, GS.P.x)) return; // (cut off by the drawbridge: it waits at the water like the rest)
   if (e.hunt && GS.time - (e.roundT ?? -99) < 15) return; // (brought round a moment ago and on its way: let it come)
@@ -281,8 +283,9 @@ export function updateEnemy(e, dt, p) {
       lyMove(e, lyState(e).g);
       if (e.cfall <= 0) lyThud(e);
     } else e.fallA = e.a;
-    tvx *= 0.36;
-    tvy *= 0.36;
+    const k = crawlK(e);
+    tvx *= k;
+    tvy *= k;
     if (Math.random() < dt * 3)
       decal(
         R['splat' + randi(0, 3)],
@@ -511,8 +514,11 @@ export function updateEnemy(e, dt, p) {
         e.lastHD = h;
       }
       const busy = sieging(e) || pounding(e); // at the siege house, or at a door
+      // (no nearer by a good half of what its own pace makes: measured as a walker's, one on its hands was never coming,
+      // and was put back to the far end of the street every 15 seconds, so the night went on for good)
+      const got = Math.min(25, Math.max(4, e.sp * 0.5 * (e.crawl ? crawlK(e) : 1)));
       e.noProg =
-        !busy && !dirRelax() && (d > 260 * GK || !e.los) && d > (e.lastPD ?? 1e9) - 25 ? (e.noProg || 0) + 1 : 0; // far off, or near but walled off from you (two were left 240 px away behind a wall all night)
+        !busy && !dirRelax() && (d > 260 * GK || !e.los) && d > (e.lastPD ?? 1e9) - got ? (e.noProg || 0) + 1 : 0; // far off, or near but walled off from you (two were left 240 px away behind a wall all night)
       e.lastPD = d;
       // one of the last few, out of sight and not coming: nobody hunts the last of them round the map
       const seen =

@@ -35,7 +35,7 @@ export async function run(b) {
     const hold = () => { box(); z.x = SCAN.x + 170; z.y = SCAN.y + 60; }; while (M.st === 'up') go(1 / 60, hold); out.took = M.loose.length === 1 && !GS.lying.length; go(2.4, hold); out.pole = [steel(z), (z1 - z.hp) / z.maxHp]; go(6, hold);
     // you, beside it; and you, in the way of a stretcher
     GS.enemies.length = 0; GS.boss = null; go(MAG.rest + 0.2, at(bx + 420, by + 500)); M.st = 'on'; M.t = 0; M.k = 1; GS.P.x = SCAN.x + 90; GS.P.y = SCAN.y + 70; const y0 = from(GS.P); go(1, () => { GS.P.vx = GS.P.vy = 0; M.k = 1; }); out.you = [y0, from(GS.P)];
-    M.loose.push({ m: 'gurney', x: SCAN.x + 300, y: SCAN.y + 100, z: 0, a: 0, roll: 0, tilt: 0, v: 0, hit: [], i: 0 }); M.st = 'on'; M.t = 1; M.k = 1; GS.P.inv = 0; const h0 = (GS.P.hp = 1000); go(1.6, () => { GS.P.x = SCAN.x + 150; GS.P.y = SCAN.y + 50; GS.P.vx = GS.P.vy = 0; }); out.hit = h0 - GS.P.hp;
+    M.loose.push({ m: 'gurney', x: SCAN.x + 300, y: SCAN.y + 100, z: 0, a: 0, roll: 0, tilt: 0, v: 0, hit: [], i: 0 }); M.st = 'on'; M.t = 1; M.k = 1; GS.P.inv = 0; const h0 = (GS.P.hp = 1000); go(1.6, () => { GS.pickups.length = 0; GS.P.x = SCAN.x + 150; GS.P.y = SCAN.y + 50; GS.P.vx = GS.P.vy = 0; }); out.hit = h0 - GS.P.hp;
     return JSON.stringify(out);
   })()`)
   );

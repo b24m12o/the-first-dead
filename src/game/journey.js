@@ -643,9 +643,9 @@ function fuelRun(T, P, dt) {
 // ---- the cold start (Hollow Hill): the tank's full, but the engine has stood for weeks. He gets in and cranks it,
 // again and again, and each try is heard all over the hill: a knot of the dead comes to every one, for the truck and
 // not for you. With any of them at its nose he stops, and goes on once they're off it; he stops, too, if you leave him
-// to it. COLD: how many tries it takes, how long each is and the rest between them (s), how near the truck they
+// to it. CRANK: how many tries it takes, how long each is and the rest between them (s), how near the truck they
 // have to be to stop him, and how far off you can be ----
-export const COLD = { tries: 8, crank: 1.9, rest: 2.5, nose: 62, stay: 460 };
+export const CRANK = { tries: 8, crank: 1.9, rest: 2.5, nose: 62, stay: 460 };
 const noseOf = T => [T.x + Math.cos(T.a) * (TL / 2 + 6), T.y + Math.sin(T.a) * (TL / 2 + 6)];
 function coldStart(T, P, dt) {
   const G = T.garage,
@@ -684,8 +684,8 @@ function coldStart(T, P, dt) {
     C.pull = 0.5;
     pullTo(C.lure);
   }
-  C.held = GS.enemies.some(e => !e.dead && e.emerge >= 1 && !(e.down > 0) && d2(e.x, e.y, nx, ny) < COLD.nose ** 2);
-  C.away = d2(P.x, P.y, dx, dy) > COLD.stay ** 2;
+  C.held = GS.enemies.some(e => !e.dead && e.emerge >= 1 && !(e.down > 0) && d2(e.x, e.y, nx, ny) < CRANK.nose ** 2);
+  C.away = d2(P.x, P.y, dx, dy) > CRANK.stay ** 2;
   if (C.held || C.away) {
     if (C.held) driverSay(T, 'off');
     if (C.st === 'crank') noise(0.3, 0.05, 260, 90, 'lowpass'); // (that try is lost)
@@ -697,11 +697,11 @@ function coldStart(T, P, dt) {
   if (C.st === 'wait') {
     if (C.t > 0) return;
     C.st = 'crank';
-    C.t = COLD.crank;
+    C.t = CRANK.crank;
     C.whir = 0;
     C.lure.t0 = GS.time; // (a fresh noise: whoever your guns drew off it hears this one too)
     if (C.n === 2) driverSay(T, 'try');
-    if (C.n === COLD.tries - 2) driverSay(T, 'near');
+    if (C.n === CRANK.tries - 2) driverSay(T, 'near');
     if ((T.fdN = T.fdN || 0) < 70) fuelKnot(T, 480, 760, Infinity, C.n >> 1); // (they come to the noise of it)
     GS.noiseRings.push({ x: nx, y: ny, r: 950 * GK, t0: GS.time, alarm: true }); // (on the radar, as a car alarm is)
     return;
@@ -709,7 +709,7 @@ function coldStart(T, P, dt) {
   // the starter, dragging it over: slower and heavier than a warm one, and quicker with each try
   C.whir -= dt;
   if (C.whir <= 0) {
-    const k = C.n / COLD.tries;
+    const k = C.n / CRANK.tries;
     C.whir = 0.3 - 0.1 * k;
     tone(44 + 10 * k + rand(-2, 2), 0.2, 'sawtooth', 0.06, 1.3, 0, 360);
     noise(0.12, 0.05, 500 + 300 * k, 180, 'bandpass', 0.05);
@@ -718,12 +718,12 @@ function coldStart(T, P, dt) {
   if (C.t > 0) return;
   C.n++;
   C.st = 'wait';
-  C.t = COLD.rest;
+  C.t = CRANK.rest;
   const ex = T.x - Math.cos(T.a) * (TL / 2 + 4),
     ey = T.y - Math.sin(T.a) * (TL / 2 + 4);
   smoke(ex, ey, 1 + C.n * 0.12, 40); // a cough of it out of the exhaust
-  if (C.n >= COLD.tries / 2) noise(0.35, 0.05, 200, 60, 'lowpass'); // it nearly caught
-  if (C.n < COLD.tries) return;
+  if (C.n >= CRANK.tries / 2) noise(0.35, 0.05, 200, 60, 'lowpass'); // it nearly caught
+  if (C.n < CRANK.tries) return;
   C.lure.alarm = 0;
   driverSay(T, 'go');
   T.cold = null;
@@ -731,7 +731,7 @@ function coldStart(T, P, dt) {
 }
 // how far along he is, for the marker and the line at the top
 export const coldK = T =>
-  clamp((T.cold.n + (T.cold.st === 'crank' ? 1 - Math.max(0, T.cold.t) / COLD.crank : 0)) / COLD.tries, 0, 1);
+  clamp((T.cold.n + (T.cold.st === 'crank' ? 1 - Math.max(0, T.cold.t) / CRANK.crank : 0)) / CRANK.tries, 0, 1);
 
 // what there is for your people to do round the truck (actors/posts.js shares it out): the cans still lying about; the
 // fuel to pour, with the garage door to hold either side of it; and, once it's running, a guard at its cab, who get in

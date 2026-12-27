@@ -10,21 +10,22 @@ export let AS, ATL;
 export let atlA, atlE, atlN;
 let xa, xe, xn;
 export let R, META;
-let SKY;
-// where the next picture goes: the sheet fills from the top down, and SKY is its lower edge so far, as steps [x, y, w].
+let ROOFLINE;
+// where the next picture goes: the sheet fills from the top down, and ROOFLINE is its lower edge so far, as steps [x, y, w].
 // It goes where its foot ends up highest, and of those where it leaves the least covered over. (In rows, each as tall
 // as its tallest, a quarter of the sheet was lost, and one more picture pushed the last few on top of the others.)
-function place(w, h, name) {
+function fitIn(w, h, name) {
   let best = null;
-  for (let i = 0; i < SKY.length; i++) {
-    const x = SKY[i][0];
+  for (let i = 0; i < ROOFLINE.length; i++) {
+    const x = ROOFLINE[i][0];
     if (x + w > ATL) break;
     let y = 0,
       j = i;
-    for (; j < SKY.length && SKY[j][0] < x + w; j++) y = Math.max(y, SKY[j][1]);
+    for (; j < ROOFLINE.length && ROOFLINE[j][0] < x + w; j++) y = Math.max(y, ROOFLINE[j][1]);
     if (y + h > ATL) continue;
     let lost = 0;
-    for (let k = i; k < j; k++) lost += (y - SKY[k][1]) * (Math.min(x + w, SKY[k][0] + SKY[k][2]) - SKY[k][0]);
+    for (let k = i; k < j; k++)
+      lost += (y - ROOFLINE[k][1]) * (Math.min(x + w, ROOFLINE[k][0] + ROOFLINE[k][2]) - ROOFLINE[k][0]);
     if (!best || y + h < best.foot || (y + h === best.foot && lost < best.lost))
       best = { x, y, i, j, foot: y + h, lost };
   }
@@ -33,9 +34,9 @@ function place(w, h, name) {
     return [4, 4];
   }
   const { x, y, i, j } = best,
-    [ex, ey, ew] = SKY[j - 1],
+    [ex, ey, ew] = ROOFLINE[j - 1],
     rest = ex + ew - (x + w);
-  SKY.splice(i, j - i, [x, y + h, w], ...(rest > 0 ? [[x + w, ey, rest]] : []));
+  ROOFLINE.splice(i, j - i, [x, y + h, w], ...(rest > 0 ? [[x + w, ey, rest]] : []));
   return [x, y];
 }
 // spec: shininess, soft: how rounded the generated volume is, det: how much painted detail turns into relief
@@ -54,7 +55,7 @@ export function region(name, w, h, paint, spec = 0.3, soft = 1, det = 1) {
   const AS = regionScale(name);
   const pw = Math.ceil(w * AS) + 14,
     ph = Math.ceil(h * AS) + 14;
-  const [bx, by] = place(pw, ph, name),
+  const [bx, by] = fitIn(pw, ph, name),
     x = bx + 7,
     y = by + 7;
   for (const c of [xa, xe]) {
@@ -202,7 +203,7 @@ function normalsInto(img, rows, meta, od) {
 }
 export function genNormals(done) {
   // the slowest part of loading runs in a worker when the page allows one, so the menu comes up while it finishes
-  const rows = Math.min(ATL, Math.max(...SKY.map(q => q[1])) + 8),
+  const rows = Math.min(ATL, Math.max(...ROOFLINE.map(q => q[1])) + 8),
     meta = META.map(m => ({
       px: m.px,
       py: m.py,
@@ -321,7 +322,7 @@ export function init() {
   xn = atlN.getContext('2d');
   R = {};
   META = [];
-  SKY = [[4, 4, ATL - 4]];
+  ROOFLINE = [[4, 4, ATL - 4]];
   OUT = '#24252a';
   CHARK = false;
 }

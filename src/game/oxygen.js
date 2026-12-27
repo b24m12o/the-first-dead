@@ -191,7 +191,7 @@ function fly(o, dt) {
       s = Math.sin(o.a),
       nx = o.x + (c * o.v * dt) / n,
       ny = o.y + (s * o.v * dt) / n;
-    if (solidPt(nx + c * 9, ny + s * 9)) {
+    if (solidPt(nx + c * 9, ny + s * 9) || solidPt(nx, ny)) {
       if (solidPt(o.x, o.y)) o.v = 0; // (nowhere to go)
       bounce(o, nx + c * 9, ny + s * 9);
       break;

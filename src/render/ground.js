@@ -110,7 +110,19 @@ void main(){
   { vec3 rc, re; vec2 rn; if(pool(w,rc,rn,re)){ float l=length(rn); if(l>0.8) rn*=0.8/l; o0=vec4(rc,1.0); o1=vec4(re,1.0); o2=vec4(rn*0.5+0.5,0.78,1.0); return; } }
   int k=id(w); bool hard=k>=1&&k<=3;
   float n1=vn(w*0.06), n2=vn(w*0.21+7.0), n3=vn(w*0.9+3.0);
-  if(hard){ // the lots' grass comes in over the edge, in tongues
+  // Where grass meets a road or a lot there is no ruled line: the edge wanders, the corners are broken off, and the
+  // last hand of asphalt is crumbled and lies a little higher than the dirt. (uId's green: how much grass, blue: ground
+  // that may do this. Read between the tiles they run smoothly from one to the next.)
+  float crumb=0.0; vec2 lip=vec2(0);
+  if(k==0||k==1||k==3){ vec2 iu=w/uW, ie=vec2(0.22)/vec2(${MW}.0,${MH}.0); vec4 q=texture(uId,iu);
+    if(q.g>0.02&&q.g<0.98&&q.b>0.55){ float may=smoothstep(0.55,0.95,q.b);
+      float e=q.g-0.5+may*((n1-0.5)*0.62+(n2-0.5)*0.34+(n3-0.5)*0.10);
+      vec2 g=vec2(texture(uId,iu+vec2(ie.x,0)).g-texture(uId,iu-vec2(ie.x,0)).g,texture(uId,iu+vec2(0,ie.y)).g-texture(uId,iu-vec2(0,ie.y)).g); float gl=length(g); g=gl>0.001?g/gl:vec2(0);
+      if(may>0.02){ if(e>0.0&&k!=0){ k=0; p=mix(uGr*(0.78+0.3*n1),p,mix(1.0,0.25,raw)); }
+        else if(e<0.0&&k==0){ vec2 a=w-g*(6.0+34.0*q.g); int ka=id(a); if(ka==0){ a-=g*14.0; ka=id(a); } if(ka==1||ka==3){ k=ka; p=mix(p,texture(uAlb,a/uW).rgb,raw); } }
+        hard=k!=0; float d=e*${TILE}.0; crumb=hard?smoothstep(-7.0,-0.5,d+n3*3.0-1.5)*may:0.0; lip=g*(smoothstep(-3.5,-0.6,d)*smoothstep(1.6,0.2,d))*may*(k==3?0.25:0.6);
+        if(!hard) p*=mix(1.0,0.80,smoothstep(9.0,0.0,d)*may); } } }
+  if(k==2){ // the grass comes in over the edge of the walks, in tongues
     float r=(k==1?2.0:3.4)*n2+(n1>0.5?22.0*(n1-0.5)*(0.35+n2):0.0)+n3*1.6-0.7; if(k==3) r=r*1.7+7.0*n1;
     if(r>0.0 && (id(w+vec2(r,0))==0||id(w-vec2(r,0))==0||id(w+vec2(0,r))==0||id(w-vec2(0,r))==0)){ k=0; p=mix(uGr*(0.78+0.3*n1),p,mix(1.0,0.25,raw)); }
   }
@@ -133,13 +145,14 @@ void main(){
   else { s=surf(2,w,lod,pat); str=k==5?0.5:0.0; bump=k==5?0.9:0.0; }
   float wet=smoothstep(0.55,0.70,sp); str*=1.0-0.6*wet; bump*=(1.0-0.85*wet)*raw; // under water it's only seen through
   p*=mix(vec3(1.0),s.c/0.45,str*raw);
-  p*=1.0-0.5*wet*raw; n*=1.0-0.7*wet; // standing water: dark, and flat
+  if(crumb>0.0){ float c=crumb*smoothstep(0.35,0.75,vn(w*0.55+17.0)*0.6+(1.0-s.h)*0.55); p=mix(p,mix(uGr,vec3(0.20,0.18,0.15),0.5)*(0.7+0.6*s.h),c*0.75*raw); } // its edge gone to crumbs and dirt
+  p*=1.0-0.5*smoothstep(0.55,0.90,sp)*raw; n*=1.0-0.7*wet; // standing water: dark, and flat
   { vec2 q=min(w,uW-w); float e=min(q.x,q.y); p*=mix(1.0,0.10+0.16*n1,1.0-smoothstep(6.0,70.0,e+n2*22.0)); } // past the barriers at the edge, the dark
   float fine=clamp(1.6-pw*1.1,0.0,1.0); // (drawn small, its relief is only sparkle)
-  n-=s.g*bump*(0.35+0.65*fine); float l=length(n); if(l>0.95) n*=0.95/l;
+  n-=s.g*bump*(0.35+0.65*fine); n+=lip*raw; float l=length(n); if(l>0.95) n*=0.95/l;
   vec3 em=texture(uEmi,uv).rgb*1.2;
   if(wet>0.0){ // what stands in the road mirrors the night: clouds going over, darker where it's deep, and a breath of wind on it
-    float dp=smoothstep(0.66,0.92,sp), cl=vn(w*0.021+uSk.w*vec2(0.10,0.05))*0.65+vn(w*0.05-uSk.w*vec2(0.07,0.12)+5.0)*0.35;
+    float dp=smoothstep(0.55,0.86,sp), cl=vn(w*0.021+uSk.w*vec2(0.10,0.05))*0.65+vn(w*0.05-uSk.w*vec2(0.07,0.12)+5.0)*0.35;
     em+=uSk.rgb*dp*(-0.06+0.55*smoothstep(0.30,0.80,cl)); n+=vec2(vn(w*vec2(0.10,0.23)+uSk.w*0.7)-0.5,vn(w*vec2(0.10,0.23)-uSk.w*0.6+9.0)-0.5)*0.10*dp; sp=mix(sp,1.0,dp); }
   o0=vec4(p,1.0); o1=vec4(em,1.0); o2=vec4(n*0.5+0.5,sp,1.0);
 }`;
@@ -236,11 +249,18 @@ export function groundMap() {
   for (const o of houses)
     for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) if (!d[y * MW + x]) d[y * MW + x] = 5;
   RUB.sort((a, b) => a.y - b.y);
+  const px = new Uint8Array(MW * MH * 4);
+  for (let i = 0; i < MW * MH; i++) {
+    px[i * 4] = d[i];
+    px[i * 4 + 1] = d[i] === 0 ? 255 : 0; // how much grass, and whether its edge may wander here
+    px[i * 4 + 2] = (d[i] === 0 || d[i] === 1 || d[i] === 3) && !PIT.tiles.has(i) ? 255 : 0;
+    px[i * 4 + 3] = 255;
+  }
   gl.bindTexture(gl.TEXTURE_2D, texId);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, MW, MH, 0, gl.RED, gl.UNSIGNED_BYTE, d);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, MW, MH, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
   for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
 }
 const DRY = { town: [0.5, 0.66], highway: [0.34, 0.56], cemetery: [0.56, 0.72] }; // where the grass gives way to dirt, less and less of it

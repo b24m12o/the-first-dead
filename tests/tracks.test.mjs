@@ -41,12 +41,12 @@ export async function run(b) {
     const z = makeEnemy('skitter', sx + 160, sy); z.emerge = 1; z.aw = 0; z.a = Math.PI;
     const L = { x: sx - 300, y: sy, alarm: 1e9, flow: new Uint16Array(MW * MH) };
     dijk(L.flow, [Math.floor(sy / TILE) * MW + Math.floor((sx - 300) / TILE)], false);
-    for (let i = 0; i < 540; i++) { z.lure = L; step(1); GS.enemies = GS.enemies.filter(o => o === z); cam.x = z.x - viewW / 2; cam.y = z.y - viewH / 2; }
+    for (let i = 0; i < 540; i++) { z.lure = L; z.y = sy; z.x -= 0.4; step(1); GS.enemies = GS.enemies.filter(o => o === z); cam.x = z.x - viewW / 2; cam.y = z.y - viewH / 2; }
     out.theirs = prints().filter(d => d.tint[0] > 0.3).length;
     // one crawling
     z.dead = true; GS.enemies.length = 0;
     const c = makeEnemy('skitter', sx + 160, sy); c.emerge = 1; c.aw = 0; c.crawl = true; c.sup = false; c.down = 0; c.fallA = Math.PI; c.lyG = 0; c.a = Math.PI;
-    for (let i = 0; i < 360; i++) { c.lure = L; step(1); GS.enemies = GS.enemies.filter(o => o === c); cam.x = c.x - viewW / 2; cam.y = c.y - viewH / 2; }
+    for (let i = 0; i < 360; i++) { c.lure = L; c.y = sy; c.sp = 55; step(1); GS.enemies = GS.enemies.filter(o => o === c); cam.x = c.x - viewW / 2; cam.y = c.y - viewH / 2; }
     out.smears = GS.decals.filter(d => d.reg === R.smear).length;
     c.dead = true; GS.enemies.length = 0;
     // you, out of a puddle after rain
