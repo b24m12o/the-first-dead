@@ -63,9 +63,24 @@ export async function run(b) {
     })()`);
   const helped = await card('rs => (rs > 1.3 ? 21 : 16.7)', 15),
     screen50 = await card('() => 20', 60);
+  // cards far too slow: one that manages half as sharp, one that can't even then (every frame over a tenth of a second)
+  await ev('GS.meta.hud.rs = 0; GS.lite = false; 1');
+  const weak = await card('rs => 60 * rs * rs', 60),
+    weakLite = await ev('GS.lite');
+  await ev('GS.lite = false; 1');
+  const worst = await card('() => 220', 40),
+    worstEnd = JSON.parse(await ev('JSON.stringify([GS.rsCap, GS.lite, GS.meta.hud.rs, GS.meta.hud.lite])'));
   await pg.close();
   check(helped.join() === '1.5,1.25', `short of 60 and helped by it, a step softer and there it stays: ${helped}`);
   check(screen50.join() === '1.5,1.25,1.5', `a 50 Hz screen: tried once, and sharp again: ${screen50}`);
+  check(
+    weak[weak.length - 1] <= 0.75 && weak[weak.length - 1] >= 0.5 && weak.length <= 6,
+    `a slow card: softer in a few steps, and there it stays: ${weak}, ${weakLite}`
+  );
+  check(
+    worstEnd.join() === '0.5,true,0.5,true',
+    `the slowest: as soft and light as it goes, and kept: ${worst}, ${worstEnd}`
+  );
   check(menu >= 25 && menu <= 35, `the menu should draw about 30 a second: ${menu}`);
   check(play60 >= 50 && play60 <= 63, `play at the default cap should draw about 60: ${play60}`);
   check(play30 >= 25 && play30 <= 33, `play capped at 30 should draw about 30: ${play30}`);

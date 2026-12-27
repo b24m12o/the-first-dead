@@ -365,6 +365,8 @@ export function init() {
       b.addEventListener('click', () => {
         if (GS.meta.hud.gfx === b.dataset.g) return;
         GS.meta.hud.gfx = b.dataset.g;
+        GS.lite = GS.meta.hud.lite = false; // (afresh: core/main.js finds how sharp it can be)
+        GS.meta.hud.rs = 0;
         saveMeta();
         syncOpts();
         GS.RS_MAX = Math.min(DEVICE_RENDER_CAP, gfxPreset().dpr);

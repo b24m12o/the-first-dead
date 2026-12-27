@@ -15,7 +15,7 @@ import { GS } from '../core/gs.js';
 import { opt } from '../core/settings.js';
 import { angDiff, orNum, clamp, lerp } from '../core/util.js';
 import { gl, progFinish } from './gl.js';
-import { SUNV, flush, inking, lampNow, viewH, viewW } from './sprites.js';
+import { RW, SUNV, flush, inking, lampNow, viewH, viewW } from './sprites.js';
 import { DOWN_T, downEl, downReal, lyState, pantsOf, supOK } from './draw-bodies.js';
 import { GK, HEROIC, PER_M, TILT, gaitOfSpeed, strideLen } from '../core/scale.js';
 import { FK, MOTION } from './motion.js';
@@ -7153,10 +7153,13 @@ function groupOf(name, who) {
 }
 // (a figure's own meshes, full and light, and what it can wear: looked up by name once)
 const KINDS = new Map();
+// its lighter copy (tools/mesh/light.mjs): m, for the street; s, for its shadow
+const lighter = (mn, tag) => (FIG.models[mn + '@' + tag] ? mn + '@' + tag : null);
 function meshesOf(mn) {
   let K = KINDS.get(mn);
   if (!K || K.of !== FIG.models) {
-    K = { of: FIG.models, full: mn, light: FIG.models[mn + '@1'] ? mn + '@1' : mn, kits: new Map() }; // (a car has the one mesh)
+    const light = FIG.models[mn + '@1'] ? mn + '@1' : mn; // (a car has the one mesh)
+    K = { of: FIG.models, full: mn, play: lighter(mn, 'm'), light, shade: lighter(mn, 's') || light, kits: new Map() };
     KINDS.set(mn, K);
   }
   return K;
@@ -7202,7 +7205,10 @@ export function figFlush() {
   // the near ones in full, the rest (and all of a big crowd but the nearest) in the lighter mesh: a figure a hand's
   // breadth tall on the screen shows nothing the full one adds. You, your people and a boss always in full; a
   // shadow, soft and smeared, never needs the full one
-  const Pl = GS.P;
+  // (and you and yours in the street's own copy of the full one, which is as good at that size: the whole of it is for
+  // the title screen and the portraits, where a unit of it is five pixels and more)
+  const Pl = GS.P,
+    close = CSZ > 0 || GS.state === 'menu' || RW / viewW > 5;
   let near = 0;
   for (let i = 0; i < queue.length; i++) {
     const e = queue[i].of || queue[i], // (a hand: as he is)
@@ -7218,7 +7224,7 @@ export function figFlush() {
       mn = modelOf(queue[i]) || 'zombie',
       K = meshesOf(mn);
     if (full && e === queue[i]) near++;
-    into(groupOf(full ? K.full : K.light), row);
+    into(groupOf(m && !ink ? K.shade : full ? (!close && K.play) || K.full : K.light), row);
     // and what it wears over its body (one mesh each, near and far), riding the same bones
     if (e._kits && e === queue[i])
       for (let j = 0; j < e._kits.length; j++) {
@@ -7227,9 +7233,10 @@ export function figFlush() {
         if (km === undefined) {
           km = FIG.models[mn + '+' + k] ? mn + '+' + k : 'zombie+' + k; // its own, or the ordinary zombie's fitted to it
           if (!FIG.models[km]) km = null;
+          km = km && { full: km, play: lighter(km, 'm') || km, shade: lighter(km, 's') || km };
           K.kits.set(k, km);
         }
-        if (km) into(groupOf(km, mn), row);
+        if (km) into(groupOf(m && !ink ? km.shade : close ? km.full : km.play, mn), row);
       }
   }
   let n = 0;

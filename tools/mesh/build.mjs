@@ -7,9 +7,8 @@
 // and preview pictures of each model to build/mesh/.
 //   node tools/mesh/build.mjs [--res 0.8] [--only a,b] [--preview-only] [--merge]
 // (--merge: with --only, the models built go into the pack as it is, every other one kept byte for byte)
-import { mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createHash } from 'node:crypto';
 
 import { browser, ROOT } from '../../tests/lib/harness.mjs';
 import { SDF_LIB } from '../../src/render/sdf-lib.js';
@@ -22,7 +21,8 @@ import { GUNS } from './guns.mjs';
 import { VEHICLES } from './vehicles.mjs';
 import { PICKUPS } from './pickups.mjs';
 import { STREET } from './street.mjs';
-import { packMeshes, readMeshes } from './meshpack.mjs';
+import { withLight, writeMeshes } from './light.mjs';
+import { readMeshes } from './meshpack.mjs';
 import { QUARRY } from './quarry.mjs';
 import { BLAST } from './blast.mjs';
 import { STORY } from './story.mjs';
@@ -602,14 +602,10 @@ if (!process.argv.includes('--preview-only')) {
       ix: new Uint16Array(m.idx),
     };
   }
-  // packed small, nothing lost, and gzipped (meshpack.mjs; the game unpacks it as it arrives: src/core/assets.js)
-  const file = packMeshes(models),
-    hash = createHash('sha256').update(file).digest('hex').slice(0, 8),
-    name = `mesh.${hash}.bin`;
-  for (const f of readdirSync(join(ROOT, 'assets')))
-    if (/^mesh\.[0-9a-f]{8}\.bin$/.test(f)) rmSync(join(ROOT, 'assets', f));
-  writeFileSync(join(ROOT, 'assets', name), file);
-  pk.mesh = { file: name, n: file.length };
-  writeFileSync(join(ROOT, 'assets/pack.json'), JSON.stringify(pk));
-  console.log('wrote assets/' + name, file.length, 'bytes');
+  // the lighter copies for play and for shadows (light.mjs), then packed small, nothing lost, and gzipped (meshpack.mjs;
+  // the game unpacks it as it arrives: src/core/assets.js)
+  const had = {};
+  for (const n in models)
+    if (/@[ms]$/.test(n) && !built.some(m => m.name.replace(/@.*/, '') === n.slice(0, -2))) had[n] = models[n];
+  writeMeshes(withLight(models, had).models);
 }

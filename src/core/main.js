@@ -41,6 +41,73 @@ let last = performance.now(),
   rsTry = null, // softened a step for a frame rate only a little short: what it was, to see that it helped
   rsNoT = -1e9; // when that last turned out no help
 export let FPSV = 60;
+// how sharp the picture is, by how fast it's drawn (only in play, and only at 60 or more: a frame rate capped below that
+// is not a slow card). Every 90 frames, or every three seconds if it's too slow for that, their average: well short of
+// smooth, the picture softens a step at a time, two on a card far too slow; a little short of it (45 or 50), and by the
+// card's doing, not the game's own, a step or two: a shade softer and steady reads better than sharp and uneven. It comes
+// back up once there is headroom again. Where it settled is kept, so the next time it starts there
+const RS_LOW = 0.7, // as soft as it goes with everything drawn
+  RS_LEAST = 0.5; // and, on a card that's too slow even so, with the lighter picture (GS.lite: gfxPreset in sprites.js)
+let rsKept = false;
+function sharp(v, lite = GS.lite) {
+  GS.rsCap = Math.min(GS.RS_MAX, v);
+  GS.lite = lite;
+  const h = GS.meta.hud,
+    was = `${h.rs} ${h.lite}`;
+  h.rs = GS.rsCap < GS.RS_MAX ? GS.rsCap : 0;
+  h.lite = lite;
+  if (was !== `${h.rs} ${h.lite}`) saveMeta();
+  resize();
+}
+function keepSmooth(raw, now) {
+  if (!rsKept) {
+    rsKept = true;
+    if (GS.meta.hud.rs || GS.meta.hud.lite) {
+      sharp(GS.meta.hud.rs || GS.RS_MAX, GS.meta.hud.lite);
+      GS.rsDropT = now;
+    }
+  }
+  perfAcc += Math.min(raw, 0.25); // (a hitch, the tab left and come back to, is not a slow card: it counts for little among ninety)
+  perfN++;
+  if (perfN < 90 && !(perfAcc >= 3 && perfN >= 12)) return;
+  const avg = perfAcc / perfN,
+    own = perfOwn / perfN, // (the game's own part of it, before the card draws)
+    bad = avg > 1 / 42,
+    low = !bad ? Math.min(1, GS.RS_MAX) : GS.lite && own < avg * 0.75 ? RS_LEAST : RS_LOW,
+    next = bad && !GS.lite && GS.rsCap <= RS_LOW && own < avg * 0.75; // (as soft as it goes, and the card still far behind)
+  perfAcc = perfOwn = 0;
+  perfN = 0;
+  if (rsTry && ++rsTry.n >= 2) {
+    // (no smoother for it: a 50 Hz screen, or something else holding it back. As sharp as before, then, for two minutes)
+    if (!bad && avg > rsTry.avg * 0.96 && GS.rsCap < rsTry.cap) {
+      rsNoT = now;
+      slow = 0;
+      sharp(rsTry.cap);
+    }
+    rsTry = null;
+  } else if ((bad || (avg > 1 / 54 && own < avg * 0.75 && now - rsNoT > 120000)) && (GS.rsCap > low || next)) {
+    GS.rsUp = 0;
+    if (++slow >= 2 || avg > 1 / 20) {
+      rsTry = bad ? null : { avg, cap: GS.rsCap, n: 0 };
+      slow = 0;
+      // (gone up again and too much for it after all: longer before the next try, so it doesn't keep changing)
+      rsWait = now - rsUpT < 30000 ? Math.min(160000, rsWait * 2) : 20000;
+      GS.rsDropT = now;
+      if (next) sharp(GS.rsCap, true);
+      else sharp(Math.max(low, GS.rsCap - (avg > 1 / 24 ? 0.5 : 0.25)));
+    }
+  } else {
+    slow = 0;
+    if (avg < 1 / 56 && (GS.rsCap < GS.RS_MAX || GS.lite) && now - GS.rsDropT > rsWait) {
+      if (++GS.rsUp >= 3) {
+        GS.rsUp = 0;
+        rsUpT = now;
+        if (GS.lite && GS.rsCap >= RS_LOW) sharp(GS.rsCap, false);
+        else sharp(GS.rsCap + 0.25);
+      }
+    } else GS.rsUp = 0;
+  }
+}
 // how often a frame is drawn: in play, the cap you set (60 by default: a 120 Hz laptop screen would otherwise have
 // the GPU draw every frame twice as often, for little you can see); the menu behind its panel at 30; a still screen
 // (paused, the cards, the end of a run) at 20, as nothing on it moves but the odd flicker
@@ -125,52 +192,7 @@ function frame(now) {
     runLater(sdt);
     tickWorld(sdt);
   } else tickWorld(0);
-  if (GS.state === 'play' && raw < 0.1 && frameGap() <= 1000 / 60) {
-    // (only in play, and only at 60 or more: a frame rate capped below that is not a slow GPU)
-    perfAcc += raw;
-    perfN++;
-    if (perfN >= 90) {
-      const avg = perfAcc / perfN,
-        own = perfOwn / perfN; // (the game's own part of it, before the card draws)
-      perfAcc = perfOwn = 0;
-      perfN = 0; // a hitch (tab switch, GC) is not a slow GPU: frames over 100 ms don't count
-      // well short of smooth, the picture softens a step at a time; a little short of it (45 or 50), and by the card's
-      // doing, not the game's own, a step or two: a shade softer and steady reads better than sharp and uneven
-      const bad = avg > 1 / 42,
-        low = bad ? 0.7 : Math.min(1, GS.RS_MAX);
-      if (rsTry && ++rsTry.n >= 2) {
-        // (no smoother for it: a 50 Hz screen, or something else holding it back. As sharp as before, then, for two minutes)
-        if (!bad && avg > rsTry.avg * 0.96 && GS.rsCap < rsTry.cap) {
-          GS.rsCap = Math.min(GS.RS_MAX, rsTry.cap);
-          rsNoT = now;
-          slow = 0;
-          resize();
-        }
-        rsTry = null;
-      } else if ((bad || (avg > 1 / 54 && own < avg * 0.75 && now - rsNoT > 120000)) && GS.rsCap > low) {
-        GS.rsUp = 0;
-        if (++slow >= 2) {
-          rsTry = bad ? null : { avg, cap: GS.rsCap, n: 0 };
-          GS.rsCap = Math.max(low, GS.rsCap - 0.25);
-          slow = 0;
-          // (gone up again and too much for it after all: longer before the next try, so it doesn't keep changing)
-          rsWait = now - rsUpT < 30000 ? Math.min(160000, rsWait * 2) : 20000;
-          GS.rsDropT = now;
-          resize();
-        }
-      } else {
-        slow = 0;
-        if (avg < 1 / 56 && GS.rsCap < GS.RS_MAX && now - GS.rsDropT > rsWait) {
-          if (++GS.rsUp >= 3) {
-            GS.rsUp = 0;
-            GS.rsCap = Math.min(GS.RS_MAX, GS.rsCap + 0.25);
-            rsUpT = now;
-            resize();
-          }
-        } else GS.rsUp = 0;
-      }
-    }
-  } // and it comes back up once there is headroom again
+  if (GS.state === 'play' && raw < 1 && frameGap() <= 1000 / 60) keepSmooth(raw, now);
   if (!window.__nr) {
     render();
   }

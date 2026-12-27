@@ -454,7 +454,9 @@ export function init() {
   };
   gfxPreset = () =>
     GFX[
-      typeof GS.meta !== 'undefined' && GS.meta && GS.meta.hud && GS.meta.hud.gfx === 'balanced' ? 'balanced' : 'ultra'
+      GS.lite || (typeof GS.meta !== 'undefined' && GS.meta && GS.meta.hud && GS.meta.hud.gfx === 'balanced')
+        ? 'balanced'
+        : 'ultra'
     ];
   DEVICE_RENDER_CAP = Math.min(window.devicePixelRatio || 1, 2);
   GS.RS_MAX = Math.min(DEVICE_RENDER_CAP, gfxPreset().dpr);

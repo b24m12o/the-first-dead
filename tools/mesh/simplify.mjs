@@ -4,7 +4,13 @@
 // the shape stays within `err` of what it was (its own units), what it is and its colour stay put, and nothing folds
 // over. (Garland and Heckbert's quadrics, each corner kept where it was or gone: so what's left keeps its normal,
 // colour and shade.)
-export function simplify({ pos, nrm, ao, reg, col, part, idx }, err) {
+// w: how much of each corner its first bone holds, and bend: how far that may shift; edge: the longest side a triangle
+// may be left with (0: any); plain: what's painted on it doesn't matter (light.mjs)
+export function simplify(
+  { pos, nrm, ao, reg, col, part, idx },
+  err,
+  { w = null, bend = 1, edge = 0, plain = false } = {}
+) {
   const nv = pos.length / 3,
     Q = new Float64Array(nv * 10),
     tris = [];
@@ -43,7 +49,7 @@ export function simplify({ pos, nrm, ao, reg, col, part, idx }, err) {
   for (const [k, c] of ec) if (c !== 2) rim[Math.floor(k / nv)] = rim[k % nv] = 1;
   const rgb = i => [((col[i] >> 11) & 31) / 31, ((col[i] >> 5) & 63) / 63, (col[i] & 31) / 31];
   // so do the corners along the edge of what's painted on it (a label, a letter, the line of a window)
-  for (const t of tris)
+  for (const t of plain ? [] : tris)
     for (let k = 0; k < 3; k++) {
       const a = t[k],
         b = t[(k + 1) % 3];
@@ -74,9 +80,10 @@ export function simplify({ pos, nrm, ao, reg, col, part, idx }, err) {
         2 * Q[o + 8] * z +
         Q[o + 9];
     let c = Math.max(0, q);
+    if (w) c += ((w[a] - w[b]) / bend) ** 2 * E2;
     const dn = 1 - (nrm[a * 3] * nrm[b * 3] + nrm[a * 3 + 1] * nrm[b * 3 + 1] + nrm[a * 3 + 2] * nrm[b * 3 + 2]);
-    c += dn * E2 * 5 + ((ao[a] - ao[b]) * err * 3) ** 2;
-    if (reg[a] >= 98) {
+    c += (plain ? 0 : dn * E2 * 5) + ((ao[a] - ao[b]) * err * 3) ** 2;
+    if (reg[a] >= 98 && !plain) {
       const p = rgb(a),
         r = rgb(b);
       c += ((p[0] - r[0]) ** 2 + (p[1] - r[1]) ** 2 + (p[2] - r[2]) ** 2) * E2 * 45;
@@ -140,6 +147,18 @@ export function simplify({ pos, nrm, ao, reg, col, part, idx }, err) {
         n1 = cross(...t.map(i => P(i === a ? b : i))),
         l0 = Math.hypot(...n0),
         l1 = Math.hypot(...n1);
+      if (
+        edge &&
+        t.some(i => {
+          if (i === a) return false;
+          const p = P(i),
+            q = P(b);
+          return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > edge;
+        })
+      ) {
+        ok = false;
+        break;
+      }
       if (l1 < 1e-7 || (n0[0] * n1[0] + n0[1] * n1[1] + n0[2] * n1[2]) / (l0 * l1 + 1e-12) < 0.5) {
         ok = false;
         break;
