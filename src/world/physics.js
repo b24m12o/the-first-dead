@@ -197,16 +197,16 @@ function corpsePhys(e, dt) {
   if (!e.pooled && e.dying > 0.8 && Math.hypot(e.rvx, e.rvy) < 25 * GK && !e.z) {
     e.pooled = true;
     if (e.type !== 'queen')
-      bloodPool(e.x, e.y, (e.type === 'beetle' ? 2 : e.type === 'hopper' ? 1.5 : 1.15) * rand(0.8, 1.2), bloodOf(e));
+      bloodPool(e.x, e.y, (e.type === 'beetle' ? 1.55 : e.type === 'hopper' ? 1.15 : 0.9) * rand(0.8, 1.2), bloodOf(e));
   }
 }
 function bloodPool(x, y, scale, col, life = 60) {
   const d = decal(
-    R['splat' + randi(0, 3)],
+    R['pool' + randi(0, 3)],
     x,
     y,
     scale * 0.2,
-    [col[0] * 0.62, col[1] * 0.7, col[2] * 0.7, 0.88],
+    [col[0] * 0.78, col[1] * 0.6, col[2] * 0.6, 0.96],
     col === BILE ? [0.12, 0.2, 0.02] : [0, 0, 0],
     life
   );

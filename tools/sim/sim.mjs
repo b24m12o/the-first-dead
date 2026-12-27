@@ -4,6 +4,9 @@
 // plays on, so every night of every run is measured; the death is written down (which night, what got it).
 //   node tools/sim/sim.mjs --runs 40 --out /tmp/sim/base.jsonl [--hero ranger] [--setup "GS.meta..."]
 // then: node tools/sim/report.mjs /tmp/sim/base.jsonl
+// One night over and over, to weigh a change to it: --saves FILE keeps every dawn of the runs, and
+//   node tools/sim/sim.mjs --from FILE --night 9 --reps 2 --out /tmp/sim/n9.jsonl
+// takes up each of those that leads into night 9 and plays just that night
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { browser, openGame, ROOT } from '../../tests/lib/harness.mjs';
@@ -19,7 +22,17 @@ const RUNS = +arg('runs', 10),
   HERO = arg('hero', ''),
   SETUP = arg('setup', ''),
   VERBOSE = process.argv.includes('--verbose'),
-  UNTIL = +arg('until', 99); // stop after this night
+  SAVES = arg('saves', ''),
+  NIGHT = +arg('night', 0),
+  UNTIL = NIGHT || +arg('until', 99); // stop after this night
+const FROM = NIGHT
+  ? readFileSync(arg('from', ''), 'utf8')
+      .trim()
+      .split('\n')
+      .map(l => JSON.parse(l))
+      .filter(s => s.wave === NIGHT - 1)
+      .flatMap(s => Array(+arg('reps', 1)).fill(s))
+  : null; // (the last save of each run at that dawn: a place left at dawn saves again on arrival)
 mkdirSync(dirname(OUT), { recursive: true });
 
 // the campaign's run, made mortal: no topping up every step, and a death is written down before the bot gets up
@@ -128,6 +141,11 @@ async function one(b, i) {
     await ev('window.__skills = true; 1');
     await ev(CLEAR);
     await ev(WATCH);
+    if (SAVES)
+      await ev(
+        'window.__saves = {}; { const s0 = saveRun; saveRun = function () { const r = s0.apply(this, arguments); if (GS.nightDone) __saves[GS.wave] = JSON.stringify(runData()); return r; }; } 1'
+      );
+    if (FROM) await ev(`store.set('rr_run', JSON.stringify(${JSON.stringify(FROM[i])})); continueRun(); 1`);
     if (UNTIL < 99) await ev(`window.__hook = N => (GS.wave > ${UNTIL} ? 'stop' : 0); 1`);
     if (VERBOSE) {
       pg.on('console', m => m.text().startsWith('sim ') && console.log(`  [${i}] ${m.text()}`));
@@ -137,6 +155,9 @@ async function one(b, i) {
     }
     const t0 = Date.now();
     const r = JSON.parse(await ev(PLAY));
+    if (SAVES)
+      for (const s of Object.values(JSON.parse(await ev('JSON.stringify(window.__saves)'))))
+        appendFileSync(SAVES, s + '\n');
     const died = JSON.parse(await ev('JSON.stringify(window.__died)')),
       hurt = JSON.parse(await ev('JSON.stringify(window.__hurt)')),
       how = JSON.parse(await ev('JSON.stringify(window.__how)')),
@@ -202,7 +223,7 @@ const t0 = Date.now();
 await Promise.all(
   Array.from({ length: PAR }, async () => {
     const b = await browser(); // a browser each: pages in one browser share its one (software) GPU process and stall each other
-    while (next < RUNS) {
+    while (next < (FROM ? FROM.length : RUNS)) {
       const i = next++;
       try {
         const l = await one(b, i);

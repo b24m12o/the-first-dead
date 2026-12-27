@@ -59,17 +59,23 @@ S surf(int k, vec2 w, float lod, float pat){
 // Mill River: its banks are the layout's two curves (world/layouts.js riverAt). Deep and dark in the middle and brown at the
 // edges, running down the screen: ripples the lamps and the moon catch, streaks of foam drawn out along the current,
 // broken white where it meets a bank or a pier. Under the bridge but for the part that's up (uSpn)
-float rip(vec2 w, float t){ return vn(vec2(w.x*0.085,w.y*0.036-t*0.62)+3.0)*0.5+vn(vec2(w.x*0.21+t*0.05,w.y*0.10-t*1.25))*0.32+vn(vec2(w.x*0.30-t*0.1,w.y*0.42-t*1.9))*0.18; }
-float swl(vec2 w, float t){ return vn(vec2(w.x*0.045+0.6*sin(w.y*0.02),w.y*0.17-t*0.95)+7.0)*0.62+vn(vec2(w.x*0.11-t*0.06,w.y*0.36-t*1.7))*0.38; } // (its ripples lie across the current)
+// The surface is ripples of three sizes, each lying its own way and running at its own pace, bent round slow eddies; and
+// lanes along the current where it runs smooth as glass between ones where it's broken up (it was one ripple, lying
+// flat across the river: rows of dashes all over the screen)
+const mat2 RT=mat2(0.94,0.34,-0.34,0.94);
+vec2 eddy(vec2 w, float t){ vec2 p=w*0.017-vec2(0.0,t*0.16); return w+vec2(vn(p+5.0)-0.5,vn(p+31.0)-0.5)*20.0; }
+float swl(vec2 q, float t){ return vn(q*vec2(0.045,0.040)-vec2(0.0,t*0.62)+7.0)*0.40+vn((RT*(q-vec2(0.0,t*13.0)))*vec2(0.075,0.140)+3.0)*0.28+vn(((q-vec2(t*1.5,t*9.0))*RT)*vec2(0.170,0.290))*0.20+vn((RT*(q-vec2(0.0,t*7.0)))*vec2(0.42,0.60)+19.0)*0.12; }
 bool river(vec2 w, out vec3 c, out vec2 n){
   if(uRiv.x<0.5) return false; float ph=uRiv.y, t=uRiv.z, ty=w.y/${TILE}.0;
   float l=(25.0+sin(ty*0.21+ph)*1.4+sin(ty*0.53+ph*2.0)*0.45)*${TILE}.0, r=(34.5+sin(ty*0.17+ph+2.0)*1.3+sin(ty*0.61+ph*3.0)*0.4)*${TILE}.0;
   float in0=min(w.x-l,r-w.x); if(in0<0.0) return false;
   bool gap=w.x>uSpn.x&&w.x<uSpn.z&&w.y>uSpn.y-7.0&&w.y<uSpn.w+7.0; float dy=max(uSpn.y-7.0-w.y,w.y-uSpn.w-7.0); // (how far from the bridge)
   if(dy<0.0&&!(gap&&uRiv.w>0.5)) return false;
-  float a=rip(w,t), b=swl(w,t); n=vec2(b-swl(w+vec2(2.0,0.0),t),b-swl(w+vec2(0.0,2.0),t))*vec2(1.2,1.5); a=mix(a,b,0.45);
-  c=mix(vec3(0.15,0.145,0.105),vec3(0.052,0.082,0.092),smoothstep(0.0,95.0,in0+18.0*(a-0.5))); c*=0.55+0.95*a;
-  float st=vn(vec2(w.x*0.11,w.y*0.012-t*0.33)+11.0), fo=smoothstep(0.66,0.86,st)*smoothstep(0.35,0.7,vn(vec2(w.x*0.5,w.y*0.16-t*1.9)))*0.20;
+  vec2 q=eddy(w,t); float a=swl(q,t), lane=smoothstep(0.30,0.72,vn(vec2(q.x*0.030,q.y*0.0055-t*0.10)+17.0)); lane=mix(0.30,1.0,max(lane,smoothstep(60.0,10.0,in0))); // (rougher along its banks)
+  n=vec2(a-swl(q+vec2(2.0,0.0),t),a-swl(q+vec2(0.0,2.0),t))*1.9*lane;
+  c=mix(vec3(0.125,0.120,0.088),vec3(0.040,0.062,0.070),smoothstep(0.0,95.0,in0+18.0*(a-0.5))); c*=0.75+0.5*a;
+  c+=vec3(0.115,0.150,0.180)*smoothstep(-0.20,0.40,dot(n,vec2(-0.45,-0.90)))*(0.35+0.65*smoothstep(10.0,80.0,in0)); // the sky in it, on the side of each ripple that faces it
+  float st=vn(vec2(q.x*0.10,q.y*0.010-t*0.30)+11.0), fo=smoothstep(0.70,0.92,st)*smoothstep(0.42,0.72,vn(vec2(q.x*0.34,q.y*0.13-t*1.7)))*0.13;
   float e=smoothstep(11.0+7.0*a,1.0,in0); fo=max(fo,e*(0.18+0.30*smoothstep(0.45,0.75,vn(vec2(w.x*0.3,w.y*0.3-t*1.4)))));
   if(dy>0.0&&w.y>uSpn.w){ float pr=min(abs(w.x-uSpn.x+8.0),abs(w.x-uSpn.z-8.0)); fo=max(fo,smoothstep(16.0+dy*0.10,4.0,pr)*smoothstep(130.0,10.0,dy)*(0.10+0.4*vn(vec2(w.x*0.4,w.y*0.12-t*2.2)))); } // the wakes of its piers
   c=mix(c,vec3(0.36,0.39,0.37),fo);
@@ -100,7 +106,7 @@ void main(){
   vec2 w=uCam.xy+vec2(vUv.x,1.0-vUv.y)*uCam.zw, uv=w/uW; float pw=uCam.z/uRW, lod=max(0.0,log2(pw*4.0)-0.25); // (seen square on, at one size: one level of detail for all of it)
   vec4 p4=texture(uAlb,uv); vec3 p=p4.rgb; float raw=p4.a; // (alpha: how much of the bare ground still shows; a body baked in covers it)
   vec4 nb=texture(uNrm,uv); vec2 n=nb.rg*2.0-1.0; float sp=nb.b;
-  { vec3 rc; vec2 rn; if(river(w,rc,rn)){ float l=length(rn); if(l>0.8) rn*=0.8/l; o0=vec4(rc,1.0); o1=vec4(0.0,0.0,0.0,1.0); o2=vec4(rn*0.5+0.5,0.8,1.0); return; } }
+  { vec3 rc; vec2 rn; if(river(w,rc,rn)){ float l=length(rn); if(l>0.8) rn*=0.8/l; o0=vec4(rc,1.0); o1=vec4(0.0,0.0,0.0,1.0); o2=vec4(rn*0.5+0.5,0.72,1.0); return; } }
   { vec3 rc, re; vec2 rn; if(pool(w,rc,rn,re)){ float l=length(rn); if(l>0.8) rn*=0.8/l; o0=vec4(rc,1.0); o1=vec4(re,1.0); o2=vec4(rn*0.5+0.5,0.78,1.0); return; } }
   int k=id(w); bool hard=k>=1&&k<=3;
   float n1=vn(w*0.06), n2=vn(w*0.21+7.0), n3=vn(w*0.9+3.0);

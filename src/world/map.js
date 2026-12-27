@@ -5,7 +5,7 @@ import { buildEdge } from './edge.js';
 import { GROUND, groundMap } from '../render/ground.js';
 import { GS } from '../core/gs.js';
 import { paintMarks, paintSchool } from './marks.js';
-import { paintDrag, paintPuddle, paintSkid } from './stains.js';
+import { dryBlood, paintDrag, paintPuddle, paintSkid } from './stains.js';
 import { paintBoards } from './boards.js';
 import { TAU, clamp, pick, rand, randi } from '../core/util.js';
 import { DLOOK } from '../core/profile.js';
@@ -33,6 +33,7 @@ import {
   POST,
   SPAN,
   WARD,
+  onSpanT,
   paintLayout,
   truckPark,
 } from './layouts.js';
@@ -1661,43 +1662,16 @@ function bakeMap() {
     }
   // old blood: smears, drag marks, handprints
   {
-    // dried stains: ragged, thin at the edges, darker where it pooled, brown where it dried; the odd spray of drops thrown one way
-    const rag = (x, y, r, n = 22) => {
-      // (its edge runs and pools, a few slow waves round it and finer ones on them: straight lines from one point to
-      // the next came out as cut paper)
-      const w = [];
-      for (let k = 2; k < 9; k++) w.push([k, rand(0, TAU), (rand(0.4, 1) * 0.3) / Math.sqrt(k * k - 2)]);
-      const m = n * 3;
-      a.beginPath();
-      for (let k = 0; k <= m; k++) {
-        const g = (k / m) * TAU,
-          rr = r * (0.8 + w.reduce((q, [f, p, am]) => q + am * Math.sin(g * f + p), 0));
-        k
-          ? a.lineTo(x + Math.cos(g) * rr, y + Math.sin(g) * rr * 0.8)
-          : a.moveTo(x + Math.cos(g) * rr, y + Math.sin(g) * rr * 0.8);
-      }
-      a.closePath();
-    };
+    // dried stains: thin at the edges, darker where it pooled, brown where it dried; the odd one a spray thrown one way
+    const old = dryBlood();
     for (let i = 0; i < 46; i++) {
-      const x = rand(3 * TILE, WW - 3 * TILE),
-        y = rand(3 * TILE, WH - 3 * TILE),
-        r = rand(8, 26),
-        br = randi(46, 74);
-      a.fillStyle = `rgba(${br},${randi(10, 16)},${randi(8, 12)},${rand(0.32, 0.5)})`;
-      rag(x, y, r);
-      a.fill();
-      a.fillStyle = `rgba(${br - 18},6,6,${rand(0.25, 0.4)})`;
-      rag(x + rand(-r, r) * 0.2, y + rand(-r, r) * 0.2, r * rand(0.35, 0.55), 14);
-      a.fill();
-      const d = rand(0, TAU);
-      for (let k = 0; k < randi(4, 12); k++) {
-        const t = d + rand(-0.5, 0.5),
-          dd = r + rand(2, 26),
-          rr = rand(0.8, 2.6) * (1 - dd / 70);
-        a.fillStyle = `rgba(${br},10,8,${rand(0.3, 0.55)})`;
-        rag(x + Math.cos(t) * dd, y + Math.sin(t) * dd, Math.max(0.7, rr), 8);
-        a.fill();
-      }
+      const sz = rand(34, 92);
+      a.save();
+      a.translate(rand(3 * TILE, WW - 3 * TILE), rand(3 * TILE, WH - 3 * TILE));
+      a.rotate(rand(0, TAU));
+      a.globalAlpha = rand(0.4, 0.68);
+      a.drawImage(old[i % 6], -sz / 2, -sz / 2, sz, sz);
+      a.restore();
     }
   }
   for (let i = 0; i < 16; i++) {
@@ -2340,7 +2314,7 @@ function bakeMap() {
     const tx = nl ? Math.floor(px0 / TILE) : randi(3, MW - 4),
       ty = nl ? Math.floor(py0 / TILE) : randi(3, MH - 4),
       rd = ROAD[ty * MW + tx];
-    if (!rd || grid[ty * MW + tx]) continue;
+    if (!rd || grid[ty * MW + tx] || onSpanT(tx, ty, 1)) continue; // (none on the bridge's steel grating)
     const x = nl ? px0 : (tx + Math.random()) * TILE,
       y = nl ? py0 : (ty + Math.random()) * TILE,
       base = rand(8, rd === 2 ? 16 : 30);

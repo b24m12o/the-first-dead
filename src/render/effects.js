@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { bloodPicture } from '../world/stains.js';
 import { GS } from '../core/gs.js';
 import { TAU, d2, keepIf, rand, randi } from '../core/util.js';
 import { opt } from '../core/settings.js';
@@ -138,6 +139,8 @@ export function chips(x, y, n, col, kind = 3, sp = 240) {
     });
   }
 }
+let WET = null;
+const wetMarks = () => (WET = WET || Object.keys(R).flatMap(k => (/^(splat|pool|speck)\d$/.test(k) ? [R[k]] : [])));
 export function decal(reg, x, y, scale, tint, emit, life = 30) {
   if (inPool(x, y)) return {}; // (nothing lies on the motel's pool: blood goes into the water, pool.js)
   if (
@@ -161,18 +164,7 @@ export function decal(reg, x, y, scale, tint, emit, life = 30) {
     life = Math.min(life, 16);
   }
   const isBlood =
-    tint &&
-    tint[0] > 0.12 &&
-    tint[0] > tint[1] * 3.5 &&
-    tint[0] > tint[2] * 3.5 &&
-    reg &&
-    (reg === R.splat0 ||
-      reg === R.splat1 ||
-      reg === R.splat2 ||
-      reg === R.splat3 ||
-      reg === R.speck0 ||
-      reg === R.speck1 ||
-      reg === R.speck2);
+    tint && tint[0] > 0.12 && tint[0] > tint[1] * 3.5 && tint[0] > tint[2] * 3.5 && reg && wetMarks().includes(reg);
   if (isBlood) {
     const tx = Math.floor(x / TILE),
       ty = Math.floor(y / TILE),
@@ -286,55 +278,38 @@ export function gib(x, y, reg, tc, col, sp = 260, dx = 0, dy = 0, sz = 1) {
     c: col,
   });
 }
-export function pool(x, y, scale, col, life = 45) {
-  decal(
-    R['splat' + randi(0, 3)],
-    x,
-    y,
-    scale,
-    [col[0], col[1], col[2], 0.92],
-    col === BILE ? [0.12, 0.2, 0.02] : [0, 0, 0],
-    life
-  );
+// blood (or bile) on the ground. dir: the way it was flung, for what comes out of a blow; without it, it runs out of
+// what lies there and spreads over a few seconds (world/tick.js)
+export function pool(x, y, scale, col, life = 45, dir = null) {
+  const runs = dir === null && scale >= 0.5,
+    d = decal(
+      R[(runs ? 'pool' : 'splat') + randi(0, 3)],
+      x,
+      y,
+      scale,
+      [col[0], col[1], col[2], 0.92],
+      col === BILE ? [0.12, 0.2, 0.02] : [0, 0, 0],
+      life
+    );
+  if (dir !== null) d.rot = dir + rand(-0.15, 0.15);
+  if (runs && d.s) {
+    d.gs = d.s;
+    d.s *= 0.4;
+  }
 }
 const SPATS = [];
 export function spatSprite(k) {
-  // a spatter of blood: one wet irregular drop, darker at its rim, specks thrown one way
+  // a spatter of blood on the glass: the splash the ground gets (world/stains.js), seen through, so darker
   if (SPATS[k]) return SPATS[k];
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d');
   g.translate(64, 64);
-  const drop = (cx, cy, r, n = 14) => {
-    g.beginPath();
-    for (let i = 0; i <= n; i++) {
-      const t = (i / n) * TAU,
-        rr = r * (0.78 + Math.random() * 0.38);
-      i ? g.lineTo(cx + Math.cos(t) * rr, cy + Math.sin(t) * rr) : g.moveTo(cx + rr, cy);
-    }
-    g.closePath();
-  };
-  const r0 = 9 + k * 2.5;
-  drop(0, 0, r0);
-  const gr = g.createRadialGradient(-r0 * 0.3, -r0 * 0.3, 1, 0, 0, r0 * 1.2);
-  gr.addColorStop(0, 'rgba(150,14,12,0.85)');
-  gr.addColorStop(0.7, 'rgba(110,6,8,0.9)');
-  gr.addColorStop(1, 'rgba(50,2,4,0.95)');
-  g.fillStyle = gr;
-  g.fill();
-  g.fillStyle = 'rgba(255,220,210,0.25)';
-  g.beginPath();
-  g.ellipse(-r0 * 0.35, -r0 * 0.4, r0 * 0.28, r0 * 0.12, -0.6, 0, TAU);
-  g.fill();
-  const dir = Math.random() * TAU;
-  for (let i = 0; i < 14; i++) {
-    const t = dir + (Math.random() - 0.5) * 1.3,
-      d = r0 + 4 + Math.random() * 40,
-      r = Math.max(0.8, (1 - d / 60) * (1 + Math.random() * 3));
-    drop(Math.cos(t) * d, Math.sin(t) * d, r, 8);
-    g.fillStyle = 'rgba(90,4,6,0.85)';
-    g.fill();
-  }
+  g.scale(1.5, 1.5);
+  bloodPicture(g, 76, 2, 60 + k, false);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = 'rgba(92,8,8,0.8)';
+  g.fillRect(-64, -64, 128, 128);
   return (SPATS[k] = c);
 }
 export function splatterScreen(x, y, n) {

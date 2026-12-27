@@ -12,7 +12,7 @@ import { TAU, angDiff, orNum, clamp, d2, damp, lerp, rand, randi } from '../core
 import { saveMeta } from '../core/settings.js';
 import { viewH, viewW } from '../render/sprites.js';
 import { R } from '../render/atlas.js';
-import { MH, MW, TILE, WH, WW, cars, ttype } from '../world/map.js';
+import { LAYOUT, MH, MW, TILE, WH, WW, cars, ttype } from '../world/map.js';
 import { GIANT_STOP, collide, fenceAt, flow, flowBig, gblk, los, steer, walkLine } from '../world/nav.js';
 import { updateLegs } from './legs.js';
 import { sfx } from '../audio/sfx.js';
@@ -521,7 +521,10 @@ export function updateEnemy(e, dt, p) {
         e.y > cam.y - 60 * GK &&
         e.y < cam.y + viewH + 60 * GK;
       e.offN = !busy && !seen && !e.lurk && lastFew() && GS.nightLive && !GS.nightDone ? (e.offN || 0) + 1 : 0;
-      if ((e.noProg >= 12 || e.offN >= 3) && !GS.queue.length && GS.nightLive) {
+      // (at the quarry all night long, and sooner: walk off from the pit and a hundred of them were strung out in a line
+      // on the long way round it, with two or three ever near you)
+      const pit = LAYOUT === 'quarry' && !seen && !e.lurk && !e.kind && !GS.nightDone;
+      if ((e.noProg >= (pit ? 3 : 12) || e.offN >= 3) && (pit || !GS.queue.length) && GS.nightLive) {
         // stuck where it can't reach you once the night's last wave is out, or one of the last few hanging back out of
         // sight: it comes round again just out of sight of you, however many are left
         comeRound(e);

@@ -37,7 +37,7 @@ export function startEvac() {
     x,
     y,
     t: 0,
-    land: GS.RUN.relayOk === true ? 30 : GS.RUN.relayOk === false ? 44 : 36,
+    land: GS.RUN.relayOk === true ? 40 : GS.RUN.relayOk === false ? 54 : 46, // (long enough for all who are coming to get there: at half a minute most were still on the road as you flew)
     hold: 0,
     spawnT: 1.5,
     hx: x + 900,

@@ -99,6 +99,10 @@ export const DRIVER = {
     ],
     hey: ["Hey, don't shoot! Walk up to the door and I'll open it!"], // (your rounds into the shut door)
     doorFull: ["Is that fuel? Pour it in, there at the side. I'll get her started."],
+    cold: ["Tank's full, but the engine is stone cold. Keep them off the truck while I crank it!"],
+    off: ["They're on the truck! Get them off!"],
+    try: ['Come on, start. Start!'],
+    near: ['It nearly caught! Two more!'],
     pour: ["That's it. Keep pouring.", 'Every drop, now.'],
     go: [
       "She's running! Get in the back. The gun up there is yours.",

@@ -386,7 +386,7 @@ export function render() {
     const f = Math.min(1, pl.life / 0.8, (pl.max - pl.life) / 0.25 + 0.2),
       pu = 0.8 + Math.sin(GS.time * 5 + pl.x) * 0.2;
     quad(
-      R['splat' + pl.v],
+      R['pool' + pl.v],
       pl.x,
       pl.y,
       pl.rot,

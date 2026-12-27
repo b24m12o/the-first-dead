@@ -10,14 +10,40 @@ export let AS, ATL;
 export let atlA, atlE, atlN;
 let xa, xe, xn;
 export let R, META;
-let SHELVES;
-let SHELF_Y;
+let SKY;
+// where the next picture goes: the sheet fills from the top down, and SKY is its lower edge so far, as steps [x, y, w].
+// It goes where its foot ends up highest, and of those where it leaves the least covered over. (In rows, each as tall
+// as its tallest, a quarter of the sheet was lost, and one more picture pushed the last few on top of the others.)
+function place(w, h, name) {
+  let best = null;
+  for (let i = 0; i < SKY.length; i++) {
+    const x = SKY[i][0];
+    if (x + w > ATL) break;
+    let y = 0,
+      j = i;
+    for (; j < SKY.length && SKY[j][0] < x + w; j++) y = Math.max(y, SKY[j][1]);
+    if (y + h > ATL) continue;
+    let lost = 0;
+    for (let k = i; k < j; k++) lost += (y - SKY[k][1]) * (Math.min(x + w, SKY[k][0] + SKY[k][2]) - SKY[k][0]);
+    if (!best || y + h < best.foot || (y + h === best.foot && lost < best.lost))
+      best = { x, y, i, j, foot: y + h, lost };
+  }
+  if (!best) {
+    console.warn('atlas full:', name);
+    return [4, 4];
+  }
+  const { x, y, i, j } = best,
+    [ex, ey, ew] = SKY[j - 1],
+    rest = ex + ew - (x + w);
+  SKY.splice(i, j - i, [x, y + h, w], ...(rest > 0 ? [[x + w, ey, rest]] : []));
+  return [x, y];
+}
 // spec: shininess, soft: how rounded the generated volume is, det: how much painted detail turns into relief
 // big flat pictures (the roof pieces) go into the atlas at a lower resolution than everything else: there isn't room
 export const regionScale = name =>
   /^(cloud|ring$|scorch)/.test(name)
     ? Math.min(AS, 1.5)
-    : /^(rf_|wb_|puddle)/.test(name)
+    : /^(rf_|wb_|puddle|splat|pool)/.test(name)
       ? Math.min(AS, 2)
       : /^canopy/.test(name)
         ? Math.min(AS, 2.5)
@@ -28,21 +54,9 @@ export function region(name, w, h, paint, spec = 0.3, soft = 1, det = 1) {
   const AS = regionScale(name);
   const pw = Math.ceil(w * AS) + 14,
     ph = Math.ceil(h * AS) + 14;
-  // best-fit shelf packing: drop into the existing row that wastes the least height, else open a new row
-  let best = null;
-  for (const r of SHELVES) if (r.h >= ph && r.x + pw <= ATL && (!best || r.h < best.h)) best = r;
-  if ((!best || best.h > ph * 1.8) && SHELF_Y + ph <= ATL) {
-    best = { x: 4, y: SHELF_Y, h: ph };
-    SHELVES.push(best);
-    SHELF_Y += ph;
-  } // a new row only if it fits; otherwise the warning below fires
-  if (!best) {
-    best = SHELVES.filter(r => r.x + pw <= ATL).sort((p, q) => p.h - q.h)[0] || { x: 4, y: 4, h: ph };
-    console.warn('atlas full:', name);
-  }
-  const x = best.x + 7,
-    y = best.y + 7;
-  best.x += pw;
+  const [bx, by] = place(pw, ph, name),
+    x = bx + 7,
+    y = by + 7;
   for (const c of [xa, xe]) {
     c.save();
     c.beginPath();
@@ -188,7 +202,7 @@ function normalsInto(img, rows, meta, od) {
 }
 export function genNormals(done) {
   // the slowest part of loading runs in a worker when the page allows one, so the menu comes up while it finishes
-  const rows = Math.min(ATL, SHELF_Y + 8),
+  const rows = Math.min(ATL, Math.max(...SKY.map(q => q[1])) + 8),
     meta = META.map(m => ({
       px: m.px,
       py: m.py,
@@ -307,8 +321,7 @@ export function init() {
   xn = atlN.getContext('2d');
   R = {};
   META = [];
-  SHELVES = [];
-  SHELF_Y = 4;
+  SKY = [[4, 4, ATL - 4]];
   OUT = '#24252a';
   CHARK = false;
 }

@@ -4,7 +4,8 @@
 // the map and you walk it, coming in on the same road at the next place; or you leave by truck: there is one shut
 // in a garage on the west side, with a dry tank (that's why nobody drove off in it). You find fuel cans round the
 // place, bring them to the garage, the door goes up and it pulls out, and you climb into the back and ride the
-// mounted gun east across the map while the dead come at it. The dead that heard the
+// mounted gun east across the map while the dead come at it. (The last one has fuel and a cold engine: you hold the
+// garage while the driver cranks it.) The dead that heard the
 // night's fight drift in while you make your way out. The whole run goes with you: gear, guns, ammo, traps, your
 // people and your level.
 import { GS } from '../core/gs.js';
@@ -14,6 +15,7 @@ import { TAU, angDiff, clamp, d2, damp, lerp, pick, rand } from '../core/util.js
 import { GARAGE, MH, MW, ROAD, RY, TILE, WH, WW, cars, fires, grid, isWall, lamps, ttype } from '../world/map.js';
 import { breakTile, standable } from '../world/physics.js';
 import { GUN_HEAT } from './evac-ride.js';
+import { pullField, pullTo } from './gadgets.js';
 import { ZOOM, addLight, viewH, viewW } from '../render/sprites.js';
 import { CLING, RIG_NOSE, rigNose } from './truck-dims.js';
 import { atCab, cabHold, cabSpeedK, cabStart, tickCab } from './cab.js';
@@ -123,9 +125,9 @@ function fuelDead(T, dt) {
   T.fdT = lerp(FUEL_DEAD.gap[0], FUEL_DEAD.gap[1], Math.min(1, T.fdN / 12)) * rand(0.8, 1.2);
   fuelKnot(T, 560, 860);
 }
-function fuelKnot(T, d0, d1, cap = FUEL_DEAD.max) {
+function fuelKnot(T, d0, d1, cap = FUEL_DEAD.max, more = 0) {
   const [x, y] = freeSpot(d0, d1, true),
-    n = FUEL_DEAD.group[0] + Math.floor(Math.random() * (FUEL_DEAD.group[1] - FUEL_DEAD.group[0] + 1));
+    n = more + FUEL_DEAD.group[0] + Math.floor(Math.random() * (FUEL_DEAD.group[1] - FUEL_DEAD.group[0] + 1));
   for (let i = 0; i < n && T.fdN < cap; i++) {
     const r = Math.random(),
       kind = GS.wave >= 8 && r < 0.08 ? 'beetle' : r < 0.2 ? 'hound' : r < 0.35 ? 'mini' : 'skitter',
@@ -221,7 +223,8 @@ const FUEL_N = 3,
   UNLOAD = 0.45; // seconds to set each can down beside it first, off his back
 export const truckPlan = () => (GARAGE ? 'garage' : 'convoy');
 function garageTruck() {
-  const G = GARAGE;
+  const G = GARAGE,
+    cold = !!STOPS[stopNow()].cold;
   GS.truck = {
     x: G.tx,
     y: G.ty,
@@ -240,10 +243,11 @@ function garageTruck() {
     board: 0,
     honked: true,
     garage: G,
-    dry: true,
+    dry: !cold,
+    cold: cold ? { n: 0, t: 0, st: 'wait' } : null,
     fuel: 0,
     fill: 0,
-    cans: fuelCans(G, FUEL_N),
+    cans: cold ? [] : fuelCans(G, FUEL_N),
   };
   {
     const [dx, dy] = driverSpot(GS.truck);
@@ -257,9 +261,11 @@ function garageTruck() {
   for (const o of [GS.P, ...GS.buddies]) o.cans = 0; // (who has how many of them on his back: fig3d.js)
   showStreak(
     'Get the truck running',
-    `A driver is in the garage with a truck, but it has no fuel · go to the garage · find ${GS.truck.cans.length} cans of fuel`,
+    cold
+      ? 'A driver is in the garage with a truck, but the engine is cold · go to the garage and help him start it'
+      : `A driver is in the garage with a truck, but it has no fuel · go to the garage · find ${GS.truck.cans.length} cans of fuel`,
     true,
-    () => GS.truck && GS.truck.dry && !GS.truck.garage.open // once you're at the door, it's old news
+    () => GS.truck && (GS.truck.dry || GS.truck.cold) && !GS.truck.garage.open // once you're at the door, it's old news
   );
 }
 // ---- the driver: the one holed up in the garage. He raises the door for you, tells you what the truck needs, and
@@ -274,7 +280,7 @@ const driverSpot = T => {
 function driverSay(T, kind) {
   const D = T.driver,
     L = DRIVER.lines[kind];
-  if (!D || D.in || D.said[kind] || !L) return;
+  if (!D || (D.in && !T.cold) || D.said[kind] || !L) return; // (from the cab, he shouts out of its window)
   D.said[kind] = true;
   npcSay(D, 'Pdriver', L[Math.floor(Math.random() * L.length)], 0.3);
 }
@@ -332,7 +338,7 @@ function openGarage(G) {
 // a round into the door while it's down (combat.js impact): it rings, and whoever is in there tells you what to do
 export function garageRap(i) {
   const T = GS.truck,
-    G = T && !T.gone && T.dry && T.garage;
+    G = T && !T.gone && (T.dry || T.cold) && T.garage;
   if (!G || G.open || !G.door.includes(i)) return false;
   if (T.driver && thr('garageRap', 6000)) npcSay(T.driver, 'Pdriver', DRIVER.lines.hey[0], 0.25);
   return true;
@@ -634,6 +640,99 @@ function fuelRun(T, P, dt) {
     for (let k = 0; k < 3; k++) tone(52, 0.22, 'sawtooth', 0.05, 1.25, 0.25 + k * 0.3, 380); // the starter, turning it over
   }
 }
+// ---- the cold start (Hollow Hill): the tank's full, but the engine has stood for weeks. He gets in and cranks it,
+// again and again, and each try is heard all over the hill: a knot of the dead comes to every one, for the truck and
+// not for you. With any of them at its nose he stops, and goes on once they're off it; he stops, too, if you leave him
+// to it. COLD: how many tries it takes, how long each is and the rest between them (s), how near the truck they
+// have to be to stop him, and how far off you can be ----
+export const COLD = { tries: 8, crank: 1.9, rest: 2.5, nose: 62, stay: 460 };
+const noseOf = T => [T.x + Math.cos(T.a) * (TL / 2 + 6), T.y + Math.sin(T.a) * (TL / 2 + 6)];
+function coldStart(T, P, dt) {
+  const G = T.garage,
+    C = T.cold,
+    [dx, dy] = doorSpot(G);
+  if (!G.open) {
+    if (P.hp > 0 && d2(P.x, P.y, dx, dy) < (110 * GK) ** 2) {
+      openGarage(G);
+      driverSay(T, 'cold');
+      C.t = 2.2; // (he says his piece, and gets in)
+      GS.later.push({
+        t: 3.6, // (once he's said his piece: the two of them stood over each other)
+        fn: () =>
+          T.cold &&
+          showStreak(
+            'The engine is cold',
+            'He has to try again and again, and every try is loud · keep the dead off the truck until it starts',
+            true
+          ),
+      });
+    }
+    return;
+  }
+  const D = T.driver,
+    [nx, ny] = noseOf(T);
+  if (D && !D.in) {
+    C.t -= dt;
+    if (C.t <= 0 && !D.getIn) getIn(T, D, -1);
+    if (D.in) C.t = 0.6;
+    return;
+  }
+  T.lights = true;
+  if (!C.lure) C.lure = Object.assign(pullField(nx, ny), { truck: true, reach: 2400 * GK, t0: GS.time }); // (what they go for)
+  C.lure.alarm = 1;
+  if ((C.pull = (C.pull || 0) - dt) <= 0) {
+    C.pull = 0.5;
+    pullTo(C.lure);
+  }
+  C.held = GS.enemies.some(e => !e.dead && e.emerge >= 1 && !(e.down > 0) && d2(e.x, e.y, nx, ny) < COLD.nose ** 2);
+  C.away = d2(P.x, P.y, dx, dy) > COLD.stay ** 2;
+  if (C.held || C.away) {
+    if (C.held) driverSay(T, 'off');
+    if (C.st === 'crank') noise(0.3, 0.05, 260, 90, 'lowpass'); // (that try is lost)
+    C.st = 'wait';
+    C.t = 0.9;
+    return;
+  }
+  C.t -= dt;
+  if (C.st === 'wait') {
+    if (C.t > 0) return;
+    C.st = 'crank';
+    C.t = COLD.crank;
+    C.whir = 0;
+    C.lure.t0 = GS.time; // (a fresh noise: whoever your guns drew off it hears this one too)
+    if (C.n === 2) driverSay(T, 'try');
+    if (C.n === COLD.tries - 2) driverSay(T, 'near');
+    if ((T.fdN = T.fdN || 0) < 70) fuelKnot(T, 480, 760, Infinity, C.n >> 1); // (they come to the noise of it)
+    GS.noiseRings.push({ x: nx, y: ny, r: 950 * GK, t0: GS.time, alarm: true }); // (on the radar, as a car alarm is)
+    return;
+  }
+  // the starter, dragging it over: slower and heavier than a warm one, and quicker with each try
+  C.whir -= dt;
+  if (C.whir <= 0) {
+    const k = C.n / COLD.tries;
+    C.whir = 0.3 - 0.1 * k;
+    tone(44 + 10 * k + rand(-2, 2), 0.2, 'sawtooth', 0.06, 1.3, 0, 360);
+    noise(0.12, 0.05, 500 + 300 * k, 180, 'bandpass', 0.05);
+    shake(0.03);
+  }
+  if (C.t > 0) return;
+  C.n++;
+  C.st = 'wait';
+  C.t = COLD.rest;
+  const ex = T.x - Math.cos(T.a) * (TL / 2 + 4),
+    ey = T.y - Math.sin(T.a) * (TL / 2 + 4);
+  smoke(ex, ey, 1 + C.n * 0.12, 40); // a cough of it out of the exhaust
+  if (C.n >= COLD.tries / 2) noise(0.35, 0.05, 200, 60, 'lowpass'); // it nearly caught
+  if (C.n < COLD.tries) return;
+  C.lure.alarm = 0;
+  driverSay(T, 'go');
+  T.cold = null;
+  T.crank = 0.05;
+}
+// how far along he is, for the marker and the line at the top
+export const coldK = T =>
+  clamp((T.cold.n + (T.cold.st === 'crank' ? 1 - Math.max(0, T.cold.t) / COLD.crank : 0)) / COLD.tries, 0, 1);
+
 // what there is for your people to do round the truck (actors/posts.js shares it out): the cans still lying about; the
 // fuel to pour, with the garage door to hold either side of it; and, once it's running, a guard at its cab, who get in
 // as you climb up the back
@@ -646,7 +745,7 @@ export function truckWork() {
     at = (u, v) => [T.x + u * c - v * s, T.y + u * s + v * c],
     uv = o => [(o.x - T.x) * c + (o.y - T.y) * s, -(o.x - T.x) * s + (o.y - T.y) * c];
   if (T.dry && T.fuel < T.cans.length) return { k: 'cans', cans: truckCans() };
-  if (T.garage && (T.dry || T.crank > 0 || T.drive)) {
+  if (T.garage && (T.dry || T.cold || T.crank > 0 || T.drive)) {
     const G = T.garage,
       [dx, dy] = doorSpot(G);
     if (!G.open || d2(P.x, P.y, dx, dy) > 440 ** 2) return null;
@@ -988,7 +1087,8 @@ function tickTruck(dt) {
   T.t += dt;
   driverTick(T, P, dt);
   cabTick(T, dt);
-  if (T.dry) fuelRun(T, P, dt);
+  if (T.cold) coldStart(T, P, dt);
+  else if (T.dry) fuelRun(T, P, dt);
   else if (T.crank > 0) {
     T.crank -= dt;
     if (T.driver && !T.driver.in) {
@@ -1066,7 +1166,7 @@ function tickTruck(dt) {
       honk(0.55);
     }
   }
-  if (T.dry) fuelDead(T, dt);
+  if (T.dry || (T.cold && !T.garage.open)) fuelDead(T, dt);
   else if (T.parked || T.crank > 0 || T.drive) stragglers(T, dt);
 }
 
@@ -2083,11 +2183,15 @@ export function wayOut() {
       board: T.climb ? 1 : T.board / BOARD,
     };
   }
-  if (T && !T.gone && T.dry) {
+  if (T && !T.gone && (T.dry || T.cold)) {
     if (!T.garage.open) {
       const [x, y] = doorSpot(T.garage);
       return { x, y, label: 'GARAGE', on: 'GARAGE · WALK TO THE DOOR', short: 'GAR', board: 0 };
     } // first the garage: the door goes up when you get there
+    if (T.cold) {
+      const [x, y] = doorSpot(T.garage);
+      return { x, y, label: 'TRUCK', on: 'HOLD THE GARAGE', short: 'TRUCK', board: coldK(T), hold: true };
+    } // then, with a cold engine, right there until it starts
     if (T.fuel >= T.cans.length) {
       const [x, y] = capOf(T, GS.P);
       return {
@@ -2116,11 +2220,13 @@ export const truckCans = () => (GS.truck && !GS.truck.gone && GS.truck.dry ? GS.
 export function journeyLights() {
   const T = GS.truck;
   if (T && !T.gone && T.lights !== false) {
-    const c = Math.cos(T.a),
+    // (the starter drags the lamps down)
+    const cr = T.cold ? (T.cold.st !== 'crank' ? 0.75 : opt.flash ? 0.4 : 0.3 + 0.14 * Math.sin(GS.time * 21)) : 1,
+      c = Math.cos(T.a),
       s = Math.sin(T.a),
       fx = T.x + c * (TL / 2 + 8),
       fy = T.y + s * (TL / 2 + 8);
-    addLight(fx, fy, 520, 1.0, 0.95, 0.8, T.a, 0.55); // headlights down the road
+    addLight(fx, fy, 520, cr, 0.95 * cr, 0.8 * cr, T.a, 0.55); // headlights down the road
     const bx = T.x - c * (TL / 2 + 2),
       by = T.y - s * (TL / 2 + 2),
       k = T.parked ? (opt.flash ? 0.8 : 0.55 + 0.45 * (Math.sin(GS.time * 5) > 0 ? 1 : 0)) : 0.8;

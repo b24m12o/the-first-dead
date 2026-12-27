@@ -188,10 +188,12 @@ function member(H) {
     // at: Mill River's had eight, four a side from the first, and they did two thirds of all the harm that night
     brute = GS.RUN.hm
       ? GS.wave >= 3 && H.spawned % 40 === 20
-      : GS.wave >= 8 && H.spawned > H.n * 0.4 && H.spawned % 45 === 20,
+      : H.finale
+        ? H.spawned > H.n * 0.15 && H.spawned % 22 === 10 // (the last night is the hardest: more of them, and sooner)
+        : GS.wave >= 8 && H.spawned > H.n * 0.4 && H.spawned % 45 === 20,
     e = makeEnemy(brute ? 'beetle' : 'skitter', x, y);
   e.gi = gi; // which mass it walked in with: it gathers with them
-  if (!brute && GS.wave >= 5 && Math.random() < 0.04) makeElite(e);
+  if (!brute && GS.wave >= 5 && Math.random() < (H.finale ? 0.08 : 0.04)) makeElite(e);
   if (brute) {
     e.emerge = 1;
     e.horde = true;
@@ -203,7 +205,7 @@ function member(H) {
   e.horde = true;
   e.hp *= GS.RUN.hm ? 0.8 + 0.05 * GS.wave : H.small ? 0.7 : 0.8;
   e.maxHp = e.hp;
-  e.dmg *= GS.RUN.hm ? 1 + 0.05 * GS.wave : 0.9; // one of a horde goes down a little easier than a lone one: it is the mass that kills you
+  e.dmg *= GS.RUN.hm ? 1 + 0.05 * GS.wave : H.finale ? 1.1 : 0.9; // one of a horde goes down a little easier than a lone one: it is the mass that kills you
   if (H.alert) {
     e.aw = 6;
     sprint(e);

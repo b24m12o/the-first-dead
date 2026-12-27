@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { coldK } from '../game/journey.js';
 import { boonHud } from '../game/boons.js';
 import { SIG } from '../game/objectives.js';
 import { TS } from '../core/settings.js';
@@ -374,21 +375,29 @@ export function updateHud() {
                   : 'Time to move on'
                 : GS.truck && GS.truck.parked && !GS.truck.gone
                   ? 'Get in at the back of the truck'
-                  : GS.truck && GS.truck.dry && !GS.truck.gone
+                  : GS.truck && GS.truck.cold && !GS.truck.gone
                     ? !GS.truck.garage.open
-                      ? `Go to the garage · fuel ${GS.truck.fuel} / ${GS.truck.cans.length}`
-                      : GS.truck.fuel < GS.truck.cans.length
-                        ? `Find fuel for the truck · ${GS.truck.fuel} / ${GS.truck.cans.length}`
-                        : GS.truck.pourer
-                          ? `${GS.truck.pourer.nm} is filling the tank · keep the dead away`
-                          : GS.truck.pourBy
-                            ? `${GS.truck.pourBy.nm} goes to fill the tank · keep the dead away`
-                            : 'Stand by the truck to fill the tank'
-                    : GS.truck && GS.truck.garage && !GS.truck.gone
-                      ? 'The truck is starting'
-                      : !GS.truck && GARAGE && !GARAGE.open
-                        ? 'There is a truck in a garage here'
-                        : 'A truck is on its way'
+                      ? 'Go to the garage'
+                      : GS.truck.cold.held
+                        ? 'Get the dead off the truck'
+                        : GS.truck.cold.away
+                          ? 'Go back to the garage'
+                          : `Engine ${Math.round(coldK(GS.truck) * 100)}% · hold the garage`
+                    : GS.truck && GS.truck.dry && !GS.truck.gone
+                      ? !GS.truck.garage.open
+                        ? `Go to the garage · fuel ${GS.truck.fuel} / ${GS.truck.cans.length}`
+                        : GS.truck.fuel < GS.truck.cans.length
+                          ? `Find fuel for the truck · ${GS.truck.fuel} / ${GS.truck.cans.length}`
+                          : GS.truck.pourer
+                            ? `${GS.truck.pourer.nm} is filling the tank · keep the dead away`
+                            : GS.truck.pourBy
+                              ? `${GS.truck.pourBy.nm} goes to fill the tank · keep the dead away`
+                              : 'Stand by the truck to fill the tank'
+                      : GS.truck && GS.truck.garage && !GS.truck.gone
+                        ? 'The truck is starting'
+                        : !GS.truck && GARAGE && !GARAGE.open
+                          ? 'There is a truck in a garage here'
+                          : 'A truck is on its way'
               : GS.nightDone && !left && GS.interT > 0
                 ? GS.crates.some(c => c.dawn && !c.open) && GS.interT <= 4.05 && (GS.RUN.dawnX || 0) < 14
                   ? `Open the supply crate · ${ENTER()} starts night ${GS.wave + 1}`

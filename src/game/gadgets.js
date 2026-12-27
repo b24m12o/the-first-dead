@@ -25,6 +25,21 @@ const abDmg = () => (70 + 14 * GS.wave) * (0.5 + 0.5 * S.dmg);
 export function dynamiteBlast(x, y) {
   explode(x, y, 150 * (1 + 0.25 * S.abLv), abDmg() * 1.3 * (1 + 0.2 * S.abLv), false);
 }
+// somewhere the dead can be drawn to, and their way there from all over the map
+export function pullField(x, y) {
+  const seeds = [],
+    cx = Math.floor(x / TILE),
+    cy = Math.floor(y / TILE),
+    flow = new Uint16Array(MW * MH);
+  for (let j = -1; j <= 1; j++)
+    for (let i = -1; i <= 1; i++) {
+      const tx = cx + i,
+        ty = cy + j;
+      if (tx >= 0 && ty >= 0 && tx < MW && ty < MH && !grid[ty * MW + tx]) seeds.push(ty * MW + tx);
+    }
+  dijk(flow, seeds, false);
+  return { x, y, flow };
+}
 // a flare lands: it burns, and every zombie that can get to it goes to it, the way they go to a car alarm
 // noise: the trap noise maker, a ringing alarm clock that only pulls, for 10 s, from further off and the whole time
 // bell: a shop's alarm bell (world/wear.js, a window broken): it pulls as the noise maker does, for longer, ringing
@@ -32,34 +47,24 @@ export function dynamiteBlast(x, y) {
 // the ones who haven't found you
 export function startFlare(x, y, noise = false, bell = false, opt = null) {
   const f = {
-      x,
-      y,
-      alarm: bell ? 20 : noise ? 10 : 8 + 4 * S.abLv,
-      flare: true,
-      noise,
-      bell,
-      t: 0,
-      t0: GS.time,
-      ignT: 0,
-      beepT: 0,
-    },
-    seeds = [],
-    cx = Math.floor(x / TILE),
-    cy = Math.floor(y / TILE);
-  for (let j = -1; j <= 1; j++)
-    for (let i = -1; i <= 1; i++) {
-      const tx = cx + i,
-        ty = cy + j;
-      if (tx >= 0 && ty >= 0 && tx < MW && ty < MH && !grid[ty * MW + tx]) seeds.push(ty * MW + tx);
-    }
+    x,
+    y,
+    alarm: bell ? 20 : noise ? 10 : 8 + 4 * S.abLv,
+    flare: true,
+    noise,
+    bell,
+    t: 0,
+    t0: GS.time,
+    ignT: 0,
+    beepT: 0,
+  };
   if (opt) {
     f.alarm = opt.dur;
     f.reach = opt.reach;
     f.school = !!opt.school;
     f.light = !!opt.light;
   }
-  f.flow = new Uint16Array(MW * MH);
-  dijk(f.flow, seeds, false);
+  Object.assign(f, pullField(x, y));
   GS.flares.push(f);
   if (GS.flares.length > 3) GS.flares.shift().alarm = 0; // the oldest goes quiet, and lets go of the ones it held
   if (!bell && !f.light) sfx.ting();
@@ -89,7 +94,7 @@ export function startFlare(x, y, noise = false, bell = false, opt = null) {
 // from much further (a mass that size hears it across the map); only the ones already on you stay on you, and
 // anything that has heard your gun, a blast, or been hit since it began ringing goes for you instead (a fresh clock
 // can still pull them off you again, as long as you hold your fire)
-function pullTo(f) {
+export function pullTo(f) {
   const n = { all: 0, horde: 0 },
     P = GS.P;
   for (const e of GS.enemies) {

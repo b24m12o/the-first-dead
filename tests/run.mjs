@@ -55,6 +55,8 @@ const ALL = [
   'places',
   'ride',
   'cab',
+  'coldstart',
+  'atlas',
   'evac',
   'trigger',
   'blast',

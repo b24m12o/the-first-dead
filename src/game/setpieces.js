@@ -40,9 +40,13 @@ export function placeStage(bt) {
 // minute's walk, so only some set out from down there: the rest are already on the ramp or at its foot, as near as they
 // can be without being seen to appear. How many come that way, and how many of those from the floor: with most of them
 // on that one long walk the night came at you in ones and twos, and was the easiest of the second half
-export const PIT_WAY = [0.55, 0.12];
+// (while you're anywhere near it: gone off to the fields north of the yard you had all of those behind you in one thin
+// line, and nothing ahead. Up there they've had time to spread out, and are round you like anywhere else)
+export const PIT_WAY = [0.55, 0.12],
+  PIT_NEAR = 15; // (tiles, from the head of the ramp)
 export function pitSpot(minD) {
   if (LAYOUT !== 'quarry' || !GS.nightLive || GS.nightDone || Math.random() > PIT_WAY[0]) return null;
+  if (d2(GS.P.x, GS.P.y, 30.5 * TILE, 33 * TILE) > (PIT_NEAR * TILE) ** 2) return null;
   const deep = Math.random() < PIT_WAY[1];
   let best = null,
     bd = 1e9;

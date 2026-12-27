@@ -2,6 +2,7 @@
 // The atlas: the small shared pieces: pixels, limbs, glows, bullets, muzzle flashes, decals
 import { circ, ell, grad, radial, region, rgrad, rr, shape } from '../atlas.js';
 import { TAU, pick, rand } from '../../core/util.js';
+import { bloodPicture } from '../../world/stains.js';
 export function paintBasics() {
   region(
     'pixel',
@@ -177,80 +178,11 @@ export function paintBasics() {
     0.8,
     1.5
   );
-  for (let k = 0; k < 4; k++)
-    region(
-      'splat' + k,
-      76,
-      76,
-      (a, e) => {
-        // blood on the ground: an irregular wet pool, thicker in the middle, spatter thrown one way
-        const blob = (c, cx, cy, r0, n, jit) => {
-          // (its edge a few slow waves and finer ones on them, as a pool runs: from one random point to the next it had
-          // corners, and drawn big, under a brute, straight sides)
-          const w = [];
-          for (let i = 2; i < 10; i++) w.push([i, rand(0, TAU), (rand(0.4, 1) * jit) / Math.sqrt(i * i - 2)]);
-          const m = n * 4,
-            sq = rand(0.82, 1);
-          c.beginPath();
-          for (let i = 0; i <= m; i++) {
-            const g = (i / m) * TAU,
-              r = r0 * w.reduce((q, [f, p, am]) => q + am * Math.sin(g * f + p), 1);
-            c[i ? 'lineTo' : 'moveTo'](cx + Math.cos(g) * r, cy + Math.sin(g) * r * sq);
-          }
-          c.closePath();
-        };
-        const r0 = rand(11, 15);
-        a.fillStyle = 'rgba(235,235,235,0.72)';
-        blob(a, 0, 0, r0, 18, 0.28);
-        a.fill();
-        for (let i = 0; i < 3; i++) {
-          const g = rand(0, TAU),
-            d = r0 * rand(0.7, 1.15);
-          blob(a, Math.cos(g) * d, Math.sin(g) * d, rand(3.5, 6.5), 10, 0.3);
-          a.fill();
-        }
-        a.fillStyle = 'rgba(255,255,255,0.55)';
-        blob(a, rand(-2, 2), rand(-2, 2), r0 * 0.62, 14, 0.25);
-        a.fill();
-        const dir = rand(0, TAU);
-        for (let i = 0; i < 9; i++) {
-          const g = dir + rand(-0.55, 0.55),
-            d = rand(r0 + 1, 34),
-            x = Math.cos(g) * d,
-            y = Math.sin(g) * d,
-            l = rand(1.2, 3.6) * (1 - d / 46);
-          a.save();
-          a.translate(x, y);
-          a.rotate(g);
-          a.fillStyle = `rgba(240,240,240,${rand(0.6, 0.85)})`;
-          a.beginPath();
-          a.ellipse(0, 0, l * 1.7, l * 0.6, 0, 0, TAU);
-          a.fill();
-          a.strokeStyle = 'rgba(240,240,240,0.5)';
-          a.lineWidth = l * 0.35;
-          a.beginPath();
-          a.moveTo(-l * 1.5, 0);
-          a.lineTo(-l * 3.6, 0);
-          a.stroke();
-          a.restore();
-        }
-        for (let i = 0; i < 6; i++) {
-          const g = rand(0, TAU),
-            d = rand(r0 + 4, 32);
-          a.fillStyle = 'rgba(240,240,240,0.6)';
-          a.beginPath();
-          a.arc(Math.cos(g) * d, Math.sin(g) * d, rand(0.4, 1), 0, TAU);
-          a.fill();
-        }
-        e.fillStyle = 'rgba(255,255,255,0.14)';
-        e.beginPath();
-        e.ellipse(-r0 * 0.25, -r0 * 0.3, r0 * 0.4, r0 * 0.18, -0.5, 0, TAU);
-        e.fill();
-      },
-      0.9,
-      0.35,
-      0
-    );
+  // blood on the ground: what's flung from a wound, and what runs out of a body that lies still (world/stains.js)
+  for (let k = 0; k < 4; k++) {
+    region('splat' + k, 76, 76, a => bloodPicture(a, 76, 2, k, false), 0.6, 0.12, 0);
+    region('pool' + k, 76, 76, a => bloodPicture(a, 76, 2, k + 20, true), 0.62, 0.12, 0);
+  }
   for (let k = 0; k < 3; k++)
     region(
       'speck' + k,

@@ -82,7 +82,10 @@ export function paintPuddle(a, h, x, y, w, ht, sc) {
     ht * 4
   );
   h.drawImage(
-    water(w, ht, 0.5, seed, (wa, deep, damp) => damp > 0.01 && [0, 110 + 130 * wa, 0, damp * 0.5 * (1 - wa) + wa]),
+    water(w, ht, 0.5, seed, (wa, deep, damp) => {
+      const m = Math.min(1, wa * 2.5); // (it shines right to its edge: dark water that didn't drew a black line round it)
+      return damp > 0.01 && [0, 110 + 130 * m, 0, damp * 0.5 * (1 - m) + m];
+    }),
     x - w * 2,
     y - ht * 2,
     w * 4,
@@ -104,6 +107,98 @@ export function puddlePicture(a, v) {
     60,
     34.4
   );
+}
+
+// Blood on the ground, in greys (what's drawn with it gives it its colour): 60 units and more across, about the middle.
+// run: a pool that has spread from a body, smooth, with a tongue where the ground falls away. Otherwise a splash: a
+// small ragged middle and drops flung one way, longer and finer the further they flew. Thin at the edge, where the
+// ground shows through it, dark where it's deep, and a darker line just inside the edge where it has begun to clot
+export function bloodPicture(a, size, sc, seed, run) {
+  const r = dice(seed * 31 + 5, run ? 11 : 3),
+    W = Math.ceil(size * sc),
+    dir = run ? r(0, TAU) : 0, // (a splash goes off to the right: turned the way it was flung as it's drawn)
+    r0 = run ? r(14.5, 17) : r(9.5, 12),
+    balls = [[0, 0, r0]],
+    drops = [];
+  if (run) {
+    for (let k = 0; k < 3; k++) {
+      const g = r(0, TAU),
+        d = r0 * r(0.5, 0.85);
+      balls.push([Math.cos(g) * d, Math.sin(g) * d, r0 * r(0.45, 0.65)]);
+    }
+    for (let k = 1, g = dir; k < 5; k++) {
+      g += r(-0.3, 0.3);
+      balls.push([Math.cos(g) * (r0 * 0.7 + k * 3.6), Math.sin(g) * (r0 * 0.7 + k * 3.6), 5.4 - k * 0.55]);
+    }
+  } else
+    for (let k = 0; k < 9; k++) {
+      const g = k < 6 ? dir + r(-0.8, 0.8) : r(0, TAU),
+        d = r0 * r(0.6, 1.25);
+      balls.push([Math.cos(g) * d, Math.sin(g) * d, r(1.6, 4)]);
+    }
+  for (let k = 0, n = run ? 7 : 34; k < n; k++) {
+    const far = run ? r(1.25, 1.8) : 1 + 2.7 * r() * r(0.5, 1), // (in middles)
+      g = run || k > 26 ? r(0, TAU) : dir + r(-0.75, 0.75) * r(0.4, 1),
+      d = Math.min(r0 * far, size / 2 - 5),
+      q = r(0.35, run ? 1.1 : 1.9) * (1 - d / size);
+    drops.push([Math.cos(g) * d, Math.sin(g) * d, q, Math.cos(g), Math.sin(g), run ? 1 : 1 + (d / r0) * r(0.2, 0.75)]);
+  }
+  pix = pix || document.createElement('canvas');
+  pix.width = pix.height = W;
+  const c = pix.getContext('2d'),
+    im = c.createImageData(W, W),
+    o = im.data,
+    soft = run ? 3.2 : 1.6;
+  for (let j = 0; j < W; j++)
+    for (let i = 0; i < W; i++) {
+      const x = (i + 0.5) / sc - size / 2,
+        y = (j + 0.5) / sc - size / 2;
+      let f = -9; // how far in from its edge
+      for (const [bx, by, br] of balls) {
+        const e = br - Math.hypot(x - bx, y - by),
+          t = clamp(0.5 + (f - e) / (2 * soft), 0, 1);
+        f = e + (f - e) * t + soft * t * (1 - t); // (run together, no corner where they meet)
+      }
+      f += (noise(x * 0.16, y * 0.16, seed) - 0.5) * (run ? 5 : 4) + (noise(x * 0.6, y * 0.6, seed + 3) - 0.5) * 1.5;
+      for (const [bx, by, br, ux, uy, l] of drops) {
+        const dx = x - bx,
+          dy = y - by,
+          al = (dx * ux + dy * uy) / l,
+          e = br - Math.hypot(al, dy * ux - dx * uy);
+        if (e > f) f = e;
+      }
+      if (f < -0.3) continue;
+      const deep = step(0.4, run ? 9 : 6, f + (noise(x * 0.24, y * 0.24, seed + 9) - 0.5) * 3),
+        clot = step(0.1, 0.7, f) * (1 - step(0.9, 2.4, f)),
+        v = 1 - 0.42 * deep - 0.3 * clot,
+        q = (j * W + i) * 4;
+      o[q] = o[q + 1] = o[q + 2] = 255 * v;
+      o[q + 3] = 255 * step(-0.3, 0.35, f) * (0.87 + 0.12 * Math.max(deep, clot));
+    }
+  c.putImageData(im, 0, 0);
+  a.drawImage(pix, -size / 2, -size / 2, size, size);
+}
+
+// the same long dry: brown, flat, and thin enough that the ground shows through. Six of them, turned and sized as they
+// are laid on the ground (world/map.js)
+export function dryBlood() {
+  return Array.from({ length: 6 }, (_, k) => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 152;
+    const c = cv.getContext('2d');
+    c.translate(76, 76);
+    c.scale(2, 2);
+    bloodPicture(c, 76, 2, 40 + k, k < 4);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = 'multiply';
+    c.fillStyle = '#4e2114';
+    c.fillRect(0, 0, 152, 152);
+    c.globalCompositeOperation = 'destination-in'; // (only where the blood is)
+    c.translate(76, 76);
+    c.scale(2, 2);
+    bloodPicture(c, 76, 2, 40 + k, k < 4);
+    return cv;
+  });
 }
 
 // a line of points, laid on in passes: n of them, each from somewhere near the start to somewhere further on, wander

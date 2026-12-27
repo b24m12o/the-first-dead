@@ -324,7 +324,7 @@ export const STORY_J = {
     ...DANIEL,
     [
       'Reyes',
-      'There is a truck in a garage on the hill, but it has no fuel. Find fuel for it and drive up to the hospital, nine.',
+      'There is a truck in a garage on the hill, but the engine is cold. Keep the dead off it until it starts, and drive up to the hospital, nine.',
     ],
   ],
 };

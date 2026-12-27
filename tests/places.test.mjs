@@ -47,7 +47,7 @@ const PLACES = ids => String.raw`(() => {
           at('garage door', (GARAGE.x + GARAGE.w / 2) * TILE, (GARAGE.y + GARAGE.h) * TILE + 30);
           if (Math.hypot(GS.P.x - GARAGE.tx, GS.P.y - GARAGE.ty) < 300) bad.push('the garage stands on the way in');
           GS.truck = null; callTruck();
-          for (const c of GS.truck.cans) at('truck fuel', c.x, c.y);
+          if (!GS.truck.cans.length !== !!STOPS[GS.RUN.stop].cold) bad.push('fuel cans: ' + GS.truck.cans.length); for (const c of GS.truck.cans) at('truck fuel', c.x, c.y);
           for (let i = 0; i < 40; i++) { const [x, y] = spawnPoint(460, false); at('spawn past the roadblock', x, y); }
           GS.truck = null;
         }

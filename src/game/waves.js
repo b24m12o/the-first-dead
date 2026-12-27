@@ -35,7 +35,13 @@ export const crowdK = w =>
 // Runners among them, a pack of two or three at a time. Walkers never catch you while you keep moving: on the third,
 // sixth and seventh nights there was nothing else, and the test bot came through them with hardly a scratch, easier
 // than the second. The ninth had none either, and was the easiest since the fourth
-const RUNPACKS = { 1: 2, 3: 3, 6: 5, 7: 4, 9: 4 };
+const RUNPACKS = { 1: 2, 3: 3, 6: 5, 7: 4, 9: 8, 14: 4 };
+// and a night's own hard ones, over what every night has: the quarry's crowd of walkers is only something to mow down,
+// and the hill's second night was half as hard as the Gravekeeper's before it
+const HARD = {
+  9: ['beetle', 'beetle', 'shield', 'shield', 'hound'],
+  14: ['beetle', 'beetle', 'shield', 'shield', 'hound', 'hound'],
+};
 export function buildWave(w) {
   const q = [];
   let n = Math.round((9 + Math.min(w, 8) * 5 + Math.max(0, w - 8) * 3) * (bossNight(w) ? 1 : 1.25)); // a boss's night keeps its count: the boss is the wall
@@ -73,6 +79,7 @@ export function buildWave(w) {
     sp('moth', 9, 2);
   } // the special infected: climbers from night 3, listeners from 4, spores from 5, draggers from 6, moths from 9, a few more as the nights go
   if (!bossNight(w)) for (let i = 0; i < (RUNPACKS[w] || 0); i++) q.push('runpack'); // (on the first, you've just learnt to roll)
+  if (GS.RUN.journey) q.push(...(HARD[w] || []));
   const tw = T.reduce((s, t) => s + t[1], 0);
   for (let i = 0; i < n; i++) {
     let r = Math.random() * tw;
@@ -130,10 +137,10 @@ export function spawnPoint(minD = 480, edge = false) {
   return pointAt(minD * GK, edge);
 }
 function ringAt(minD, maxD, a0 = null, spread = 0) {
-  {
+  if (a0 === null) {
     const ps = pitSpot(minD);
     if (ps) return ps;
-  } // at the quarry they come up out of the pit
+  } // at the quarry they come up out of the pit (but for those sent round a side of you: a pairing's flankers, surges.js)
   {
     const fb = farBank();
     if (fb) return fb;

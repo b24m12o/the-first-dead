@@ -75,6 +75,7 @@ export const STOPS = [
     map: 'cemetery',
     to: 14,
     leave: 'truck',
+    cold: true, // the third truck has fuel; its engine won't catch, and you hold the garage while he cranks it (journey.js)
     desc: 'The cemetery on the road up to the hospital. The fog never lifts.',
   },
   {

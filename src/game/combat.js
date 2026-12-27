@@ -614,7 +614,7 @@ export function hurtEnemy(e, dmg, crit, kx, ky, kb = 1, src = 'bolt', hx, hy) {
         const [ax, ay] = toWorld(e, 2, (i ? 1 : -1) * 13);
         gib(ax, ay, R.g_arm, ZSKIN[e.sk || 0], col, 220, kx / kl, ky / kl);
         bleed(ax, ay, 18, kx, ky, 8, col, 260);
-        pool(ax, ay, 0.3, col);
+        pool(ax, ay, 0.3, col, 45, Math.atan2(ky, kx));
       }
     }
   }
@@ -708,8 +708,8 @@ function gibAll(e, dx, dy, col) {
   for (let i = 0; i < nm; i++) gib(ex, ey, R['g_meat' + randi(0, 1)], [1, 1, 1], col, sp, dx, dy);
   for (let i = 0; i < (opt.gore ? 3 : 1); i++) gib(ex, ey, R.g_bone, [1, 1, 1], col, sp, dx, dy);
   bleed(ex, ey, 18, dx, dy, 26 * big, col, 380, 1.2);
-  pool(ex, ey, Math.min(2.2, (e.r / 13) * rand(1, 1.3)), col);
-  pool(ex + dx * 30, ey + dy * 30, Math.min(1.4, e.r / 18), col);
+  pool(ex, ey, Math.min(2.2, (e.r / 13) * rand(1, 1.3)), col, 45, Math.atan2(dy, dx));
+  pool(ex + dx * 30, ey + dy * 30, Math.min(1.4, e.r / 18), col, 45, Math.atan2(dy, dx));
   sfx.gib(ex, ey);
 }
 // a heavy round that kills: the game catches its breath for a few frames (the hunting rifle most, buckshot only up
