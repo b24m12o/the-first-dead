@@ -5,6 +5,7 @@ import { GS } from '../core/gs.js';
 import { TAU, angDiff, clamp, d2, lerp, rand } from '../core/util.js';
 import { S } from '../game/state.js';
 import { GUNS } from '../game/arsenal.js';
+import { opt } from '../core/settings.js';
 import { RIM, figTilt, lineQ, quad, scaled, setH, setRim } from './sprites.js';
 import { PEOPLE, TILT } from '../core/scale.js';
 import { R } from './atlas.js';
@@ -28,13 +29,41 @@ export function lampHot(x, y) {
   }
   return h;
 }
+// How bright a street lamp is just now, 0 to 1. A failing one does what an old sodium lamp does: it strikes dim and warms
+// up, burns for a few seconds, dips once or twice and goes out, and after a while strikes again. Never faster than
+// that: one used to light and darken the whole street seven times a second. With Reduce flashes on it only comes up and
+// dies down
+const ease = t => t * t * (3 - 2 * t),
+  WARM = 1.8, // seconds from the strike to full
+  dip = (t, at, w, d) => 1 - d * Math.max(0, 1 - Math.abs(t - at) / w); // a sag of depth d, w seconds to each side
 export function lampK(L) {
   if (GS.ev === 'blackout' || L.down || L.shot) return 0; // a shot-out bulb stays dark (lights.js)
-  if (L.off) return GS.time - L.off < 0.5 ? (Math.sin(GS.time * 70 + L.ph) > 0 ? 0.8 : 0.05) : 0;
-  if (L.on && GS.time - L.on < 0.7) return Math.sin(GS.time * 55 + L.ph) > -0.2 ? 1 : 0.1;
+  if (L.off) {
+    const t = GS.time - L.off; // (put out: a dip, a last glow, and gone)
+    return t >= 0.5 ? 0 : (1 - ease(Math.max(0, t / 0.5))) * (opt.flash ? 1 : dip(t, 0.12, 0.08, 0.6));
+  }
+  if (L.on && GS.time - L.on < 0.9) {
+    const t = GS.time - L.on; // (back on: it catches, sags and holds)
+    return 0.1 + 0.9 * ease(t / 0.9) * (opt.flash ? 1 : dip(t, 0.45, 0.14, 0.5));
+  }
   if (!L.broken) return 1;
-  const n = Math.sin(GS.time * 13 + L.ph) * Math.sin(GS.time * 5.3 + L.ph * 2) + Math.sin(GS.time * 0.7 + L.ph) * 0.6;
-  return n > 0.1 ? 1 : n > -0.2 ? 0.4 : 0.06;
+  const T = 10 + (L.ph % 1) * 5, // (its own time from strike to strike, and its own share of it dark)
+    at = GS.time / T + L.ph,
+    n = Math.floor(at),
+    t = (at - n) * T,
+    r = Math.abs(Math.sin(n * 12.9898 + L.ph * 78.233)), // (no two rounds alike)
+    out = T - 3 - r * 2.5; // when it goes
+  if (t < WARM) return 0.12 + 0.88 * ease(t / WARM);
+  if (t > out) return Math.max(0.05, 1 - ease(Math.min(1, (t - out) / (opt.flash ? 1.2 : 0.35))));
+  if (opt.flash || t < out - 1.4) return 1;
+  return dip(t, out - 0.95, 0.14, 0.55) * dip(t, out - 0.35, 0.12, 0.35 + r * 0.3);
+}
+
+// a car's headlamp hanging by a loose wire: it cuts out twice in quick succession, and again a second or so later
+export function looseLamp(c) {
+  if (opt.flash) return 0.45;
+  const t = (GS.time + Math.abs(c.x) * 0.13) % 1.4;
+  return t < 0.12 || (t > 0.3 && t < 0.38) ? 0.12 : 1;
 }
 
 // what the body does for a moment after a blow or a throw: the game only notes when, and which way

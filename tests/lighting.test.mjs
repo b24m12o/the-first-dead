@@ -5,7 +5,8 @@
 // with the lamp out there is none.
 import { openGame, check } from './lib/harness.mjs';
 
-export const name = 'lighting: lamp light stops at walls, and figures under a lamp throw shadows';
+export const name =
+  'lighting: lamp light stops at walls, figures under a lamp throw shadows, and no lamp flashes like a strobe';
 export async function run(b) {
   const { pg, errs, ev } = await openGame(b);
   const o = await ev(`(() => {
@@ -57,7 +58,38 @@ export async function run(b) {
   await ev(`(() => { for (const L of lamps) L.shot = true; return 1; })()`);
   for (let i = 0; i < 40 && !(await ev('GS.lampSh === 0 && GS.lnL === 0')); i++) await pg.waitForTimeout(150);
   const dark = await ev(`({ sh: GS.lampSh, lnL: GS.lnL })`);
+  // a failing lamp, one put out and back on, and a loose headlamp: how often they go from light to dark and back in the
+  // worst second of a minute. Anything over three flashes a second is a strobe
+  const fl = await ev(`(() => {
+    const t0 = GS.time, f0 = opt.flash, r = {};
+    const worst = k => {
+      const turns = []; let ext = k(0), dir = 0, sum = 0;
+      for (let i = 0; i < 3600; i++) {
+        GS.time = t0 + i / 60; const v = k(i / 60); sum += v / 3600;
+        if (Math.abs(v - ext) >= 0.1) { const s = Math.sign(v - ext); if (s !== dir) { if (dir) turns.push(i / 60); dir = s; } ext = v; } else if (Math.sign(v - ext) === dir) ext = v;
+      }
+      return { n: Math.max(0, ...turns.map(a => turns.filter(b => b >= a && b < a + 1).length)) / 2, mean: sum };
+    };
+    for (const gentle of [false, true]) {
+      opt.flash = gentle; const w = [];
+      for (let i = 0; i < 12; i++) w.push(worst(() => lampK({ broken: true, ph: i * 3.77 })));
+      r[gentle ? 'gentle' : 'full'] = { lamp: Math.max(...w.map(q => q.n)), mean: w.reduce((a, q) => a + q.mean / 12, 0),
+        cut: worst(t => lampK(t < 2 ? { off: t0 + 1 } : { on: t0 + 2 })).n, car: worst(() => looseLamp({ x: 100 })).n };
+    }
+    GS.time = t0; opt.flash = f0; return r; })()`);
   await pg.close();
+  check(
+    fl.full.lamp <= 3 && fl.full.cut <= 3 && fl.full.car <= 3,
+    `no light should flash more than three times in a second: ${JSON.stringify(fl.full)}`
+  );
+  check(
+    fl.gentle.lamp <= 1 && fl.gentle.cut <= 1 && fl.gentle.car === 0,
+    `with Reduce flashes on they should only come up and die down: ${JSON.stringify(fl.gentle)}`
+  );
+  check(
+    fl.full.mean > 0.45 && fl.full.mean < 0.85,
+    `a failing lamp is lit for some of the time and dark for some: ${fl.full.mean}`
+  );
   check(o.dw > 0, 'the town should have a lamp with a wall near it on one side and open ground on the other');
   check(
     o.front < 0.05 && o.behind > 0.8 && o.open < 0.05,
@@ -81,5 +113,5 @@ export async function run(b) {
     `with every lamp out there should be no lamp shadows: ${JSON.stringify(dark)}`
   );
   check(!errs.length, 'page errors: ' + errs.join(' | '));
-  return `wall at ${o.dw} px: ${Math.round(o.behind * 100)}% of the light kept off behind it; ${lit.n} px of shadow under the lamp`;
+  return `wall at ${o.dw} px: ${Math.round(o.behind * 100)}% of the light kept off behind it; ${lit.n} px of shadow under the lamp; at most ${fl.full.lamp} flashes a second`;
 }

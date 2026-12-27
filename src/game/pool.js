@@ -361,7 +361,8 @@ export function poolLights() {
   if (!B || dark()) return;
   const k = neonK();
   if (B.st === 'live') {
-    const f = 0.55 + 0.45 * Math.sin(GS.time * 47) * Math.sin(GS.time * 19);
+    // (the water alight with it: a shimmer, not a strobe; the arcs over it do the crackling)
+    const f = 0.72 + 0.1 * Math.sin(GS.time * 6.1) + 0.07 * Math.sin(GS.time * 47) * Math.sin(GS.time * 19);
     for (const dx of [-90, 0, 90]) addLight(POOL.cx + dx, POOL.cy, 210, 0.4 * f, 0.62 * f, 1.05 * f);
   } else if (k > 0) {
     addLight(B.x, B.y + 46, 260, 0.95 * k, 0.2 * k, 0.48 * k);

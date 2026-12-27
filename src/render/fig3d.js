@@ -7,7 +7,7 @@
 // flashlight's shadows. Settings: 3D models (opt.b3d) switches them; off, or until the meshes arrive, the pictures draw.
 import { frost } from '../game/truckpark.js';
 import { unpackMesh } from './meshpack.js';
-import { THROW_AT } from './draw-player.js';
+import { THROW_AT, looseLamp } from './draw-player.js';
 import { RK_TY as RK_TIME } from '../actors/roadkill-moves.js';
 import { CLING } from '../game/truck-dims.js';
 import { WRIST, handAlong, handBones, handOn } from './hands.js';
@@ -5145,7 +5145,7 @@ function poseCar(c, D, o) {
       burnt && !c.burnt
         ? 0.5
         : (c.burnt ? (c.truck || c.tanker ? 0.3 : 1) : 0.62 + 0.38 * clamp(c.hp / c.max, 0, 1)) * (c.fire ? 0.85 : 1),
-    lit = c.lights && !burnt ? (c.hp < c.max * 0.5 && Math.sin(GS.time * 23 + c.x) > 0.3 ? 0.15 : 1) : 0;
+    lit = c.lights && !burnt ? (c.hp < c.max * 0.5 ? looseLamp(c) : 1) : 0;
   D.set([c.x, c.y + 40, 1, c.flash > 0 ? 0.12 : 0], q);
   D.set([t[0] * pk * hk, t[1] * pk * hk, t[2] * pk * hk, 0], q + 4); // (its paint again: for the shader's coachwork)
   D.set([t[0] * pk, t[1] * pk, t[2] * pk, -1], q + 8);

@@ -8,6 +8,7 @@
 //    rings it, or shuts it up
 //  - the gas station: the power comes back under the canopy, and the dead who haven't found you go to the light, onto the
 //    forecourt, by the pumps (station.js). You're seen from further in it too. The breaker box by the shop cuts it
+import { opt } from '../core/settings.js';
 import { GS } from '../core/gs.js';
 import { TAU, clamp, d2, rand } from '../core/util.js';
 import { MW, TILE, cars, crystals, houses, roofs } from '../world/map.js';
@@ -431,8 +432,11 @@ export const canopyK = () => {
   const C = GS.canopy;
   if (!C || !C.on || GS.ev === 'blackout') return 0;
   const t = GS.time - C.on;
-  if (C.off) return GS.time - C.off < 0.5 && Math.sin(GS.time * 70) > 0 ? 0.6 : 0;
-  return t < 1.6 ? (Math.sin(t * 47) * Math.sin(t * 17) > 0.1 ? 0.9 : 0.08) : 0.95 + 0.05 * Math.sin(GS.time * 23); // tubes warming up
+  if (C.off) return Math.max(0, 0.7 - (GS.time - C.off) * 1.4);
+  // tubes warming up: two goes at it, and the third holds (no faster: it lights the whole forecourt)
+  if (t >= 1.6) return 0.97;
+  if (opt.flash) return (t / 1.6) * 0.97;
+  return t < 0.18 || (t > 0.7 && t < 0.95) ? 0.6 : t < 1.25 ? 0.08 : 0.6 + ((t - 1.25) / 0.35) * 0.37;
 };
 // how much of its light you stand in (draw-player.js lampHot), as a lamp's
 export function canopyHot(x, y) {

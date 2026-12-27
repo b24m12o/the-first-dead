@@ -242,12 +242,12 @@ export function tickLife(dt) {
   for (let i = crows.length - 1; i >= 0; i--) if (crows[i].gone) crows.splice(i, 1);
   tickRats(dt, P);
   tickSheets(dt);
-  // a broken lamp near you shorting as it flickers back on: a spray of sparks off its head, and a crackle
+  // a broken lamp near you as it strikes again: a spray of sparks off its head, and a crackle
   for (const L of lamps) {
     if (!L.broken || L.down || L.shot || L.lantern) continue;
     if (Math.abs(L.hx - P.x) > 700 || Math.abs(L.hy - P.y) > 500) continue;
     const k = lampK(L);
-    if (L._pk !== undefined && k > 0.9 && L._pk < 0.1 && Math.random() < 0.3) {
+    if (L._pk < 0.1 && k >= 0.1 && Math.random() < 0.5) {
       sparks(L.hx, L.hy - LAMPV(L), [1, 0.85, 0.5], 4 + Math.floor(Math.random() * 4), 80, Math.PI / 2, 1.1);
       sfx.crackle(L.hx, L.hy);
     }

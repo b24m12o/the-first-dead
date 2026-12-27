@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { looseLamp } from './draw-player.js';
 import { deerMarks } from '../world/clues.js';
 import { TILT } from '../core/scale.js';
 import { GS } from '../core/gs.js';
@@ -88,7 +89,7 @@ function drawCar0(c) {
   }
   const t = c.police || c.tanker || c.burnt || c.fire > 0.5 ? [1, 1, 1] : c.tint,
     fl = c.flash > 0 ? 1 : 0;
-  const lit = c.lights ? (c.hp < c.max * 0.5 && Math.sin(GS.time * 23 + c.x) > 0.3 ? 0.2 : 1.8) : 0;
+  const lit = c.lights ? 1.8 * (c.hp < c.max * 0.5 ? looseLamp(c) : 1) : 0;
   const hk = (c.burnt ? 1 : 0.62 + 0.38 * clamp(c.hp / c.max, 0, 1)) * (c.fire ? 0.85 : 1); // a car on fire is a blistered, blackening shell under the flames
   setH(c.truck ? 24 : 14);
   // seen at the camera's tilt: the picture from above stacked up the screen to the car's height, the lower layers in

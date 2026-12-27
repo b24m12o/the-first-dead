@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { looseLamp } from './draw-player.js';
 import { edgeLights, horseLamps } from '../world/edge.js';
 import { GROUND, drawTree } from './ground.js';
 import { GS } from '../core/gs.js';
@@ -886,7 +887,7 @@ function headBeams(c, r, g, b, alarm) {
     bad = alarm ? 0 : c.hp < c.max * 0.25 ? 2 : c.hp < c.max * 0.5 ? 1 : 0,
     weak = (c.x * 7.3 + c.y) % 2 < 1 ? 1 : -1; // which lamp took the hit
   for (const sd of [1, -1]) {
-    const k = sd !== weak || !bad ? 1 : bad === 2 ? 0 : Math.sin(GS.time * 23 + c.x) > 0.3 ? 0.12 : 1;
+    const k = sd !== weak || !bad ? 1 : bad === 2 ? 0 : looseLamp(c);
     if (!k) continue;
     addLight(
       c.x + ca * L - sa * Wl * sd,
