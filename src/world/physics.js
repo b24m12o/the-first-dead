@@ -249,6 +249,15 @@ function bumpBox(d, [hl, hw], o) {
   o.x += (nu * c - nv * s) * pen;
   o.y += (nu * s + nv * c) * pen;
 }
+// room to stand there: no wall, no wreck, nothing bolted down (a bench, a mailbox) on the spot or right against it
+export function standable(x, y, r = 14) {
+  for (let k = 0; k < 9; k++) {
+    const a = (k / 8) * Math.PI * 2,
+      q = k < 8 ? r : 0;
+    if (solidPt(x + Math.cos(a) * q, y + Math.sin(a) * q)) return false;
+  }
+  return !GS.decor.some(d => PUSH[d.kind] && PUSH[d.kind].fixed && d2(x, y, d.x, d.y) < (PUSH[d.kind].r + r) ** 2);
+}
 // the street lamps' poles: solid, like a hydrant
 function lampsTick(cx, cy) {
   for (const L of lamps) {

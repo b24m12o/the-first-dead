@@ -16,7 +16,7 @@ import { AB, abCd, shoveCd } from '../game/abilities.js';
 import { FINAL_NIGHT } from '../game/districts.js';
 import { GARAGE } from '../world/map.js';
 import { TRAITS } from '../actors/backups.js';
-import { EV_NAME, storyWait } from '../audio/radio.js';
+import { EV_NAME, TELL_HOLD, storyWait } from '../audio/radio.js';
 import { objText } from '../game/objective-flow.js';
 import { genHot } from '../game/objective-update.js';
 import { CARDS, ENTER, kn } from '../core/binds.js';
@@ -332,7 +332,7 @@ export function updateHud() {
     !left &&
     GS.interT > 0 &&
     !(GS.crates.some(c => c.dawn && !c.open) && GS.interT <= 4.05 && (GS.RUN.dawnX || 0) < 14) &&
-    !(storyWait() && GS.interT <= 4.05);
+    !(storyWait() && GS.interT <= TELL_HOLD + 0.05);
   if (hc.dawnCd !== dawnCd) {
     hc.dawnCd = dawnCd;
     $('dawnLine').hidden = !dawnCd;
@@ -392,7 +392,7 @@ export function updateHud() {
               : GS.nightDone && !left && GS.interT > 0
                 ? GS.crates.some(c => c.dawn && !c.open) && GS.interT <= 4.05 && (GS.RUN.dawnX || 0) < 14
                   ? `Open the supply crate · ${ENTER()} starts night ${GS.wave + 1}`
-                  : storyWait() && GS.interT <= 4.05
+                  : storyWait() && GS.interT <= TELL_HOLD + 0.05
                     ? `Listen to the radio · ${ENTER()} starts night ${GS.wave + 1}`
                     : `Night ${GS.wave + 1} in ${Math.ceil(GS.interT)}${told() ? ' · ' + SIG[GS.RUN.nextSig.s] : ''} · ${ENTER()} to start now`
                 : GS.horde && !GS.horde.done && !GS.horde.finale && GS.horde.startT > 1 && GS.nightLive

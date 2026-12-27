@@ -349,7 +349,7 @@ export const ARRIVE = {
 };
 export function storyArrive(stop) {
   const a = ARRIVE[stop];
-  if (a && !GS.RUN.practice) GS.later.push({ t: 2.2, fn: () => radio(a[1], a[0], 2, { story: true }) });
+  if (a && !GS.RUN.practice) GS.later.push({ t: 1, fn: () => radio(a[1], a[0], 2, { story: true }) });
 }
 const haleAlive = () => GS.RUN.haleOk && !(GS.RUN.lost || []).includes('Dr. Hale');
 const haleOut = () => haleAlive() && !GS.buddies.some(b => b.nm === 'Dr. Hale'); // aboard, or safe with the convoy; not left behind
@@ -368,6 +368,7 @@ export function storyDawn(w) {
 export const storyOn = () => GS.radioQ.some(q => q.story) || (GS.radioT > 0 && !!GS.radioCur && !!GS.radioCur.story);
 // the dawn's own wait for it: not for ever, should the radio be held up by something else
 const TELL_MAX = 35;
+export const TELL_HOLD = 1; // the last of the countdown (s), which waits for the end of it
 export const storyWait = (dt = 0) => storyOn() && (GS.RUN.tellT = (GS.RUN.tellT || 0) + dt) < TELL_MAX;
 export function storyEnd() {
   const f = GS.RUN.favours || 0,

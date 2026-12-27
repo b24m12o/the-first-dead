@@ -12,7 +12,7 @@ import { GK, TILT } from '../core/scale.js';
 import { $ } from '../core/errors.js';
 import { TAU, angDiff, clamp, d2, damp, lerp, pick, rand } from '../core/util.js';
 import { GARAGE, MH, MW, ROAD, RY, TILE, WH, WW, cars, fires, grid, isWall, lamps, ttype } from '../world/map.js';
-import { breakTile } from '../world/physics.js';
+import { breakTile, standable } from '../world/physics.js';
 import { GUN_HEAT } from './evac-ride.js';
 import { ZOOM, addLight, viewH, viewW } from '../render/sprites.js';
 import { CLING, RIG_NOSE, rigNose } from './truck-dims.js';
@@ -294,7 +294,7 @@ function fuelCans(G, N = FUEL_N) {
     walk = (x, y) => {
       const tx = Math.floor(x / TILE),
         ty = Math.floor(y / TILE);
-      return roomy(x, y, 12) && flow && flow[ty * MW + tx] < 65535;
+      return roomy(x, y, 12) && standable(x, y) && flow && flow[ty * MW + tx] < 65535;
     },
     far = (x, y, k = 1) => d2(x, y, G.tx, G.ty) > (380 * k) ** 2 && out.every(c => d2(c.x, c.y, x, y) > (440 * k) ** 2),
     add = (x, y) => out.push({ x, y, got: false, t: rand(0, 5) });
@@ -480,12 +480,17 @@ const hands = () => GS.buddies.some(b => !(b.down > 0)); // (anyone with you to 
 // the fuel run, in the order it would go: get to the garage and he lets you in (the door goes up, there's the truck,
 // dry); find the cans round the place (in any order: some may be in your hands already); pour them into its tank,
 // standing at its side; he starts it and pulls it out, and you climb in the back
+const CAN_REACH = 82; // (before GK)
 function fuelRun(T, P, dt) {
   const G = T.garage;
   passTick(T, dt);
   for (const c of T.cans) {
     c.t += dt;
-    if (!c.got && P.hp > 0 && d2(c.x, c.y, P.x, P.y) < (38 * GK) ** 2) takeCan(c);
+    if (c.got || P.hp <= 0) continue;
+    const d = d2(c.x, c.y, P.x, P.y);
+    // (right at it; or a moment beside it, for one a wreck was shoved up against: he reaches over)
+    c.by = d < (CAN_REACH * GK) ** 2 ? (c.by || 0) + dt : 0;
+    if (d < (38 * GK) ** 2 || c.by > 0.8) takeCan(c);
   }
   if (!G.open) {
     const [dx, dy] = doorSpot(G);
