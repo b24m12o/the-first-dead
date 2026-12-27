@@ -487,7 +487,7 @@ function fuelRun(T, P, dt) {
   }
   if (!G.open) {
     const [dx, dy] = doorSpot(G);
-    if (P.hp > 0 && d2(P.x, P.y, dx, dy) < (70 * GK) ** 2) {
+    if (P.hp > 0 && d2(P.x, P.y, dx, dy) < (110 * GK) ** 2) {
       openGarage(G);
       driverSay(T, T.fuel >= T.cans.length ? 'doorFull' : 'door');
       showStreak(

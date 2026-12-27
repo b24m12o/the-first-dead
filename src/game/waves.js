@@ -27,20 +27,15 @@ export const lastNight = w => !GS.RUN.endless && w === FINAL_NIGHT; // endless: 
 // a third as busy as the hordes on either side of them (25 to 55 killed a minute against 110 to 190), and a street of
 // six walkers is no night of the dead. Only the walkers: the specials are as many as they were. Each is worth that
 // much less experience (update.js), so a level comes no sooner
+// (by night: the second is new to you; the third has the bottles at St. Mary's to put through them, game/oxygen.js; on
+// Route 9 you've a good gun by then; the quarry has its ramp to bring down on them, game/quarryshot.js)
+const CROWD = { 1: 1, 2: 1.25, 3: 2.2, 4: 1.5, 6: 2.8, 7: 2.6, 9: 3 };
 export const crowdK = w =>
-  GS.RUN && (GS.RUN.hm || GS.RUN.practice)
-    ? 1
-    : bossNight(w) || GS.RUN.sig === 'horde' || w < 2
-      ? 1
-      : w < 3
-        ? 1.25
-        : w === 4
-          ? 1.5
-          : w === 9
-            ? 3
-            : w === 6 || w === 7
-              ? 2.4
-              : 1.8; // (the third as many as the later ones: St. Mary's has bottles to put through them, game/oxygen.js; Route 9's nights more: you've a good gun by then, and at 1.8 they hurt less than the fifth had; the quarry's most, with its ramp to bring down on them, game/quarryshot.js)
+  GS.RUN && (GS.RUN.hm || GS.RUN.practice || bossNight(w) || GS.RUN.sig === 'horde') ? 1 : (CROWD[w] ?? 1.8);
+// Runners among them, a pack of two or three at a time. Walkers never catch you while you keep moving: on the third,
+// sixth and seventh nights there was nothing else, and the test bot came through them with hardly a scratch, easier
+// than the second
+const RUNPACKS = { 1: 2, 3: 3, 6: 5, 7: 4 };
 export function buildWave(w) {
   const q = [];
   let n = Math.round((9 + Math.min(w, 8) * 5 + Math.max(0, w - 8) * 3) * (bossNight(w) ? 1 : 1.25)); // a boss's night keeps its count: the boss is the wall
@@ -77,7 +72,7 @@ export function buildWave(w) {
     sp('blind', 4, 4);
     sp('moth', 9, 2);
   } // the special infected: climbers from night 3, listeners from 4, spores from 5, draggers from 6, moths from 9, a few more as the nights go
-  if (w === 1) q.push('runpack', 'runpack'); // (and a few runners: you've just learnt to roll)
+  if (!bossNight(w)) for (let i = 0; i < (RUNPACKS[w] || 0); i++) q.push('runpack'); // (on the first, you've just learnt to roll)
   const tw = T.reduce((s, t) => s + t[1], 0);
   for (let i = 0; i < n; i++) {
     let r = Math.random() * tw;

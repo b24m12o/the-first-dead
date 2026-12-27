@@ -184,7 +184,11 @@ function member(H) {
     [ex, ey] = H.ents[gi],
     x = ex + rand(-40, 40) * GK,
     y = ey + rand(-40, 40) * GK,
-    brute = (GS.RUN.hm ? GS.wave >= 3 : GS.wave >= 8) && H.spawned % 40 === 20, // later hordes carry brutes in them
+    // later hordes carry brutes in them. In the campaign they come at the back, once you've had the front of it to shoot
+    // at: Mill River's had eight, four a side from the first, and they did two thirds of all the harm that night
+    brute = GS.RUN.hm
+      ? GS.wave >= 3 && H.spawned % 40 === 20
+      : GS.wave >= 8 && H.spawned > H.n * 0.4 && H.spawned % 45 === 20,
     e = makeEnemy(brute ? 'beetle' : 'skitter', x, y);
   e.gi = gi; // which mass it walked in with: it gathers with them
   if (!brute && GS.wave >= 5 && Math.random() < 0.04) makeElite(e);

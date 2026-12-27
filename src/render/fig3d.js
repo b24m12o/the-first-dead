@@ -7,7 +7,7 @@
 // flashlight's shadows. Settings: 3D models (opt.b3d) switches them; off, or until the meshes arrive, the pictures draw.
 import { frost } from '../game/truckpark.js';
 import { unpackMesh } from './meshpack.js';
-import { THROW_AT, looseLamp } from './draw-player.js';
+import { THROW_AT, lampHot, looseLamp } from './draw-player.js';
 import { RK_TY as RK_TIME } from '../actors/roadkill-moves.js';
 import { CLING } from '../game/truck-dims.js';
 import { WRIST, handAlong, handBones, handOn } from './hands.js';
@@ -615,7 +615,10 @@ void main(){
     if(abs(dt)>1e-9) n=normalize(abs(dt)*n-g); nz=max(n.z,0.0); }
   // (pale stone holds what light there is on its upright faces too: at night the graves are what you see first)
   float sh=(int(vF.z)==98?0.66+0.34*nz:0.4+0.6*pow(nz,1.2))*mix(1.0,vAO,0.8)*(pk?mix(0.8,1.0,smoothstep(0.0,5.0,vW.z)):mix(0.62,1.0,smoothstep(0.0,26.0,vW.z)));
-  vec3 em=vec3(0.5,0.64,0.82)*pow(1.0-clamp(dot(normalize(vN),vec3(0.0,0.41,0.912)),0.0,1.0),2.2)*rimK+vec3(pk?0.0:vK.y)+vE*vM.w+gE;
+  vec3 em=vec3(0.5,0.64,0.82)*pow(1.0-clamp(dot(normalize(vN),vec3(0.0,0.41,0.912)),0.0,1.0),2.2)*rimK+vec3(pk?0.0:max(vK.y,0.0))+vE*vM.w+gE;
+  if(!pk&&vK.y<0.0){ // moonlight (moonLit): on what of it is turned to the moon, up and to the left as the shadows have it
+    float ml=max(dot(n,vec3(-0.52,-0.42,0.744)),0.0), edge=smoothstep(0.1,0.9,dot(normalize(vN),vec3(-0.78,-0.62,0.0)));
+    em-=vK.y*vec3(0.62,0.78,1.0)*(ml*ml*(0.05+c*0.42)+edge*0.16); }
   // ...and now and then a shine runs across it, corner to corner (vK.y: where the band is, in its own units), as light
   // catches a lid or a can: what tells you at a glance it's a thing you could take, not more of the street
   if(pk) em+=vec3(1.0,0.93,0.78)*0.75*exp(-pow((vO.x*0.8-vO.y*0.6-vK.y)/1.7,2.0))*(0.35+0.65*nz);
@@ -1175,6 +1178,19 @@ function eyeGlow(e, out) {
   return out;
 }
 const EYE = [0, 0, 0];
+// moonlight on the dead that are on their feet, where no lamp reaches: black on black ground, a dog was
+// on you before you had seen it. It's still dark: you see that something moves, not what. (One lying in wait isn't
+// given away.) As a hit's flare is over nought, this goes in its place under nought
+export const MOON = { k: 1.4 };
+function moonLit(e) {
+  if (e.dead || e.dying !== undefined || e.dormant || e.lurk || GS.state === 'menu') return 0;
+  if (!(GS.time - (e._mt ?? -9) < 0.25) || GS.time < e._mt) {
+    e._mt = GS.time;
+    e._mh = Math.min(1, lampHot(e.x, e.y) * 1.6);
+  }
+  const to = MOON.k * (1 - e._mh);
+  return -(e._mk = e._mk === undefined ? to : e._mk + (to - e._mk) * 0.12);
+}
 // life size in the street (core/scale.js: 20 units to the metre, and a touch over): the models are a grown man 55
 // tall, so 0.64 of that is 1.75 m; a big dog 1.1 m from nose to tail; the brute a little bigger again
 export const FIGK = ((1.75 * PER_M) / 55) * HEROIC,
@@ -1846,7 +1862,7 @@ function poseZombie(e, D, o) {
     fade = dead ? clamp(((e.keep || 0.55) - e.dying) / 1.5, 0, 1) : 1,
     fl = e.flash > 0 && !dead ? 0.12 * Math.min(1, e.flash / 0.05) : 0,
     gT = e.lurk === 'lie' ? 0.62 : 1 - (dead ? 0.25 * Math.min(1, e.dying / 0.6) : 0); // its own, not the pictures' (GS.gT and the rest belong to whichever was drawn last)
-  D.set([e.x, eyeY(e) + 40, fade * (0.3 + 0.7 * (e.sv ?? 1)), fl], q);
+  D.set([e.x, eyeY(e) + 40, fade * (0.3 + 0.7 * (e.sv ?? 1)), fl || moonLit(e)], q);
   const ice = e.cold > 0 ? 0.88 * frost(e) : 0, // (white with it, out of a refrigerated trailer: truckpark.js)
     rime = (c, k, w) => (ice ? c * k + (w - c * k) * ice : c * k);
   D.set([rime(sk[0], 0.86, 1.1), rime(sk[1], 0.86, 1.22), rime(sk[2], 0.86, 1.32), bald ? 0 : 1], q + 4);
@@ -2131,7 +2147,7 @@ function poseDog(e, D, o) {
     fur = FURS[Math.floor(hsh(id, 63) * FURS.length)],
     fade = dead ? clamp(((e.keep || 0.55) - e.dying) / 1.5, 0, 1) : 1,
     fls = e.flash > 0 && !dead ? 0.12 * Math.min(1, e.flash / 0.05) : 0;
-  D.set([e.x, eyeY(e) + 40, fade, fls], q);
+  D.set([e.x, eyeY(e) + 40, fade, fls || moonLit(e)], q);
   D.set([fur[0], fur[1], fur[2], 1], q + 4);
   D.set([fur[0], fur[1], fur[2], -1], q + 8);
   D.set([fur[0], fur[1], fur[2], 1.1], q + 12);

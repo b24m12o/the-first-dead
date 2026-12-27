@@ -58,6 +58,19 @@ export async function run(b) {
   await ev(`(() => { for (const L of lamps) L.shot = true; return 1; })()`);
   for (let i = 0; i < 40 && !(await ev('GS.lampSh === 0 && GS.lnL === 0')); i++) await pg.waitForTimeout(150);
   const dark = await ev(`({ sh: GS.lampSh, lnL: GS.lnL })`);
+  // the dead on their feet, out where no lamp reaches, have the moon on them; one lying in wait doesn't
+  const mo = await ev(`(() => {
+    const P = GS.P, spot = [0, 1, 2, 3, 4, 5, 6, 7].map(i => [P.x + Math.cos(i * 0.785) * 190, P.y + Math.sin(i * 0.785) * 130]).find(p => !blockPt(p[0], p[1]) && los(P.x, P.y, p[0], p[1]));
+    if (!spot) return null;
+    GS.enemies.length = 0; const e = makeEnemy('hound', spot[0], spot[1]); e.emerge = 1; e.sv = 1; e.los = true; if (!GS.enemies.includes(e)) GS.enemies.push(e);
+    P.aimA = Math.atan2(P.y - e.y, P.x - e.x); // (your flashlight the other way)
+    cam.x = P.x - viewW / 2; cam.y = P.y - viewH / 2;
+    const c = document.createElement('canvas'), n = 60; c.width = c.height = n; const x = c.getContext('2d', { willReadFrequently: true });
+    const look = k => { const k0 = MOON.k; MOON.k = k; e._mk = undefined; render(); MOON.k = k0;
+      const q = gl.canvas.width / viewW; x.drawImage(gl.canvas, (e.x - cam.x - 30) * q, (e.y - cam.y - 40) * q, 60 * q, 60 * q, 0, 0, n, n);
+      const d = x.getImageData(0, 0, n, n).data; const o = []; for (let i = 0; i < d.length; i += 4) o.push(d[i] + d[i + 1] + d[i + 2]); return o; };
+    const off = look(0), on = look(MOON.k); let lit = 0; for (let i = 0; i < on.length; i++) if (on[i] > off[i] + 24) lit++;
+    const r = { lit, up: moonLit(e) < -0.7 }; e.lurk = 'lie'; r.lurk = moonLit(e) === 0; e.lurk = undefined; e.dead = true; r.dead = moonLit(e) === 0; GS.enemies.length = 0; return r; })()`);
   // a failing lamp, one put out and back on, and a loose headlamp: how often they go from light to dark and back in the
   // worst second of a minute. Anything over three flashes a second is a strobe
   const fl = await ev(`(() => {
@@ -78,6 +91,10 @@ export async function run(b) {
     }
     GS.time = t0; opt.flash = f0; return r; })()`);
   await pg.close();
+  check(
+    mo && mo.lit > 30 && mo.up && mo.lurk && mo.dead,
+    `a dog out in the dark should have the moon on it, one lying in wait or dead none: ${JSON.stringify(mo)}`
+  );
   check(
     fl.full.lamp <= 3 && fl.full.cut <= 3 && fl.full.car <= 3,
     `no light should flash more than three times in a second: ${JSON.stringify(fl.full)}`

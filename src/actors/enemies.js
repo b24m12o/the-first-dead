@@ -49,7 +49,8 @@ export function makeEnemy(type, x, y) {
     hp: T.hp * m,
     maxHp: T.hp * m,
     sp: T.sp * GK * (1 + Math.min(0.3, Math.max(0, GS.wave - 4) * 0.025)) * rand(0.92, 1.08),
-    dmg: T.dmg * (1 + 0.05 * (GS.wave - 1)),
+    // (a boss's blows grow slower: at the ordinary dead's rate two of Patient Zero's killed you from full health)
+    dmg: T.dmg * (1 + (type === 'queen' ? 0.035 : 0.05) * (GS.wave - 1)),
     xp: T.xp,
     score: T.score,
     col: T.col,
