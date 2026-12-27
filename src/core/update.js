@@ -15,6 +15,7 @@ import { poolSlow, tickPool } from '../game/pool.js';
 import { tickFuel } from '../world/fuel.js';
 import { tickPark } from '../game/truckpark.js';
 import { rockSlow, tickFace } from '../game/quarryshot.js';
+import { tickMag } from '../game/magnet.js';
 import { tickOxygen } from '../game/oxygen.js';
 import { hoseFire, hoseSlow, onHose, tickHose } from '../game/hose.js';
 import { gunAim, gunFire, gunStep, onGun, tickGuard } from '../game/guardpost.js';
@@ -396,6 +397,7 @@ export function update(dt) {
   tickFuel(dt); // the fuel tanker
   tickPark(dt); // the gas station's truck stop
   tickFace(dt); // the quarry's last shot
+  tickMag(dt); // the hospital's scanner
   tickGuard(dt); // the Guard's post at Mill River
   tickOxygen(dt); // St. Mary's oxygen
   tickStones(dt); // the hill's headstones, going over

@@ -15,7 +15,7 @@ import { paintProps } from './paint/props.js';
 import { paintStreetLife } from './paint/street-life.js';
 import { paintCues } from './paint/cues.js';
 import { region } from './atlas.js';
-import { rand } from '../core/util.js';
+import { puddlePicture } from '../world/stains.js';
 import { RF_SIZES, WB_SIZES } from './bake.js';
 export function paintAtlas() {
   paintBasics();
@@ -50,24 +50,7 @@ export function paintAtlas() {
       64,
       40,
       a => {
-        // standing water: a few overlapping pools with soft, uneven edges; glassy, so lamps reflect in it
-        a.fillStyle = 'rgba(24,30,40,0.9)'; // a little of the night sky in it
-        for (let k = 0; k < 6; k++) {
-          const x = rand(-16, 16),
-            y = rand(-7, 7),
-            rx = Math.max(3, rand(7, 15) - Math.abs(x) * 0.25),
-            ry = Math.max(2, rand(4, 8) - Math.abs(y) * 0.2),
-            r0 = rand(-0.3, 0.3);
-          a.globalAlpha = 0.55;
-          a.beginPath();
-          a.ellipse(x, y, rx + 3, ry + 2, r0, 0, Math.PI * 2);
-          a.fill();
-          a.globalAlpha = 1;
-          a.beginPath();
-          a.ellipse(x, y, rx, ry, r0, 0, Math.PI * 2);
-          a.fill();
-        }
-        a.globalAlpha = 1;
+        puddlePicture(a, v); // standing water: glassy, so lamps reflect in it
       },
       1.0,
       0,

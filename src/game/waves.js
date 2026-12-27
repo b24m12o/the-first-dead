@@ -34,8 +34,8 @@ export const crowdK = w =>
   GS.RUN && (GS.RUN.hm || GS.RUN.practice || bossNight(w) || GS.RUN.sig === 'horde') ? 1 : (CROWD[w] ?? 1.8);
 // Runners among them, a pack of two or three at a time. Walkers never catch you while you keep moving: on the third,
 // sixth and seventh nights there was nothing else, and the test bot came through them with hardly a scratch, easier
-// than the second
-const RUNPACKS = { 1: 2, 3: 3, 6: 5, 7: 4 };
+// than the second. The ninth had none either, and was the easiest since the fourth
+const RUNPACKS = { 1: 2, 3: 3, 6: 5, 7: 4, 9: 4 };
 export function buildWave(w) {
   const q = [];
   let n = Math.round((9 + Math.min(w, 8) * 5 + Math.max(0, w - 8) * 3) * (bossNight(w) ? 1 : 1.25)); // a boss's night keeps its count: the boss is the wall

@@ -922,7 +922,7 @@ function builtRoof(o) {
       P.x < x0 + o.w * TILE + 6 &&
       P.y > y0 - 38 - r.rise &&
       P.y < y0 + o.h * TILE + (o.garage && GARAGE && GARAGE.open ? 190 : 4);
-  o.fade += ((inside ? 0.12 : 1) - o.fade) * 0.15;
+  o.fade += ((inside ? 0.12 : 1) - o.fade) * (GS.fadeK || 0.15);
   GS.gA = o.fade;
   drawRoof(o, 1.3);
   GS.gA = 1;
@@ -950,7 +950,7 @@ export function drawHouseRoofs() {
         GS.P.x < x1 + 6 &&
         GS.P.y > y0 - RH - rise - 10 &&
         GS.P.y < y1 + (o.garage && GARAGE && GARAGE.open ? 190 : 4); // the garage with its door up: you see in from the apron
-    o.fade += ((inside ? 0.12 : 1) - o.fade) * 0.15;
+    o.fade += ((inside ? 0.12 : 1) - o.fade) * (GS.fadeK || 0.15);
     GS.gA = o.fade;
     const tint = [
       [0.95, 0.9, 0.86],

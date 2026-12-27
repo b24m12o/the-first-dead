@@ -110,7 +110,6 @@ function plan(e) {
   const tx = Math.floor(hit.x / TILE),
     ty = Math.floor(hit.y / TILE),
     i = ty * MW + tx;
-  if (!breakable(i)) return null;
   const toWall = Math.hypot(hit.x - e.x, hit.y - e.y),
     straight = Math.hypot(P.x - e.x, P.y - e.y) / TILE;
   if (toWall > CHIEF.wallNear * TILE) return null;
@@ -129,8 +128,31 @@ function plan(e) {
       break;
     }
   }
-  if (!thin) return null;
+  if (!thin || !breakable(i)) {
+    if (round < 1e9) return null; // (there is a way round)
+    const was = e.br;
+    return was && was.side && breakable(was.i) && d2(was.x, was.y, hit.x, hit.y) < (4 * TILE) ** 2
+      ? was // (picked already: not one side, then the other)
+      : beside(tx, ty, ux, uy);
+  }
   return { i, x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE, ux, uy };
+}
+// shut out, and straight at you is the end of a wall between two rooms, or a stretch that won't give: the nearest block to it, along the
+// face he's at, that does and has a room behind it (at the hospital he stood behind one of those all night)
+function beside(tx, ty, ux, uy) {
+  const down = Math.abs(uy) > Math.abs(ux),
+    sx = down ? 0 : Math.sign(ux),
+    sy = down ? Math.sign(uy) : 0,
+    open = (x, y) => !blockPt((x + 0.5) * TILE, (y + 0.5) * TILE),
+    to = Math.sign(down ? ux : uy) || 1; // (your side of it first)
+  for (const k of [1, -1, 2, -2, 3, -3]) {
+    const x = tx + (down ? k * to : 0),
+      y = ty + (down ? 0 : k * to),
+      i = y * MW + x;
+    if (breakable(i) && open(x + sx, y + sy) && open(x - sx, y - sy))
+      return { i, x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, ux: sx, uy: sy, side: true };
+  }
+  return null;
 }
 // called as he walks (queen.js): the way he should go instead of round, or null; starts his swing at the wall when
 // he's there

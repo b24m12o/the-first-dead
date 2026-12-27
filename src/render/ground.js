@@ -8,6 +8,7 @@
 // And the things that lie on it, modelled: heaps of broken concrete, clumps of dead grass. All of it made by
 // tools/ground/build.py. Without it (the pack didn't come) the painted ground is drawn as it was.
 import { GS } from '../core/gs.js';
+import { NIGHT } from './draw-player.js';
 import { rand, randi } from '../core/util.js';
 import { PACK, picture } from '../core/assets.js';
 import { DLOOK } from '../core/profile.js';
@@ -40,7 +41,7 @@ let RUB = [];
 const FS = () => `#version 300 es
 precision highp float; precision highp sampler2DArray;
 uniform sampler2D uAlb; uniform sampler2D uEmi; uniform sampler2D uNrm; uniform sampler2DArray uM; uniform sampler2D uId;
-uniform vec4 uCam; uniform vec2 uW; uniform vec3 uGr; uniform vec2 uDry; uniform float uK[5]; uniform float uHi; uniform float uRW; uniform vec4 uRiv; uniform vec4 uSpn; uniform vec4 uPol; uniform vec4 uPoS; uniform vec2 uPoW;
+uniform vec4 uCam; uniform vec2 uW; uniform vec3 uGr; uniform vec2 uDry; uniform float uK[5]; uniform float uHi; uniform float uRW; uniform vec4 uRiv; uniform vec4 uSpn; uniform vec4 uPol; uniform vec4 uPoS; uniform vec2 uPoW; uniform vec4 uSk;
 in vec2 vUv; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
 float hs(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y); }
@@ -130,7 +131,11 @@ void main(){
   { vec2 q=min(w,uW-w); float e=min(q.x,q.y); p*=mix(1.0,0.10+0.16*n1,1.0-smoothstep(6.0,70.0,e+n2*22.0)); } // past the barriers at the edge, the dark
   float fine=clamp(1.6-pw*1.1,0.0,1.0); // (drawn small, its relief is only sparkle)
   n-=s.g*bump*(0.35+0.65*fine); float l=length(n); if(l>0.95) n*=0.95/l;
-  o0=vec4(p,1.0); o1=vec4(texture(uEmi,uv).rgb*1.2,1.0); o2=vec4(n*0.5+0.5,sp,1.0);
+  vec3 em=texture(uEmi,uv).rgb*1.2;
+  if(wet>0.0){ // what stands in the road mirrors the night: clouds going over, darker where it's deep, and a breath of wind on it
+    float dp=smoothstep(0.66,0.92,sp), cl=vn(w*0.021+uSk.w*vec2(0.10,0.05))*0.65+vn(w*0.05-uSk.w*vec2(0.07,0.12)+5.0)*0.35;
+    em+=uSk.rgb*dp*(-0.06+0.55*smoothstep(0.30,0.80,cl)); n+=vec2(vn(w*vec2(0.10,0.23)+uSk.w*0.7)-0.5,vn(w*vec2(0.10,0.23)-uSk.w*0.6+9.0)-0.5)*0.10*dp; sp=mix(sp,1.0,dp); }
+  o0=vec4(p,1.0); o1=vec4(em,1.0); o2=vec4(n*0.5+0.5,sp,1.0);
 }`;
 
 const pic = p => (typeof p === 'string' ? picture(p) : p); // on its way already, or built in (the one-file version)
@@ -266,6 +271,7 @@ export function drawGround() {
   gl.uniform4f(U.uPol, POOL.x0 * TILE, POOL.y0 * TILE, POOL.x1 * TILE, POOL.y1 * TILE);
   gl.uniform4f(U.uPoS, POOL.on ? 1 : 0, GS.time % 4096, ...poolState());
   gl.uniform2f(U.uPoW, POOL.sign[0], POOL.sign[1] + 84);
+  gl.uniform4f(U.uSk, ...NIGHT.sky, GS.time % 4096);
   gl.uniform1f(U.uHi, gfxPreset().cav ? 1 : 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.enable(gl.BLEND);

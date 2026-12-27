@@ -161,6 +161,25 @@ export const sfx = {
     tone(118, 0.16, 'sine', 0.2, 0.6, 0.02, 0, b);
     noise(0.05, 0.16, 7000, 3500, 'highpass', 0.05, b);
   },
+  // the hospital's scanner (game/magnet.js): the switch going over, the hum coming up under it, then the knocking a scanner
+  // makes, for as long as it runs (s, all of it)
+  magnetOn(x, y, s) {
+    const b = spat(x, y);
+    noise(0.07, 0.2, 2600, 700, 'bandpass', 0, b);
+    tone(62, s, 'sawtooth', 0.09, 1.5, 0.05, 260, b);
+    tone(124, s, 'sine', 0.13, 1.5, 0.05, 0, b);
+    for (let t = 0.75, i = 0; t < s - 0.1; t += 0.135, i++) {
+      const hi = Math.floor(i / 9) % 2; // (it changes its note every so often)
+      tone(hi ? 178 : 132, 0.075, 'square', 0.13, 0.9, t, 900, b);
+      noise(0.04, 0.1, hi ? 1500 : 950, 400, 'bandpass', t, b);
+    }
+  },
+  magnetOff(x, y) {
+    const b = spat(x, y);
+    tone(150, 1.3, 'sine', 0.13, 0.3, 0, 0, b);
+    noise(1.6, 0.14, 4200, 900, 'highpass', 0.05, b); // (gas blowing off)
+    noise(0.08, 0.2, 700, 200, 'bandpass', 0, b);
+  },
   // rock let go by a blast deep in it: a dull double thud you feel, the crack of it, then tons of stone coming down and
   // settling, piece after piece
   rockfall(x, y) {

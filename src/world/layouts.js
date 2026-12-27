@@ -62,6 +62,24 @@ export const SHOT = {
   ),
   z: 12,
 };
+// County's scanner on its flatbed in the car park (game/magnet.js), in px: the magnet's middle, the bed's, where you stand at
+// its panel; and what steel lies loose about it
+export const SCAN = {
+  on: false,
+  x: 18 * TILE + 34,
+  y: 26.5 * TILE,
+  bx: 18 * TILE,
+  box: [18 * TILE - 78, 26.5 * TILE + 38],
+  loose: [
+    ['gurney', 22.6, 25.4],
+    ['gurney', 14.2, 31.6],
+    ['gurney', 24.6, 32.8],
+    ['ivpole', 21.4, 28.6],
+    ['ivpole', 12.6, 26.2],
+    ['cart', 18.7, 33.6],
+    ['cart', 25.8, 29.2],
+  ].map(([m, x, y]) => [m, x * TILE, y * TILE]),
+};
 export const HOSE = {
   on: false,
   hyd: [29.4 * TILE, 34.75 * TILE],
@@ -1014,6 +1032,8 @@ export const LAYOUTS = {
     k.helipad([52.5 * TILE, 13.5 * TILE]);
     for (const x of [13, 16, 19, 36, 39, 42])
       if (Math.random() < 0.6) car(k, x, 23, { vert: true, flip: Math.random() < 0.5 });
+    SCAN.on = true; // (its flatbed: waist high, sight and shots go over it)
+    for (let x = 15; x <= 20; x++) k.set(x, 26, 11);
     PIT.props = [];
     wards(k);
     putAmbulance(k, car); // St. Mary's (clues.js)
@@ -1140,6 +1160,10 @@ export function paintLayout(a, h, L) {
     ['BLASTING', 'KEEP OFF'].forEach((t, j) =>
       spray(a, 1, SHOT.x, SHOT.y - (4.1 - j * 0.66) * TILE, t, rand(-0.03, 0.03), '#d9822b', 27)
     ); // at the top of the ramp, by the men who loaded it
+  if (SCAN.on)
+    ['STRONG MAGNET', 'NO STEEL PAST HERE'].forEach((t, j) =>
+      spray(a, 1, SCAN.x - 34, SCAN.y + (0.98 + j * 0.4) * TILE, t, rand(-0.02, 0.02), '#e0b13a', j ? 12 : 17)
+    ); // by whoever loaded it
   if (POST.on) {
     // the Guard's post: the earth dug over and put back where each mine is, and trodden bare round the gun and the tents
     const bare = (x, y, rx, ry, c) => {

@@ -13,6 +13,7 @@ import { spanLights } from '../game/drawbridge.js';
 import { poolLights } from '../game/pool.js';
 import { parkLights } from '../game/truckpark.js';
 import { faceLights } from '../game/quarryshot.js';
+import { magLights } from '../game/magnet.js';
 import { guardLights } from '../game/guardpost.js';
 import { oxyLights } from '../game/oxygen.js';
 
@@ -38,6 +39,7 @@ export function placeLights() {
   poolLights();
   parkLights();
   faceLights();
+  magLights();
   guardLights();
   oxyLights();
   const id = placeId();

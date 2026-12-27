@@ -243,7 +243,7 @@ export function makeShield(e) {
   e.sp *= 0.82;
   return e;
 }
-function breakShield(e, kx, ky) {
+export function breakShield(e, kx, ky) {
   const sh = e.shield;
   if (!sh) return;
   e.shield = null;

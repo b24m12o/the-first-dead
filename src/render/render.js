@@ -179,7 +179,13 @@ export function youRing(p, f = 1) {
 // an emergency light's pulse (0..1): slow, each a little out of step with the next, coming up when it came on
 const emergPulse = (t0, x) =>
   Math.min(1, (GS.time - t0) * 2) * (0.35 + 0.65 * Math.max(0, Math.sin(GS.time * 2.4 + x * 0.013)) ** 2);
+let fadeAt = 0;
 export function render() {
+  {
+    const t = performance.now();
+    GS.fadeK = 1 - Math.pow(0.85, Math.min(6, Math.max(0.2, ((t - (fadeAt || t - 16.7)) * 60) / 1000)));
+    fadeAt = t;
+  } // how far a roof, or the crown of a tree, goes this frame on its way to see-through: by the clock, as quick on any screen
   fig3dFrame(); // a fresh row of the bone texture for each 3D figure this frame
   const [sx, sy] = shakeOff();
   GS.camX = cam.x + sx;
@@ -756,7 +762,7 @@ export function render() {
       dead = GS.enemies.some(e => !e.dead && e.emerge >= 1 && d2(cx, cy, e.x, e.y) < R2 * R2);
       near = dead || GS.buddies.some(b => d2(cx, cy, b.x, b.y) < R2 * R2);
     } // the whole canopy, and anything hiding under it near you, not just its trunk
-    t.fade += ((near ? (dead ? 0.2 : 0.3) * (GROUND.on ? 1.6 : 1) : 0.98) - t.fade) * 0.15; // (its thin branches hide less than the painted ones did)
+    t.fade += ((near ? (dead ? 0.2 : 0.3) * (GROUND.on ? 1.6 : 1) : 0.98) - t.fade) * GS.fadeK; // (its thin branches hide less than the painted ones did)
     if (GROUND.on) {
       drawTree(t, 'crown');
       continue;
@@ -801,7 +807,7 @@ export function render() {
       GS.P &&
       Math.abs(GS.P.x - r.x) < R[r.reg].w * 0.5 * r.s + 10 &&
       Math.abs(GS.P.y - r.y + 40) < R[r.reg].h * 0.5 * r.s + 30;
-    r.fade += ((under ? 0.3 : 1) - r.fade) * 0.12;
+    r.fade += ((under ? 0.3 : 1) - r.fade) * GS.fadeK;
     GS.gA = r.fade;
     const built = drawRoof(r, 1.3); // (houses.js)
     GS.gA = 1;

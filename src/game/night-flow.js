@@ -145,13 +145,14 @@ function dawnDrops() {
 // before a horde or the last night, the first look round a new place. Otherwise there's nothing to wait for, and the
 // countdown comes down to a few seconds (update.js)
 export const DAWN_IDLE = 6;
+export const LOOK = 9; // (s) to get the lie of a new place before its first night, if nothing there keeps you longer
 export const dawnBusy = () =>
   GS.crates.some(c => !c.open) ||
   (GS.boonDrops || []).length > 0 ||
   !!GS.vigil ||
   (anyLying() && GS.interT > 1) || // one of yours to put down, or leave
   (!!GS.RUN.trapDawn && GS.RUN.trapDawn === GS.wave && anyTraps()) ||
-  (GS.RUN.arrW === GS.wave && GS.time - (GS.RUN.arrT ?? -99) < 15);
+  (GS.RUN.arrW === GS.wave && GS.time - (GS.RUN.arrT ?? -99) < LOOK - DAWN_IDLE);
 export function nightCleared() {
   if (!GS.nightDone) MUS.clear = true; // the soundtrack marks it, once: not again for every straggler shot at dawn
   if (GS.RUN.practice) {
@@ -293,11 +294,11 @@ function planDawn() {
     if (!GS.RUN.hm && GS.wave + 1 === FINAL_NIGHT) {
       GS.RUN.lz = HELIPAD ? HELIPAD.slice() : freeSpot(260, 520);
       const kit = { mine: 3, drum: 3, noise: 1, rig: 2 };
-      dropKit(kit, 13);
+      dropKit(kit, 7);
       GS.RUN.trapDawn = GS.wave; // a long dawn to lay them: it lasts while there are traps to lay
-      GS.interT = 30;
+      GS.interT = 24;
       GS.later.push({
-        t: 6.5,
+        t: 4.5,
         fn: () =>
           GS.nightDone &&
           showStreak(
@@ -341,7 +342,7 @@ function legDawn(how) {
   GS.RUN.moveOut = how;
   GS.interT = 0;
   GS.later.push({
-    t: 3.5,
+    t: 2.4,
     fn: () => {
       if (!GS.nightDone || GS.RUN.moveOut !== how || truckLive() || roadOutLive()) return;
       if (how === 'truck') callTruck();
@@ -420,7 +421,7 @@ function arrive(note = '') {
   GS.state = 'play';
   GS.nightLive = false;
   GS.nightDone = true;
-  GS.interT = 15; // time to get the lie of the new place
+  GS.interT = LOOK;
   GS.RUN.arrT = GS.time;
   GS.RUN.dawnX = GS.RUN.tellT = 0;
   GS.RUN.arrW = GS.wave; // this dawn is an arrival: a Continue from it keeps the long look round
@@ -462,7 +463,7 @@ function arrive(note = '') {
 export function resumeDawn() {
   GS.nightLive = false;
   GS.nightDone = true;
-  GS.interT = GS.RUN.journey && GS.RUN.arrW === GS.wave ? 15 : 11;
+  GS.interT = GS.RUN.journey && GS.RUN.arrW === GS.wave ? LOOK : 11;
   GS.RUN.arrT = GS.time;
   GS.RUN.dawnX = GS.RUN.tellT = 0;
   banner(

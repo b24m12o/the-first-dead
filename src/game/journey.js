@@ -83,12 +83,14 @@ function edgeSpot(side) {
       }
   return null;
 }
-// ---- the dead that heard the fight: a few drift in while you head out, more the longer you take ----
+// ---- the dead that heard the fight: they come in behind you as soon as you head out, more the longer you take, so the
+// walk to the next place is a retreat and never a stroll ----
+export const STRAY = { first: 2.5, gap: [3.4, 1.6], max: 12 }; // the first after, the gap between them going from and to (s), how many
 function stragglers(J, dt) {
-  J.strT = (J.strT ?? 9) - dt;
+  J.strT = (J.strT ?? STRAY.first) - dt;
   J.str = J.str || 0;
-  if (J.strT > 0 || J.str >= 10) return;
-  J.strT = Math.max(1.6, 4.2 - J.str * 0.25);
+  if (J.strT > 0 || J.str >= STRAY.max) return;
+  J.strT = Math.max(STRAY.gap[1], STRAY.gap[0] - J.str * 0.25);
   J.str++;
   // they come from behind you, where the night's fight was, not from the road ahead: of a few spots, the one furthest
   // from the way out

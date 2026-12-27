@@ -5,6 +5,8 @@ import { buildEdge } from './edge.js';
 import { GROUND, groundMap } from '../render/ground.js';
 import { GS } from '../core/gs.js';
 import { paintMarks, paintSchool } from './marks.js';
+import { paintDrag, paintPuddle, paintSkid } from './stains.js';
+import { paintBoards } from './boards.js';
 import { TAU, clamp, pick, rand, randi } from '../core/util.js';
 import { DLOOK } from '../core/profile.js';
 import { gl } from '../render/gl.js';
@@ -21,6 +23,7 @@ import { buildCarMap } from './fire.js';
 import {
   BELL_AT,
   HOSE,
+  SCAN,
   SHOT,
   LAYOUTS,
   OXY,
@@ -191,6 +194,7 @@ export function generateMap() {
   WARD.lamps = [];
   HOSE.on = false;
   SHOT.on = false;
+  SCAN.on = false;
   LAYOUT = (GS.RUN && (GS.RUN.journey || GS.RUN.hm) && GS.RUN.layout) || ''; // a campaign stop, or the place Horde Mode is fought on
   if (LAYOUT === 'main' && D !== 'town') LAYOUT = ''; // (Main Street is the town's: anywhere else it's that district's own map)
   HELIPAD = null;
@@ -953,8 +957,8 @@ export function asphaltTile() {
   return cv;
 }
 
-// a ruined house's floor: bare boards, the runs of them butted end to end, some gone to the dark under them; a room or
-// two of lino or a carpet rotting on them; soot where it burned, and the wet that came in once the roof was off
+// a ruined house's floor: bare boards, broken through in places (boards.js); a room or two of lino or a carpet rotting
+// on them; soot where it burned, and the wet that came in once the roof was off
 // a shop's, a ward's or a classroom's: vinyl tiles in two colours, worn through where people walked, water got in and the
 // ceiling came down; a garage's or a shed's, bare concrete with oil on it
 function storeFloor(a, o, x, y, w, h) {
@@ -1066,25 +1070,7 @@ function ruinFloor(a, o, x, y, w, h) {
   a.beginPath();
   a.rect(x, y, w, h);
   a.clip();
-  const B = 6.4;
-  for (let j = 0; j * B < h; j++) {
-    let p = x - rand(0, 60);
-    while (p < x + w) {
-      const l = rand(46, 110),
-        v = rand(-13, 13),
-        gone = Math.random() < 0.035;
-      a.fillStyle = gone ? '#15120f' : `rgb(${96 + v},${80 + v * 0.92},${62 + v * 0.8})`;
-      a.fillRect(p, y + j * B, l - 0.8, B - 0.7);
-      if (!gone) {
-        a.fillStyle = 'rgba(30,24,18,0.22)';
-        for (let k = 0; k < 3; k++)
-          a.fillRect(p + rand(0, l * 0.6), y + j * B + rand(0.6, B - 1.6), rand(8, l * 0.4), 0.7);
-        a.fillStyle = 'rgba(20,16,12,0.7)';
-        for (const q of [2, l - 3]) a.fillRect(p + q, y + j * B + 1.4, 0.9, 0.9);
-      }
-      p += l;
-    }
-  }
+  paintBoards(a, x, y, w, h, o.x * 131 + o.y * 17);
   // lino: a room of it, checked, curling at the edges
   const room = (rx, ry, rw, rh) => {
     if (Math.random() < 0.5) {
@@ -1578,6 +1564,11 @@ function bakeMap() {
         }
       }
   // cracks, potholes, oil, manholes
+  const paved = (x, y) => {
+    const tx = Math.floor(x / TILE),
+      ty = Math.floor(y / TILE);
+    return ROAD[ty * MW + tx] && !houses.some(o => tx >= o.x && tx < o.x + o.w && ty >= o.y && ty < o.y + o.h);
+  }; // (they stop where the paving does: they ran on over the grass, and across the floorboards of the houses)
   for (let i = 0; i < 220; i++) {
     const tx = randi(2, MW - 3),
       ty = randi(2, MH - 3);
@@ -1590,6 +1581,7 @@ function bakeMap() {
         const L = rand(5, 8),
           nx = x + Math.cos(g) * L,
           ny = y + Math.sin(g) * L;
+        if (!paved(nx, ny)) return;
         a.lineWidth = Math.max(0.5, w * (1 - k / n));
         a.beginPath();
         a.moveTo(x, y);
@@ -1602,7 +1594,7 @@ function bakeMap() {
           crack(x, y, g + (Math.random() < 0.5 ? 1 : -1) * rand(0.6, 1.1), Math.floor(n * 0.4), w * 0.6);
       }
     };
-    crack(x, y, rand(0, TAU), randi(10, 22), rand(0.9, 1.6));
+    if (paved(x, y)) crack(x, y, rand(0, TAU), randi(10, 22), rand(0.9, 1.6));
   } // cracks run on and taper, now and then splitting: asphalt doesn't zig-zag
   for (let i = 0; i < 40; i++) {
     const tx = randi(2, MW - 3),
@@ -1713,7 +1705,6 @@ function bakeMap() {
       y = rand(4 * TILE, WH - 4 * TILE),
       g = rand(0, TAU),
       w = rand(7, 12);
-    // (one smear, laid on in passes that each stop a little sooner: a stroke at a time it came out as a string of beads)
     const pts = [[x, y]];
     for (let k = 0; k < 28; k++) {
       x += Math.cos(g) * 6;
@@ -1721,30 +1712,7 @@ function bakeMap() {
       g += rand(-0.13, 0.13);
       pts.push([x, y]);
     }
-    const run = (n, o) => {
-      a.beginPath();
-      for (let k = 0; k < n; k++) {
-        const q = pts[k],
-          r = pts[Math.min(k + 1, 28)],
-          p = pts[Math.max(0, Math.min(k, 27) - (k === 28 ? 1 : 0))],
-          t = Math.atan2(r[1] - p[1], r[0] - p[0]);
-        a[k ? 'lineTo' : 'moveTo'](q[0] - Math.sin(t) * o, q[1] + Math.cos(t) * o);
-      }
-      a.stroke();
-    };
-    a.lineCap = 'butt';
-    a.lineJoin = 'round';
-    for (let k = 0; k < 9; k++) {
-      a.strokeStyle = `rgba(62,10,8,${rand(0.05, 0.12)})`;
-      a.lineWidth = w * rand(0.5, 1);
-      run(randi(8, 28), rand(-0.22, 0.22) * w);
-    }
-    for (let k = 0; k < 6; k++) {
-      a.strokeStyle = `rgba(40,6,6,${rand(0.12, 0.3)})`;
-      a.lineWidth = rand(0.5, 1.4);
-      run(randi(10, 29), rand(-0.45, 0.45) * w);
-    }
-    a.lineJoin = 'miter';
+    paintDrag(a, pts, w);
   } // drag marks: heavy where the body started, fading out, streaked by fingers or clothes
   for (let i = 0; i < 260; i++) {
     a.fillStyle = pick(['rgba(220,214,196,0.7)', 'rgba(140,40,30,0.6)', 'rgba(60,90,120,0.6)', 'rgba(200,170,60,0.6)']);
@@ -2320,7 +2288,7 @@ function bakeMap() {
       ty = randi(3, MH - 4),
       rd = ROAD[ty * MW + tx];
     if (rd !== 1 && rd !== 3) continue;
-    let x = (tx + 0.5) * TILE,
+    const x = (tx + 0.5) * TILE,
       y = (ty + 0.5) * TILE,
       g =
         (ROAD[ty * MW + tx + 1] && ROAD[ty * MW + tx - 1] ? 0 : Math.PI / 2) +
@@ -2329,23 +2297,7 @@ function bakeMap() {
       bend = rand(-0.03, 0.03);
     const n = randi(10, 26),
       al = rand(0.25, 0.5);
-    for (const off of [-9, 9]) {
-      let px = x - Math.sin(g) * off,
-        py = y + Math.cos(g) * off,
-        gg = g;
-      a.strokeStyle = `rgba(12,12,14,${al})`;
-      a.lineWidth = rand(4, 6);
-      a.lineCap = 'round';
-      a.beginPath();
-      a.moveTo(px, py);
-      for (let k = 0; k < n; k++) {
-        gg += bend;
-        px += Math.cos(gg) * 8;
-        py += Math.sin(gg) * 8;
-        a.lineTo(px, py);
-      }
-      a.stroke();
-    }
+    paintSkid(a, x, y, g, bend, n, al * 1.6);
   }
   // damp gutters: the rain ran to the kerbs and is still there, a darker band that catches the lamps
   for (let ty = 1; ty < MH - 1; ty++)
@@ -2391,45 +2343,10 @@ function bakeMap() {
     if (!rd || grid[ty * MW + tx]) continue;
     const x = nl ? px0 : (tx + Math.random()) * TILE,
       y = nl ? py0 : (ty + Math.random()) * TILE,
-      base = rand(8, rd === 2 ? 16 : 30),
-      pts = [];
-    for (let j = 0; j < 9; j++) {
-      const g = (j / 9) * TAU,
-        r2 = base * rand(0.6, 1.25);
-      pts.push([x + Math.cos(g) * r2 * 1.35, y + Math.sin(g) * r2 * 0.85]);
-    }
-    const path = c => {
-      c.beginPath();
-      pts.forEach(([qx, qy], j) => {
-        const [nx, ny] = pts[(j + 1) % pts.length];
-        if (!j) c.moveTo((qx + nx) / 2, (qy + ny) / 2);
-        else c.quadraticCurveTo(qx, qy, (qx + nx) / 2, (qy + ny) / 2);
-      });
-      const [qx, qy] = pts[0],
-        [nx, ny] = pts[1];
-      c.quadraticCurveTo(qx, qy, (qx + nx) / 2, (qy + ny) / 2);
-      c.closePath();
-    };
-    const ring = c => {
-      c.save();
-      c.translate(x, y);
-      c.scale(1.32, 1.32);
-      c.translate(-x, -y);
-      path(c);
-      c.restore();
-    }; // the wet edge spreading round it
-    ring(a);
-    a.fillStyle = 'rgba(8,10,16,0.12)';
-    a.fill();
-    ring(h);
-    h.fillStyle = 'rgba(0,110,0,0.5)';
-    h.fill();
-    path(a);
-    a.fillStyle = 'rgba(8,10,16,0.3)';
-    a.fill(); // the water darkens the road a little; the reflections do the rest
-    path(h);
-    h.fillStyle = 'rgb(0,180,0)';
-    h.fill();
+      base = rand(8, rd === 2 ? 16 : 30);
+    // (longer along the road than across it; a small one on a pavement)
+    const along = ROAD[ty * MW + tx - 1] && ROAD[ty * MW + tx + 1];
+    paintPuddle(a, h, x, y, base * (along ? 1.5 : 0.95), base * (along ? 0.85 : 1.3), MAPS);
   }
   // dry weeds on the lots
   grassCells = Array.from({ length: MW * MH }, () => []);

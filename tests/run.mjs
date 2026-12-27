@@ -39,6 +39,7 @@ const ALL = [
   'pool',
   'truckpark',
   'quarryshot',
+  'magnet',
   'restock',
   'headstones',
   'wards',
