@@ -48,6 +48,8 @@ import { drawBlock } from './blocks.js';
 import { drawGear } from './gear3d.js';
 import { aloft } from './pieces.js';
 import { drawDropped } from '../world/dropped.js';
+import { chairSeen, drawChair } from '../world/chairs.js';
+import { drawFell, drawLeaves, fellKey } from '../world/leaf.js';
 import { drawFlat } from '../world/trample.js';
 import { box3dOn, drawBox, drawBoxDoor } from '../world/powerbox.js';
 import { drawAloft, drawFallen, overhead } from './canopy.js';
@@ -227,74 +229,14 @@ function drawBoards(b) {
         quad(R.pixel, x, y, 0, 0.5, 0.5, 0.15, 0.15, 0.16, 1, 0, 0, 0, 0);
       } // nail heads
 }
-// a door (doors.js): one leaf, or two for a wide doorway, hinged at the jambs and swung in as it opens. It stands
-// as walls do: a face you see from the south, a top edge, drawn in upright strips so it reads at any swing.
-// Broken: a splintered stub on each jamb
-const DOOR_H = 24,
-  DOOR_PAINT = [
-    [0.66, 0.62, 0.5], // cream
-    [0.42, 0.52, 0.42], // sage
-    [0.4, 0.48, 0.58], // faded blue
-    [0.58, 0.3, 0.24], // barn red
-    [0.52, 0.4, 0.27], // bare wood
-  ];
+// a door (doors.js), its leaves on their hinges (world/leaf.js), and the chain through its handles
+const DOOR_H = 24; // how far up the picture it stands
 function drawDoor(b) {
-  const [sx, sy] = doorSet(b); // (hung in the wall, wherever on its tile that stands: masonry.js)
-  const hz = b.side === 0 || b.side === 2,
-    L = b.w * TILE, // the doorway
-    n = b.w > 1 ? 2 : 1,
-    leaf = L / n - 2,
-    sh = boardShake(b, 1.5), // shaking while they pound it; once down, still
-    wear = 0.7 + 0.3 * (b.hp / b.max),
-    P = GS.P,
-    thin = !GS.SHMODE && P && Math.abs(P.x - b.x) < L / 2 + 26 && P.y < b.y + 4 && P.y > b.y - DOOR_H - 34 ? 0.45 : 1; // you, behind it: seen through, as through a wall
-  for (let k = 0; k < n; k++) {
-    const s = n === 1 ? -1 : k ? 1 : -1, // which jamb it hangs on
-      hx = b.x + (hz ? (s * L) / 2 : 0) + sx,
-      hy = b.y + (hz ? 0 : (s * L) / 2) + sy,
-      // shut, it lies along the doorway from its hinge; open, it has swung in (against the way out)
-      base = hz ? (s < 0 ? 0 : Math.PI) : s < 0 ? Math.PI / 2 : -Math.PI / 2,
-      inA = Math.atan2(-b.ny, -b.nx),
-      a = base + angDiff(base, inA) * 0.88 * (b.open || 0),
-      c = Math.cos(a),
-      sn = Math.sin(a),
-      len = b.broken ? 7 : leaf,
-      H = b.broken ? 11 : DOOR_H,
-      x0 = hx + (hz ? 0 : sh),
-      y0 = hy + (hz ? sh : 0),
-      x1 = x0 + c * len,
-      y1 = y0 + sn * len;
-    if (GS.SHMODE) {
-      setH(H);
-      lineQ(x0, y0, x1, y1, 5, 1, 1, 1, 1, 0, 0, 0, 0, R.pixel);
-      continue;
-    }
-    const f = (0.72 + 0.28 * Math.abs(c)) * wear * 0.74, // side on it catches less light
-      [pr, pg, pb] = DOOR_PAINT[(((b.x / TILE) | 0) * 7 + ((b.y / TILE) | 0) * 13) % DOOR_PAINT.length]; // each door its own old paint
-    for (let t = 2; t < len; t += 4) {
-      const px = x0 + c * t,
-        py = y0 + sn * t,
-        plank = 0.92 + 0.08 * ((((t / 4) | 0) * 7) % 3);
-      lineQ(px, py + 2, px, py - H, 4.6, pr * f * plank, pg * f * plank, pb * f * plank, thin, 0, 0, 0, 0, R.pixel);
-    }
-    lineQ(x0, y0 - H, x1, y1 - H, 4.5, pr * 1.25 * wear, pg * 1.25 * wear, pb * 1.25 * wear, thin, 0, 0, 0, 0, R.pixel); // its top edge
-    if (!b.broken && Math.abs(c) > 0.35) {
-      // two panels let into it, and the grime round the handle
-      const dk = [pr * f * 0.55, pg * f * 0.55, pb * f * 0.55];
-      for (const [z0, z1] of [
-        [0.12, 0.44],
-        [0.54, 0.9],
-      ]) {
-        const at = (t, z) => [x0 + c * t, y0 + sn * t - H * z],
-          q = [at(5, z0), at(len - 5, z0), at(len - 5, z1), at(5, z1)];
-        for (let j = 0; j < 4; j++) lineQ(...q[j], ...q[(j + 1) & 3], 0.9, ...dk, thin, 0, 0, 0, 0, R.pixel);
-      }
-      quad(R.glow, x0 + c * (len - 6), y0 + sn * (len - 6) - H * 0.45, 0, 0.07, 0.09, 0, 0, 0, 0.4 * thin, 0, 0, 0, 0);
-    }
-    if (!b.broken)
-      quad(R.pixel, x0 + c * (len - 6), y0 + sn * (len - 6) - H * 0.45, 0, 0.6, 0.6, 0.7, 0.64, 0.46, thin, 0, 0, 0, 0); // the handle
-  }
-  if (b.chained && !b.broken && !GS.SHMODE) drawChain(b.x + sx, b.y + sy, b.chainT);
+  drawLeaves(b);
+  if (!b.chained || GS.SHMODE) return;
+  const [sx, sy] = doorSet(b);
+  figFlush();
+  drawChain(b.x + sx, b.y + sy, b.chainT);
 }
 // the chain through the handles of a door shut from outside (the diner's: game/moments.js), looped twice and hung with a
 // padlock; it jumps when a round hits it
@@ -486,6 +428,7 @@ export function drawCasters() {
     if ((c.alive || c.wreck) && vis(c.x, c.y)) push(c.y + (box3dOn() ? 6 : 16), drawCrystal, c);
     if (c.door && vis(c.door.x, c.door.y)) push(c.door.y + (c.door.still ? -14 : 8), drawBoxDoor, c);
   }
+  for (const d of GS.chairs) if (vis(d.x, d.y, 30) && chairSeen(d)) push(d.y - (d.still ? 0 : 1), drawChair, d);
   for (const d of GS.dropped) if (vis(d.x, d.y, 90)) push(d.y - (d.still ? 24 : 0), drawDropped, d);
   if (!GS.SHMODE) for (const f of GS.flat) if (vis(f.x, f.y)) push(f.y + (f.w ? 6 : -22), drawFlat, f); // (a fence going over: trample.js)
   for (const f of fires) if (vis(f.x, f.y)) push(f.y + (f.tip ? -6 : 12), drawBurnBarrel, f);
@@ -552,7 +495,11 @@ export function drawCasters() {
     if (!GS.NOHERO || GS.SHMODE === 1) for (const s of GS.obj.civ) push(s.y, drawRanger, s);
   }
   for (const [i, y] of doorFrames()) if (vis(((i % MW) + 0.5) * TILE, y)) push(y - 0.6, drawWall, i);
-  for (const b of GS.doors || []) if (!b.off && vis(b.x, b.y)) push(b.y + 18, b.steel ? drawShutter : drawDoor, b);
+  for (const b of GS.doors || []) {
+    if (b.off || !vis(b.x, b.y, 60)) continue;
+    if (b.steel || !b.broken) push(b.y + 18, b.steel ? drawShutter : drawDoor, b);
+    else for (const d of b.fell || []) push(fellKey(d), drawFell, d);
+  }
   if (GS.obj && GS.obj.type === 'rescue' && GS.obj.s.hp > 0 && !GS.obj.joined) push(GS.obj.s.y, drawRanger, GS.obj.s);
   for (const c of truckCans()) push(c.y, drawCan, c); // fuel for the truck in the garage
   for (const o of GS.lying || []) if (vis(o.x, o.y)) push(o.y, drawLying, o); // what a boss left lying (Patient Zero's IV pole)

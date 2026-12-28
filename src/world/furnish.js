@@ -6,7 +6,7 @@
 // ones shut in there stand (game/moments.js). The models: tools/mesh/rooms.mjs; drawn by render/decor.js.
 import { TILE } from './map.js';
 
-export const ROOM = { props: [] };
+export const ROOM = { props: [], loose: [] };
 const NORTH = Math.PI, // (a front faces south as it's modelled)
   WEST = Math.PI / 2,
   BACK = -12; // set back against the wall behind it, px
@@ -62,8 +62,39 @@ const SETS = {
   // the annex: where County ate
   hospital: [till(42, 39), ...tables([36, 40], [36, 42], [39, 42], [42, 42], [44, 42])],
 };
+// the loose ones, that anybody can knock about (world/chairs.js): [c a chair, b a blue one, s a stool, x, y in squares,
+// which way it's turned, 1 if it's over already]
+const E = -WEST,
+  N = NORTH;
+const LOOSE = {
+  main: [
+    ...[['c', 6.6, 25.4, E], ['c', 4.6, 26.4, N - 0.2], ['c', 5.4, 25.3, 1.1, 1]], // prettier-ignore
+    ...[['s', 18.25, 24.3], ['s', 18.95, 24.36], ['s', 19.7, 24.26], ['c', 17.4, 22.6, 0.7, 1]], // prettier-ignore
+    ...[['s', 24.1, 24.45], ['b', 26.5, 25.6, WEST], ['s', 37.9, 23.45]], // prettier-ignore
+    ...[['c', 41.5, 24.7, N], ['c', 40.7, 24.5, 2.4, 1]], // prettier-ignore
+    ...[['s', 52, 22.45], ['s', 55, 22.5], ['b', 51.4, 25.7, E + 0.2], ['b', 55.5, 25.3, WEST], ['b', 53.4, 25.9, 0.5, 1]], // prettier-ignore
+  ],
+  clinic: [
+    ...[['b', 25, 10.35], ['b', 31, 10.4, 0.3], ['b', 23.5, 13.4, E], ['b', 23.5, 14.2, E + 0.15], ['b', 32.4, 13.7, WEST], ['b', 28.6, 13.4, 1.9, 1]], // prettier-ignore
+    ...[['c', 25.4, 37.45, 0.1], ['c', 27.5, 39.4, WEST - 0.3], ['c', 25.3, 41.3, 0.8, 1]], // prettier-ignore
+    ...[['c', 31.4, 38.4, WEST], ['c', 31.6, 40.2, 0.2], ['c', 30.8, 41.2, 2.6, 1]], // prettier-ignore
+    ...[['c', 37.4, 39.2, N], ['c', 39.4, 41.5, WEST + 0.4], ['c', 36.4, 38.6, 1.4, 1]], // prettier-ignore
+  ],
+  gas: [['s', 30, 18.45], ['s', 45.5, 41.3], ['s', 43.2, 42.4]], // prettier-ignore
+  motel: [
+    ...Array.from({ length: 8 }, (_, i) => ['c', i * 4 + (i % 2 ? 9.6 : 11.4), 11.7 + ((i * 5) % 4) * 0.4, (i % 2 ? E : WEST) + ((i * 7) % 5) * 0.15, i % 3 === 1 ? 1 : 0]), // prettier-ignore
+    ...[['s', 44, 11.45], ['c', 41.7, 14.4, 0.4, 1]], // prettier-ignore
+  ],
+  quarry: [['c', 13, 15.2, 1.2, 1], ['c', 12.7, 13.4, WEST], ['c', 36.2, 13.6, 0.4], ['s', 41.5, 14.4]], // prettier-ignore
+  bridge: [['s', 46, 20.5], ['c', 43, 21.6, 2, 1]], // prettier-ignore
+  hospital: [
+    ...[['s', 43, 38.45], ['b', 37.75, 40.5, WEST], ['b', 37.8, 42.4, WEST + 0.3], ['b', 40.7, 41.6, 0.2]], // prettier-ignore
+    ...[['b', 41.4, 43.4, N], ['b', 43.6, 41.4, 0.1], ['b', 38.7, 40.5, 0.9, 1], ['b', 39.7, 39.6, 2.8, 1]], // prettier-ignore
+  ],
+};
 export function furnish(k, id) {
   ROOM.props = [];
+  ROOM.loose = [];
   for (const [kind, x, y, a, n, back = 0] of SETS[id] || []) {
     const side = a === WEST,
       sq = Array.from({ length: n }, (_, i) => (side ? [x, y + i] : [x + i, y]));
@@ -76,4 +107,13 @@ export function furnish(k, id) {
       a,
     });
   }
+  for (const [kind, x, y, a = 0, over = 0] of LOOSE[id] || [])
+    if (k.free(Math.floor(x), Math.floor(y)))
+      ROOM.loose.push({
+        n: { c: 'st_chair0', b: 'st_chair1', s: 'st_stool' }[kind],
+        x: x * TILE,
+        y: y * TILE,
+        a,
+        over,
+      });
 }

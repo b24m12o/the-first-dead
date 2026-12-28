@@ -17,7 +17,7 @@ import { moveInput } from '../core/input.js';
 import { POST } from '../world/layouts.js';
 import { MW, TILE, grid, ttype } from '../world/map.js';
 import { query } from '../world/nav.js';
-import { addLight, lineQ, quad, setH } from '../render/sprites.js';
+import { addLight, quad, setH } from '../render/sprites.js';
 import { R } from '../render/atlas.js';
 import { drawPick3D, drawStreet3D, pickTurn } from '../render/fig3d.js';
 import { chips, dust, flashLight, floatText, part, shake, sparks } from '../render/effects.js';
@@ -450,18 +450,26 @@ function drawMine(m) {
   drawStreet3D('mine', m.x, m.y, (m.i * 1.7) % 6.28, 1, 0, 0, 0, lit ? -0.6 : 0, 'mine' + m.i);
 }
 const drawBelt = b => drawStreet3D('belt50', b.x, b.y, 0.35, 1.25, 0, 0, 0, 0, 'belt' + b.x);
-// the strand round a strip, picket to picket
-function drawWire(F) {
-  if (GS.SHMODE) return;
-  const n = Math.max(1, Math.round((F.x1 - F.x0) / 62));
-  setH(9);
-  for (let i = 0; i <= n; i++) {
-    const x = F.x0 + ((F.x1 - F.x0) * i) / n;
-    lineQ(x, F.y, x, F.y - 21 * TILT, 2.2, 0.42, 0.35, 0.25, 1, 0, 0, 0, 0, R.pixel);
-  }
-  for (const h of [10, 18])
-    lineQ(F.x0, F.y - h * TILT, F.x1, F.y - h * TILT, 0.9, 0.62, 0.62, 0.62, 0.8, 0, 0, 0, 0, R.pixel);
+// the wire round a strip, shin high (you step over it, as they do), picket to picket: [x, y, which way it runs, its
+// size, which of the lengths of it]; every third has a mine sign hung on it
+const SPAN = 60;
+export function wireOf([x0, y0, x1, y1]) {
+  const out = [];
+  const run = (x, y, a, L, end) => {
+    const n = Math.max(1, Math.round(L / SPAN)),
+      s = L / n / SPAN,
+      c = Math.cos(a) * SPAN * s,
+      d = Math.sin(a) * SPAN * s;
+    for (let i = 0; i < n; i++) out.push([x + c * i, y + d * i, a, s, i % 3 === 1 || n === 1 ? 1 : 0]);
+    if (end) out.push([x + c * n, y + d * n, a, s, 2]);
+  };
+  run(x0, y0, 0, x1 - x0);
+  run(x1, y0, Math.PI / 2, y1 - y0);
+  run(x0, y1, 0, x1 - x0, true);
+  run(x0, y0, Math.PI / 2, y1 - y0);
+  return out;
 }
+const drawWire = ([x, y, a, s, v]) => drawStreet3D('wire' + v, x, y, a, s);
 // with the street's things, back to front (draw-props.js)
 export function guardProps(push, vis) {
   const K = GS.guard;
@@ -470,7 +478,7 @@ export function guardProps(push, vis) {
   for (const b of K.belts) if (b.on && vis(b.x, b.y, 40)) push(b.y - 6, drawBelt, b);
   for (const m of K.mines) if (m.st !== 'gone' && vis(m.x, m.y, 30)) push(m.y - 40, drawMine, m);
   for (const F of POST.fields)
-    for (const y of [F[1], F[3]]) if (vis((F[0] + F[2]) / 2, y, 220)) push(y, drawWire, { x0: F[0], x1: F[2], y });
+    for (const w of (F.wire ??= wireOf(F))) if (vis(w[0], w[1], 90)) push(w[1] + Math.sin(w[2]) * 30, drawWire, w);
 }
 export function guardLights() {
   const K = GS.guard;

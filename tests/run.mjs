@@ -47,6 +47,7 @@ const ALL = [
   'headstones',
   'wards',
   'rooms',
+  'chairs',
   'fuel',
   'shootdown',
   'wreck',

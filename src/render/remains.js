@@ -51,6 +51,7 @@ const KINDS = () => [
   R.hull,
   R.mag,
   R.scorch,
+  ...[0, 1, 2].map(v => R['scorchb' + v]),
   R.fprint,
   R.ab_egg,
   R.riotflat,

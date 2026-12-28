@@ -331,6 +331,8 @@ function tickDiner(D, dt) {
   for (const f of GS.firePools) if (toFront(D, f.x, f.y) < DINER.fire) return burst(true);
   if (D.press >= 1) burst(false);
 }
+const DINERS = [0, 13, 1, 15, 12, 17, 2, 14],
+  HEADS = [0, 12, 1, 15, 2, 13, 17];
 // two of them at each window, in there for good: the street's own dead (the same bodies, moved by the same recordings),
 // one up against the pane with its hands on it, one swaying a step behind
 function shutIn(w) {
@@ -346,6 +348,8 @@ function shutIn(w) {
       e.a = Math.PI / 2 + rand(-0.3, 0.3);
       e.aw = 0;
       e.idle = { k: 'sway', t: 0 };
+      e.v = DINERS[(w.i * 3 + k * 5) % DINERS.length]; // (who'd be in there of an evening, no soldiers or road crews)
+      e.hv = HEADS[(w.i + k * 2) % HEADS.length];
       e.hunch = 0;
       e.back = k; // 0: at the glass; 1: behind
       return e;
@@ -370,12 +374,12 @@ function tickShutIn(D, dt) {
       e.aw = near > 0.3 || D.press > 0.2 ? 9 : 0; // (their arms come up for you)
     }
 }
-// what's behind the glass (blocks.js): their shapes against the light, cut off by the pane. x, y: the pane's middle
+// what's behind the glass (blocks.js): them, in the light of the room, cut off by the pane. x, y: the pane's middle
 export function drawCrowd(x, y, w, hw, hh) {
   if (!w.crowd.length) return;
   for (const e of w.crowd.slice().reverse()) {
     e.y = y - hh + (e.back ? 1.6 : 3.4) + 48 * (e.bs || 1) * PANE.tilt; // (stood so the head is inside the pane, near its top)
-    behindGlass(e, x - hw, y - hh, x + hw, y + hh, e.back ? 0.3 : 0.05);
+    behindGlass(e, x - hw, y - hh, x + hw, y + hh, e.back ? 0.4 : 0.05);
   }
 }
 

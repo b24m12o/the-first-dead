@@ -1,10 +1,12 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { engineBlast } from '../actors/chief-moves.js';
-import { BARREL, GK } from '../core/scale.js';
+import { BARREL, GK, TILTED } from '../core/scale.js';
+import { roofZ } from '../render/houses.js';
 import { GS } from '../core/gs.js';
 import { TAU, clamp, d2, lerp, rand } from '../core/util.js';
 import { quad, viewH, viewW } from '../render/sprites.js';
 import { R } from '../render/atlas.js';
+import { burntMark } from '../render/flames.js';
 import { MH, MW, TILE, cars, fires, houses, ttype } from './map.js';
 import { query } from './nav.js';
 import { AC, noise, noiseBuf, sfxBus, spat } from '../audio/audio.js';
@@ -31,6 +33,21 @@ export function hotSpots(o, n, w, h) {
   }
   return o.hs;
 } // where a fire actually burns: a few fixed seats, not the whole area at once
+// a house on fire: where it has come through the roof, two holes of it or four by how big the place is, spread along it;
+// each burning like fuel does on the ground (render/flames.js), up on the roof
+export function throughRoof(o) {
+  if (o.fb) return o.fb;
+  const wide = o.w >= o.h,
+    n = clamp(Math.round((o.w * o.h) / 14), 2, 4);
+  o.fb = Array.from({ length: n }, (_, i) => {
+    const along = (i + 0.5) / n + rand(-0.06, 0.06),
+      across = 0.5 + (i % 2 ? 1 : -1) * rand(0.08, 0.16),
+      x = (o.x + (wide ? along : across) * o.w) * TILE,
+      y = (o.y + (wide ? across : along) * o.h) * TILE;
+    return { x, y: y - roofZ(o, x, y) * TILTED, r: rand(19, 27) + (i ? 0 : 5), rot: rand(-0.4, 0.4) };
+  });
+  return o.fb;
+}
 export function fireBeds() {
   // under each fire, a bed of embers that glows and flickers; the flames stand on it
   const bed = (x, y, r, k, h = 1) => {
@@ -38,9 +55,7 @@ export function fireBeds() {
     quad(R.glow, x, y, 0, r / 26, r / 34, 0, 0, 0, 0.62 * fk, 0.8 * h, 0.22 * h, 0.03 * h, 0);
     quad(R.glow, x, y, 0, r / 60, r / 76, 0, 0, 0, 0.4 * fk, 1.3 * h, 0.5 * h, 0.1 * h, 0);
   };
-  for (const o of houses)
-    if (o.burning)
-      for (const [u, v, k] of hotSpots(o, 3)) bed((o.x + u * o.w) * TILE, (o.y + v * o.h) * TILE - 32, 30 * k, 0.9);
+  for (const o of houses) if (o.burning) for (const q of throughRoof(o)) bed(q.x, q.y, q.r * 1.5 * o.fade, o.fade, 0.9);
   for (const c of cars)
     if (c.fire && !c.dead)
       for (const [u, , k] of hotSpots(c, 2)) {
@@ -183,7 +198,9 @@ export function firePool(x, y, r, life) {
   const out = poolDouse(x, y); // (in the motel's pool: a hiss, and it's gone)
   GS.firePools.push({ x, y, r: r * GK, life: out ? 0 : life, max: life });
   if (out) return;
-  decal(R.scorch, x, y, r / 50, [1, 1, 1, 0.9], [0, 0, 0], 50);
+  const d = decal(burntMark(), x, y, r / 38, [1, 1, 1, 0.9], [0, 0, 0], 50);
+  d.rot = rand(0, TAU);
+  GS.firePools[GS.firePools.length - 1].mark = d;
 }
 export function buildCarMap() {
   // the body each ordinary parked car has, fixed by where it stands: saloons the most, then hatchbacks, estates, SUVs, pickups
@@ -442,7 +459,7 @@ export function updateFire(dt) {
     if (c.fire) {
       if (near)
         for (const [u, , k] of hotSpots(c, 2))
-          if (Math.random() < dt * (c.burnK ? 14 : 36) * k) {
+          if (Math.random() < dt * 7 * k) {
             const d = (u - 0.5) * 60 + rand(-10, 10);
             flame(
               c.x + Math.cos(c.a) * d,
@@ -451,7 +468,7 @@ export function updateFire(dt) {
               11 * k,
               (rand(1.2, 1.7) * k * CAR_FLAME) / GK
             );
-          } // many tongues a metre or two high licking out of the car (a car is the street's size: core/scale.js)
+          } // tongues let go off the top of it (the fire itself: render/flames.js)
       if (GS.state === 'play') {
         c.hp -= dt * c.max * (c.burnK || 0.12); // (burnK: a slower burn, Engine 4's)
         if (c.hp <= 0) blowCar(c);
@@ -464,7 +481,7 @@ export function updateFire(dt) {
     if (w.burn > 0 && Math.abs(w.x - cam.x - viewW / 2) < viewW && Math.abs(w.y - cam.y - viewH / 2) < viewH) {
       const k = Math.min(1, w.burn / 6); // the wreck burns on: fuel, seats and tyres, dying down over its last seconds
       for (const [u, , q] of hotSpots(w, 3))
-        if (Math.random() < dt * 30 * q * k) {
+        if (Math.random() < dt * 5 * q * k) {
           const d = (u - 0.5) * 66 * w.s + rand(-10, 10);
           flame(
             w.x + Math.cos(w.a) * d,
@@ -487,6 +504,13 @@ export function updateFire(dt) {
   for (const fp of GS.firePools) {
     fp.life -= dt;
     const k = Math.min(1, fp.life / 1.5);
+    if (fp.life < 1.2 && fp.mark && fp.mark.reg) {
+      // (what's left red in the cracks of it as it goes out, dulling over the next few seconds)
+      const m = decal(fp.mark.reg, fp.x, fp.y, fp.mark.s / GK, [0, 0, 0, 0], [1.5, 1.3, 1.2], 11);
+      m.rot = fp.mark.rot;
+      m.noBake = true;
+      fp.mark = null;
+    }
     const area = ((fp.r * fp.r) / 2500) * (fp.line ? 2 : 1), // (what flies up off it; the blaze itself: render/flames.js)
       onS = Math.abs(fp.x - cam.x - viewW / 2) < viewW && Math.abs(fp.y - cam.y - viewH / 2) < viewH;
     if (onS && Math.random() < dt * 11 * Math.max(0.3, area) * k) {

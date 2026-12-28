@@ -4,6 +4,7 @@ import { GS } from '../core/gs.js';
 import { lineQ, quad, setH } from './sprites.js';
 import { R } from './atlas.js';
 import { GROUND } from './ground.js';
+import { windowFire } from './flames.js';
 import { GARAGE, MH, MW, TILE, cars, houses, ttype } from '../world/map.js';
 import { drawEdge, isBarrier } from '../world/edge.js';
 import { MAS, drawWall, ruinWall, wallShadow } from './masonry.js';
@@ -23,6 +24,7 @@ export let hsh;
 export let isBlock;
 // where a window's pane sits on a wall's face, down from the middle of the face (the broken pane is laid there)
 const WINDY = { brick: 0, conc: 0 };
+const houseAt = (tx, ty) => houses.find(h => tx >= h.x && tx < h.x + h.w && ty >= h.y && ty < h.y + h.h) || {};
 export let windows,
   WINAT = new Map(); // a window by its wall tile
 function hexTint(h) {
@@ -203,7 +205,7 @@ export function drawBlock(i) {
     wb = !built && wallBlock(st, i, H, tx, ty);
   const wn = WINAT.get(i);
   if (built && wn && (wn.broke || (!wn.dark && WVAR[i] === 1))) litSash(x, y + 1, wn, MAS.win.get(i));
-  if (built && wn && wn.fire) burningSash(x, y + 1, i, MAS.win.get(i));
+  if (built && wn && (wn.fire || (wn.house ??= houseAt(tx, ty)).burning)) burningSash(x, y + 1, i, MAS.win.get(i));
   if (wb) {
     const z = WB_SIZES[wb][2],
       broke = WVN[st] && WVN[st][WVAR[i]] === 'brk',
@@ -281,32 +283,16 @@ export function drawBlock(i) {
   GS.gA = 1;
 }
 
-// a window with its glass gone and the place behind it alight: the glow of it, licking at the frame (the diner: moments.js)
+// a window with its glass gone and the place behind it alight: fire out over the sill and up the wall (the diner: moments.js; any
+// house that's burning)
 function burningSash(x, y, i, d) {
   if (!d) return;
   y += 15 - (d.z0 + d.z1) * 0.225;
   const hh = (d.z1 - d.z0) * 0.225,
     f = 0.72 + 0.28 * Math.sin(GS.time * 11 + i) * Math.sin(GS.time * 7.3 + i * 2);
   quad(R.pixel, x, y, 0, d.hw / 2, hh / 2, 0.1, 0.03, 0.01, 1, 0.75 * f, 0.22 * f, 0.04 * f, 0);
-  for (let k = 0; k < 3; k++) {
-    const t = (GS.time * (0.9 + k * 0.23) + k * 0.4 + i * 0.37) % 1;
-    quad(
-      R.glow,
-      x + (k - 1) * d.hw * 0.6 + Math.sin(GS.time * 6 + k * 2 + i) * 2,
-      y + hh * (0.8 - t * 1.5),
-      0,
-      0.22 * (1.1 - t),
-      0.42 * (1.1 - t),
-      0,
-      0,
-      0,
-      0,
-      2.2 * f * (1 - t),
-      1.1 * f * (1 - t),
-      0.3 * f * (1 - t),
-      0
-    );
-  }
+  quad(R.scorch, x, y - hh * 1.1, 0, d.hw / 26, hh / 15, 0.4, 0.4, 0.4, 0.85, 0, 0, 0, 0); // (the wall over it sooted)
+  windowFire(x, y + hh * 0.9, d.hw, hh * 3.4, i);
 }
 // a window with a light behind it: the pane, its curtain half across, the bars of the sash over it; its glass gone, the
 // dark. d: the size of it, in a house with its roof (houses.js), and whether it's a shop's or a strip of three
@@ -322,15 +308,23 @@ function litSash(x, y, w, d) {
     // (strip light behind dirty glass: dim enough to stay a colour with a torch on it as well)
     quad(R.pixel, x, y, 0, hw / 2, hh / 2, 0.035, 0.04, 0.04, 1, 0.24 * v, 0.31 * v, 0.28 * v, v * 0.3);
   else {
-    const g = w.crowd ? 0.62 * v : v; // (the diner's strip of glass is a long one: as bright, it burned out)
+    const g = w.crowd ? 0.17 * v : v; // (the diner's: a room you see into, its far wall in lamplight)
     quad(R.pixel, x, y, 0, hw / 2, hh / 2, 0.05, 0.045, 0.04, 1, 0.95 * g, 0.52 * g, 0.17 * g, g ? 0.35 : 0);
   }
   if (big) {
     if (v && w.crowd) {
       // (the diner: moments.js) its lamps up under the ceiling, the backs of its booths along the bottom; then them; then
       // what their hands have left on the inside of the glass
-      quad(R.pixel, x, y - hh * 0.72, 0, hw / 2, hh * 0.14, 0, 0, 0, 0, 0.3, 0.2, 0.09, 0);
-      quad(R.pixel, x, y + hh * 0.8, 0, hw / 2, hh * 0.1, 0.05, 0.02, 0.015, 0.8, 0, 0, 0, 0);
+      const u = (w.i * 5) % 9;
+      quad(R.pixel, x, y - hh * 0.86, 0, hw / 2, hh * 0.07, 0.03, 0.02, 0.015, 0.7, 0, 0, 0, 0);
+      for (const k of [-0.55, 0.45]) {
+        const lx = x + (k + u * 0.02) * hw;
+        quad(R.glow, lx, y - hh * 0.62, 0, 0.12, 0.1, 0, 0, 0, 0, 0.62, 0.38, 0.15, 0);
+        quad(R.pixel, lx, y - hh * 0.7, 0, 1.1, 0.35, 0, 0, 0, 0, 1.1, 0.8, 0.42, 0);
+      }
+      quad(R.pixel, x + (u - 4) * 0.5, y + hh * 0.05, 0, hw * 0.2, hh * 0.16, 0.05, 0.02, 0.015, 0.55, 0, 0, 0, 0); // (a board on the far wall)
+      quad(R.pixel, x, y + hh * 0.62, 0, hw / 2, hh * 0.19, 0.16, 0.03, 0.025, 0.9, 0.07, 0.012, 0.008, 0);
+      quad(R.pixel, x, y + hh * 0.42, 0, hw / 2, 0.22, 0.4, 0.2, 0.1, 0.8, 0.12, 0.06, 0.03, 0);
       drawCrowd(x, y, w, hw, hh);
       const h = (w.i * 13) % 7;
       quad(R.smear, x - 9 + h * 2.4, y + 1.5, 1.35 + h * 0.08, 0.2, 0.3, 0.2, 0.02, 0.015, 0.85, 0, 0, 0, 0);

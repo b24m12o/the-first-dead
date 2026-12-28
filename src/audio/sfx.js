@@ -960,6 +960,16 @@ export const sfx = {
     noise(0.16, 0.12, 2400, 900, 'bandpass', 0.02, b);
     for (let i = 0; i < 3; i++) noise(0.03, 0.06, 1800 + i * 500, 800, 'bandpass', 0.06 + i * 0.05, b);
   },
+  // a whole door, flat on the floor
+  doorFlat(x, y, k = 1) {
+    if (!thr('dflat', 120)) return;
+    const b = spat(x, y);
+    noise(0.05, 0.3 * k, 1500, 300, 'lowpass', 0, b);
+    noise(0.28, 0.2 * k, 380, 90, 'lowpass', 0.01, b);
+    tone(78, 0.2, 'sine', 0.2 * k, 0.6, 0, 0, b);
+    playR('fbody', 0.18 * k, x, y, 0.62);
+    noise(0.03, 0.07 * k, 2100, 900, 'bandpass', 0.09, b);
+  },
   roar(x, y, bt = x === undefined ? null : (GS.curBoss && GS.curBoss.btype) || (GS.boss && GS.boss.btype)) {
     if (!thr('roar', 400)) return;
     const b = spat(x, y),
@@ -1237,6 +1247,22 @@ export const sfx = {
     tone(rand(2300, 2600), 0.12, 'triangle', 0.02, 0.98, 0.58, 0, b);
     tone(rand(3500, 3800), 0.07, 'sine', 0.01, 1, 0.6, 0, b);
   }, // the dragger: something heavy hauled along the road, then one clink of metal
+  // a chair caught by a leg: its feet stuttering over the floor, a rail ringing (k: how hard)
+  chair(x, y, k = 0.5) {
+    if (!thr('chair', 90)) return;
+    const b = spat(x, y);
+    for (let i = 0; i < 4; i++)
+      noise(0.045, 0.05 + 0.06 * k, rand(700, 1100), 420, 'bandpass', i * rand(0.03, 0.05), b);
+    tone(rand(410, 520), 0.09, 'triangle', 0.02 + 0.03 * k, 0.9, 0.01, 0, b);
+  },
+  // and coming down: plywood and steel on the floor
+  chairDown(x, y, k = 0.5) {
+    if (!thr('chairDown', 60)) return;
+    const b = spat(x, y);
+    noise(0.05, 0.14 * k, rand(900, 1400), 380, 'bandpass', 0, b);
+    tone(rand(190, 250), 0.07, 'triangle', 0.09 * k, 0.7, 0, 0, b);
+    tone(rand(1150, 1500), 0.16, 'sine', 0.018 * k, 0.98, 0.01, 0, b);
+  },
   rattle(x, y) {
     const b = spat(x, y),
       n = randi(7, 11);

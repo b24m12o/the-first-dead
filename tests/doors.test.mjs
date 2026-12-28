@@ -47,6 +47,9 @@ export async function run(b) {
     out.held = held / 60; out.brokeAt = brokeAt; out.inAt = inAt; out.minSide = minSide === 1e9 ? null : Math.round(minSide);
     out.staysBroken = (fr(60), d.broken);
     out.still = !(d.hitT > 0); // and still: nothing left of it shakes (it once kept shaking for good)
+    // its leaf: the same one, off its hinges and flat on the floor inside, away from the one that broke it, in one piece
+    fr(120); const f = d.fell && d.fell[0];
+    out.leaf = f && { n: d.fell.length, still: f.still, top: Math.max(...f.P.map(p => p[2])), side: side(f), off: Math.hypot(f.x - d.x, f.y - d.y), long: Math.hypot(...[0, 1, 2].map(i => f.P[0][i] - f.P[1][i])) };
     w.dead = true; GS.enemies.length = 0;
     // it can't shut on one of them standing in it
     const d2_ = GS.doors.find(q => q !== d && !q.broken && q.w === 1 && !wallAt(q.x - q.nx * 100, q.y - q.ny * 100) && !wallAt(q.x + q.nx * 40, q.y + q.ny * 40));
@@ -76,6 +79,11 @@ export async function run(b) {
   );
   check(o.staysBroken, 'a broken door should stay broken');
   check(o.still, 'a broken door should be still, not keep shaking');
+  const l = o.leaf;
+  check(
+    l && l.n === 1 && l.still && l.top < 6 && l.side < -5 && l.off < 80 && Math.abs(l.long - 52.4) < 1,
+    'its leaf should be lying whole on the floor inside: ' + JSON.stringify(l)
+  );
   check(
     o.jammed === undefined || (o.jammed > 0.9 && o.unjammed === 0),
     `a door should not shut on one standing in it, and shut once it is clear: ${o.jammed} then ${o.unjammed}`

@@ -13,7 +13,9 @@ import { stoneOver } from '../game/headstones.js';
 import { drawStreet3D, figFlush, pick3dOn, streetTop } from './fig3d.js';
 import { GARAGE, LAYOUT, MH, MW, ROAD, RX, RY, TILE, cars, grid, houses, lamps, ttype } from '../world/map.js';
 import { OXY, PARK, PIT, inPool, onSpanT } from '../world/layouts.js';
+import { throughRoof } from '../world/fire.js';
 import { ROOM } from '../world/furnish.js';
+import { chairShot, setChairs } from '../world/chairs.js';
 import { spanOpen, tenderGlow } from '../game/drawbridge.js';
 import { query } from '../world/nav.js';
 import { noise, playS } from '../audio/audio.js';
@@ -484,6 +486,7 @@ export function genDecor() {
     }
   }
   for (const c of cars) if (!c.police && !c.burnt && Math.random() < 0.3) c.lights = 1;
+  setChairs(ROOM.loose); // (and the loose ones: world/chairs.js)
   ROOM.props.forEach(q => GS.decor.push({ ...q, v: 0, fixed: true })); // what's inside the shops and the rest (world/furnish.js)
   if (LAYOUT === 'quarry' || LAYOUT === 'hospital' || LAYOUT === 'bridge' || LAYOUT === 'motel' || PARK.on || OXY.on)
     PIT.props.forEach((q, i) => GS.decor.push({ ...q, v: (i * 2) % 3, fixed: true })); // the pit's walls and machines; the stretcher outside County (clues.js); the bridge's railings and its tender's house; what's round the motel's pool
@@ -784,6 +787,7 @@ export function burstHydrant(d) {
   noise(0.6, 0.12, 2400, 1200, 'bandpass');
 }
 export function decorShot(b) {
+  chairShot(b);
   if (propShot(b)) return true;
   for (const d of GS.decor) {
     const D = DECOR[d.kind];
@@ -937,7 +941,9 @@ function builtRoof(o) {
       P.x < x0 + o.w * TILE + 6 &&
       P.y > y0 - 38 - r.rise &&
       P.y < y0 + o.h * TILE + (o.garage && GARAGE && GARAGE.open ? 190 : 4);
-  o.fade += ((inside ? 0.12 : 1) - o.fade) * (GS.fadeK || 0.15);
+  // (all the way: at a tenth of itself its fans and ladders hung over the floor like ghosts)
+  o.fade += ((inside ? 0 : 1) - o.fade) * (GS.fadeK || 0.15);
+  if (o.fade < 0.012) return true;
   // at the foot of a side wall the eaves come out over you: they go thin just there, not the whole roof
   const eave =
     P &&
@@ -951,6 +957,12 @@ function builtRoof(o) {
   GS.gA = o.fade;
   drawRoof(o, 1.3);
   if (o.holes) for (const h of o.holes) quad(R.rfhole, h.x, h.y - roofUp(r), h.r, h.s, h.s, 1, 1, 1, 1, 0, 0, 0, 0); // (where a boss went through it: world/roofs.js)
+  if (o.burning)
+    for (const q of throughRoof(o)) {
+      for (const k of [18, 27])
+        quad(R.scorch, q.x, q.y - 4, q.rot, q.r / k, q.r / k / 1.2, 0.3, 0.28, 0.27, 1, 0, 0, 0, 0); // (the slates sooted round it)
+      quad(R.rfhole, q.x, q.y + 2, q.rot, q.r / 43, q.r / 47, 0.5, 0.42, 0.38, 1, 0, 0, 0, 0);
+    }
   GS.gA = 1;
   return true;
 }
@@ -976,7 +988,8 @@ export function drawHouseRoofs() {
         GS.P.x < x1 + 6 &&
         GS.P.y > y0 - RH - rise - 10 &&
         GS.P.y < y1 + (o.garage && GARAGE && GARAGE.open ? 190 : 4); // the garage with its door up: you see in from the apron
-    o.fade += ((inside ? 0.12 : 1) - o.fade) * (GS.fadeK || 0.15);
+    o.fade += ((inside ? 0 : 1) - o.fade) * (GS.fadeK || 0.15);
+    if (o.fade < 0.012) continue;
     GS.gA = o.fade;
     const tint = [
       [0.95, 0.9, 0.86],

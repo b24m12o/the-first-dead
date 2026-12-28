@@ -55,6 +55,12 @@ const frameOf = (a, b, c) => {
 export function letGo(n, R, o, s, v = [0, 0, 0], spin = [0, 0, 0]) {
   const T = THINGS[n];
   if (!T) return null;
+  const d = hull(n, T, R, o, s, v, spin);
+  GS.dropped.push(d);
+  if (GS.dropped.length > 40) GS.dropped.shift();
+  return d;
+}
+export function hull(n, T, R, o, s, v = [0, 0, 0], spin = [0, 0, 0]) {
   const at = q => [0, 1, 2].map(i => o[i] + (R[i * 3] * q[0] + R[i * 3 + 1] * q[1] + R[i * 3 + 2] * q[2]) * s),
     P = T.p.map(at),
     m = [0, 1, 2].map(i => P.reduce((a, q) => a + q[i], 0) / P.length),
@@ -75,16 +81,27 @@ export function letGo(n, R, o, s, v = [0, 0, 0], spin = [0, 0, 0]) {
   }
   for (let i = 0; i < P.length; i++)
     for (let j = i + 1; j < P.length; j++) L.push([i, j, Math.hypot(...sub(P[i], P[j]))]);
-  const d = { n, P, Q, L, s, tri: [0, far, off], B: frameOf(T.p[0], T.p[far], T.p[off]), t: 0, acc: 0, hits: 0, E: {} };
-  GS.dropped.push(d);
-  if (GS.dropped.length > 40) GS.dropped.shift();
+  const d = {
+    n,
+    T,
+    P,
+    Q,
+    L,
+    s,
+    tri: [0, far, off],
+    B: frameOf(T.p[0], T.p[far], T.p[off]),
+    t: 0,
+    acc: 0,
+    hits: 0,
+    E: {},
+  };
   place(d);
   return d;
 }
-function place(d) {
+export function place(d) {
   const [a, b, c] = d.tri,
     F = frameOf(d.P[a], d.P[b], d.P[c]),
-    r0 = THINGS[d.n].p[a],
+    r0 = d.T.p[a],
     R = [];
   for (let i = 0; i < 3; i++)
     for (let j = 0; j < 3; j++) R.push(F[0][i] * d.B[0][j] + F[1][i] * d.B[1][j] + F[2][i] * d.B[2][j]);
@@ -93,15 +110,17 @@ function place(d) {
   d.x = d.P.reduce((q, p) => q + p[0], 0) / d.P.length;
   d.y = d.P.reduce((q, p) => q + p[1], 0) / d.P.length;
 }
-function step(d) {
-  const { P, Q, L } = d;
+// (T.mu: a thing that slides, by its weight, instead of only scraping to a stop; T.stop: what holds a corner of it)
+export function step(d) {
+  const { P, Q, L, T } = d;
   let hit = 0,
     fast = 0;
   for (let i = 0; i < P.length; i++) {
     const p = P[i],
       q = Q[i],
-      down = p[2] < 0.5,
-      k = down ? 0.8 : 0.9995; // (scraping)
+      down = p[2] < 0.5;
+    let k = down ? 0.8 : 0.9995; // (scraping)
+    if (down && T.mu) k = Math.max(0, 1 - (T.mu * FALL * STEP * STEP) / (Math.hypot(p[0] - q[0], p[1] - q[1]) || 1));
     for (let c = 0; c < 3; c++) {
       const w = (p[c] - q[c]) * (c < 2 ? k : 0.9995);
       q[c] = p[c];
@@ -134,6 +153,16 @@ function step(d) {
         if (!it) Q[i][2] = 0.4 - Math.max(0, w) * STEP * (w > 40 ? 0.22 : 0);
       }
   }
+  if (T.stop)
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i],
+        q = Q[i];
+      if (!T.stop(p[0], p[1]) || T.stop(q[0], q[1])) continue;
+      const bx = T.stop(p[0], q[1]),
+        by = T.stop(q[0], p[1]);
+      if (bx || !by) p[0] = q[0];
+      if (by || !bx) p[1] = q[1];
+    }
   // a wall stops it
   const x = P.reduce((a, p) => a + p[0], 0) / P.length,
     y = P.reduce((a, p) => a + p[1], 0) / P.length;

@@ -16,6 +16,7 @@ import { sfx } from '../audio/sfx.js';
 import { chips, floatText } from '../render/effects.js';
 import { showStreak } from '../ui/callouts.js';
 import { postsOf, tickBoards } from './boards.js';
+import { leafDown, leavesTick } from '../world/leaf.js';
 
 export const DOOR = {
   hp: 45, // one walker is through in about four seconds, three in under two
@@ -130,7 +131,8 @@ function inWay(b) {
   }
   return false;
 }
-export function doorDown(b) {
+export function doorDown(b, from = null) {
+  leafDown(b, from);
   b.hitT = 0; // a broken door isn't updated any more: nothing left to shake
   chips(b.x, b.y, 14, [0.36, 0.25, 0.15], 4, 240);
   sfx.doorBreak(b.x, b.y);
@@ -142,7 +144,7 @@ export function blowDoors(x, y, r) {
     if (!b.broken && !b.off && !b.steel && !b.locked && d2(b.x, b.y, x, y) < r * r) {
       b.broken = true;
       b.hp = 0;
-      doorDown(b);
+      doorDown(b, { x, y });
     }
 }
 export function tickDoors(dt) {
@@ -194,11 +196,12 @@ export function tickDoors(dt) {
     if (b.open < DOOR.shut) shut.push(b);
     else b.hitT = Math.max(0, (b.hitT || 0) - dt);
   }
+  leavesTick(dt);
   if (!shut.length) return;
   tickBoards(shut, dt, {
     heavy: true,
     rate: DOOR.rate,
-    onBreak: doorDown,
+    onBreak: b => doorDown(b),
   });
   for (const b of shut)
     if (b.hitT > 0.2 && !b.told && P && !(GS.boss && !GS.boss.dead) && d2(P.x, P.y, b.x, b.y) < (260 * GK) ** 2) {

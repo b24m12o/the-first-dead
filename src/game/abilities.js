@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { kickChairs } from '../world/chairs.js';
 import { roofStop } from '../world/roofs.js';
 import { GK } from '../core/scale.js';
 import { heroSay } from '../audio/barks.js';
@@ -363,6 +364,7 @@ export function landShove(due = false) {
     } else if (shoveEnemy(e, dx, dy)) n++;
   }
   n += stoneShove(P.x, P.y, a);
+  n += kickChairs(P.x, P.y, a, SHOVE.reach, SHOVE.half); // (a chair goes across the room, into their legs)
   sfx.thump(P.x, P.y);
   shake(n ? 0.14 : 0.06);
   for (const k of [-0.6, 0, 0.6])

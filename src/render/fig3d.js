@@ -303,7 +303,7 @@ void main(){
   else if(reg==59) c=vec3(0.3,0.13,0.085);
   else if(reg==45) c=vec3(0.3,0.17,0.09); // a gun's walnut
   else if(reg==55) c=vec3(0.36,0.34,0.1); // bile, through skin stretched thin
-  else if(reg==99||reg==98||reg==56){ c=vec3(float((aC>>11)&31u)/31.0,float((aC>>5)&63u)/63.0,float(aC&31u)/31.0); c*=c; } // its own colour (a thing to pick up: tools/mesh/pickups.mjs; 98, old stone: graves.mjs; 56, bone and horn: abomination.mjs)
+  else if(reg>=97||reg==56){ c=vec3(float((aC>>11)&31u)/31.0,float((aC>>5)&63u)/63.0,float(aC&31u)/31.0); c*=c; } // its own colour (97, a door: tools/mesh/rooms.mjs; a thing to pick up: tools/mesh/pickups.mjs; 98, old stone: graves.mjs; 56, bone and horn: abomination.mjs)
   else if(reg==17) c=TI.w<-0.5?vec3(0.3,0.1,0.08):SK.rgb*vec3(1.08,0.96,0.7); // raw flesh (on a dog), or swollen, stretched and veined
   vC=c*TI.rgb; vS=shirt; vF=vec3(TI.w,X6.z,float(reg)+0.5); // (its shirt's pattern, its head's style, what this corner is)
   bool hd=aB.x==uHB&&aW.x>0.5; // on the head
@@ -573,7 +573,7 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
     float mo=max(0.62*up*smoothstep(0.56,0.86,v3(p*0.3+w.yzx)+0.4*(n1-0.5)),0.75*smoothstep(3.6,0.2,p.z+4.0*(big-0.4)+1.6*(n1-0.5)));
     c=mix(c,mix(vec3(0.21,0.24,0.12),vec3(0.36,0.38,0.2),n1)*(0.75+0.5*n2),mo);
     h=((n1-0.5)*0.12+(n2-0.5)*0.1*fd(3.1,px))*(1.0+mo); sp=0.1; rk=0.16; return; }
-  if(car==1&&R==99){ // a thing painted corner by corner (what you pick up, the street's own furniture): scuffed, chipped at its edges
+  if(car==1&&(R==99||R==97)){ // a thing painted corner by corner (what you pick up, the street's own furniture): scuffed, chipped at its edges
     float n1=v3(p*0.8+w), n2=v3(p*2.6+w); c*=0.84+0.2*n1+0.14*n2*fd(2.0,px); c=mix(c,c*1.35+0.04,edge*0.45); h=(n2-0.5)*0.05*fd(2.0,px); sp=0.3; rk=0.24; return; }
   c*=0.8+0.34*fbm(p.yz*0.42+p.x*0.3+seed); c=mix(c,vec3(0.17,0.022,0.018),bl*0.9);
 }`;
@@ -595,7 +595,6 @@ void main(){
     shadow
       ? 'o0=vec4(uShA*a*(1.0-0.7*smoothstep(0.2,1.0,vS)));' // (a lamp's shadow pales as it runs out from the figure: the lamp's head isn't a point, and a long one is mostly penumbra. Hard to its tip, every body in a crowd under a lamp threw a long dark spoke, and the street between them came up as bands of light)
       : `if(uInk==1){ float s=a*uShA; o0=vec4(0.0,0.0,0.0,s); o1=vec4(0.0); o2=vec4(0.5*s,0.5*s,0.1*s,s); return; }
-  if(uInk==2){ o0=vec4(vec3(0.016,0.013,0.011),1.0); o1=vec4(uBack.rgb*uBack.w*0.42,1.0); o2=vec4(0.5,0.5,0.0,1.0); return; } // behind a lit window (behindGlass): a shape against the light, paler the further back in the room
   vec3 n=vN*inversesqrt(max(dot(vN,vN),1e-8)); float nz=max(n.z,0.0), seed=vK.z*61.0;
   vec3 c=vC;
   // the shirt's pattern, on the body as it was cut: plaid, stripes, an open jacket or vest over it, or plain
@@ -631,8 +630,8 @@ void main(){
     vec3 g=sign(dt)*(dFdx(hgt)*r1+dFdy(hgt)*r2)*k*smoothstep(0.02,0.4,dot(n,vec3(0.0,0.41,0.912))); // (less where it turns away)
     float gl2=length(g), m2=abs(dt)*1.2; if(gl2>m2) g*=m2/gl2; // (never past the horizon at its edges)
     if(abs(dt)>1e-9) n=normalize(abs(dt)*n-g); nz=max(n.z,0.0); }
-  // (pale stone holds what light there is on its upright faces too: at night the graves are what you see first)
-  float sh=(int(vF.z)==98?0.66+0.34*nz:0.4+0.6*pow(nz,1.2))*mix(1.0,vAO,0.8)*(pk?mix(0.8,1.0,smoothstep(0.0,5.0,vW.z)):mix(0.62,1.0,smoothstep(0.0,26.0,vW.z)));
+  // (pale stone holds what light there is on its upright faces too: at night the graves are what you see first) (a door too: it stands in the light of your torch)
+  float sh=(int(vF.z)==98||int(vF.z)==97?0.66+0.34*nz:0.4+0.6*pow(nz,1.2))*mix(1.0,vAO,0.8)*(pk?mix(0.8,1.0,smoothstep(0.0,5.0,vW.z)):mix(0.62,1.0,smoothstep(0.0,26.0,vW.z)));
   vec3 em=vec3(0.5,0.64,0.82)*pow(1.0-clamp(dot(normalize(vN),vec3(0.0,0.41,0.912)),0.0,1.0),2.2)*rimK+vec3(pk?0.0:max(vK.y,0.0))+vE*vM.w+gE;
   if(!pk&&vK.y<0.0){ // moonlight (moonLit): on what of it is turned to the moon, up and to the left as the shadows have it
     float ml=max(dot(n,vec3(-0.52,-0.42,0.744)),0.0), edge=smoothstep(0.1,0.9,dot(normalize(vN),vec3(-0.78,-0.62,0.0)));
@@ -642,6 +641,10 @@ void main(){
   if(pk) em+=vec3(1.0,0.93,0.78)*0.75*exp(-pow((vO.x*0.8-vO.y*0.6-vK.y)/1.7,2.0))*(0.35+0.65*nz);
   if(sty==0) em+=vec3(0.42,0.52,0.66)*vM.z*(0.12*smoothstep(0.55,1.0,nz)*(0.45+0.55*vn(vO.xy*0.07+n.xy*2.2+seed))+0.13*pow(1.0-clamp(dot(n,vec3(0.0,0.41,0.912)),0.0,1.0),2.5)); // a car's paint and glass, a gun's steel: the sky in them
   sh*=pit; em*=pit;
+  if(uInk==2){ // behind a lit window (behindGlass): under the room's own lamps, up and behind it; dimmer the further back it stands, with the grime of the glass over it
+    float up=max(dot(n,vec3(0.0,-0.3,0.954)),0.0), fr=max(dot(n,vec3(0.0,0.9,0.43)),0.0), far=1.0-uBack.w;
+    vec3 lit=c*uBack.rgb*(0.2+1.3*up*up+0.75*fr)*far+uBack.rgb*pow(1.0-abs(n.y),3.0)*0.05*up;
+    o0=vec4(c*sh*0.34*far,1.0); o1=vec4(mix(lit*mix(1.0,vAO,0.7),uBack.rgb*0.16,uBack.w*0.55),1.0); o2=vec4(n.xy*0.5+0.5,0.2,1.0); return; }
   o0=vec4(c*sh*a,a); o1=vec4(em*a,a); o2=vec4((n.xy*0.5+0.5)*a,sp*a,a);`
   }
 }`;
@@ -7580,7 +7583,7 @@ const into = (g, row) => {
   if (!g.rows.length) runs.push(g);
   g.rows.push(row);
 };
-// one of the dead behind a lit window (game/moments.js): its shape against the light, only inside the pane (x0, y0 to
+// one of the dead behind a lit window (game/moments.js), in the light of the room it's in, only inside the pane (x0, y0 to
 // x1, y1 on the street as it's seen). haze: how far back from the glass it stands, 0 (against it) to 1
 let BACK = null;
 // (seen more from the front than the street is, or all there'd be in a pane is the tops of their heads: how much a unit
@@ -7599,7 +7602,7 @@ export function behindGlass(e, x0, y0, x1, y1, haze) {
     b = Math.round((y1 - GS.camY) * ky);
   gl.enable(gl.SCISSOR_TEST);
   gl.scissor(vp[0] + l, vp[1] + vp[3] - b, Math.max(0, r - l), Math.max(0, b - t));
-  BACK = [0.95, 0.52, 0.17, haze];
+  BACK = [1.05, 0.72, 0.4, haze];
   BACK.y = e.y;
   CLR = true; // (its depth is its own, and nobody's out in the street)
   if (drawFig3D(e)) figFlush();

@@ -16,7 +16,7 @@ import { bellHit } from '../game/moments.js';
 import { MAS } from '../render/masonry.js';
 import { sfx } from '../audio/sfx.js';
 import { LAMPV } from '../render/decor.js';
-import { flame, hotSpots } from './fire.js';
+import { flame, throughRoof } from './fire.js';
 import { dropGlass, resetShock } from './shock.js';
 export let WHOLES = new Map(),
   WBURN = new Float32Array(1);
@@ -183,14 +183,13 @@ export function updateAsh(dt) {
       Math.abs((o.y + o.h / 2) * TILE - cam.y - viewH / 2) < viewH
     ) {
       const RH = 32;
-      for (const [u, v, k] of hotSpots(o, 3))
-        if (Math.random() < dt * 26 * k) {
-          const hx = (o.x + u * o.w) * TILE,
-            hy = (o.y + v * o.h) * TILE - RH;
-          flame(hx, hy, 1, 12 * k, rand(1.2, 1.6) * k);
-          if (Math.random() < 0.18)
+      for (const { x: hx, y: hy, r } of throughRoof(o))
+        if (Math.random() < dt * 9) {
+          if (Math.random() < 0.5 * o.fade) flame(hx, hy - 8, 1, r * 0.5, rand(0.9, 1.4)); // (a tongue let go off the top of it)
+          if (Math.random() < 0.6)
             part({
               k: 2,
+              up: true,
               x: hx + rand(-6, 6),
               y: hy - 20,
               vx: wind * 1.8 + rand(-6, 6),
@@ -204,10 +203,11 @@ export function updateAsh(dt) {
               vr: rand(-0.5, 0.5),
               c: [0.11, 0.1, 0.1],
             });
-        } // the roof burns at a few seats, each throwing up its own column of smoke
+        } // where it has come through the roof, each throws up its own column of smoke
       if (Math.random() < dt * 5)
         part({
           k: 2,
+          up: true,
           x: (o.x + rand(0.5, o.w - 0.5)) * TILE,
           y: (o.y + rand(0.3, o.h - 0.3)) * TILE - RH - 10,
           vx: wind * 1.6 + rand(-8, 8),
@@ -399,7 +399,7 @@ export function atmosLights() {
   for (const o of houses)
     if (o.burning) {
       const fk = 0.75 + Math.sin(GS.time * 13 + o.y) * 0.15 + Math.sin(GS.time * 5.1 + o.x) * 0.1;
-      addLight((o.x + o.w / 2) * TILE, (o.y + o.h) * TILE + 20, 300 + o.w * 40, 1.15 * fk, 0.5 * fk, 0.14 * fk);
+      addLight((o.x + o.w / 2) * TILE, (o.y + o.h) * TILE + 20, 300 + o.w * 40, 0.8 * fk, 0.35 * fk, 0.1 * fk);
     }
   for (const f of FARF) {
     const fk = 0.7 + Math.sin(GS.time * 2.3 + f.ph) * 0.2 + Math.sin(GS.time * 7.7 + f.ph) * 0.1;

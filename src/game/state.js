@@ -34,6 +34,7 @@ GS.freshGraves = [];
 GS.pits = []; // the Gravekeeper's open graves (actors/grave-pits.js)
 GS.enemies = [];
 GS.corpses = [];
+GS.chairs = []; // the loose ones in the rooms (world/chairs.js)
 GS.dropped = []; // what the giants had on them (world/dropped.js)
 GS.flat = []; // fence panels gone over (world/trample.js)
 GS.fenceWay = new Map(); // (render/blocks.js)

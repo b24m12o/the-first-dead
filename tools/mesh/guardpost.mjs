@@ -145,7 +145,29 @@ void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float m=model(p), f=fbm(p.xz*0.6+p
 );
 // (many of these at once: no more corners than the shape needs from up there)
 const plain = (M, e) => ({ ...M, ERR: e });
+// the wire round their mines: shin high, on iron pickets screwed into the ground, one slack barbed strand from each to the
+// next (60 long, +x) that you can step over, and v 1 with a tin triangle hung on the middle of it; v 2 the last picket
+const wire = v =>
+  of(
+    HEAD +
+      `
+float sag(float x){ float t=clamp(x/60.0,0.0,1.0); return 9.0-4.6*4.0*t*(1.0-t); }
+float picket(vec3 p){ float d=cylZ(p,vec2(0.0),0.55,0.0,11.0,0.15); vec3 r=vec3(length(p.xy)-1.0,p.z-9.2,0.0); d=min(d,length(r.xy)-0.34); float a=p.z*2.4; return min(d,max(length(p.xy-0.75*vec2(cos(a),sin(a)))-0.36,abs(p.z-1.8)-1.8)); }
+float strand(vec3 p){ if(p.x<0.0||p.x>60.0) return 9.0; float z=p.z-sag(p.x), a=p.x*1.5; return (length(vec2(p.y,z)-0.16*vec2(cos(a),sin(a)))-0.44)*0.8; }
+float barbs(vec3 p){ float n=floor(p.x/5.0)+0.5, x=n*5.0; if(x<1.0||x>59.0) return 9.0; vec3 q=p-vec3(x,0.0,sag(x)); float a=n*2.1; q.yz=mat2(cos(a),sin(a),-sin(a),cos(a))*q.yz; float d=sdCap(q,vec3(-0.5,-1.25,0.0),vec3(0.3,1.25,0.0),0.22,0.22); d=min(d,sdCap(q,vec3(-0.3,0.0,-1.25),vec3(0.5,0.0,1.25),0.3,0.3)); return min(d,length(q)-0.62); }
+float tri(vec3 p){ vec3 q=(p-vec3(30.0,2.2,4.0))*0.55; q.yz=vec2(q.y*0.6+q.z*0.8,q.z*0.6-q.y*0.8); float t=max(q.z-2.5,dot(vec2(abs(q.x),-q.z),vec2(0.866,0.5))-1.6); return max(t,abs(q.y)-0.14)*1.6; }
+float model(vec3 p){ float d=picket(p); ${v < 2 ? 'd=min(d,min(strand(p),barbs(p)));' : ''} ${v === 1 ? 'd=min(d,tri(p));' : ''} return max(d,-p.z-0.4); }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float m=model(p)+0.04, f=fbm(p.xz*0.5+p.y); gCol=mix(hx(0xc4c6c0),hx(0x9a6a48),smoothstep(0.4,0.66,f)); if(picket(p)<=m) gCol=mix(hx(0x7d7a69),hx(0x8a5a3a),smoothstep(0.45,0.7,f));
+  ${v === 1 ? 'if(tri(p)<=m){ vec3 q=(p-vec3(30.0,2.2,4.0))*0.55; q.yz=vec2(q.y*0.6+q.z*0.8,q.z*0.6-q.y*0.8); float e=max(q.z-2.5,dot(vec2(abs(q.x),-q.z),vec2(0.866,0.5))-1.6); gCol=e>-0.55?hx(0xd9d2c2):hx(0xb3261c); if(abs(q.x)<0.36&&q.z>-0.6&&q.z<1.4) gCol=hx(0xe6e0d0); gCol*=0.75+0.35*f; }' : ''} }
+`,
+    [-1.6, -4.6, -0.5],
+    v < 2 ? [60.4, 7.6, 11.4] : [1.6, 1.8, 11.4],
+    0.26
+  );
 export const GUARDPOST = {
+  st_wire0: plain(wire(0), 0.4),
+  st_wire1: plain(wire(1), 0.4),
+  st_wire2: wire(2),
   st_hmg: HMG,
   st_hmgst: STAND,
   st_bags: plain(BAGS, 0.2),

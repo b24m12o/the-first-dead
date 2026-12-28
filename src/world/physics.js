@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { chairsBlast, chairsTick } from './chairs.js';
 import { fellFence, trampleTick } from './trample.js';
 import { fenceAlong } from '../render/blocks.js';
 import { fallTick } from '../actors/climb.js';
@@ -562,6 +563,7 @@ function repaintGround(tx, ty, t) {
 export function blastWorld(x, y, R0, dmg) {
   // what an explosion does to the street around it
   const rr = R0 * 0.8;
+  chairsBlast(x, y, R0);
   for (let ty = Math.floor((y - rr) / TILE); ty <= Math.floor((y + rr) / TILE); ty++)
     for (let tx = Math.floor((x - rr) / TILE); tx <= Math.floor((x + rr) / TILE); tx++) {
       if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) continue;
@@ -829,6 +831,7 @@ export function physTick(dt) {
     for (const e of GS.corpses) corpsePhys(e, pdt);
     tickRiver(pdt);
     propsTick(pdt);
+    chairsTick(pdt);
   }
   for (const L of lamps)
     if (

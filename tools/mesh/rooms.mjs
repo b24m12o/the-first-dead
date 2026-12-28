@@ -103,7 +103,66 @@ void attrs(vec3 p){ gPart=0; gU=0.6; gReg=99; float f=fbm(vec2(p.x*0.09,p.y*0.9+
   [38.2, 7.2, 21.8],
   0.44
 );
+// the loose ones (src/world/chairs.js): a stacking chair, bent plywood on a steel frame, v its paint; and the round stool
+// that stands behind a counter
+const chair = (a, b) =>
+  of(
+    HEAD +
+      `
+float tube(vec3 p){ vec3 q=vec3(abs(p.x),p.y,p.z); float d=sdCap(q,vec3(4.5,4.3,0.5),vec3(3.9,3.7,8.4),0.42,0.42); d=min(d,sdCap(q,vec3(4.5,-5.0,0.5),vec3(3.9,-4.0,8.6),0.42,0.42)); d=min(d,sdCap(q,vec3(3.9,-4.0,8.6),vec3(3.8,-5.6,16.4),0.42,0.42)); d=min(d,sdCap(q,vec3(3.9,3.7,8.4),vec3(3.9,-4.0,8.6),0.42,0.42)); d=min(d,sdCap(q,vec3(0.0,3.9,8.0),vec3(3.9,3.9,8.0),0.38,0.38)); d=min(d,sdCap(q,vec3(4.2,4.0,4.2),vec3(4.2,-4.5,4.2),0.34,0.34)); return d; }
+float feet(vec3 p){ vec3 q=vec3(abs(p.x),p.y,p.z); return min(cylZ(q,vec2(4.5,4.3),0.68,0.0,1.1,0.15),cylZ(q,vec2(4.5,-5.0),0.68,0.0,1.1,0.15)); }
+float ply(vec3 p){ vec3 q=p-vec3(0.0,0.3,9.4-0.035*p.x*p.x*0.5); q.z+=0.5*smoothstep(2.6,5.0,p.y); float d=sdBox(q,vec3(0.0),vec3(4.2,4.2,0.12),0.36); vec3 r=p-vec3(0.0,-5.1-0.03*(16.0-p.x*p.x),14.7); r.yz=vec2(r.y*0.98+r.z*0.2,r.z*0.98-r.y*0.2); return min(d,sdBox(r,vec3(0.0),vec3(4.3,0.12,2.3),0.4)); }
+float model(vec3 p){ return max(min(min(tube(p),feet(p)),ply(p)),-p.z); }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float m=model(p)+0.04, f=fbm(vec2(p.x*0.8,p.y*0.16+p.z*0.16)+3.0); gCol=mix(hx(0x8b9092),hx(0x5c6063),fbm(p.xz*0.5+p.y*0.4)); if(feet(p)<=m) gCol=hx(0x1d1d1d);
+  if(ply(p)<=m){ gCol=mix(hx(${a}),hx(${b}),f); gCol=mix(gCol,hx(0x2e1c12),0.35*smoothstep(0.62,0.75,fbm(p.xy*0.55+p.z*0.3+9.0))); } gCol*=0.82+0.18*smoothstep(0.0,5.0,p.z); }
+`,
+    [-5.9, -7.2, -0.1],
+    [5.9, 5.6, 18.2],
+    0.3
+  );
+const STOOL = of(
+  HEAD +
+    `
+float legs(vec3 p){ vec3 q=vec3(abs(p.x),abs(p.y),p.z); float d=sdCap(q,vec3(3.5,3.5,0.5),vec3(2.2,2.2,12.4),0.42,0.42); vec2 r=vec2(length(p.xy)-4.1,p.z-4.4); return min(d,length(r)-0.36); }
+float top(vec3 p){ return cylZ(p,vec2(0.0),4.6,12.2,14.4,0.7); }
+float model(vec3 p){ return max(min(legs(p),top(p)),-p.z); }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float m=model(p)+0.04, f=fbm(p.xy*0.5+p.z*0.2); gCol=mix(hx(0x8b9092),hx(0x5c6063),f); if(top(p)<=m){ gCol=mix(hx(0x7c2f26),hx(0x57201a),f); gCol*=0.7+0.3*smoothstep(12.4,13.6,p.z); } gCol*=0.82+0.18*smoothstep(0.0,5.0,p.z); }
+`,
+  [-5.2, -5.2, -0.1],
+  [5.2, 5.2, 14.6],
+  0.3
+);
+// a door's leaf (src/world/leaf.js): hinged at x 0, two panels sunk in each face, brass at the far edge; its paint (a, over
+// the wood under it, b) gone at the edges and along the foot. w: how wide it is
+const leaf = (a, w = 38, b = '0x745538') => ({
+  ...of(
+    HEAD +
+      `
+float slab(vec3 p){ vec3 q=vec3(p.x-${(1 + w / 2).toFixed(1)},abs(p.y),p.z); float d=sdBox(q,vec3(0.0,0.0,26.4),vec3(${(w / 2).toFixed(1)},1.25,26.2),0.2), W=${(w / 2 - 5.4).toFixed(1)}; for(int i=0;i<2;i++){ float z=i==0?13.6:38.4, h=i==0?8.8:10.2; d=max(d,-sdBox(q,vec3(0.0,1.5,z),vec3(W,0.85,h),0.05)); d=min(d,sdBox(q,vec3(0.0,0.0,z),vec3(W-2.2,0.95,h-2.2),0.3)); } return d; }
+float brass(vec3 p){ vec3 q=vec3(p.x-${(w - 1.9).toFixed(1)},abs(p.y),p.z-25.4); float d=sdBox(q,vec3(0.0,1.3,0.0),vec3(0.9,0.2,2.6),0.1); d=min(d,sdCap(q,vec3(0.0,1.2,0.6),vec3(0.0,2.7,0.6),0.4,0.4)); return min(d,length(q-vec3(0.0,3.0,0.6))-1.05); }
+float iron(vec3 p){ return min(cylZ(p,vec2(0.7,0.0),0.8,6.0,11.0,0.1),cylZ(p,vec2(0.7,0.0),0.8,42.0,47.0,0.1)); }
+float model(vec3 p){ return min(min(slab(p),brass(p)),iron(p)); }
+void attrs(vec3 p){ gPart=0; gU=0.6; gReg=97; float m=model(p)+0.04, X=p.x-${(1 + w / 2).toFixed(1)}, n=fbm(vec2(p.x*0.5,p.z*0.14)+p.y*0.3), e=min(${(w / 2).toFixed(1)}-abs(X),min(p.z,52.6-p.z));
+  float bare=fbm(vec2(p.x*0.3,p.z*0.13)+${(w + (parseInt(a.slice(4), 16) % 37)).toFixed(1)})+0.2*(1.0-smoothstep(0.0,2.2,e))+0.12*(1.0-smoothstep(2.0,9.0,p.z)); bool under=bare>0.7;
+  gCol=under?hx(${b}):hx(${a}); if(abs(p.y)<1.0&&e>1.0) gCol*=0.68;
+  if(brass(p)<=m) gCol=hx(0x9a7a3a); else if(iron(p)<=m) gCol=hx(0x4b4038); }
+`,
+    [-0.4, -4.4, -0.1],
+    [w + 1.4, 4.4, 53],
+    0.42
+  ),
+  ERR: 0.22,
+});
 export const ROOMS = {
+  st_door0: leaf('0xc2b797'),
+  st_door1: leaf('0x8fab93'),
+  st_door2: leaf('0x8aa3bf'),
+  st_door3: leaf('0xb85e49', 38, '0xc4aa80'),
+  st_door4: leaf('0xab8357', 38, '0x6b4c33'),
+  st_door5: leaf('0x7f9f8c', 58),
+  st_chair0: chair('0xa9824f', '0x82602f'),
+  st_chair1: chair('0x4d6f78', '0x3a555d'),
+  st_stool: STOOL,
   st_shelf0: shelf(0, 0),
   st_shelf1: shelf(1, 0),
   st_shelf2: shelf(0, 40),

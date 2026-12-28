@@ -145,10 +145,11 @@ function beamK() {
   GS.flkT -= dt;
   return Math.sin(GS.flkT * 70) > 0.2 ? 1 : 0.45 + Math.random() * 0.2;
 }
-// smoke and dust: the low sort, off the ground at somebody's feet, goes down before the bodies; the rest over them
-function drawSmoke(low) {
+// smoke and dust: the low sort, off the ground at somebody's feet, goes down before the bodies; the rest over
+// them; and what comes off a burning roof (up) over the roofs, that went on under the eaves of the house it came from
+function drawSmoke(low, up = false) {
   for (const q of GS.parts)
-    if (q.k === 2 && !!q.low === low) {
+    if (q.k === 2 && !!q.low === low && !!q.up === up) {
       const t = 1 - q.life / q.max,
         a = Math.min(1, (q.life / q.max) * 2) * 0.7,
         sc = q.size * (0.6 + t * q.grow * 1.5);
@@ -860,6 +861,7 @@ export function render() {
     );
   }
   drawHouseRoofs();
+  drawSmoke(false, true);
   for (const L of lamps) {
     if (L.down) continue;
     const k = lampK(L),
