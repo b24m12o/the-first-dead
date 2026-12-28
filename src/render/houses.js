@@ -352,7 +352,8 @@ function glaze(P, w, x0, yc, L, i, k, trim) {
     y = yc,
     bar = (x, z, a, b) => box(P, x, y, z, a, 0.9, b, M.trim, trim),
     out = L.outS ? 1 : -1;
-  MAS.win.set(i, { hw: hw - 1, z0: zl + 1, z1: zh - 1, w });
+  const d = { hw: hw - 1, z0: zl + 1, z1: zh - 1, w, front: L.outS, shut: false };
+  MAS.win.set(i, d);
   box(P, cx, y - 0.7, cz, hw, 0.25, hz, lit ? M.glass : M.pane, { s: rnd() * 40 });
   bar(x0 + wl + 0.7, cz, 0.7, hz);
   bar(x0 + wr - 0.7, cz, 0.7, hz);
@@ -371,6 +372,7 @@ function glaze(P, w, x0, yc, L, i, k, trim) {
   const r = rnd();
   if (r < 0.26) {
     // boarded over
+    d.shut = true;
     const n = Math.max(2, Math.round((zh - zl) / 9));
     for (let q = 0; q < n; q++) {
       if (rnd() < 0.15) continue;

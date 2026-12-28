@@ -25,6 +25,7 @@ import { RADIO, radio } from '../audio/radio.js';
 import { bark } from '../audio/barks.js';
 import { HELP, tending } from './posts.js';
 import { night } from './bonds.js';
+import { reach, stays, swipeAt } from './enemy-ai.js';
 import { PEOPLE8, personOf } from './people.js';
 import { TURN, fallenSub, markFallen } from './turned.js';
 GS.nightLive = false;
@@ -507,13 +508,14 @@ export function buddyHurt(s, p, dt) {
   if (!(s.down > 0)) {
     let near = false,
       crowd = 0;
-    if (s.inv <= 0)
+    if (s.inv < 0.2)
       query(s.x, s.y, 120 * GK, e => {
         if (e.dead || e.emerge < 1 || !(e.dmg > 0) || (e.z || 0) > 12) return;
         const dd = d2(e.x, e.y, s.x, s.y);
         if (dd < (300 * GK) ** 2) near = true;
         if (dd < (80 * GK) ** 2) crowd++;
-        if (s.inv <= 0 && dd < (e.r + s.r) ** 2) {
+        if (dd < (44 * GK) ** 2 && stays(e)) swipeAt(e, s, s.inv > 0);
+        if (s.inv <= 0 && dd < reach(e, s) ** 2) {
           s.hp -= hitOn(s, e);
           s.inv = 0.6;
           s.hurt = 0.15;

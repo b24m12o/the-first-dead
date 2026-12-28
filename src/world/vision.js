@@ -3,6 +3,7 @@ import { isBarrier } from './edge.js';
 import { GS } from '../core/gs.js';
 import { opt } from '../core/settings.js';
 import { MH, MW, TILE, grid, ttype } from './map.js';
+import { WINAT } from '../render/blocks.js';
 let opaqueT; // chain-link, cars, trees and posts don't block the view
 function rayDist(x0, y0, dx, dy, maxD) {
   // walk the tiles along a ray until an opaque one
@@ -49,7 +50,8 @@ export function sightTick(dt) {
     e.svT = (e.svT || 0) - dt;
     if (e.svT <= 0) {
       e.svT = 0.1;
-      e.svW = sightClear(GS.P.x, GS.P.y, e.x, e.y - (e.z || 0) * 0.5) ? 1 : 0;
+      // (one at a window of the house you're in, or coming in at it: you see it through that)
+      e.svW = e.sill || (e.idle && e.idle.in) || sightClear(GS.P.x, GS.P.y, e.x, e.y - (e.z || 0) * 0.5) ? 1 : 0;
     }
     e.sv = (e.sv ?? 1) + ((e.svW ?? 1) - (e.sv ?? 1)) * k;
   };
@@ -61,5 +63,5 @@ export function sightTick(dt) {
 // runs once, in order with every other part's init, when the game starts (see src/index.js)
 export function init() {
   GS.visOn = 0;
-  opaqueT = i => grid[i] === 1 && ((ttype[i] === 5 && !isBarrier(i)) || ttype[i] === 13); // (13: tall furniture)
+  opaqueT = i => grid[i] === 1 && ((ttype[i] === 5 && !isBarrier(i) && !WINAT.get(i)?.broke) || ttype[i] === 13); // (13: tall furniture)
 }

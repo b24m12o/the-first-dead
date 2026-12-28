@@ -115,6 +115,7 @@ export function dust(x, y, n, sp = 40, size = 1, life = 1, c = null) {
       vr: rand(-1, 1),
       drag: 2,
       c,
+      low: size < 1, // (kicked up by feet: it lies along the ground, under whoever stands in it; a big cloud hides them)
     });
   }
 }
@@ -182,6 +183,7 @@ export function decal(reg, x, y, scale, tint, emit, life = 30) {
   if (isBlood) {
     d.blood = true;
     d.dry = 1;
+    d.ky = (Math.random() < 0.5 ? -1 : 1) * rand(0.68, 1.12); // no two alike: turned over, and spread wider or narrower
   }
   GS.decals.push(d);
   return d;

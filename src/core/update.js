@@ -10,6 +10,7 @@ import { pileSlow } from '../world/piles.js';
 import { showStreak } from '../ui/callouts.js';
 import { kn } from './binds.js';
 import { tickMoments } from '../game/moments.js';
+import { tickWindows } from '../game/windows.js';
 import { tickSpan } from '../game/drawbridge.js';
 import { poolSlow, tickPool } from '../game/pool.js';
 import { tickFuel } from '../world/fuel.js';
@@ -250,9 +251,13 @@ export function update(dt) {
   const [mx, my] = moveInput();
   if (p.dashT > 0) {
     p.dashT -= dt;
-    if (Math.random() < dt * 40)
+    const hop = Math.abs(angDiff(p.dashA, p.aimA)) > 2; // (backing off: a hop, not a roll. It throws up dust where it comes down)
+    if (hop && p.dashT <= 0) dust(p.x, p.y, 5, 55, 0.7, 0.6);
+    if (!hop && Math.random() < dt * 40)
       dust(p.x - Math.cos(p.dashA) * 10 * GK, p.y - Math.sin(p.dashA) * 10 * GK, 1, 30, 0.7, 0.6);
+    if (p.vault) p.vault.t += dt;
     if (p.dashT <= 0) {
+      p.vault = null;
       p.vx *= 0.4;
       p.vy *= 0.4;
     }
@@ -293,7 +298,7 @@ export function update(dt) {
   }
   p.x += p.vx * dt;
   p.y += p.vy * dt;
-  collide(p);
+  if (!p.vault) collide(p); // (going through a window: windows.js)
   const spd = Math.hypot(p.vx, p.vy);
   if (spd > 20 * GK) p.moveA += angDiff(p.moveA, Math.atan2(p.vy, p.vx)) * damp(12, dt);
   p.strideAmp = lerp(p.strideAmp, Math.min(1, spd / S.speed), damp(10, dt));
@@ -404,6 +409,7 @@ export function update(dt) {
   tickBoons(dt);
   tickDoors(dt);
   tickMoments(dt);
+  tickWindows(dt);
   tickSpan(dt);
   tickPool(dt); // the motel's pool
   tickFuel(dt); // the fuel tanker
@@ -978,7 +984,14 @@ export function update(dt) {
       b.life = 0;
       continue;
     }
-    if (d2(b.x, b.y, p.x, p.y) < (b.r + p.r - 3 * GK) ** 2 && p.inv <= 0) {
+    const on = d2(b.x, b.y, p.x, p.y) < (b.r + p.r - 3 * GK) ** 2;
+    if (on && b.k === 'acid' && !(p.dashT > 0)) {
+      // (it breaks on you, whether it hurts or not: a second one, close behind the first, flew on out of your back)
+      const v = Math.hypot(b.vx, b.vy) || 1;
+      bleed(b.x, b.y, 14, b.vx / v, b.vy / v, 7, BILE, 150);
+      if (p.inv > 0) b.life = 0;
+    }
+    if (on && p.inv <= 0) {
       hurtPlayer(
         b.dmg,
         b.x,
@@ -1130,6 +1143,24 @@ export function update(dt) {
   keepIf(GS.warns, w => w.t < w.dur);
   for (const pl of GS.pools) {
     pl.life -= dt;
+    if (pl.life > 0.6 && Math.random() < dt * 2.2)
+      // (and it smokes, thinly)
+      part({
+        k: 2,
+        x: pl.x + rand(-0.5, 0.5) * pl.r,
+        y: pl.y + rand(-0.5, 0.5) * pl.r,
+        vx: rand(-6, 6),
+        vy: rand(-22, -10),
+        life: rand(0.9, 1.6),
+        max: 1.6,
+        size: rand(0.25, 0.45),
+        grow: 1.6,
+        rot: rand(0, TAU),
+        vr: rand(-0.6, 0.6),
+        drag: 0.6,
+        c: [0.34, 0.36, 0.16],
+        wind: 0.6,
+      });
     if (pl.life > 0.4 && d2(pl.x, pl.y, p.x, p.y) < (pl.r * 0.8) ** 2 && p.inv <= 0)
       hurtPlayer(pl.dmg, undefined, undefined, 'a pool of bile');
   }
@@ -1211,9 +1242,10 @@ function hatchSound(h) {
   dust(h.x, h.y, 5, 40, 1, 1);
 }
 function sewerCrawler(h) {
-  const a = rand(0, TAU),
-    z = makeEnemy('skitter', h.x + Math.cos(a) * 4, h.y + Math.sin(a) * 4);
-  z.emerge = 0; // up over the rim
+  const z = makeEnemy('skitter', h.x, h.y);
+  z.emerge = 0; // up over the rim (fig3d.js climbOut)
+  z.emRate = 0.85;
+  z.wet = true;
   z.aw = 6;
   z.a = Math.atan2(GS.P.y - z.y, GS.P.x - z.x);
   z.crawl = true; // the sewer took its legs: it comes on its hands

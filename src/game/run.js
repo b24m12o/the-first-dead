@@ -85,7 +85,7 @@ export function newRun(forMenu = false) {
   GS.FOGB = GS.FOGBT = 0;
   stationReset(); // the gas station, burnt out if it went up earlier this run
   GS.bossDue = false;
-  cam.peek = null;
+  cam.peek = cam.look = null;
   MUS.cutT = 0;
   MUS.ride = MUS.jump = false;
   MUS.floorT = 0;
@@ -105,6 +105,7 @@ export function newRun(forMenu = false) {
     dashCd: 0,
     dashT: 0,
     dashA: 0,
+    vault: null, // going through a window (windows.js)
     inv: 0,
     recoil: 0,
     dartT: 2.5,

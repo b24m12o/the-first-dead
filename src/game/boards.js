@@ -8,9 +8,10 @@
 import { BLOW, SWIPE } from '../actors/enemy-shape.js';
 import { GS } from '../core/gs.js';
 import { GK } from '../core/scale.js';
-import { d2, rand } from '../core/util.js';
+import { clamp, d2, rand } from '../core/util.js';
 import { TILE } from '../world/map.js';
 import { sfx } from '../audio/sfx.js';
+import { workHand } from './hands.js';
 import { chips, floatText, shake } from '../render/effects.js';
 
 export const BAR_R = 21; // a board's reach round each post: it plugs a one-tile gap (the player's siege-night limit)
@@ -123,6 +124,7 @@ export function boardAt(list) {
       });
   return { b, jam, still: Math.hypot(P.vx || 0, P.vy || 0) < NAIL.still };
 }
+const KNOCK_S = 0.42; // from one knock to the next, s
 // nailing it back: you, standing still beside it, with none of them in the gap
 function nailBack(list, dt) {
   const N = boardAt(list),
@@ -131,7 +133,14 @@ function nailBack(list, dt) {
   if (!on) return;
   on.hp = Math.min(on.max, on.hp + on.max * NAIL.rate * dt);
   on.fix = 0.25;
-  if (Math.random() < dt * 5) sfx.dig(on.x, on.y);
+  const P = GS.P,
+    v = clamp((P.x - on.x) * -on.ny + (P.y - on.y) * on.nx, -14, 14), // (the plank before him)
+    k = Math.floor(GS.time / KNOCK_S);
+  workHand(on.x - on.ny * v, on.y + on.nx * v, 30, KNOCK_S);
+  if (k !== on.knock) {
+    if (on.knock === k - 1) sfx.dig(on.x, on.y); // a nail knocked home, as his hand comes in on it
+    on.knock = k;
+  }
   if (on.broken && on.hp >= on.max * 0.35) {
     on.broken = false;
     floatText(on.x, on.y - 30, 'Boarded', '#c8e6a0', 13);

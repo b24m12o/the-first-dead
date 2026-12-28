@@ -25,7 +25,7 @@ export async function run(b) {
       if (ok) { P.x = x; P.y = y; break; }
     }
     P.vx = P.vy = 0; P.aimA = 0; P.dashT = 0; P.shoveCd = 0;
-    const at = (a, d, t = 'skitter') => { d *= GK; const e = makeEnemy(t, P.x + Math.cos(a) * d, P.y + Math.sin(a) * d); e.emerge = 1; e.hp = e.maxHp = 500; e.sp = 0; return e; }; // (standing: the foot lands a fifth of a second on, and nothing walks in meanwhile)
+    const at = (a, d, t = 'skitter') => { d *= GK; const e = makeEnemy(t, P.x + Math.cos(a) * d, P.y + Math.sin(a) * d); e.emerge = 1; e.hp = e.maxHp = 500; e.sp = e.dmg = 0; return e; }; // (standing, and not hitting you, which throws them all back out of reach: the foot lands a fifth of a second on, and nothing walks in meanwhile)
     const front = [-0.5, -0.25, 0, 0.25, 0.5].map((a, i) => at(a, 42 + i * 4)),
       back = [Math.PI - 0.3, Math.PI + 0.3].map(a => at(a, 45));
     const d0 = front.map(e => Math.hypot(e.x - P.x, e.y - P.y));

@@ -39,6 +39,7 @@ import { bigHit, toWorld } from './projectiles.js';
 import { updateQueen } from './queen.js';
 import { BILE, BLOOD } from '../render/draw-enemies.js';
 import { downAt, downEl, lyMove, lyState, lyThud } from '../render/draw-bodies.js';
+import { sillTick } from './sill.js';
 import { breakTile, corpseMass, ragKick } from '../world/physics.js';
 import { burnTick, carAt, damageCar } from '../world/fire.js';
 import { poundCar, screamAt } from '../game/noise.js';
@@ -135,9 +136,13 @@ export function updateEnemy(e, dt, p) {
   e.flash = Math.max(0, e.flash - dt);
   e.squash = Math.max(0, e.squash - dt);
   e.wob = Math.max(0, e.wob - dt * 4);
+  if (e.sill) return sillTick(e, dt); // (coming out through a window)
   if (e.emerge < 1) {
     e.emerge = Math.min(1, e.emerge + dt * (e.emRate || (e.type === 'queen' ? 0.7 : 2.2)));
-    if (Math.random() < dt * 20) dust(e.x, e.y, 1, 30, 0.6, 0.6);
+    if (e.wet) {
+      if (Math.random() < dt * 7)
+        decal(R.splat0, e.x + rand(-13, 13), e.y + rand(-11, 11), 0.12, [0.09, 0.1, 0.07, 0.6], [0, 0, 0], 25); // (out of a sewer: it drips)
+    } else if (Math.random() < dt * 20) dust(e.x, e.y, 1, 30, 0.6, 0.6);
   }
   if (!GS.queue.length && GS.enemies.length <= 3 && e.type !== 'flower' && e.type !== 'queen' && !e.big)
     e.sp = Math.max(e.sp, ET[e.type].sp * GK * 1.25); // the last stragglers hurry; a boss keeps its own pace
@@ -202,7 +207,9 @@ export function updateEnemy(e, dt, p) {
   else if (!aware && !lure && !ot && !(e.down > 0)) fd = feedTick(e, dt);
   // or, away from you, something of its own for a while: swaying where it stands, beating on a window, going round
   // in circles (idle.js)
-  if (e.idle && (aware || lure || ot || e.down > 0 || e.feed)) e.idle = null;
+  if (e.idle && e.idle.in && aware && !ot && !lure && !(e.down > 0))
+    fd = idleTick(e, dt, p); // (at a window of the house you're in: game/windows.js)
+  else if (e.idle && (aware || lure || ot || e.down > 0 || e.feed)) e.idle = null;
   else if (!fd && !aware && !lure && !ot && !(e.down > 0)) fd = idleTick(e, dt, p);
   if (ot) {
     e.loT = (e.loT || 0) - dt;
@@ -236,6 +243,7 @@ export function updateEnemy(e, dt, p) {
     tvx = nx * 0.7;
     tvy = ny * 0.7;
   } // shambling, not hunting
+  if (e.sill) return; // (it has gone for the sill)
   if (fd === 'eat' || idleFace(fd) !== undefined || e.riseT > 0) {
     if (e.riseT > 0) e.riseT -= dt;
     tvx = tvy = 0;
@@ -632,7 +640,7 @@ export function updateEnemy(e, dt, p) {
     bleed(e.x, e.y, 12, rand(-1, 1), rand(-1, 1), 1, bloodOf(e), 30, 0.8);
   if (e.type === 'queen' && em && !(e.z > 12) && !e.under) for (const o of [p, ...GS.buddies]) offBoss(e, o, dt);
   if (em && e.type !== 'flower' && e.dmg > 0 && e.z < 12 && !(e.down > 0) && !e.under) {
-    const rr2 = e.r + p.r;
+    const rr2 = reach(e, p);
     // (body to body, not one inside the other: pushed in from behind, or come in too fast to stop, it's eased back out)
     if (stays(e)) {
       const dx = e.x - p.x,
@@ -647,15 +655,7 @@ export function updateEnemy(e, dt, p) {
     }
     // (at arm's reach it swipes, draws back and swipes again, and always as you're open to be hit: one swipe ran into the
     // next without a stop)
-    if (
-      !(e.lunge > 0) &&
-      d2(e.x, e.y, p.x, p.y) < (rr2 + 22 * GK) ** 2 &&
-      (!(GS.time < e.swipeT) || (p.inv > 0 && p.inv < (e.type === 'beetle' ? 0.32 : 0.2)))
-    ) {
-      e.lunge = e.type === 'beetle' ? BLOW : SWIPE;
-      e.swS = -(e.swS || 1); // (a brute's one arm, then its other)
-      e.swipeT = GS.time + rand(0.65, 0.95);
-    }
+    swipeAt(e, p, p.inv > 0 && p.inv < (e.type === 'beetle' ? 0.32 : 0.2));
     if (d2(e.x, e.y, p.x, p.y) < rr2 * rr2) {
       if (e.st === 'bash') {
         const dx = p.x - e.x,
@@ -701,7 +701,19 @@ export function updateEnemy(e, dt, p) {
 }
 
 // one of the ordinary dead on its feet, or a brute: by you, it stays by you
-const stays = e => (e.type === 'skitter' || e.type === 'beetle') && !e.shield && !e.hr && !e.crawl && !(e.down > 0);
+export const stays = e =>
+  (e.type === 'skitter' || e.type === 'beetle') && !e.shield && !e.hr && !e.crawl && !(e.down > 0);
+// how near it comes, and how near it has to be to hurt you: an arm's length off for one that stays by you, its hands on
+// you and not its chest in yours (they stood inside you, all of them, with their arms out behind your back)
+const ARM = 5.5;
+export const reach = (e, p) => e.r + p.r + (stays(e) ? ARM : 0);
+// its arms, at whoever it has got to: you, or one of yours (they only leaned on your people, and those bled)
+export function swipeAt(e, o, now) {
+  if (e.lunge > 0 || (GS.time < e.swipeT && !now) || d2(e.x, e.y, o.x, o.y) >= (reach(e, o) + 22 * GK) ** 2) return;
+  e.lunge = e.type === 'beetle' ? BLOW : SWIPE;
+  e.swS = -(e.swS || 1); // (a brute's one arm, then its other)
+  e.swipeT = GS.time + rand(0.65, 0.95);
+}
 // a boss is solid: walked into, it stops you (you slide off round it), and walking into you it moves you out of its way.
 // You could stand inside it. Its body, not all that can be struck of it: at arm's length of that it hurts you already.
 // Rolling takes you past it, between its legs: a roll that ends in it, you're eased out
@@ -1005,8 +1017,9 @@ function moveKind(e, dt, p, pd2, allAw, sees, lure, aware, ot, fd, ux, uy, dist,
           }
         } else {
           // (by you it comes straight in and stops at arm's reach: weaving, and too heavy to stop, it went round and round you)
-          const on = stays(e) && aware && e.los && em && !ot && !fd && !lure, // (it's you it's coming for, not a body or a window)
-            rr = e.r + p.r,
+          // (it's you it's coming for, or one of yours, not a body or a window)
+          const on = stays(e) && em && !fd && (ot ? ot.aimA !== undefined && e.losO : aware && e.los && !lure),
+            rr = reach(e, on && ot ? ot : p),
             by = on ? clamp((dist - rr) / (70 * GK), 0, 1) : 1,
             halt = on ? comeOn(e, dist, rr) : 1,
             w = Math.sin(GS.time * (e.run ? 3 : 1.1) + e.id) * (e.run ? 0.3 : 0.45) * by,
@@ -1021,7 +1034,7 @@ function moveKind(e, dt, p, pd2, allAw, sees, lure, aware, ot, fd, ux, uy, dist,
           tvy = (ux * s + uy * c) * e.sp * lurch * halt;
           near = by;
           // (not at a body it's going to feed on, or a window: it threw itself clean over it, came back, and did it again)
-          if (em && !fd && e.los && dist < (e.run ? 120 : 64) * GK && dist > rr * 1.25 && e.stT <= 0) {
+          if (em && !fd && e.los && dist < (e.run ? 120 : 64) * GK && dist > rr * 1.05 && e.stT <= 0) {
             e.st = 'crouch';
             e.stT = e.run ? 0.28 : 0.3;
           } /* runners get a readable beat before the lunge too */
@@ -1140,7 +1153,8 @@ function moveKind(e, dt, p, pd2, allAw, sees, lure, aware, ot, fd, ux, uy, dist,
             const [mx2, my2] = toWorld(e, 12, 0);
             for (const o of [-0.16, 0, 0.16]) {
               const a = face + o + rand(-0.04, 0.04),
-                sp = (o ? 300 : 340) * GK;
+                sp = (o ? 300 : 340) * GK,
+                fly = clamp((dist + rand(40, 90) * GK) / sp, 0.45, 2.2); // (thrown to come down by you, or just past)
               GS.ebullets.push({
                 k: 'acid',
                 x: mx2,
@@ -1149,7 +1163,8 @@ function moveKind(e, dt, p, pd2, allAw, sees, lure, aware, ot, fd, ux, uy, dist,
                 vy: Math.sin(a) * sp,
                 r: (o ? 5.5 : 7.5) * GK, // a gob of spit, not a cannonball (core/scale.js)
                 dmg: 8 * (1 + 0.05 * GS.wave),
-                life: 2.2,
+                life: fly,
+                fly, // (it goes through the air: up out of its mouth, over, and down)
                 c: BILE,
                 pool: !o,
               });
@@ -1242,7 +1257,7 @@ function moveKind(e, dt, p, pd2, allAw, sees, lure, aware, ot, fd, ux, uy, dist,
             e.stT = rand(2, 3);
           }
         } else {
-          const on = aware && e.los && em && !ot && !fd && !lure ? comeOn(e, dist, e.r + p.r) : 1;
+          const on = aware && e.los && em && !ot && !fd && !lure ? comeOn(e, dist, reach(e, p)) : 1;
           tvx = ux * e.sp * on;
           tvy = uy * e.sp * on;
           if (em && e.los && dist < 420 * GK && dist > 100 * GK && e.stT <= 0) {

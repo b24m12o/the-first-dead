@@ -61,6 +61,7 @@ export function gameOver() {
     const P = GS.P;
     P.down = 1; // no blast: you go down where you stood, slumped against nothing, and bleed out
     P.dashT = 0;
+    P.vault = null;
     P.inv = 0;
     P.hurt = 0; // the game stops here: a hit flash would stay on for good
     P.strideAmp = 0;

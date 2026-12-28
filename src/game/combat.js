@@ -17,7 +17,7 @@ import { MH, MW, TILE, WH, WW, cars, crystals, grid, houses, isWall, ttype } fro
 import { query, blockPt, firstSolid, inCarPt, reachPt } from '../world/nav.js';
 import { MUS, noise, playS, spat, thr, tone } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
-import { S, ammoNeed, dropAmmo, giveGun } from './state.js';
+import { S, ammoNeed, dropAmmo, giveGun, hasAmmo } from './state.js';
 import { offerGuns, offerKits, offerUpgrades } from './upgrades.js';
 import { KITS } from './kits.js';
 import { showStreak } from '../ui/callouts.js';
@@ -49,7 +49,9 @@ import { BLOOD, ZSKIN } from '../render/draw-enemies.js';
 import { blow } from '../render/draw-player.js';
 import { camJolt } from '../render/camera.js';
 import { DOWN_T, downAt, lyAngle, pantsOf, supOK } from '../render/draw-bodies.js';
-import { scorchWalls, wallHit } from '../world/wear.js';
+import { breakWindow, scorchWalls, wallHit } from '../world/wear.js';
+import { WINAT } from '../render/blocks.js';
+import { MAS } from '../render/masonry.js';
 import { WINDX, blastWorld } from '../world/physics.js';
 import { shockStreet } from '../world/shock.js';
 import { poolBox } from './pool.js';
@@ -762,6 +764,10 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
   } // the shield goes down with it
   e.dead = true;
   e.dying = 0;
+  if (e.sill) {
+    e.y = Math.max(e.y, e.sill.y + 10); // (halfway out of a window: it drops outside)
+    e.sill = null;
+  }
   e.dieDir = Math.random() < 0.5 ? -1 : 1;
   GS.kills++;
   GS.lastKillT = GS.time; // the level-up cards wait until the killing has stopped for a few seconds
@@ -858,8 +864,7 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
   const overkill =
     !big &&
     !e.was && // (one of your own: whole)
-    (e.type === 'hopper' ||
-      (src !== 'boom' && dmg > e.maxHp * 0.75 && (!round || blownBuck)) ||
+    ((src !== 'boom' && dmg > e.maxHp * 0.75 && (!round || blownBuck)) ||
       (src === 'boom' && e.r < 26 && Math.random() < 0.4) ||
       (src === 'crystal' && Math.random() < 0.5));
   let fallK = 0;
@@ -925,7 +930,7 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
           (src === 'boom' ? 480 : buck ? 440 : 120 + Math.min(360, dmg * 4)) *
           GK *
           rand(0.8, 1.2) *
-          (e.type === 'beetle' ? 0.35 : big ? 0 : 1) *
+          (e.type === 'beetle' ? 0.35 : e.type === 'hopper' ? 0.22 : big ? 0 : 1) *
           (fallK ? 0.25 : 1),
         carry = fallK === 2 ? 0.95 : 0.3;
       e.rvx = ux * imp + (e.vx || 0) * carry;
@@ -999,7 +1004,6 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
         c: [0.42, 0.4, 0.26],
         wind: 0.8,
       });
-    distort(ex, ey, 0.03, 0.8, 0.45);
     shake(0.25);
     GS.pools.push({
       x: e.x,
@@ -1019,8 +1023,10 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
     });
     for (const s of [-1, 1]) {
       const m = makeEnemy('mini', e.x + s * 16 * GK, e.y + rand(-8, 8) * GK);
-      m.emerge = 0.6;
-      m.kx = s * 160 * GK;
+      m.emerge = 0.02; // (out from under what's left of it)
+      m.emRate = 1.1;
+      m.wet = true;
+      m.kx = s * 90 * GK;
     }
   }
   GS.xp += src === 'truck' ? 0 : e.cvy && GS.P.ride ? e.xp * 0.5 : e.xp; // the bumper's kills are the driver's; your gun's pay half on a ride
@@ -1031,6 +1037,7 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
   const ac2 = big ? ac : ac * 1.25 * ammoNeed() * (GS.wave <= 4 ? 1.25 : GS.wave >= 10 ? 0.8 : GS.wave >= 6 ? 1.2 : 1); // a little more early, before the drops can keep up with a new gun, and on the crowded nights of Route 9 and the quarry (waves.js crowdK); a little less late, when every calibre is stocked
   const lost = e.cvy && GS.P.ride; // shot from the back of a moving truck: whatever it drops stays on the road behind
   for (let i = 0; i < (lost ? 0 : Math.floor(ac2) + (Math.random() < ac2 % 1 ? 1 : 0)); i++) dropAmmo(e.x, e.y, 1, 90); // fewer drops while you are well stocked
+  if (!lost && src !== 'truck' && !big) runDry(e);
   const hc =
     (big
       ? 1
@@ -1093,6 +1100,24 @@ export function bossOf(e) {
   return BOSS_THE[e.btype] || bossName();
 }
 const aOr = w => (/^[aeiou]/.test(w) ? 'an ' : 'a ') + w; // an armored, a bloated
+// down to the pistol, and no luck with what the dead were carrying: after a while of it one of them does have a box on it.
+// (A boss at the end of a long night, two calibres empty: three minutes and a half of pistol, and nothing you could do)
+const DRY = 9; // seconds
+let drySince = 0;
+function runDry(e) {
+  const own = GS.P.owned.filter(g => GUNS[g].ammo);
+  if (
+    !own.length ||
+    own.some(hasAmmo) ||
+    GS.pickups.some(k => k.k === 'ammo' && d2(k.x, k.y, GS.P.x, GS.P.y) < 420 ** 2)
+  )
+    drySince = 0;
+  else if (!drySince || drySince > GS.time) drySince = GS.time;
+  else if (GS.time - drySince > DRY) {
+    drySince = 0;
+    dropAmmo(e.x, e.y, 1.5, 60);
+  }
+}
 let killerE = null; // and which of them it was
 function killerAt(sx, sy) {
   // who most likely did it: the nearest of the dead to where the hit came from
@@ -1202,6 +1227,16 @@ export function passSolid(b, dt) {
     t = ttype[ti],
     key = t === 6 ? 'c' + carAt[ti] : ti;
   if (b.passK === key) return true;
+  // a window, of a house with its roof: the glass goes, and the round goes on through where it was
+  if (t === 5 && !b.small && WINAT.has(ti) && Math.abs(b.vy) > Math.abs(b.vx) * 0.3) {
+    const w = WINAT.get(ti),
+      d = MAS.win.get(ti);
+    if (d && Math.abs(b.x - w.x) < d.hw) {
+      if (!w.broke) breakWindow(ti);
+      b.passK = key;
+      return true;
+    }
+  }
   // a railing is waist high: a round goes over it at the height it flies, clean, unless it was what you aimed at
   // (it used to stop one round in twelve at random, and throw sparks off one in three it let by)
   if (t === 9) {

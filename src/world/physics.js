@@ -198,7 +198,7 @@ function corpsePhys(e, dt) {
   if (!e.pooled && e.dying > 0.8 && Math.hypot(e.rvx, e.rvy) < 25 * GK && !e.z) {
     e.pooled = true;
     if (e.type !== 'queen')
-      bloodPool(e.x, e.y, (e.type === 'beetle' ? 1.55 : e.type === 'hopper' ? 1.15 : 0.9) * rand(0.8, 1.2), bloodOf(e));
+      bloodPool(e.x, e.y, (e.type === 'beetle' ? 1.55 : e.type === 'hopper' ? 1.15 : 0.9) * rand(0.6, 1.3), bloodOf(e));
   }
 }
 function bloodPool(x, y, scale, col, life = 60) {

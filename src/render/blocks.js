@@ -108,6 +108,16 @@ export function prepBlocks() {
     c.police = c.police || false;
   }
 }
+// and the windows with no light on, in a building with its roof (houses.js, once it's built): nothing to see but the glass,
+// till it breaks. Rounds went into them as into brick
+export function darkWindows() {
+  for (const [i, d] of MAS.win) {
+    const v = WVN[WSTN[WST[i]]];
+    if (WINAT.has(i) || !d.front || d.shut || d.w === 'high' || !v || !v.includes('win')) continue;
+    WVAR[i] = v.indexOf('win');
+    WINAT.set(i, { x: ((i % MW) + 0.5) * TILE, y: (Math.floor(i / MW) + 1.6) * TILE, i, dark: true });
+  }
+}
 export let WVN;
 export function drawBlock(i) {
   const tx = i % MW,
@@ -152,8 +162,9 @@ export function drawBlock(i) {
   const bu = 1 - WBURN[i] * 0.6;
   const built = drawWall(i, bu),
     wb = !built && wallBlock(st, i, H, tx, ty);
-  if (built && WVAR[i] === 1 && WINAT.get(i)) litSash(x, y + 1, WINAT.get(i), MAS.win.get(i));
-  if (built && WINAT.get(i) && WINAT.get(i).fire) burningSash(x, y + 1, i, MAS.win.get(i));
+  const wn = WINAT.get(i);
+  if (built && wn && (wn.broke || (!wn.dark && WVAR[i] === 1))) litSash(x, y + 1, wn, MAS.win.get(i));
+  if (built && wn && wn.fire) burningSash(x, y + 1, i, MAS.win.get(i));
   if (wb) {
     const z = WB_SIZES[wb][2],
       broke = WVN[st] && WVN[st][WVAR[i]] === 'brk',
@@ -211,8 +222,7 @@ export function drawBlock(i) {
   if (WBURN[i] > 0.05) quad(R.scorch, x, y + 20 - H * 0.5, 0, 0.36, H / 110, 1, 1, 1, WBURN[i] * 0.7, 0, 0, 0, 0);
   // a window the dead have been beating on: its glass crazed, more with each stage (world/wear.js), white where it
   // catches the light
-  const wn = faceShown && WINAT.get(i);
-  if (wn && wn.crack > 0 && !wn.broke)
+  if (faceShown && wn && wn.crack > 0 && !wn.broke)
     quad(
       R.wcrack,
       x + (wn.hx || 0),
@@ -268,6 +278,7 @@ function litSash(x, y, w, d) {
     hh = d ? (d.z1 - d.z0) * 0.225 : 5.3,
     big = d && d.w !== 'sash';
   if (d) y += 15 - (d.z0 + d.z1) * 0.225;
+  if (d && !v) return void quad(R.wbroke_b, x, y, 0, hw / 7.6, hh / 6.1, 0.8, 0.8, 0.8, 0.9, 0, 0, 0, 0); // (the teeth of it left in the frame)
   if (w.cool)
     // (strip light behind dirty glass: dim enough to stay a colour with a torch on it as well)
     quad(R.pixel, x, y, 0, hw / 2, hh / 2, 0.035, 0.04, 0.04, 1, 0.24 * v, 0.31 * v, 0.28 * v, v * 0.3);

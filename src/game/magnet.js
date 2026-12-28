@@ -22,6 +22,7 @@ import { distort, dust, flashLight, part, shake, sparks } from '../render/effect
 import { showStreak } from '../ui/callouts.js';
 import { sfx } from '../audio/sfx.js';
 import { breakShield, hurtEnemy, hurtPlayer, tripOver } from './combat.js';
+import { workHand } from './hands.js';
 import { LOUD, makeNoise } from './noise.js';
 
 export const MAG = {
@@ -244,6 +245,7 @@ export function tickMag(dt) {
     const still = M.near && live() && Math.hypot(P.vx || 0, P.vy || 0) < 70 && !P.held;
     if (still && !(M.work > 0)) sfx.plungerUp(bx, by);
     M.work = clamp(M.work + (still ? dt / MAG.hold : -dt * 0.6), 0, 1);
+    if (still) workHand(bx, by - 4, 34);
     if (M.work >= 1) {
       M.work = 0;
       start(M);

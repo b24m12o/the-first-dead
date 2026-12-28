@@ -3,7 +3,7 @@ import { BARREL, BOSS, CRATE, GK, PEOPLE, TILT, WCASE, figK } from '../core/scal
 import { drawFlames, drawPuff } from './flames.js';
 import { boonBlink } from '../game/boons.js';
 import { GS } from '../core/gs.js';
-import { angDiff, clamp, d2, lerp } from '../core/util.js';
+import { TAU, angDiff, clamp, d2, lerp } from '../core/util.js';
 import { opt } from '../core/settings.js';
 import { gl, hasCBF } from './gl.js';
 import { PICK_K, pickZ, pickup3D } from './pickups3d.js';
@@ -66,6 +66,7 @@ import {
 } from '../world/map.js';
 import { S, cam } from '../game/state.js';
 import { HUMAN } from './effects.js';
+import { hsh } from './blocks.js';
 import { shakeOff } from './camera.js';
 import { CHEM, NIGHT, lampHot, lampK } from './draw-player.js';
 import { BILE, GIANT } from './draw-enemies.js';
@@ -147,6 +148,18 @@ function beamK() {
   }
   GS.flkT -= dt;
   return Math.sin(GS.flkT * 70) > 0.2 ? 1 : 0.45 + Math.random() * 0.2;
+}
+// smoke and dust: the low sort, off the ground at somebody's feet, goes down before the bodies; the rest over them
+function drawSmoke(low) {
+  for (const q of GS.parts)
+    if (q.k === 2 && !!q.low === low) {
+      const t = 1 - q.life / q.max,
+        a = Math.min(1, (q.life / q.max) * 2) * 0.7,
+        sc = q.size * (0.6 + t * q.grow * 1.5);
+      const tc = q.c || [1, 1, 1];
+      const em = (q.em || 0) * a; // spores glow faintly sick, so you can see the cloud in the dark and keep out of it
+      drawPuff(q, t, sc, sc, tc[0], tc[1], tc[2], q.c ? a * 0.9 : a, em, em, em * 0.45);
+    }
 }
 export const FLASH = { k: 1.35 };
 // pickups, drawn this much over life size, and the colour of each kind's glint (the rim round it, the light under it)
@@ -389,6 +402,24 @@ export function render() {
       0.01 * pu,
       0
     );
+    if (GS.SHMODE || Math.abs(pl.x - GS.camX - viewW / 2) > viewW * 0.6) continue;
+    // it's working: blisters come up in it, swell, and burst, here and there (it lay there flat as paint)
+    const n = Math.round(clamp(pl.r / 5, 4, 14));
+    for (let i = 0; i < n; i++) {
+      const h = hsh(i * 13 + Math.floor(pl.x), Math.floor(pl.y)),
+        T = 0.9 + h * 1.1,
+        c = GS.time / T + h * 7,
+        t = c % 1,
+        q = hsh(i + 5, Math.floor(c)), // (somewhere else each time)
+        a = q * TAU + i,
+        d = pl.r * 0.52 * Math.sqrt(hsh(Math.floor(c), i + 9)) * f,
+        x = pl.x + Math.cos(a) * d,
+        y = pl.y + Math.sin(a) * d * 0.9,
+        s = (0.1 + q * 0.13) * f * (t < 0.8 ? Math.sqrt(t / 0.8) : 1 + (t - 0.8) * 2.2),
+        k = t < 0.8 ? 1 : 1 - (t - 0.8) / 0.2;
+      quad(R.blob, x, y + s * 3, 0, s * 0.75, s * 0.66, 0.09, 0.09, 0.02, 0.75 * k, 0, 0, 0, 0);
+      quad(R.drop, x, y, 0, s * 3.9, s * 3.5, 0.35, 0.32, 0.1, 0.75 * k, 0.02, 0.02, 0, 0);
+    }
   }
   const G3 = GROUND.on;
   if (G3) thingsOn();
@@ -460,6 +491,7 @@ export function render() {
     drawRubble(false);
     bset(GS.texAtlA, GS.texAtlE, GS.texAtlN, false);
   }
+  drawSmoke(true);
   // things to pick up, a little over life size (PICK_K): lying on the street with a shadow under them, not hovering,
   // and round each a thin rim in its own colour that breathes slowly, so you can find it and tell what it is at a
   // glance: brass for rounds, green for a medkit, khaki for a dead one's pouch, gold for what the ones in uniform drop
@@ -589,15 +621,7 @@ export function render() {
     }
   drawFog(0.8);
   drawCasters();
-  for (const q of GS.parts)
-    if (q.k === 2) {
-      const t = 1 - q.life / q.max,
-        a = Math.min(1, (q.life / q.max) * 2) * 0.7,
-        sc = q.size * (0.6 + t * q.grow * 1.5);
-      const tc = q.c || [1, 1, 1];
-      const em = (q.em || 0) * a; // spores glow faintly sick, so you can see the cloud in the dark and keep out of it
-      drawPuff(q, t, sc, sc, tc[0], tc[1], tc[2], q.c ? a * 0.9 : a, em, em, em * 0.45);
-    }
+  drawSmoke(false);
   if (GS.boss && !GS.boss.dead && GS.boss.signAt && !(GS.boss.st === 'act' && GS.boss.act === 'pull')) {
     const sa = GS.boss.signAt,
       hk = 0.5 + 0.4 * clamp((sa.hp ?? 1) / (sa.max || 1), 0, 1);
@@ -727,44 +751,36 @@ export function render() {
         out = clamp((GS.time - (b.t0 ??= GS.time)) / 0.12, 0, 1), // (its tail draws out as it goes)
         c = Math.cos(a),
         s = Math.sin(a);
-      quad(R.blob, b.x, b.y + 5, a, z * 0.62, z * 0.36, 0, 0, 0, 0.55, 0, 0, 0, 0);
-      quad(
-        R.drop,
-        b.x - c * 11 * z * out,
-        b.y - s * 11 * z * out,
-        a + wob * 0.16,
-        (0.8 + 2.6 * out) * z,
-        1.05 * z,
-        0.62,
-        0.56,
-        0.16,
-        0.85,
-        0.05,
-        0.05,
-        0.01,
-        0
-      );
-      for (let i = 0; i < 2; i++) {
-        const d = (19 + i * 9 + wob * 3) * z * out,
-          o = (i ? -3 : 3.5) * z * wob;
+      // (thrown: how far up it is, and its shadow under it)
+      const t = b.fly ? clamp(1 - b.life / b.fly, 0, 1) : 0,
+        up = b.fly ? 34 * (1 - t) + Math.sin(t * Math.PI) * (6 + b.fly * 16) : 5,
+        y = b.y - (b.fly ? up : 0);
+      quad(R.blob, b.x, b.y + (b.fly ? 0 : 5), a, z * 0.62, z * 0.36, 0, 0, 0, 0.55 * (1 - up / 90), 0, 0, 0, 0);
+      const gob = (d, o, l, w, k, al = 0.92) =>
         quad(
           R.drop,
-          b.x - c * d - s * o,
-          b.y - s * d + c * o,
-          a,
-          (1.1 - i * 0.35) * z,
-          (0.62 - i * 0.2) * z,
-          0.6,
-          0.54,
-          0.15,
-          0.8,
-          0.04,
-          0.04,
+          b.x - c * d * z - s * o * z,
+          y - s * d * z + c * o * z,
+          a + wob * 0.16,
+          l * z,
+          w * z,
+          BILE[0] * k,
+          BILE[1] * k,
+          BILE[2] * k,
+          al,
+          0.02 * k,
+          0.02 * k,
           0,
           0
         );
-      }
-      quad(R.acid, b.x, b.y, a, z * (0.98 + 0.12 * wob), z * (0.66 - 0.1 * wob), 1, 1, 1, 1, 1.15, 1.15, 1.1, 0);
+      gob((20 + wob * 3) * out, 3.2 * wob, 1.1, 0.55, 0.9); // drops coming off behind it,
+      gob((29 + wob * 4) * out, -2.6 * wob, 0.7, 0.4, 0.85);
+      gob(11 * out, 0.8 * wob, 0.8 + 2.4 * out, 0.8, 0.9); // the string it draws out,
+      gob(5 * out, -0.8 * wob, 1.9, 1.2, 0.85);
+      gob(0, 0, 2.2 + 0.4 * wob, 1.5 - 0.3 * wob, 0.8); // and the gob itself, thinner and lighter within
+      gob(1.5, 1.6 * wob, 1.3, 1.25 + 0.2 * wob, 0.95);
+      gob(0.5, -0.6, 1.5 + 0.2 * wob, 0.9, 1.2, 0.5);
+      quad(R.drop, b.x + c * 2 * z, y - 2.4 * z, a, 0.42 * z, 0.26 * z, 0.95, 0.93, 0.7, 0.8, 0.1, 0.1, 0.06, 0);
     } else if (b.k === 'rock')
       quad(
         R.rockchip,

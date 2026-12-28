@@ -29,7 +29,7 @@ export async function run(b) {
     at = spot;
     // each comes for you from a few strides off; from when it reaches you, four seconds of it
     for (const [k, type, v] of [['walker', 'skitter', {}], ['runner', 'skitter', { run: true }], ['brute', 'beetle', { stT: 99 }]]) {
-      const e = put(type, at[0] + 60, at[1] + 6, v), rr = e.r + P.r, R = { near: 9, far: 0, turn: 0, blows: 0, up: -99, down: 0 };
+      const e = put(type, at[0] + 60, at[1] + 6, v), rr = reach(e, P), R = { near: 9, far: 0, turn: 0, blows: 0, up: -99, down: 0 };
       let n = 0;
       while (n++ < 600 && Math.hypot(e.x - P.x, e.y - P.y) > rr * 1.02) step(e);
       let a = Math.atan2(e.y - P.y, e.x - P.x), l0 = e.lunge, raised = false;

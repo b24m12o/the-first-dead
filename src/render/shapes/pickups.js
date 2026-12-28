@@ -21,10 +21,12 @@ export function shapePickups() {
     return d*0.68; }
   float map(vec3 p){
     int k=uPart; float d;
-    if(k==0){ /* a hard first-aid case: lid seam, two latches, a carry handle */
-      d=sdBox(p,vec3(0.0,0.0,3.0),vec3(10.0,8.0,2.6),2.0); d=smin(d,sdCap(p,vec3(-4.5,-9.4,4.6),vec3(4.5,-9.4,4.6),1.1,1.1),1.0);
-      for(int s=-1;s<=1;s+=2) d=min(d,sdBox(p,vec3(float(s)*6.0,8.6,3.4),vec3(1.6,0.7,1.2),0.3));
-      d+=0.25*exp(-pow(p.z-3.2,2.0)*4.0)*step(9.0,abs(p.y)+abs(p.x)*0.0+1.0);
+    if(k==0){ /* a soft first-aid bag: stuffed full, a zip round it, a pocket on the front, two straps down over the lid, a webbing handle */
+      d=sdBox(p,vec3(0.0,0.0,3.0),vec3(6.8,4.8,1.0),2.4); d-=0.45*fbm(p.xy*0.32+1.7)-0.1;
+      d=smin(d,sdBox(p,vec3(0.0,7.5,2.7),vec3(5.0,0.7,0.9),0.9),0.4);
+      d+=0.22*exp(-pow(p.z-3.7,2.0)*7.0)*step(6.4,max(abs(p.x)-2.0,abs(p.y)));
+      for(int s=-1;s<=1;s+=2) d=smin(d,sdBox(p,vec3(float(s)*6.3,0.6,3.2),vec3(0.75,7.3,3.15),0.35),0.25);
+      d=min(d,sdCap(p,vec3(-3.2,-8.7,4.9),vec3(3.2,-8.7,4.9),0.75,0.75)); for(int s=-1;s<=1;s+=2) d=min(d,sdCap(p,vec3(float(s)*3.4,-8.6,4.8),vec3(float(s)*4.2,-6.0,4.6),0.6,0.6));
     }
     else if(k==1||k==4){ /* a steel ammo can: ribbed lid, folding handle, the lid latch */
       float L=k==4?13.0:10.0, Wd=k==4?6.8:5.6; d=sdBox(p,vec3(0.0,0.0,4.0),vec3(L,Wd,3.6),1.0);
@@ -32,11 +34,11 @@ export function shapePickups() {
       d=min(d,sdCap(p,vec3(-L*0.4,0.0,8.6),vec3(L*0.4,0.0,8.6),0.8,0.8)); d=min(d,sdBox(p,vec3(L+0.8,0.0,5.0),vec3(0.9,2.4,2.0),0.3));
     }
     else if(k==2||k==3||k==5){ /* an open cardboard box of rounds: the flap folded back, the cartridges standing in rows */
-      float L=k==3?9.0:k==5?8.0:8.4, Wd=k==3?6.4:6.0; d=sdBox(p,vec3(0.0,0.0,2.4),vec3(L,Wd,2.2),0.4);
+      float L=k==3?7.6:k==5?8.0:8.4, Wd=k==3?5.2:6.0; d=sdBox(p,vec3(0.0,0.0,2.4),vec3(L,Wd,2.2),0.4);
       float inner=sdBox(p,vec3(0.0,0.0,3.6),vec3(L-1.0,Wd-1.0,2.0),0.2); d=smax(d,-inner,0.3);
       d=min(d,sdBox(p,vec3(-L-2.6,0.0,0.6),vec3(2.4,Wd,0.35),0.2));
       if(k==2) d=min(d,rounds(p,vec2(-L+2.4,-Wd+2.4),vec2(2.4,2.4),6,4,1.05,3.6));
-      if(k==3){ d=min(d,rounds(p,vec2(-L+2.6,-Wd+2.6),vec2(3.2,3.6),5,3,1.5,3.4)); for(int s=0;s<2;s++){ vec3 c=vec3(-3.0+float(s)*7.0,9.6,1.4); d=min(d,sdCap(p,c-vec3(2.4,0.5*float(s*2-1),0.0),c+vec3(2.4,0.5*float(s*2-1),0.0),1.4,1.4)); } /* two loose shells beside the box */ }
+      if(k==3){ for(int i=0;i<5;i++){ float x=(float(i)-2.0)*2.55; d=min(d,max(sdCap(p,vec3(x,-6.0,3.7),vec3(x,6.0,3.7),1.2,1.2),abs(p.y)-3.9)); } /* five shells on their sides */ for(int s=0;s<2;s++){ vec3 c=vec3(-3.0+float(s)*7.0,9.6,1.4); d=min(d,sdCap(p,c-vec3(2.4,0.5*float(s*2-1),0.0),c+vec3(2.4,0.5*float(s*2-1),0.0),1.4,1.4)); } /* two loose shells beside the box */ }
       if(k==5) d=min(d,rounds(p,vec2(-L+2.2,-Wd+2.2),vec2(2.6,2.6),6,4,1.2,3.4));
     }
     else if(k==6){ /* a wooden case of 40 mm grenades, lid off, the rounds in their cradles */
@@ -202,8 +204,14 @@ export function shapePickups() {
   }
   vec3 albB(vec3 p, vec3 n){
     int k=uPart; vec3 c;
-    if(k==0){ c=hx(0x2a8a4c)*(0.85+0.2*fbm(p.xy*0.8)); if(p.z>5.0){ vec2 q=abs(p.xy); if((q.x<1.7&&q.y<5.2)||(q.x<5.2&&q.y<1.7)) c=hx(0xf2ede2); } if(abs(p.y)>8.2) c=hx(0x2a2a2c); if(p.z<1.2) c*=0.7; c=mix(c,hx(0x4a3a2a),clamp((fbm(p.xy*0.6+3.0)-0.62)*2.0,0.0,0.4)); return c; }
+    if(k==0){ c=hx(0x24603e)*(0.78+0.34*fbm(p.xy*0.8))*(0.94+0.06*sin((p.x+p.y)*9.0)); if(abs(p.z-3.7)<0.35&&max(abs(p.x)-2.0,abs(p.y))>6.4) c=hx(0x14201a); /* canvas, its zip */
+      if(abs(abs(p.x)-6.3)<0.95&&p.y>-7.6){ c=hx(0x1a2620)*(0.85+0.3*fbm(p.xy*2.0)); if(abs(p.y-4.6)<0.9&&p.z>5.6) c=hx(0x8a8c88); } if(p.y<-7.4) c=hx(0x1a2620); /* webbing, its buckles */
+      if(p.z>4.6&&abs(p.x)<5.2){ vec2 q=abs(p.xy-vec2(0.0,-0.4)); if((q.x<1.25&&q.y<3.9)||(q.x<3.9&&q.y<1.25)) c=hx(0xe6dfcf)*(0.86+0.2*fbm(p.xy*0.9+2.0)); } /* the cross, sewn on */
+      c=mix(c,hx(0x3a3024),clamp((fbm(p.xy*0.5+3.0)-0.6)*1.8,0.0,0.45)); return c; }
     if(k==1||k==4){ c=hx(k==4?0x4e5a34:0x56603a)*(0.82+0.25*fbm(p.xy*0.7)); if(p.z>7.4&&abs(p.y)<1.0) c=hx(0x2a2e20); float L=k==4?13.0:10.0; if(p.x>L) c=hx(0x3a3e2a); if(p.z>7.0&&abs(p.y+3.4)<0.5&&abs(p.x)<L*0.7) c=hx(0xd8c050); if(p.z>7.0&&abs(p.y+1.8)<0.4&&abs(p.x)<L*0.5) c=hx(0xd8c050); c=mix(c,hx(0x6a4a2a),clamp((fbm(p.xy*0.4+5.0)-0.6)*1.8,0.0,0.5)); return c; }
+    if(k==3){ c=hx(0xc9b88e)*(0.85+0.2*fbm(p.xy*0.8)); if(p.x<-7.8){ c*=0.86; if(p.x<-8.6&&abs(p.y)<3.4) c=hx(0x9a2a22); } if(abs(p.y)>5.2&&p.y<6.4&&p.z>1.4&&p.z<3.2) c=hx(0x9a2a22); /* the carton, its red band */
+      if(abs(p.x)<6.6&&abs(p.y)<4.2&&p.z<4.95){ c=hx(0x3a3022); if(p.z>2.9&&abs(p.y)<3.95){ c=p.y>-2.2?hx(0xa02a24)*(0.86+0.2*fbm(p.xy*vec2(3.0,0.7))):hx(0xc89a48); if(p.y>3.3) c*=0.7; if(abs(p.y+3.6)<0.3) c*=0.7; } } /* red hulls, brass heads */
+      if(p.y>7.0){ float sx=p.x-(p.x>1.0?4.0:-3.0); c=sx<-1.4?hx(0xc89a48):hx(0xa02a24); } return c; }
     if(k==2||k==3||k==5){ float L=k==3?9.0:k==5?8.0:8.4; vec3 box=k==2?hx(0xc8a050):k==3?hx(0xa8322a):hx(0x8a6a44); c=box*(0.85+0.2*fbm(p.xy*0.8)); if(p.x<-L) c=box*0.8; if(p.x<-L-1.0&&abs(p.y)<2.4) c=hx(0xe8e0c8); if(abs(p.x)<L&&p.z>4.4&&abs(p.y)<5.6){ c=k==3?hx(0xb08a3a):hx(0xc89a48); if(k==3&&length(fract((p.xy+vec2(9.0,6.4))/vec2(3.2,3.6))-0.5)<0.18) c=hx(0x6a4a1a); } if(k==3&&p.y>7.6){ float sx=p.x-(p.x>1.0?4.0:-3.0); c=sx<-1.4?hx(0xc89a48):hx(0xa8322a); } return c; }
     if(k==6){ c=hx(0x6a5a3a)*(0.8+0.3*fbm(vec2(p.x*0.2,p.y*2.0))); if(abs(p.x)<11.4&&abs(p.y)<6.9&&p.z<5.4) c=hx(0x3a3424); if(p.z>4.6){ c=hx(0x5a6038); if(p.z>5.6) c=hx(0xc8a040); } if(abs(p.x)>11.6&&p.z>5.0&&abs(p.y)<3.0) c=hx(0xd8d0b0); return c; }
     if(k==7){ c=hx(0x7a6444)*(0.8+0.3*fbm(vec2(p.x*0.3,p.y*1.5))); if(abs(fract(p.x/5.0)*2.0-1.0)>0.8&&p.z<2.4) c*=0.55; /* pallet */

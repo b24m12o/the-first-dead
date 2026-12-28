@@ -16,6 +16,7 @@ import { windows } from '../render/blocks.js';
 import { sfx } from '../audio/sfx.js';
 import { makeEnemy } from './enemies.js';
 import { knockWindow } from '../world/wear.js';
+import { WINDOWS, comeIn } from '../game/windows.js';
 
 export const IDLE = {
   far: 380, // only this far from you (nearer, it's coming)
@@ -81,20 +82,25 @@ export function idleTick(e, dt, P) {
     return [x, y];
   }
   // at a window: there, it beats on the glass with both fists, now and then
-  if (I.w && I.w.broke) return (e.idle = null); // (someone else's broke it, or yours)
+  if (I.w && I.w.broke) {
+    if (!I.in) return (e.idle = null); // (someone else's broke it, or yours)
+    if (I.at) comeIn(e); // (you're in there: in after you, windows.js)
+    if (!e.idle) return null;
+    if (I.at) return { face: -Math.PI / 2 };
+  }
   if (Math.hypot(I.x - e.x, I.y - e.y) > (I.at ? 18 : 8)) {
     // (got there, a nudge doesn't take it away: only being pushed well off)
     I.at = false;
-    if (I.t > 12) return (e.idle = null); // (can't get to it)
+    if (I.t > (I.in ? 7 : 12)) return (e.idle = null); // (can't get to it)
     return [I.x, I.y];
   }
   I.at = true;
   I.beatT -= dt;
   if (I.beatT <= 0) {
-    I.beatT = Math.random() < 0.3 ? rand(0.3, 0.45) : rand(1.1, 2.2); // (sometimes twice quickly)
+    I.beatT = I.in ? rand(...WINDOWS.beat) : Math.random() < 0.3 ? rand(0.3, 0.45) : rand(1.1, 2.2); // (sometimes twice quickly)
     sfx.glassBang(I.x, I.y - 12);
     I.n = (I.n || 0) + 1;
-    if (knockWindow(I.w, e.x)) return (e.idle = null); // (it went: it stands there a moment, at a loss)
+    if (knockWindow(I.w, e.x, !I.in) && !I.in) return (e.idle = null); // (it went: it stands there a moment, at a loss)
   }
   return { face: -Math.PI / 2 };
 }

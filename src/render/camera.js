@@ -9,6 +9,8 @@ import { mouse } from '../core/input.js';
 /* =====================================================================
    Render
    ===================================================================== */
+// for as long as it's asked (each step of the world), the eye leans over to what your hand on a lever is about to do
+export const lookTo = (x, y, k = 0.45) => (cam.look = { x, y, k, t: 0.1 });
 export function updateCamera(dt) {
   let tlx = 0,
     tly = 0;
@@ -42,6 +44,15 @@ export function updateCamera(dt) {
     tlx = Math.cos(GS.guard.a) * 170;
     tly = Math.sin(GS.guard.a) * 92;
   } // at the Guard's heavy gun it looks well down the barrel: that's what the gun is for
+  if (cam.look && GS.state === 'play') {
+    const L = cam.look;
+    L.t -= dt;
+    if (L.t <= 0) cam.look = null;
+    else {
+      tlx += (L.x - GS.P.x) * L.k;
+      tly += (L.y - GS.P.y) * L.k;
+    }
+  }
   if (cam.peek && GS.state === 'play') {
     cam.peek.t -= dt;
     if (cam.peek.t <= 0) cam.peek = null;

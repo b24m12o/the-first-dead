@@ -18,6 +18,7 @@ import { explode } from './combat.js';
 import { BLOOD } from '../render/draw-enemies.js';
 import { blow } from '../render/draw-player.js';
 import { buddySlot } from '../actors/backups.js';
+import { reach, stays, swipeAt } from '../actors/enemy-ai.js';
 import { finishObjective } from './objective-flow.js';
 export function budTarget(e, pd2) {
   // a survivor standing nearer than you is the one they go for: your people draw some of the night off you, and need you
@@ -297,9 +298,11 @@ export function updateObjective(dt) {
       }
     } else if (spd > 30) s.aimA += angDiff(s.aimA, s.moveA) * damp(6, dt);
     s.bodyA += angDiff(s.bodyA, s.aimA) * damp(8, dt);
-    if (s.inv <= 0)
-      for (const e of GS.enemies)
-        if (!e.dead && e.dmg > 0 && e.z < 12 && d2(e.x, e.y, s.x, s.y) < (e.r + s.r) ** 2) {
+    if (s.inv < 0.2)
+      for (const e of GS.enemies) {
+        if (e.dead || !(e.dmg > 0) || e.z >= 12 || d2(e.x, e.y, s.x, s.y) > (60 * GK) ** 2) continue;
+        if (stays(e)) swipeAt(e, s, s.inv > 0);
+        if (s.inv <= 0 && d2(e.x, e.y, s.x, s.y) < reach(e, s) ** 2) {
           s.hp -= e.dmg * 0.8;
           s.inv = 0.6;
           s.hurt = 0.15;
@@ -307,6 +310,7 @@ export function updateObjective(dt) {
           bleed(s.x, s.y, 16, s.x - e.x, s.y - e.y, 5, BLOOD, 200);
           break;
         }
+      }
     if (s.hp <= 0) {
       s.hp = 0;
       bleed(s.x, s.y, 16, 0, 0, 30, BLOOD, 340, 1.3);

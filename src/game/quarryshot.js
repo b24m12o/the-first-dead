@@ -17,9 +17,11 @@ import { drawStreet3D, figFlush } from '../render/fig3d.js';
 import { glint } from '../render/glint.js';
 import { bleed, distort, dust, flashLight, part, shake, sparks } from '../render/effects.js';
 import { shockStreet } from '../world/shock.js';
+import { lookTo } from '../render/camera.js';
 import { sfx } from '../audio/sfx.js';
 import { RADIO, tellPlace } from '../audio/radio.js';
 import { hurtEnemy, hurtPlayer, tripOver } from './combat.js';
+import { workHand } from './hands.js';
 import { makeNoise } from './noise.js';
 
 export const FACE = {
@@ -213,18 +215,22 @@ export function tickFace(dt) {
   }
   if (F.st === 'lit') {
     F.t += dt;
+    if (F.near && !F.byShot && F.t < 0.45) workHand(SHOT.box[0], SHOT.box[1], 35); // (down on it, hard)
     if (F.t >= FACE.fuse) comeDown(F);
   } else {
     const still =
       F.near && F.st === 'up' && live() && !(F.rest > 0) && Math.hypot(P.vx || 0, P.vy || 0) < 70 && !P.held;
     if (still && !(F.work > 0)) sfx.plungerUp(SHOT.box[0], SHOT.box[1]);
     F.work = clamp(F.work + (still ? dt / FACE.hold : -dt * 0.6), 0, 1);
+    if (still) workHand(SHOT.box[0], SHOT.box[1], 40 + 7 * F.work);
     if (F.work >= 1) {
       F.work = 0;
       F.down = GS.time;
       pushHandle();
     }
   }
+  // (it came down off the corner of the screen of whoever stood at the box)
+  if (d < 130 && live() && (F.work > 0 || F.st === 'lit' || GS.time - (F.fell ?? -9) < 1.8)) lookTo(SHOT.x, SHOT.y);
   // the rock: grown out of the dust as it lands, then kicked down
   if (F.k > 0) {
     F.lain += dt;

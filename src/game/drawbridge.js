@@ -16,12 +16,14 @@ import { R } from '../render/atlas.js';
 import { drawPick3D, drawStreet3D } from '../render/fig3d.js';
 import { TILT } from '../core/scale.js';
 import { dust, floatText, ring, shake } from '../render/effects.js';
+import { lookTo } from '../render/camera.js';
 import { sfx } from '../audio/sfx.js';
 import { thr } from '../audio/audio.js';
 import { RADIO, tellPlace } from '../audio/radio.js';
 import { showStreak } from '../ui/callouts.js';
 import { radarTile } from '../ui/radar.js';
 import { startFlare } from './gadgets.js';
+import { workHand } from './hands.js';
 import { drowned } from './combat.js';
 
 // hold: seconds at the box; warn: the bell before it moves; rise, open, fall: seconds each; rest: before it can go again;
@@ -176,9 +178,11 @@ export function tickSpan(dt) {
   const near = Math.hypot(P.x - B.x, P.y - B.y);
   B.near = near < 54;
   if (live() && near < 420) tellPlace('span', RADIO.placeHawk.span, 'Hawk');
+  if (near < 150 && live() && (B.work > 0 || B.st === 'warn' || B.st === 'rise')) lookTo(SPAN.cx, 30.5 * TILE, 0.4);
   if (B.st === 'down') {
     const still = B.near && live() && !(B.rest > 0) && Math.hypot(P.vx || 0, P.vy || 0) < 24 && !P.held;
     B.work = clamp(B.work + (still ? dt / BRIDGE.hold : -dt * 2), 0, 1);
+    if (still) workHand(B.x, B.y - 6, 32);
     if (B.work >= 1) {
       B.work = 0;
       raiseSpan();

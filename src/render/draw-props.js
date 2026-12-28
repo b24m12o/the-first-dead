@@ -589,7 +589,8 @@ export function drawCasters() {
   }
   if (GS.P && onTruck(GS.P) && !GS.NOHERO)
     push(carKey(GS.truck) + 0.01, drawClimber, GS.P); // up its ladder and along its roof (walking round to it, he's where he stands: behind the truck when it's between you and him)
-  else if (GS.P && (GS.state !== 'over' || GS.P.down > 0) && !GS.NOHERO && !GS.P.ride) push(GS.P.y, drawRanger, GS.P);
+  else if (GS.P && (GS.state !== 'over' || GS.P.down > 0) && !GS.NOHERO && !GS.P.ride)
+    push(atSill(GS.P), drawRanger, GS.P);
   else if (GS.P && GS.P.ride === 'truck' && GS.truck && !GS.NOHERO) push(carKey(GS.truck) + 0.02, drawClimber, GS.P); // up on the truck, on its gun // aboard the chopper, you're up in its door; dead, you lie where you fell
   for (const s of rideCiv()) push(s.y, drawRanger, s);
   if (GS.obj && GS.obj.type === 'gen' && GS.obj.hp > 0) push(GS.obj.y, drawGen, null);
@@ -1134,7 +1135,7 @@ export function drawFlatHatches() {
 }
 function drawHatch0(h) {
   setH(0);
-  if (h.open > 0) quad(R.hatchhole, h.x, h.y, h.a, 1.1, 1.1, 1, 1, 1, h.open, 0, 0, 0, 0);
+  if (h.open > 0) quad(R.hatchhole, h.x, h.y, 0, 1.1, 1.1, 1, 1, 1, h.open, 0, 0, 0, 0);
   const d = h.open * 30;
   setH(1 + Math.sin(h.open * Math.PI) * 6); // lifted as it goes
   quad(
@@ -1164,4 +1165,9 @@ function drawRoadblock([c, B]) {
   if (drawCar3D(v)) return;
   setH(14);
   quad(R.carburn, x, y, a, 1, 1, 0.8, 0.78, 0.74, 1, 0, 0, 0, 0);
+}
+// going through a window (game/windows.js): in the opening, in front of the wall it's in, not behind it
+function atSill(p) {
+  const V = p.vault;
+  return V && p.y < V.y && p.y > V.y - TILE * 0.8 ? V.y + 1 : p.y;
 }

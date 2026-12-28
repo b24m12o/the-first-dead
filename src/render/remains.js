@@ -157,7 +157,7 @@ function drawMark(d, reg = d.reg, al = d.tint[3], g = 0) {
     d.y,
     d.rot,
     d.s,
-    d.s,
+    d.s * (d.ky || 1),
     d.tint[0],
     d.tint[1],
     d.tint[2],

@@ -26,6 +26,7 @@ import { RADIO, bossOn, tellPlace } from '../audio/radio.js';
 import { showStreak } from '../ui/callouts.js';
 import { SWIPE } from '../actors/enemy-shape.js';
 import { makeEnemy } from '../actors/enemies.js';
+import { overSill } from '../actors/sill.js';
 import { doorDown } from './doors.js';
 import { startFlare } from './gadgets.js';
 import { bossNight } from './waves.js';
@@ -216,10 +217,13 @@ function burst(fire) {
   D.door.broken = true;
   D.door.hp = 0;
   doorDown(D.door);
+  const seen = []; // the ones at the glass, which come straight out through it
   for (const w of D.wins) {
+    for (const e of w.crowd || []) seen.push([e, w.x]);
     w.crowd = false;
     if (!w.broke) breakWindow(w.i, false);
   }
+  seen.sort((a, b) => a[0].back - b[0].back);
   if (fire) {
     D.h.burning = true;
     for (const w of D.wins) w.fire = true;
@@ -236,7 +240,14 @@ function burst(fire) {
     } // they come out of here instead of out of the dark: no more of them than the night had
   if (GS.RUN.sg) GS.RUN.sg.m -= n; // (where its surges break is counted by what has come out of the queue)
   n = Math.max(n, 4);
-  for (let k = 0; k < n; k++)
+  const out = fire ? [] : seen.slice(0, Math.ceil(n * 0.6));
+  for (const [i, [e, x]] of out.entries()) {
+    // the very ones you saw in there; as strong as the night's others
+    const f = makeEnemy('skitter', e.x, D.y);
+    GS.enemies[GS.enemies.indexOf(f)] = Object.assign(e, { hp: f.hp, maxHp: f.maxHp, sp: f.sp, dmg: f.dmg });
+    overSill(e, clamp(e.x, x - 11, x + 11), D.y, e.back ? rand(0.7, 1.3) : i * 0.09);
+  }
+  for (let k = out.length; k < n; k++)
     GS.later.push({
       t: 0.05 + k * (fire ? 0.05 : 0.16),
       fn: () => {

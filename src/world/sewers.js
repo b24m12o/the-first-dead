@@ -64,7 +64,7 @@ export function openHatch(h, n, spawn, sound) {
     GS.sewerPend = Math.max(0, GS.sewerPend - 1);
     if (GS.state === 'play' && GS.nightLive && !GS.nightDone) spawn(h);
   };
-  for (let i = 0; i < n; i++) GS.later.push({ t: 0.75 + i * rand(0.5, 0.8), fn: up });
+  for (let i = 0; i < n; i++) GS.later.push({ t: 0.75 + i * rand(1.15, 1.35), fn: up });
 }
 export function tickHatches(dt) {
   for (const h of HATCHES) {

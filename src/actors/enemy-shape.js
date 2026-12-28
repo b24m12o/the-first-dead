@@ -37,6 +37,8 @@ export const blankEnemy = () => ({
   flash: 0,
   squash: 0,
   emerge: 0,
+  wet: false,
+  sill: null,
   los: false,
   losT: 0,
   st: '',

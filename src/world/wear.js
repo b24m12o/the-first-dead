@@ -84,7 +84,7 @@ export function breakWindow(i, bell = true) {
   playS('shell', 0.3, 1.3, 0.04, 0);
   noise(0.25, 0.1, 6000, 3000, 'highpass');
   if (WHT[i]) dropGlass(cx, cy + 20 + 11); // what's left of it, lying under the window
-  if (bell && w && GS.state === 'play' && Math.random() < GLASS.bell) startFlare(w.x, w.y, true, true);
+  if (bell && w && !w.dark && GS.state === 'play' && Math.random() < GLASS.bell) startFlare(w.x, w.y, true, true);
 }
 export const GLASS = {
   bell: 0.4, // how often a broken window sets its shop's alarm bell ringing
@@ -92,13 +92,13 @@ export const GLASS = {
 };
 // fists on a window (actors/idle.js): each blow tells on the glass; a few and it cracks, more and it crazes all over,
 // and in the end it gives way. True when it went
-export function knockWindow(w, x) {
+export function knockWindow(w, x, bell = true) {
   if (!w || w.broke) return false;
   w.hits = (w.hits || 0) + 1;
   const B = GLASS.blows,
     stage = w.hits >= B[3] ? 4 : w.hits >= B[2] ? 3 : w.hits >= B[1] ? 2 : w.hits >= B[0] ? 1 : 0;
   if (stage >= 4) {
-    breakWindow(w.i);
+    breakWindow(w.i, bell);
     return true;
   }
   if (stage > (w.crack || 0)) {

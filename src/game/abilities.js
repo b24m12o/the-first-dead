@@ -19,6 +19,7 @@ import { saveMeta } from '../core/settings.js';
 import { chalDone } from './challenges.js';
 import { mouse, moveInput } from '../core/input.js';
 import { makeNoise } from './noise.js';
+import { VAULT, vault } from './windows.js';
 import { stoneShove } from './headstones.js';
 export const AB_DEF = {
   ranger: {
@@ -389,9 +390,9 @@ export function tryDash() {
   GS.P.dashA = Math.atan2(my, mx);
   GS.P.vx = (mx / l) * 1050 * GK;
   GS.P.vy = (my / l) * 1050 * GK;
-  GS.P.dashT = 0.17;
+  GS.P.dashT = vault(GS.P, mx / l, my / l) ? VAULT.t : 0.17; // (at a window, through it: windows.js)
   GS.P.dashCd = S.dashCd;
-  GS.P.inv = Math.max(GS.P.inv, 0.3);
+  GS.P.inv = Math.max(GS.P.inv, GS.P.dashT + 0.13);
   if (GS.RUN && GS.RUN.metrics) GS.RUN.metrics.rolls++;
   rollLoad(GS.P);
   sfx.dash();

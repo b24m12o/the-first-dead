@@ -65,19 +65,42 @@ export function paintStreet() {
     30,
     30,
     a => {
-      // the open shaft: a concrete collar round the dark, the top rungs of its ladder
+      // the open shaft, looked into from the bottom of the screen: a cast collar round it, the far wall going down into the
+      // dark in rings of old brick, wet, and the ladder's rungs let into it, each fainter than the one above
       circ(a, 0, 0, 13.8);
-      a.fillStyle = '#54524c';
-      a.fill();
-      circ(a, 0, 0, 11.6);
-      a.fillStyle = rgrad(a, 0, 0, 12, [
-        [0, '#020203'],
-        [0.75, '#07080a'],
-        [1, '#1b1b1a'],
+      a.fillStyle = rgrad(a, 0, 0, 13.8, [
+        [0.84, '#2a2926'],
+        [0.9, '#5e5b53'],
+        [1, '#45433e'],
       ]);
       a.fill();
-      a.fillStyle = 'rgba(112,96,78,0.6)';
-      for (let k = 0; k < 3; k++) a.fillRect(-4, -9 + k * 3.2, 8, 1.1);
+      a.save();
+      circ(a, 0, 0, 11.6);
+      a.clip();
+      a.fillStyle = '#020203';
+      a.fillRect(-12, -12, 24, 24);
+      for (let k = 7; k >= 0; k--) {
+        const f = (1 - k / 8) ** 1.7;
+        a.beginPath();
+        a.ellipse(0, 0.9 + k * 1.7, 11.6, 11.6, 0, Math.PI, TAU);
+        a.lineWidth = 1.8;
+        a.strokeStyle = `rgb(${(74 * f) | 0},${(66 * f) | 0},${(56 * f) | 0})`;
+        a.stroke();
+        a.lineWidth = 0.35;
+        a.strokeStyle = `rgba(0,0,0,${0.7 * f})`;
+        a.beginPath();
+        a.ellipse(0, 1.8 + k * 1.7, 11.6, 11.6, 0, Math.PI, TAU);
+        a.stroke();
+      }
+      for (let k = 0; k < 4; k++) {
+        const f = 1 - k * 0.24,
+          y = -8.6 + k * 2.9;
+        a.fillStyle = `rgba(0,0,0,${0.6 * f})`;
+        a.fillRect(-3.4, y + 0.9, 6.8, 0.9);
+        a.fillStyle = `rgb(${(118 * f) | 0},${(92 * f) | 0},${(66 * f) | 0})`;
+        a.fillRect(-3.6, y, 7.2, 0.95);
+      }
+      a.restore();
     },
     0.2,
     0.6,

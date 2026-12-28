@@ -26,6 +26,7 @@ import { blendPose, easeLegs, inert, twistOn } from './inertia.js';
 import { ragKnock, ragLie, ragPose } from './ragdoll.js';
 import { BLOW, SWIPE } from '../actors/enemy-shape.js';
 import { FEED, feeding } from '../actors/feeding.js';
+import { SILL } from '../actors/sill.js';
 import { ZSHIRT } from './draw-enemies.js';
 import { abom3dOn, abomBones, abomPose, abomWhen } from './abom.js';
 // a 3D figure's heights against a pictured one's (whose shadows the lamps and the torch were tuned on): about 0.3
@@ -1403,7 +1404,7 @@ function poseZombie(e, D, o) {
     ph = (e.stride || 0) * Math.PI * 2,
     run = !!e.run,
     limp = e.limp && !run,
-    em = e.emerge < 1 ? e.emerge : 1,
+    em = e.emerge < 1 && !e.sill ? e.emerge : 1,
     fk = e.flT > 0 && !dead ? (e.flT / 0.16) * (IN22 ? 0.3 : 1) : 0, // (on the 22, a little: the recorded hit does the rest)
     U = uprightK,
     // each kind's own moves (0..1): the brute rearing, charging, stunned against a wall; the bloater swelling to burst;
@@ -4130,6 +4131,7 @@ const throwU = (p, t) => {
 };
 // the roll's length, and the recording's moment at u through it: down into it from a crouch with his weight going forward
 // (begun in the middle of the dive he was upright one frame and upside down two later), over, and up onto his feet
+const HOP = { t: 0.23, h: 13 }; // the hop back: how long in the air, s, and how high
 const ROLL_T = 0.56,
   ROLL_KEYS = [
     [0, 0.08],
@@ -4182,7 +4184,7 @@ function poseHeroFK(p, D, o) {
     D3 = (b, R, J) => bone(D, o, b, mul3(R, k), J, r[b]),
     gap = t - (p._hipT ?? t),
     dt = clamp(gap, 0, 0.1),
-    aid = helping(p, dt), // (down beside one of your people, getting them up)
+    aid = helping(p, dt) || atWork(p, dt), // (down beside one of your people, getting them up; or a hand at a box, a lever, a board)
     aim = (p.npc ? (p.aim ?? p.bodyA) : p.bodyA) + (aid ? aid.turn : 0),
     gm = gunModel(heldGun(p)),
     H = HOLD[gm] || HOLD.rifle,
@@ -4404,7 +4406,15 @@ function poseHeroFK(p, D, o) {
     p._rollD = ROLL_T;
     // thrown back the way he faces (backing off), not a roll: a quick dash back on his feet, still on his aim (the legs
     // step it: stepFeet); the roll is for going forward or to the side
-    p._rollX = Math.abs(angDiff(da, aim)) > 2.0;
+    p._rollX = !p.vault && Math.abs(angDiff(da, aim)) > 2.0;
+  }
+  {
+    // backing off: a hop back off both feet, the gun still on the target, down on bent knees (he glided back over the
+    // ground in a crouch, as if on ice)
+    const u = (t - (p._rollT0 ?? -9)) / HOP.t;
+    p._hop = p._rollX && u >= 0 && u < 1 ? HOP.h * 4 * u * (1 - u) : 0;
+    // (and through a window: up over its sill, and down the other side)
+    if (p.vault) p._hop = p.vault.z * lyS(0, 0.14, p.vault.t) * (1 - lyS(0.27, 0.5, p.vault.t));
   }
   const rollU = (t - (p._rollT0 ?? -9)) / (p._rollD || ROLL_T),
     rollK = rollU >= 0 && rollU < 1 && !p._rollX ? lyS(0, 0.17, rollU) * (1 - lyS(0.74, 1, rollU)) : 0;
@@ -4993,6 +5003,41 @@ function helping(p, dt) {
   }
   return A;
 }
+// a hand on what you're working: a lever, a handle, a board being nailed back (game/hands.js: where it is, asked for each
+// step). Turned to it, the gun let down in the other hand; shoot, and the hand's back on the gun (things worked by
+// themselves while you stood by with your gun up)
+const WK = { k: 0, free: 0, turn: 0, hand: 0, at: [0, 0, 0] };
+function atWork(p, dt) {
+  const t = GS.time,
+    q = p.workAt,
+    on = !!q && t - q.t < 0.12,
+    A = p._wk || (on ? (p._wk = { fr: 0, off: 0, z: 0 }) : null);
+  if (!A || (!on && !(A.fr > 0))) return null;
+  const busy =
+      p.reload > 0 ||
+      t - (p.lastShotT ?? -9) < 0.35 ||
+      t - (p.throwT ?? -9) < 0.7 ||
+      p.dashT > 0 ||
+      t - (p.kickT0 ?? -9) < 0.6,
+    off = angDiff(p.bodyA, Math.atan2(q.y - p.y, q.x - p.x));
+  A.fr = clamp(A.fr + (on && !busy ? 6 : busy ? -9 : -4) * dt, 0, 1);
+  A.off += angDiff(A.off, off) * (A.fr < 0.1 ? 1 : Math.min(1, dt * 14));
+  const e = A.fr * A.fr * (3 - 2 * A.fr),
+    // (a board's knocked home: back, and in)
+    u = q.beat > 0 ? (((t / q.beat) % 1) + 1) % 1 : 1,
+    back =
+      q.beat > 0
+        ? (u < 0.7 ? Math.sin((u / 0.7) * Math.PI * 0.5) : Math.cos(((u - 0.7) / 0.3) * Math.PI * 0.5)) * 7
+        : 0,
+    d = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+  WK.free = e;
+  WK.turn = clamp(A.off, -2, 2) * 0.8 * e;
+  WK.hand = e;
+  WK.at[0] = q.x - ((q.x - p.x) / d) * back;
+  WK.at[1] = q.y - ((q.y - p.y) / d) * back;
+  WK.at[2] = q.z + back * 0.6;
+  return WK;
+}
 // both hands at work in front of them: low, down beside someone hurt; higher, through a car's window, into a bin or
 // seeing to someone on their feet; or together, the head down, by someone who's gone
 function helpHand(p, side, t, aim, Hl) {
@@ -5401,16 +5446,87 @@ function onBed(p, D, o) {
   if (p._mz) p._mz[2] += dz;
 }
 // standing in the motel's pool (game/pool.js): let down into it, the water hiding what's under it (FS)
-function inWater(e, D, o) {
-  const dz = e.wade,
+const inWater = (e, D, o) => raise(e, D, o, -e.wade);
+function raise(e, D, o, up) {
+  const dz = -up,
     nb = (e.__MM || FIG.models[modelOf(e)] || FIG.models.zombie).rest.length;
   for (let b = 0; b < nb; b++) D[o + b * 12 + 11] -= dz;
   if (e._grip) e._grip[2] -= dz;
   if (e._mz) e._mz[2] -= dz;
   if (e.__hy !== undefined) e.__hy += dz * TILT;
 }
+// one with no legs coming up out of a hole (a sewer, a grave): hanging upright in it at first, nothing of it to be seen;
+// its hands and its head come up over the rim, its arms take its weight, and it folds down onto the street and is out.
+// The whole of its crawl turned up on end about its hips, and let down (what's under the street isn't drawn: FS). They
+// were just there, lying on the lid's hole, from one frame to the next
+function climbOut(e, D, o) {
+  const u = e.emerge,
+    nb = (e.__MM || FIG.models[modelOf(e)] || FIG.models.zombie).rest.length,
+    a = e._chd ? e._chd.a : e.a || 0,
+    c = Math.cos(a),
+    s = Math.sin(a),
+    heave = Math.sin(u * Math.PI * 3) * 0.12 * (1 - u), // (it gets up, slips back, gets up)
+    th = 1.35 * (1 - lyS(0.42, 1, u)) + heave,
+    ct = Math.cos(th),
+    st = Math.sin(th),
+    up = -36 * (1 - lyS(0, 0.62, u + heave * 0.6)),
+    px = e.x,
+    py = e.y;
+  for (let b = 0; b < nb; b++) {
+    const k = o + b * 12;
+    for (let j = 0; j < 4; j++) {
+      const x = D[k + j] - (j === 3 ? px : 0),
+        y = D[k + 4 + j] - (j === 3 ? py : 0),
+        z = D[k + 8 + j],
+        f = x * c + y * s, // along the way it heads: that goes up on end
+        l = -x * s + y * c,
+        F = f * ct - z * st,
+        Z = f * st + z * ct;
+      D[k + j] = F * c - l * s + (j === 3 ? px : 0);
+      D[k + 4 + j] = F * s + l * c + (j === 3 ? py : 0);
+      D[k + 8 + j] = Z + (j === 3 ? up : 0);
+    }
+  }
+}
+// a bloated one, burst: what filled it out is all over the road, and its trunk goes slack, each piece of it drawn in
+// about its own joint
+function slack(e, D, o, MM) {
+  const u = lyS(0, 0.3, e.dying),
+    k = [1 - 0.62 * u, 1 - 0.06 * u, 1 - 0.08 * u]; // (front to back, mostly: a sack with nothing in it)
+  for (let b = 0; b < 4; b++) {
+    const r = MM.rest[b];
+    for (let i = 0; i < 3; i++)
+      for (let j = 0; j < 3; j++) {
+        const q = o + b * 12 + i * 4,
+          v = D[q + j];
+        D[q + j] = v * k[j];
+        D[q + 3] += v * (1 - k[j]) * r[j];
+      }
+  }
+}
+// one going over the sill of a broken window (actors/sill.js): the whole of it tipped about its shins, where the sill
+// has them, its feet coming up off the floor behind it
+function tipOver(e, D, o) {
+  const S = e.sill,
+    nb = (e.__MM || FIG.models[modelOf(e)] || FIG.models.zombie).rest.length,
+    ct = Math.cos(S.tip),
+    st = Math.sin(S.tip) * S.d,
+    z0 = S.z;
+  for (let b = 0; b < nb; b++) {
+    const k = o + b * 12;
+    for (let j = 0; j < 4; j++) {
+      const y = D[k + 4 + j] - (j === 3 ? e.y : 0),
+        z = D[k + 8 + j] - (j === 3 ? z0 : 0);
+      D[k + 4 + j] = y * ct + z * st + (j === 3 ? e.y - st * (SILL.hip - z0) : 0);
+      D[k + 8 + j] = z * ct - y * st + (j === 3 ? z0 : 0);
+    }
+  }
+}
 const poseFig = (e, D, o) => {
   const r = poseFig0(e, D, o);
+  if (e.emerge < 1 && (e.crawl || e.half) && e.dying === undefined) climbOut(e, D, o);
+  if (e.sill && e.sill.tip > 0 && e.dying === undefined) tipOver(e, D, o);
+  if (e._hop > 0.05) raise(e, D, o, e._hop);
   if (e.wade > 0.1) inWater(e, D, o);
   return r;
 };
@@ -5472,7 +5588,7 @@ function poseZombie22(e, D, o) {
     !(e.down > 0) &&
     !e.crawl &&
     !e.half &&
-    !(e.emerge < 1) &&
+    (!(e.emerge < 1) || e.sill) &&
     e.st !== 'crouch' &&
     e.kind !== 'climb' &&
     e.type !== 'hopper' &&
@@ -5481,7 +5597,10 @@ function poseZombie22(e, D, o) {
     !(m14 & LEGS14);
   if (legs) fkLegs(e, D, o, MM);
   // killed: it falls as a body does (ragdoll.js), from the pose it died in
-  else if (e.dying !== undefined && !e.giant) ragPose(e, D, o, MM);
+  else if (e.dying !== undefined && !e.giant) {
+    ragPose(e, D, o, MM);
+    if (e.type === 'hopper') slack(e, D, o, MM);
+  }
   // knocked down: likewise, and up again
   else if (e.down > 0 && !e.giant && !(m14 & LEGS14)) knockPose(e, D, o, MM);
   if (e.dying === undefined && !(e.down > 0)) e._rk = undefined;

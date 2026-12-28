@@ -125,12 +125,20 @@ export function bloodPicture(a, size, sc, seed, run, core) {
   if (run) {
     for (let k = 0; k < 3; k++) {
       const g = r(0, TAU),
-        d = r0 * r(0.5, 0.85);
-      balls.push([Math.cos(g) * d, Math.sin(g) * d, r0 * r(0.45, 0.65)]);
+        d = r0 * r(0.5, 0.95);
+      balls.push([Math.cos(g) * d, Math.sin(g) * d, r0 * r(0.3, 0.65)]);
     }
-    for (let k = 1, g = dir; k < 5; k++) {
-      g += r(-0.3, 0.3);
-      balls.push([Math.cos(g) * (r0 * 0.7 + k * 3.6), Math.sin(g) * (r0 * 0.7 + k * 3.6), 5.4 - k * 0.55]);
+    for (let q = 0, n = 1 + (seed % 3); q < n; q++) {
+      // where it runs off to: one way or three, along the cracks
+      let g = dir + q * r(1.6, 2.6),
+        x = Math.cos(g) * r0 * 0.75,
+        y = Math.sin(g) * r0 * 0.75;
+      for (let k = 0, l = Math.round(r(3, q ? 6 : 9)), w = r(2.6, 4.6); k < l; k++) {
+        g += r(-0.45, 0.45);
+        x += Math.cos(g) * 2.5;
+        y += Math.sin(g) * 2.5;
+        balls.push([x, y, w * (1 - (0.6 * k) / l) + (k === l - 1 ? 0.9 : 0)]); // (a drop gathers at the end of it)
+      }
     }
   } else
     for (let k = 0; k < 9; k++) {
@@ -161,7 +169,9 @@ export function bloodPicture(a, size, sc, seed, run, core) {
           t = clamp(0.5 + (f - e) / (2 * soft), 0, 1);
         f = e + (f - e) * t + soft * t * (1 - t); // (run together, no corner where they meet)
       }
-      f += (noise(x * 0.16, y * 0.16, seed) - 0.5) * (run ? 5 : 4) + (noise(x * 0.6, y * 0.6, seed + 3) - 0.5) * 1.5;
+      f +=
+        (noise(x * 0.16, y * 0.16, seed) - 0.5) * (run ? 3 + (seed % 4) * 1.6 : 4) +
+        (noise(x * 0.6, y * 0.6, seed + 3) - 0.5) * 1.5;
       for (const [bx, by, br, ux, uy, l] of drops) {
         const dx = x - bx,
           dy = y - by,
@@ -176,7 +186,11 @@ export function bloodPicture(a, size, sc, seed, run, core) {
         v = 1 - 0.42 * deep - 0.3 * clot,
         q = (j * W + i) * 4;
       o[q] = o[q + 1] = o[q + 2] = 255 * v;
-      o[q + 3] = core ? 255 * step(0.9, 5, f) : 255 * step(-0.3, 0.35, f) * (0.87 + 0.12 * Math.max(deep, clot));
+      o[q + 3] = core
+        ? 255 * step(0.9, 5, f)
+        : 255 *
+          step(-0.3, 0.35, f) *
+          (run ? 0.66 + 0.33 * Math.max(step(0.6, 5, f), clot * 0.7) : 0.87 + 0.12 * Math.max(deep, clot));
     }
   c.putImageData(im, 0, 0);
   a.drawImage(pix, -size / 2, -size / 2, size, size);
