@@ -72,6 +72,18 @@ export async function run(b) {
     out.left = dead.filter(e => GS.corpses.includes(e)).length;
     out.baked = { ...GS.baked }; out.marks0 = marks0; out.marksLeft = GS.decals.filter(d => d.bake).length;
     out.pileAfter = pileAt(X, Y);
+    // and the lie of them as well as their colour: rounded up towards you, and none of it wiped out by the next one painted
+    // near them (they lay there as flat blue shapes: turned inside out, and lit like the sky)
+    out.lie = (() => {
+      const fb = gl.createFramebuffer(), s = NM / WW, w = Math.round(90 * s), h = Math.round(130 * s), px = new Uint8Array(w * h * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texMapN, 0);
+      gl.readPixels(Math.floor(X * s - w / 2), Math.floor(Y * s - h / 2), w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
+      let wiped = 0, up = 0; // (a rounded thing leans left on its left and right on its right)
+      for (let j = 0; j < h; j++) for (let i = 1; i < w - 1; i++) { const o = (j * w + i) * 4; if (px[o + 3] < 40) wiped++; up += px[o + 4] - px[o - 4]; const v = j > 0 && j < h - 1 ? px[o + w * 4 + 1] - px[o - w * 4 + 1] : 0; up += v; }
+      let round = 0; for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { const o = (j * w + i) * 4, a = px[o] - 128, b = px[o + 4] - 128; if (a < -50 && b > 50) round++; if (a > 50 && b < -50) round--; }
+      return { wiped, round };
+    })();
     out.here = diff(here0, shot(X, Y)); out.far = diff(far0, shot(X + 60, Y - 100));
     // painted again and again, ground with nothing on it does not drift
     const far1 = shot(X + 60, Y - 100);
@@ -103,6 +115,10 @@ export async function run(b) {
   );
   check(o.pileAfter >= 3, `painted bodies should still count as a pile: ${o.pileAfter}`);
   check(o.here > 150, `the ground where they lay should show them: ${o.here} of 2304 px changed`);
+  check(
+    o.lie.wiped === 0 && o.lie.round > 0,
+    `painted bodies should keep their shape, and the right way out: ${JSON.stringify(o.lie)}`
+  );
   check(o.drift === 0, `ground with nothing on it must not change when its patch is repainted: ${o.drift} px drifted`);
   check(o.oldWay, 'with no frame drawn, a body should run out as it always did');
   check(!errs.length, 'page errors: ' + errs.join(' | '));

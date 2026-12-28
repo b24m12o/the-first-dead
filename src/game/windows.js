@@ -12,7 +12,8 @@ import { solidPt } from '../world/nav.js';
 import { standable } from '../world/physics.js';
 import { WINAT } from '../render/blocks.js';
 import { MAS } from '../render/masonry.js';
-import { shake } from '../render/effects.js';
+import { dust, shake } from '../render/effects.js';
+import { sfx } from '../audio/sfx.js';
 import { breakWindow } from '../world/wear.js';
 import { makeNoise } from './noise.js';
 import { bossOn } from '../audio/radio.js';
@@ -135,7 +136,8 @@ export function comeIn(e) {
 }
 
 // ---- you, through one ----
-export const VAULT = { t: 0.5, near: 40, aim: 0.6 }; // seconds; how near its wall; and how straight at it
+export const VAULT = { fly: 0.36, land: 0.46, near: 40, aim: 0.6, on: 24 }; // seconds in the air, and getting up; how near its wall; how straight at it; and how far out the other side you come down
+VAULT.t = VAULT.fly + VAULT.land;
 // a roll thrown along (mx, my): at a window you're by, it takes you through. True if it does
 export function vault(p, mx, my) {
   if (
@@ -152,13 +154,22 @@ export function vault(p, mx, my) {
     const y1 = face(w),
       M = MAS.win.get(w.i),
       gap = d < 0 ? p.y - y1 : y1 - TILE - p.y, // (from the street, or from the room)
-      to = d < 0 ? y1 - TILE - p.r - 4 : y1 + p.r + 4;
-    if (!M || !M.front || gap < -2 || gap > VAULT.near || !standable(w.x, to, p.r)) continue;
-    if (lamps.some(L => Math.hypot(L.bx - w.x, L.by - y1 - p.r) < p.r + 12)) continue; // (a lamp post in the way)
+      land = k => (d < 0 ? y1 - TILE - p.r - k : y1 + p.r + k),
+      to = land(standable(w.x, land(VAULT.on), p.r) && lampFree(w.x, land(VAULT.on), p.r) ? VAULT.on : 4);
+    if (!M || !M.front || gap < -2 || gap > VAULT.near || !standable(w.x, to, p.r) || !lampFree(w.x, to, p.r)) continue;
     const x = clamp(p.x + mx * 12, w.x - 5, w.x + 5);
-    p.vault = { t: 0, z: M.z0 + 3, y: y1 };
-    p.vx = (x - p.x) / VAULT.t;
-    p.vy = (to - p.y) / VAULT.t;
+    // z: the middle of the opening
+    p.vault = {
+      t: 0,
+      fly: VAULT.fly,
+      all: VAULT.t,
+      z: (M.z0 + M.z1) / 2,
+      y: y1,
+      a: Math.atan2(to - p.y, x - p.x),
+      tuck: 0,
+    };
+    p.vx = (x - p.x) / VAULT.fly;
+    p.vy = (to - p.y) / VAULT.fly;
     if (!w.broke) {
       breakWindow(w.i);
       shake(0.12);
@@ -166,5 +177,26 @@ export function vault(p, mx, my) {
     makeNoise(p.x, y1, 260);
     return true;
   }
+  return false;
+}
+const lampFree = (x, y, r) => !lamps.some(L => Math.hypot(L.bx - x, L.by - y) < r + 6);
+// each step of it (core/update.js): true while he's in the air, and nothing stops him
+export function vaultTick(p, dt) {
+  const V = p.vault,
+    was = V.t;
+  V.t += dt;
+  if (V.t < V.fly) return true;
+  if (was < V.fly) {
+    // down: he rolls on out of it, the way he was going, slowing
+    const l = Math.hypot(p.vx, p.vy) || 1;
+    p.vx *= 130 / l;
+    p.vy *= 130 / l;
+    dust(p.x, p.y, 6, 55, 0.7, 0.7);
+    sfx.thump(p.x, p.y);
+    shake(0.05);
+  }
+  const f = Math.pow(0.06, dt);
+  p.vx *= f;
+  p.vy *= f;
   return false;
 }

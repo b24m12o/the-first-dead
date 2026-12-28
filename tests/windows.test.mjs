@@ -14,6 +14,8 @@ const setup = w => `initAudio(); GS.meta.tutDone = true; begin(false); __god(); 
   const crowd = n => { GS.enemies.length = 0; let k = 0; for (let t = 0; t < 900 && k < n; t++) { const x = (h.x + Math.random() * h.w) * TILE, y = (h.y + h.h + 0.8 + Math.random() * 2) * TILE; if (solidPt(x, y)) continue; const e = makeEnemy('skitter', x, y); e.emerge = 1; e.aw = 99; e.run = false; e.kind = e.trait = null; e.shield = null; e.crawl = e.half = false; e.hp = e.maxHp = 1e6; k++; } return k; };`;
 export async function run(b) {
   const { pg, errs, ev } = await openGame(b, { noFrames: true });
+  for (let i = 0; i < 120 && !(await ev('fig3dOn() && !!FIG.models && !!FIG.models.hero')); i++)
+    await pg.waitForTimeout(500);
   const a = await ev(`(() => { const o = {}; ${setup(3)} o.wins = ws.length; o.n = crowd(14);
     o.dark = [...WINAT.values()].filter(w => w.dark).length;
     run(5, hx, hy); o.early = GS.enemies.filter(e => e.idle && e.idle.in).length;
@@ -46,11 +48,16 @@ export async function run(b) {
   check(m.first === 0 && m.soon === 0 && m.box === 1 && m.again === 1 && m.fed === 0, `out of rounds for long enough, one box: ${JSON.stringify(m)}`); // prettier-ignore
   // and you, rolling at one: out through it, and in; not from across the room, nor along the wall
   const v = await ev(`(() => { const o = {}; ${setup(3)} GS.enemies.length = 0;
+    const flat = o.flat = [], J = (e, b) => { const q = e._r3 * FIG.tw * 4 + b * 12, v = FIG.models.hero.rest[b], D = DATA; return [0, 1, 2].map(i => D[q + i * 4] * v[0] + D[q + i * 4 + 1] * v[1] + D[q + i * 4 + 2] * v[2] + D[q + i * 4 + 3]); };
     const roll = (w, y, dx, dy) => { P.x = w.x; P.y = y; P.vx = P.vy = 0; P.vault = null; P.dashT = P.dashCd = 0; P.bodyA = P.aimA = Math.atan2(dy, dx); tryDash(); const went = !!P.vault; let up = 0;
-      for (let i = 0; i < 50; i++) { GS.spawnT = 1e9; GS.enemies.length = 0; mouse.down = false; update(1/60); tickWorld(1/60); if (P.vault) up++; } return { went, y: P.y, up, clear: !solidPt(P.x, P.y) && !P.vault }; };
+      for (let i = 0; i < 50; i++) { GS.spawnT = 1e9; GS.enemies.length = 0; mouse.down = false; update(1/60); tickWorld(1/60); if (P.vault) up++;
+        // (in the air: stretched out flat, head first, not turned over in the opening or sat on the wall)
+        const fly = P.vault && P.vault.t < P.vault.fly * 0.72 && P.vault.t > P.vault.fly * 0.4; fig3dFrame(); drawRanger(P);
+        if (fly) { const hd = J(P, 5), hip = J(P, 0), ft = J(P, 16); flat.push([(hd[1] - hip[1]) * dy, (hip[1] - ft[1]) * dy, hd[2] - hip[2]].map(Math.round)); } queue.length = qRow.length = 0; } return { went, y: P.y, up, clear: !solidPt(P.x, P.y) && !P.vault }; };
     const y1 = (h.y + h.h) * TILE, w = ws.find(w => !lamps.some(L => Math.hypot(L.bx - w.x, L.by - y1) < 50) && standable(w.x, y1 + P.r + 4, P.r));
     o.free = ws.filter(w => standable(w.x, y1 + P.r + 4, P.r)).length; o.y1 = y1; o.whole = !w.broke; o.far = roll(w, y1 - TILE - 60, 0, 1).went; o.along = roll(w, y1 - TILE - 16, 1, 0).went; o.out = roll(w, y1 - TILE - 26, 0, 1); o.broke = !!w.broke; o.in = roll(w, y1 + 26, 0, -1); return o; })()`); // prettier-ignore
   check(v.whole && !v.far && !v.along && v.out.went && v.out.clear && v.out.y > v.y1 && v.broke && v.in.went && v.in.clear && v.in.y < v.y1 - 40, `rolled at, a window is a way through: ${JSON.stringify(v)}`); // prettier-ignore
+  check(v.flat.length > 8 && v.flat.every(([a, b, z]) => a > 5 && b > 10 && Math.abs(z) < 12), `through it head first and flat, legs behind: ${JSON.stringify(v.flat)}`); // prettier-ignore
   check(!errs.length, errs.slice(0, 3).join(' | '));
   await pg.close();
   return `${a.dark} dark windows; ${a.sill} in at ${a.broke} of ${a.wins} windows; ${d.sill} out of the diner's`;

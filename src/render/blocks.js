@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { clamp } from '../core/util.js';
 import { GS } from '../core/gs.js';
 import { lineQ, quad, setH } from './sprites.js';
 import { R } from './atlas.js';
@@ -145,7 +146,14 @@ export function drawBlock(i) {
     quad(R.pixel, x, y, 0, 10, 10, 1, 1, 1, 1, 0, 0, 0, 0);
     return;
   }
-  if (GS.P && st !== 'bord' && Math.abs(GS.P.x - x) < 36 && GS.P.y < y + 14 && GS.P.y > y - 20 - H - 30) GS.gA = 0.42;
+  if (
+    GS.P &&
+    st !== 'bord' &&
+    Math.abs(GS.P.x - x) < 36 &&
+    GS.P.y < y + (GS.P.vault ? 60 : 24) &&
+    GS.P.y > y - 20 - H - 30
+  )
+    GS.gA = 0.42 + 0.58 * clamp((GS.P.y - y - (GS.P.vault ? 44 : 14)) / 12, 0, 1); // (see through as you go behind it, and not all at once)
   if (st === 'fence') {
     const horiz = ttype[i - 1] === 9 || ttype[i + 1] === 9 || !(ttype[i - MW] === 9 || ttype[i + MW] === 9);
     if (horiz) quad(R.wf_fence, x, y - H / 2 + 6, 0, 1, H / 26, 0.9, 0.9, 0.9, 1, 0, 0, 0, 0);

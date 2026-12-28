@@ -190,6 +190,17 @@ export function drawMarks(list, live) {
       );
     }
 }
+// the lie of the ground as it is, pixel for pixel. (Drawn, it was drawn only where the ground's colour still showed: the
+// lie of every body already there was wiped out as the next one near it went in)
+let COPY = null;
+function copyIn(tex, x, y, w, h) {
+  COPY = COPY || gl.createFramebuffer();
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, COPY);
+  gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  gl.blitFramebuffer(x, y, x + w, y + h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, RT.fb);
+}
 // one size of one ground texture: the patch as it is, the remains over it, and the result copied back
 function pass(tex, size, level, att, box, draw, shade) {
   const s = size / WW,
@@ -206,8 +217,11 @@ function pass(tex, size, level, att, box, draw, shade) {
   GS.qn = 0;
   bset(texMapA, texMapE, texMapN, false);
   gl.disable(gl.BLEND); // (its alpha as it is: how much of the bare ground still shows, ground.js)
-  quad(MAPREG, WW / 2, WH / 2, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0);
-  flush();
+  if (tex === texMapN) copyIn(tex, x0, y0, w, h);
+  else {
+    quad(MAPREG, WW / 2, WH / 2, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0);
+    flush();
+  }
   gl.enable(gl.BLEND);
   bset(GS.texAtlA, GS.texAtlE, GS.texAtlN, false);
   figCam([x0 / s, y1 / s, w / s, -h / s], SZ); // the 3D bodies paint in through the same camera, at this target's size

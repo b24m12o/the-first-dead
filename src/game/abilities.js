@@ -392,7 +392,7 @@ export function tryDash() {
   GS.P.vy = (my / l) * 1050 * GK;
   GS.P.dashT = vault(GS.P, mx / l, my / l) ? VAULT.t : 0.17; // (at a window, through it: windows.js)
   GS.P.dashCd = S.dashCd;
-  GS.P.inv = Math.max(GS.P.inv, GS.P.dashT + 0.13);
+  GS.P.inv = Math.max(GS.P.inv, GS.P.vault ? 0.55 : 0.3);
   if (GS.RUN && GS.RUN.metrics) GS.RUN.metrics.rolls++;
   rollLoad(GS.P);
   sfx.dash();

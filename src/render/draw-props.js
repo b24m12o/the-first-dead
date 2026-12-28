@@ -635,7 +635,7 @@ export function drawCasters() {
     const mob = GS.enemies.some(front) || GS.buddies.some(front);
     // and whatever's solid just south of you (a trailer, a van, a wall): it stands up over you on the screen, and a man
     // behind a high trailer was gone altogether
-    const wall = !P.ride && [10, 24, 38].some(d => solidPt(P.x, P.y + d));
+    const wall = !P.ride && !P.vault && [10, 24, 38].some(d => solidPt(P.x, P.y + d));
     if (GS.enemies.some(over) || GS.corpses.some(over) || mob || wall) {
       GS.xray = 0.5;
       drawOver(drawRanger, P);
@@ -1171,5 +1171,5 @@ function drawRoadblock([c, B]) {
 // going through a window (game/windows.js): in the opening, in front of the wall it's in, not behind it
 function atSill(p) {
   const V = p.vault;
-  return V && p.y < V.y && p.y > V.y - TILE * 0.8 ? V.y + 1 : p.y;
+  return V && p.y < V.y && p.y > V.y - 24 ? V.y + 1 : p.y;
 }

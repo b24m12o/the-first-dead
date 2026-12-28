@@ -4147,6 +4147,64 @@ const ROLL_T = 0.56,
       [u1, b] = ROLL_KEYS[i + 1];
     return a + ((b - a) * (u - u0)) / (u1 - u0);
   };
+// the dive through a window: off his feet and stretched out flat, the gun ahead of him, his legs trailing, through the
+// middle of the opening; down on the other side hands first, over his shoulder and up, as in the roll. (It was the roll
+// itself, up in the air: he turned over in front of the window, sat on the wall, and was on his feet outside.) Puts it
+// in FK2 and FKR2; gives back how much of him is in it. hip: how high his hips are, standing; leg: how long his legs are
+const DIVE_ROLL = [0.4, 1.5]; // the roll's recording, from his shoulder on the ground to his feet
+function diving(V, hip, leg) {
+  const u = V.t,
+    F = V.fly,
+    // how far over he is: up on end, flat, then head down
+    th = 0.35 + 1.2 * lyS(0, 0.15, u) + 0.55 * lyS(F * 0.62, F, u),
+    y = (b, a, z = 0) => {
+      // (over by a, and turned out to a side by z)
+      const c = Math.cos(z / 2),
+        n = Math.sin(z / 2);
+      FK2[b * 4] = -n * Math.sin(a / 2);
+      FK2[b * 4 + 1] = c * Math.sin(a / 2);
+      FK2[b * 4 + 2] = n * Math.cos(a / 2);
+      FK2[b * 4 + 3] = c * Math.cos(a / 2);
+    },
+    bend = 0.85 + 0.4 * (1 - lyS(0.02, 0.17, u)); // (the knees push off, and straighten behind him)
+  for (let b = 0; b < 4; b++) y(b, th - 0.05 * b, 0.04 * b); // (his gun shoulder ahead of the other)
+  y(4, th - 0.45);
+  y(5, th - 0.75 + 1.1 * lyS(F * 0.7, F, u)); // (looking where he's going; then his chin in)
+  for (const b of [6, 7, 8, 9, 10, 11, 12, 13]) {
+    // the arms out ahead of him
+    const i = b < 10 ? -1 : 1,
+      z = b === 6 || b === 10 ? 0.5 : 1.35, // (forward from out at his sides)
+      s = Math.sin((i * z) / 2),
+      c = Math.cos(z / 2),
+      a = (th - Math.PI / 2) / 2;
+    FK2[b * 4] = Math.sin(a) * s;
+    FK2[b * 4 + 1] = Math.sin(a) * c;
+    FK2[b * 4 + 2] = Math.cos(a) * s;
+    FK2[b * 4 + 3] = Math.cos(a) * c;
+  }
+  // the legs trail: the one he pushed off with straight, the other's knee bent; then both drawn in to go over
+  const tuck = lyS(F * 0.7, F + 0.04, u);
+  for (const [b, k, z] of [
+    [14, 0.3, -0.03],
+    [18, 1, 0.13],
+  ]) {
+    y(b, th - 0.16 * k - 0.5 * (1 - lyS(0, 0.16, u)) * (1 - k) - 0.75 * tuck, z);
+    y(b + 1, th + bend * k + 0.35 * tuck, z * 0.6);
+    y(b + 2, th + bend * k + 0.7 + 0.2 * tuck, z);
+    y(b + 3, th + bend * k + 0.7 + 0.2 * tuck, z);
+  }
+  const z = lerp(lerp(hip * 0.86, V.z, lyS(0.02, 0.17, u)), hip * 0.5, lyS(F * 0.66, F * 1.05, u));
+  FKR2[0] = FKR2[1] = 0;
+  FKR2[2] = (z - hip) / leg;
+  const g = lyS(F - 0.06, F + 0.1, u); // (his hands are down: over he goes)
+  if (g > 0) {
+    fkSnap(FK3, FKR3, FK.clips.roll, lerp(...DIVE_ROLL, clamp((u - F + 0.06) / (V.all - F), 0, 1)), false);
+    for (let b = 0; b < 22; b++) fkMix(FK2, FK3, b, g);
+    for (let j = 0; j < 3; j++) FKR2[j] += (FKR3[j] - FKR2[j]) * g;
+  }
+  V.tuck = lyS(F - 0.13, F - 0.01, u) * (1 - lyS(V.all - 0.24, V.all - 0.05, u)); // (the gun in to his chest before he goes over it)
+  return lyS(0, 0.09, u) * (1 - lyS(V.all - 0.13, V.all, u));
+}
 // what of him meets the ground as he goes over: the pack's corners and its bedroll, his helmet, knees and seat (each: the
 // bone it rides, and where from its joint, in the model's units)
 const ROLL_ON = [
@@ -4398,7 +4456,7 @@ function poseHeroFK(p, D, o) {
   // round to the aim. The same roll whichever way: thrown back the way he faces, he turns with it and rolls forward
   // too (a backward somersault started by sitting back, so the throw's burst of speed went by before the roll began:
   // a slide, then a roll; the forward roll is the throw)
-  if (p.dashT > 0 && !(t - (p._rollT0 ?? -9) < (p._rollD || ROLL_T) + 0.05)) {
+  if (p.dashT > 0 && !p.vault && !(t - (p._rollT0 ?? -9) < (p._rollD || ROLL_T) + 0.05)) {
     const da = p.dashA ?? yaw;
     p._rollT0 = t;
     p._rollB = false;
@@ -4406,18 +4464,16 @@ function poseHeroFK(p, D, o) {
     p._rollD = ROLL_T;
     // thrown back the way he faces (backing off), not a roll: a quick dash back on his feet, still on his aim (the legs
     // step it: stepFeet); the roll is for going forward or to the side
-    p._rollX = !p.vault && Math.abs(angDiff(da, aim)) > 2.0;
+    p._rollX = Math.abs(angDiff(da, aim)) > 2.0;
   }
   {
     // backing off: a hop back off both feet, the gun still on the target, down on bent knees (he glided back over the
     // ground in a crouch, as if on ice)
     const u = (t - (p._rollT0 ?? -9)) / HOP.t;
     p._hop = p._rollX && u >= 0 && u < 1 ? HOP.h * 4 * u * (1 - u) : 0;
-    // (and through a window: up over its sill, and down the other side)
-    if (p.vault) p._hop = p.vault.z * lyS(0, 0.14, p.vault.t) * (1 - lyS(0.27, 0.5, p.vault.t));
   }
-  const rollU = (t - (p._rollT0 ?? -9)) / (p._rollD || ROLL_T),
-    rollK = rollU >= 0 && rollU < 1 && !p._rollX ? lyS(0, 0.17, rollU) * (1 - lyS(0.74, 1, rollU)) : 0;
+  const rollU = (t - (p._rollT0 ?? -9)) / (p._rollD || ROLL_T);
+  let rollK = rollU >= 0 && rollU < 1 && !p._rollX ? lyS(0, 0.17, rollU) * (1 - lyS(0.74, 1, rollU)) : 0;
   const stepB = 0; // (backing off was two quick steps back; it's a roll now, as forward)
   if (rollK > 0 && p._rollB) {
     fkSnap(FK2, FKR2, X.broll, Math.min(rollU, 0.999) * X.broll.dur, false);
@@ -4425,6 +4481,14 @@ function poseHeroFK(p, D, o) {
     for (let j = 0; j < 3; j++) FKR[j] += (FKR2[j] - FKR[j]) * rollK;
   } else if (rollK > 0) {
     fkSnap(FK2, FKR2, C.roll, rollAt(rollU), false);
+    for (let b = 0; b < 22; b++) fkMix(FKQ, FK2, b, rollK);
+    for (let j = 0; j < 3; j++) FKR[j] += (FKR2[j] - FKR[j]) * rollK;
+  }
+  // through a window (game/windows.js)
+  if (p.vault) {
+    rollK = diving(p.vault, r[0][2] * k[1], Hl);
+    p._rollA = p.vault.a;
+    p._rollT0 = undefined;
     for (let b = 0; b < 22; b++) fkMix(FKQ, FK2, b, rollK);
     for (let j = 0; j < 3; j++) FKR[j] += (FKR2[j] - FKR[j]) * rollK;
   }
@@ -4801,7 +4865,7 @@ function poseHeroFK(p, D, o) {
     arms: [7, 8, 11, 12],
     hands: [9, 13],
     // rolling, he hugs the gun to his chest in both hands, across him, and brings it up out of the roll
-    tuck: rollK > 0 ? lyS(0, 0.2, rollU) * (1 - lyS(0.62, 0.95, rollU)) : 0,
+    tuck: p.vault ? p.vault.tuck : rollK > 0 ? lyS(0, 0.2, rollU) * (1 - lyS(0.62, 0.95, rollU)) : 0,
     Rh0: R[5],
     run: wJog,
     beat: 2 * Math.PI * ph,
@@ -7487,7 +7551,9 @@ export function figFlush() {
     // gone, you may see in at the stump)
     if (!m && g.dead) {
       gl.enable(gl.CULL_FACE);
-      gl.cullFace(gl.FRONT); // (the street's y runs down the screen: the front of a face is its back)
+      // (the street's y runs down the screen: the front of a face is its back. Painted into the street's own picture,
+      // upside down, it isn't: the side of a body facing you was left out, and it lay there as a flat blue shape)
+      gl.cullFace(CAM && CAM[3] < 0 ? gl.BACK : gl.FRONT);
       draw(cnt - cut);
       gl.disable(gl.CULL_FACE);
       draw(cut);
