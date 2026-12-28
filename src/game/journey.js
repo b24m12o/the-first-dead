@@ -37,6 +37,8 @@ import { S, cam } from './state.js';
 import { hurtEnemy, hurtPlayer } from './combat.js';
 import { blockPt, carHalf, flow, los, query, reachPt, solidPt, wreckPose } from '../world/nav.js';
 import { STOPS, stopAt } from './route.js';
+import { deedCans } from './deeds.js';
+import { spanStays } from './drawbridge.js';
 import { CHASE, chaseSpeedK, chaseStop, endChase, startChase, tickChase } from './chase.js';
 import { muzzleOf } from '../actors/player-weapons.js';
 import { carTop, pourU } from '../render/fig3d.js';
@@ -89,6 +91,7 @@ function edgeSpot(side) {
 // walk to the next place is a retreat and never a stroll ----
 export const STRAY = { first: 2.5, gap: [3.4, 1.6], max: 12 }; // the first after, the gap between them going from and to (s), how many
 function stragglers(J, dt) {
+  if (spanStays()) return; // (the bridge is up behind you: deeds.js)
   J.strT = (J.strT ?? STRAY.first) - dt;
   J.str = J.str || 0;
   if (J.strT > 0 || J.str >= STRAY.max) return;
@@ -259,11 +262,17 @@ function garageTruck() {
     });
   } // whoever is holed up in there with it: by the cab door, out of sight until the roller door goes up
   for (const o of [GS.P, ...GS.buddies]) o.cans = 0; // (who has how many of them on his back: fig3d.js)
+  // at the quarry: what you filled from the fuel truck at the gas station (deeds.js) is on your back already
+  const had = !cold && stopNow() === 4 ? deedCans() : 0,
+    T = GS.truck,
+    n = T.cans.length - had;
+  for (const c of T.cans.slice(0, had)) c.got = true;
+  T.fuel = GS.P.cans = had;
   showStreak(
     'Get the truck running',
     cold
       ? 'A driver is in the garage with a truck, but the engine is cold · go to the garage and help him start it'
-      : `A driver is in the garage with a truck, but it has no fuel · go to the garage · find ${GS.truck.cans.length} cans of fuel`,
+      : `A driver is in the garage with a truck, but it has no fuel · go to the garage · ${had ? `you brought ${had} can${had > 1 ? 's' : ''} · find ${n} more` : `find ${n} cans of fuel`}`,
     true,
     () => GS.truck && (GS.truck.dry || GS.truck.cold) && !GS.truck.garage.open // once you're at the door, it's old news
   );

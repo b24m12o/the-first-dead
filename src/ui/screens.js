@@ -1,5 +1,6 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
-import { renderSummary } from './summary.js';
+import { deedList, renderSummary } from './summary.js';
+import { roadSoFar } from '../game/deeds.js';
 import { HEROES } from '../game/arsenal.js';
 import { clearSave, savedRun } from '../game/save.js';
 import { GS } from '../core/gs.js';
@@ -35,6 +36,11 @@ export function setPause(p) {
   if (p && GS.state === 'play') {
     GS.state = 'pause';
     renderPauseGuns();
+    {
+      const L = roadSoFar();
+      $('pRoadH').hidden = $('pRoad').hidden = !L.length;
+      $('pRoad').innerHTML = deedList(L);
+    } // (what you did on the way: deeds.js)
     $('pauseAt').textContent = whereNow();
     $('pause').hidden = false;
     $('resumeBtn').focus({ preventScroll: true });

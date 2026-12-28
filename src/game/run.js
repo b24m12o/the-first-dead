@@ -16,6 +16,7 @@ import { resetGadgets } from './gadgets.js';
 import { endHorde } from './horde.js';
 import { stationReset } from './station.js';
 import { momentsReset } from './moments.js';
+import { deedsReset } from './deeds.js';
 import { spanReset } from './drawbridge.js';
 import { poolReset } from './pool.js';
 import { parkReset } from './truckpark.js';
@@ -139,6 +140,7 @@ export function newRun(forMenu = false) {
   magReset(); // County's scanner (magnet.js)
   hoseReset(); // the fire station's hose (hose.js)
   momentsReset(); // the diner, the school bell, the canopy's lights (moments.js)
+  deedsReset(); // what there is to do on the way, and what you did (deeds.js)
   resetSpecials();
   resetAmbience();
   GS.whiteFlash = 0;

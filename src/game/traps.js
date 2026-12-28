@@ -57,13 +57,22 @@ export const anyTraps = () => TRAP_ORDER.some(t => have()[t] > 0);
 export function giveTraps(kit) {
   GS.RUN.traps = { ...have() };
   const first = !GS.meta.tips || !GS.meta.tips.t_traps;
-  for (const [t, n] of Object.entries(kit)) GS.RUN.traps[t] = Math.min(TRAP_MAX[t] || 3, (GS.RUN.traps[t] || 0) + n);
+  for (const [t, n] of Object.entries(kit)) {
+    const had = GS.RUN.traps[t] || 0;
+    GS.RUN.traps[t] = Math.max(had, Math.min(TRAP_MAX[t] || 3, had + n)); // (more than you could carry of them already: addTraps)
+  }
   if (!(have()[GS.RUN.trapSel] > 0)) GS.RUN.trapSel = TRAP_ORDER.find(t => have()[t] > 0);
   if (first) {
     GS.meta.tips = GS.meta.tips || {};
     GS.meta.tips.t_traps = 1;
     trapKitShow(kit);
   } // the first ever, however it came: what it is and the keys
+}
+// so many more of one, however many you had: the quarry's charges, carried off (deeds.js)
+export function addTraps(t, n) {
+  GS.RUN.traps = { ...have() };
+  GS.RUN.traps[t] = (GS.RUN.traps[t] || 0) + n;
+  if (!(have()[GS.RUN.trapSel] > 0)) GS.RUN.trapSel = t;
 }
 export function selectTrap(t) {
   if (!(have()[t] > 0)) return false;

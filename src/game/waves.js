@@ -11,6 +11,7 @@ import { MW, TILE, WH, WW, isWall } from '../world/map.js';
 import { cam } from './state.js';
 import { FINAL_NIGHT, INF } from './districts.js';
 import { BOSS_J, HILL_J } from './route.js';
+import { deedFewer } from './deeds.js';
 import { GK } from '../core/scale.js';
 export const bossNight = w =>
   !(GS.RUN && GS.RUN.hm) && (GS.RUN && (GS.RUN.journey || GS.RUN.practice) ? !!BOSS_J[w] : w % 5 === 0); // Horde Mode has no bosses: the hordes are the bosses; the campaign has one at most of its stops (route.js)
@@ -95,6 +96,8 @@ export function buildWave(w) {
     const j = Math.floor(Math.random() * (i + 1));
     [q[i], q[j]] = [q[j], q[i]];
   }
+  // (the bridge up behind you: fewer of them ever got to the hill. deeds.js)
+  if (GS.RUN.journey && w === HILL_J && deedFewer() < 1) q.length = Math.round(q.length * deedFewer());
   return q;
 }
 // a spot just out of sight, minD to maxD from you, that can walk to you: where the night's dead come from, so they are

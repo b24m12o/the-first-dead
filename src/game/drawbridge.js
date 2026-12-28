@@ -25,6 +25,7 @@ import { radarTile } from '../ui/radar.js';
 import { startFlare } from './gadgets.js';
 import { workHand } from './hands.js';
 import { drowned } from './combat.js';
+import { askBridge, bridgeUp, overBridge } from './deeds.js';
 
 // hold: seconds at the box; warn: the bell before it moves; rise, open, fall: seconds each; rest: before it can go again;
 // reach: how far off they hear the bell; mid: this near the middle there's nothing to hold on to
@@ -45,6 +46,8 @@ export function spanReset() {
 }
 export const onSpan = (x, y, m = 0) => x > X0() - m && x < X1() + m && y > Y0() - 4 && y < Y1() + 4;
 export const spanOpen = () => !!(GS.span && GS.span.keep);
+// up behind you as you leave, and staying up (deeds.js)
+export const spanStays = () => !!(GS.span && GS.span.stay && GS.span.st !== 'down');
 // whether the river lies between two places while the span is up
 export const riverBetween = (x, x2) => spanOpen() && (x - SPAN.cx) * (x2 - SPAN.cx) < 0;
 
@@ -144,7 +147,7 @@ function tickRiders(dt) {
 }
 export function raiseSpan() {
   const B = GS.span;
-  if (!B || B.st !== 'down' || B.rest > 0) return false;
+  if (!B || B.st !== 'down' || (B.rest > 0 && !B.stay)) return false;
   B.st = 'warn';
   B.t = 0;
   B.f = startFlare(SPAN.house[0], SPAN.house[1] + 70, true, true, {
@@ -179,13 +182,25 @@ export function tickSpan(dt) {
   B.near = near < 54;
   if (live() && near < 420) tellPlace('span', RADIO.placeHawk.span, 'Hawk');
   if (near < 150 && live() && (B.work > 0 || B.st === 'warn' || B.st === 'rise')) lookTo(SPAN.cx, 30.5 * TILE, 0.4);
+  if (B.stay && B.st === 'down' && overBridge()) raiseSpan();
   if (B.st === 'down') {
-    const still = B.near && live() && !(B.rest > 0) && Math.hypot(P.vx || 0, P.vy || 0) < 24 && !P.held;
+    const still =
+      B.near &&
+      (live() || (askBridge() && !B.stay)) &&
+      !(B.rest > 0 && live()) &&
+      Math.hypot(P.vx || 0, P.vy || 0) < 24 &&
+      !P.held;
     B.work = clamp(B.work + (still ? dt / BRIDGE.hold : -dt * 2), 0, 1);
     if (still) workHand(B.x, B.y - 6, 32);
     if (B.work >= 1) {
       B.work = 0;
-      raiseSpan();
+      if (live()) raiseSpan();
+      else {
+        B.stay = true;
+        B.rest = 0;
+        sfx.spanClunk(B.x, B.y);
+        bridgeUp();
+      } // (by day, as you leave: it goes up once you're over it, for good)
     }
     return;
   }
@@ -212,7 +227,7 @@ export function tickSpan(dt) {
       if (B.wet) showStreak(`${B.wet} fell in the river`, 'Nothing can cross while the bridge is up', false);
     }
   } else if (B.st === 'open') {
-    if (B.t > BRIDGE.open || !live()) {
+    if (!B.stay && (B.t > BRIDGE.open || !live())) {
       B.st = 'fall';
       B.t = 0;
       sfx.spanMotor(SPAN.cx, 30.5 * TILE, BRIDGE.fall);
@@ -238,6 +253,16 @@ export function tickSpan(dt) {
 export function spanMark() {
   const B = GS.span,
     P = GS.P;
+  if (B && P && askBridge() && !B.stay && B.st === 'down')
+    return B.near
+      ? { x: B.x, y: B.y - 8, col: '#9fe0a8', low: true, label: 'STAND STILL', f: Math.max(0.01, B.work) }
+      : {
+          x: B.x,
+          y: B.y - 8,
+          col: '#9fe0a8',
+          label: 'RAISE THE BRIDGE BEHIND YOU',
+          on: 'STAND HERE · RAISE IT BEHIND YOU',
+        };
   if (!B || !P || !live()) return null;
   const d = Math.hypot(P.x - B.x, P.y - B.y),
     m = { x: B.x, y: B.y - 8, col: '#9fe0a8', low: true };

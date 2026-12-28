@@ -18,6 +18,7 @@ import { planHorde, smallHorde } from './horde.js';
 import { giveTraps, trapKitStreak } from './traps.js';
 import { planSiege, siegeHouse } from './siege.js';
 import { BOSS_HORDE_J, HILL_J, HORDE_J } from './route.js';
+import { deedFewer } from './deeds.js';
 // every ordinary night from the second on has its own signature, known at dawn: weather, a horde, car alarms, a dog
 // pack, brutes. The first ones bring in one new threat each; later ones are dealt from a deck, never the same twice
 // running. Job and boss nights have their own story instead
@@ -104,7 +105,7 @@ export function nightSetup() {
   } // tonight is the horde's: a thin trickle of the usual dead, then the mass
   if (boss && GS.RUN.journey && BOSS_HORDE_J[GS.wave] && !GS.horde) {
     planHorde();
-    GS.horde.n = Math.round(GS.horde.n * BOSS_HORDE_J[GS.wave]);
+    GS.horde.n = Math.round(GS.horde.n * BOSS_HORDE_J[GS.wave] * deedFewer()); // (fewer, with the bridge up behind you)
     GS.horde.startT = 34;
   } // the boss brings its own: a smaller horde rises half a minute into the night
   if (sig === 'siege' && !planSiege()) GS.RUN.sig = null; // no house fit to hold after all: an ordinary night

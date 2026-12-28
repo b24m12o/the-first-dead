@@ -43,6 +43,7 @@ import { beginVigil } from '../actors/habits.js';
 import { anyLying } from '../actors/turned.js';
 import { BOSS_HORDE_J, STOPS } from './route.js';
 import { newRun } from './run.js';
+import { deedBusy, deedsArrive, deedsDawn, deedsLeave } from './deeds.js';
 import { $ } from '../core/errors.js';
 function dawnDrops() {
   // dawn has a job now: the convoy drops what the next night needs while it is quiet, and the night waits a little while it sits unopened
@@ -150,6 +151,7 @@ export const dawnBusy = () =>
   GS.crates.some(c => !c.open) ||
   (GS.boonDrops || []).length > 0 ||
   !!GS.vigil ||
+  deedBusy() ||
   (anyLying() && GS.interT > 1) || // one of yours to put down, or leave
   (!!GS.RUN.trapDawn && GS.RUN.trapDawn === GS.wave && anyTraps()) ||
   (GS.RUN.arrW === GS.wave && GS.time - (GS.RUN.arrT ?? -99) < LOOK - DAWN_IDLE);
@@ -341,6 +343,7 @@ function planDawn() {
 function legDawn(how) {
   GS.RUN.moveOut = how;
   GS.interT = 0;
+  deedsDawn(); // (what there is to do here before you go, or not)
   GS.later.push({
     t: 2.4,
     fn: () => {
@@ -361,6 +364,7 @@ export function leaveStop(how) {
   for (const b of GS.buddies) b.say = null;
   if (GS.P) GS.P.say = null;
   travelHow = how;
+  deedsLeave();
   fade(true);
   setTimeout(travelStep, 480); // the fade, then the new place behind it
 }
@@ -456,6 +460,7 @@ function arrive(note = '') {
   // the night before was the ride here (chase.js), so its dawn is this one: what the radio has to say about it is said now
   if (STOPS[stopNow() - 1]?.chase) storyDawn(GS.wave);
   storyArrive(stopNow());
+  deedsArrive();
   planDawn();
   saveRun(); // the new place is the checkpoint now
 }
@@ -511,6 +516,7 @@ export function resumeDawn() {
         ),
     });
   } // the last dawn, resumed: the time to lay the kit, and where to lay it
+  deedsArrive(true);
   dawnDrops();
   if (jobNight(GS.wave + 1)) {
     GS.RUN.jobPend = true;

@@ -10,6 +10,7 @@ import { pileSlow } from '../world/piles.js';
 import { showStreak } from '../ui/callouts.js';
 import { kn } from './binds.js';
 import { tickMoments } from '../game/moments.js';
+import { tickDeeds } from '../game/deeds.js';
 import { tickWindows } from '../game/windows.js';
 import { tickSpan } from '../game/drawbridge.js';
 import { poolSlow, tickPool } from '../game/pool.js';
@@ -409,6 +410,7 @@ export function update(dt) {
   tickBoons(dt);
   tickDoors(dt);
   tickMoments(dt);
+  tickDeeds(dt);
   tickWindows(dt);
   tickSpan(dt);
   tickPool(dt); // the motel's pool

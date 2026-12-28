@@ -58,6 +58,11 @@ export function faceNight() {
   if (F && GS.RUN.endless && F.used > 0) GS.RUN.shots = --F.used;
 }
 const left = F => FACE.shots - F.used;
+// the ones that are left, taken out of the rock as you go (deeds.js)
+export function takeCharges() {
+  if (GS.RUN) GS.RUN.shots = FACE.shots;
+  if (GS.face) Object.assign(GS.face, { used: FACE.shots, st: 'done' });
+}
 // along the ground from the box to the ramp, over its top, and out to each charge: slack, kicked about
 function wires() {
   const [bx, by] = SHOT.box,

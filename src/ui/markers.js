@@ -7,6 +7,7 @@ import { magMark } from '../game/magnet.js';
 import { guardMarks } from '../game/guardpost.js';
 import { hoseMarks } from '../game/hose.js';
 import { momentMarks } from '../game/moments.js';
+import { deedMarks, deedPicks } from '../game/deeds.js';
 import { GK } from '../core/scale.js';
 import { BOONS, boonDrops } from '../game/boons.js';
 import { placeLights } from '../world/places.js';
@@ -93,6 +94,7 @@ export function drawObjectiveGlow() {
 }
 export function objectiveLights() {
   placeLights(); // the place's own lights: the motel's neon, the quarry's floods, the hospital's emergency lamp
+  for (const k of deedPicks()) addLight(k.x, k.y - 6, 130, 0.62, 0.54, 0.4); // (the cooler, the key: in a dark room)
   for (const k of boonDrops()) addLight(k.x, k.y - 6, 120, 0.5, 0.42, 0.3); // a warm glow where it lies, so you see it at night
   if (GS.obj && GS.obj.type === 'gen' && GS.obj.hp > 0) addLight(GS.obj.x, GS.obj.y - 30, 200, 0.4, 0.36, 0.28);
   if (GS.obj && GS.obj.type === 'siege' && GS.obj.inside > 0) addLight(GS.obj.cx, GS.obj.cy, 190, 0.5, 0.36, 0.2); // a lantern on the floor in there
@@ -205,6 +207,7 @@ export function markerList() {
     m.push(...guardMarks()); // the Guard's post at Mill River
     m.push(...hoseMarks()); // the fire station's hose
     m.push(...momentMarks()); // the diner, the school bell, the gas station's lights
+    m.push(...deedMarks()); // what there is to do on the way (deeds.js)
   } // (what's worked by hand: nothing to you from up on a gun)
   if (GS.obj && !GS.obj.done) {
     if (GS.obj.type === 'gen') {

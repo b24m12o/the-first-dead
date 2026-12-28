@@ -3469,6 +3469,31 @@ input[type='range']:focus-visible {
 .runsum .scol2 s {
   color: #e8a27a;
 }
+.deeds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: #cfd0c8;
+}
+.deeds b {
+  color: var(--cream);
+  font-weight: 600;
+  margin-right: 6px;
+}
+.runsum .sumdeeds {
+  grid-column: 1 / -1;
+}
+.runsum .sumdeeds .sh {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #e9c58c;
+}
 .runsum .sumfoot {
   display: flex;
   align-items: center;

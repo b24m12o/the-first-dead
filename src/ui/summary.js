@@ -15,6 +15,7 @@ import { stopNow } from '../game/journey.js';
 import { drawCounty } from './countymap.js';
 import { stat } from '../game/challenges.js';
 import { personOf } from '../actors/people.js';
+import { roadSoFar } from '../game/deeds.js';
 
 const afterOf = nm =>
   nm === 'Dr. Hale'
@@ -22,6 +23,8 @@ const afterOf = nm =>
     : personOf({ nm })?.after || 'Made it across the river.';
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const clock = s => `${Math.floor((s || 0) / 60)}:${String(Math.floor((s || 0) % 60)).padStart(2, '0')}`;
+// what you did on the road, a line each (deeds.js)
+export const deedList = L => L.map(([at, t]) => `<li><b>${esc(at)}</b> ${esc(t)}</li>`).join('');
 export function summaryData(won) {
   const R = GS.RUN || {},
     m = R.metrics || {},
@@ -54,6 +57,7 @@ export function summaryData(won) {
     left: won ? GS.buddies.filter(b => b.nm).map(b => b.nm) : [],
     lost: (R.lost || []).slice(),
     turned: (R.turned || []).map(q => q.nm), // of those, who is still walking (actors/turned.js)
+    deeds: roadSoFar(),
     score: GS.score,
     kills: GS.kills,
     chain: Math.round(m.peakCombo || 0),
@@ -72,6 +76,7 @@ export function summaryText(D) {
     `Damage dealt ${D.dealt} · taken ${D.taken} · jobs done ${D.jobs} · scrap ${D.scrap} earned`,
   ];
   if (D.road.length > 1) L.push('The road: ' + D.road.join(' → '));
+  for (const [at, t] of D.deeds) L.push(`${at}: ${t}`);
   if (D.guns.length)
     L.push('Guns: ' + D.guns.map(g => g.name + (g.kits.length ? ` (${g.kits.join(', ')})` : '')).join(' · '));
   if (D.ups.length) L.push('Gear: ' + D.ups.map(u => `${u.name} ${u.lv}`).join(' · '));
@@ -140,7 +145,7 @@ export function renderSummary(id, won) {
           D.lost.map(n => `<s>${esc(n)}</s> <i>${D.turned.includes(n) ? 'still out there' : 'at rest'}</i>`)
         ),
       'Nobody joined you'
-    )}<div class="sumfoot"><button class="opt" type="button" data-copy>Copy summary</button><span class="copied" hidden>Copied</span></div></div>`;
+    )}<div class="sumfoot"><button class="opt" type="button" data-copy>Copy summary</button><span class="copied" hidden>Copied</span></div></div>${D.deeds.length ? `<div class="sumdeeds"><span class="sh">What you did on the road</span><ul class="deeds">${deedList(D.deeds)}</ul></div>` : ''}`;
   if (GS.RUN.journey)
     drawCounty(el.querySelector('.sumroad'), {
       best: stat('maxNight') || 0,

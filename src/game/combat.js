@@ -5,6 +5,7 @@ import { boonDrop, gearK } from './boons.js';
 import { remainsFull } from '../render/remains.js';
 import { stationCatch } from './station.js';
 import { dinerBlast, dinerDoor } from './moments.js';
+import { deedShot } from './deeds.js';
 import { boxCut } from '../world/lights.js';
 import { GS } from '../core/gs.js';
 import { $ } from '../core/errors.js';
@@ -1305,7 +1306,7 @@ export function impact(x, y, b) {
   const wall = tx >= 0 && ty >= 0 && tx < MW && ty < MH && isBlock(t),
     rap = wall && (garageRap(ty * MW + tx) || spanRap(x, y)); // (the truck's garage, its steel door down; the bridge's box)
   if (wall) wallHit(ty * MW + tx, x, y);
-  if (dinerDoor(tx, ty, x, y, b)) return; // the diner's chained door
+  if (dinerDoor(tx, ty, x, y, b) || deedShot(tx, ty, b)) return; // the diner's chained door; the pharmacy's
   // and what it sounds like where it went in: sheet steel, a wooden post, brick (it was silent, a car the gun's own
   // dry click)
   sfx.impact(x, y, t === 6 || t === 9 || t === 4 || rap ? 'metal' : t === 3 ? 'wood' : 'wall');
@@ -1763,7 +1764,7 @@ export function updateCrates(dt) {
       } // the crate a gun loadout's weapon case became
       if (c.bossPicks) {
         GS.cratePicks = GS.cratePicksN = c.bossPicks;
-        floatText(c.x, c.y - 66, `${c.bossPicks} picks`, '#ffd08a', 17);
+        floatText(c.x, c.y - 66, `${c.bossPicks} pick${c.bossPicks > 1 ? 's' : ''}`, '#ffd08a', 17);
       } // a boss's crate: as many picks as the kill earned
       const go = () => {
         if (GS.state === 'play') offerUpgrades(c.bossPicks ? 'boss' : 'crate');

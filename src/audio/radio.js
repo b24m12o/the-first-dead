@@ -170,6 +170,21 @@ export const RADIO = {
   inBridgeDone:
     'County has us. The bird will come straight in at the hospital, no circling. Good work, nine. Road out is marked.',
   inPharmDone: 'You got it? Tell me you got it. Okay. Road east, nine, and thank you.',
+  // what there is to do on the way, and what came of it (game/deeds.js)
+  deed: {
+    insulin:
+      'Nine, before you go. Our driver is sick, and he needs insulin. There is some in the pharmacy on your street. Shoot the chain off the door, but be quick. The alarm will bring them all.',
+    insulinOk: 'You have it? Thank you, nine. He will drive again because of you. Now get out of there.',
+    driverOk: 'The driver you saved put steel on that truck for you, nine. It can take more hits now.',
+    driverLost: 'Our driver did not make it, nine. He needed that medicine.',
+    fuel: 'Nine, there is a fuel truck near you, and it is still full. Fill two cans from it if you can. We will need fuel at the quarry.',
+    bridge:
+      'One more thing, nine. Leave that bridge down, and the convoy can cross, if they are alive. But the dead can cross too. Or raise it behind you, and fewer of them follow you up the hill. Your call.',
+    gift: 'Nine, you left the bridge down for us. We left you something at the hospital. Use it.',
+    dawn13:
+      'Nine? Reyes. The bridge was up. We left the trucks and crossed in boats. Not all of us made it. Hold on. Please.',
+    end: 'Nine, it is Reyes. We walked the last of it, but we are out.',
+  },
   loud: 'Nine, that gunfire carries for blocks. Everything out there knows where you are now.',
   alarm: 'Car alarm on your street. The noise pulls the dead to it. Use that.',
 };
@@ -272,6 +287,7 @@ export const STORY = {
 // the campaign tells the same story on the road: what changes is where you are when it happens. A dawn line here
 // replaces the one-place line for that night; a third entry is a second voice on the same dawn. The leaving dawns
 // say where to go next
+const bridgeWas = how => !!(GS.RUN && GS.RUN.deeds && GS.RUN.deeds.bridge === how);
 export const STORY_J = {
   2: [
     'Reyes',
@@ -320,6 +336,7 @@ export const STORY_J = {
       'The road climbs from the bridge to Hollow Hill. The hospital is over the top of it. Walk up before dark.',
     ],
   ],
+  13: ['Reyes', () => (bridgeWas('up') ? RADIO.deed.dawn13 : STORY[13][1])],
   14: [
     ...DANIEL,
     [
@@ -376,7 +393,7 @@ export function storyEnd() {
   if (f >= 2)
     return [
       'Reyes',
-      `Nine, it is Reyes. We are over the river, every truck we had left.${haleOut() ? ' Hale made it. She is writing it all down, and her brother goes on the first page.' : ''} Hawk says you are aboard.${crew ? ' Bring your people home.' : ''} Get some sleep.`,
+      `${bridgeWas('up') ? RADIO.deed.end : 'Nine, it is Reyes. We are over the river, every truck we had left.'}${haleOut() ? ' Hale made it. She is writing it all down, and her brother goes on the first page.' : ''} Hawk says you are aboard.${crew ? ' Bring your people home.' : ''} Get some sleep.`,
     ];
   if (f >= 1)
     return [

@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { deedPicks } from '../game/deeds.js';
 import { spanProps } from '../game/drawbridge.js';
 import { poolProps } from '../game/pool.js';
 import { parkProps } from '../game/truckpark.js';
@@ -534,6 +535,7 @@ export function drawCasters() {
         push(r.y + oy, drawPillar, [r.x + ox, r.y + oy]);
   for (const c of GS.crates) push(c.y, drawCrate, c);
   for (const k of GS.pickups) if (vis(k.x, k.y, 40) && pickup3D(k)) push(k.y, drawPick, k);
+  for (const k of deedPicks()) if (vis(k.x, k.y, 40) && pickup3D(k)) push(k.y, drawPick, k);
   for (const k of GS.boonDrops || []) if (vis(k.x, k.y, 40) && pickup3D(k, true)) push(k.y, drawBoonPick, k);
   for (const h of GS.chutesDown) if (vis(h.x, h.y, 160)) push(h.cy - 30, drawChuteDown, h);
   if (!GS.NOHERO || GS.SHMODE === 1) for (const b of GS.buddies) push(b.y, drawRanger, b);

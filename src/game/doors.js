@@ -176,7 +176,7 @@ export function tickDoors(dt) {
           ? 'Chained shut · the dead are inside'
           : b.key === 'master'
             ? 'Locked · the night clerk has the master key'
-            : 'Locked · the pharmacist has the keys',
+            : 'Chained shut',
         '#ffd08a',
         14
       );

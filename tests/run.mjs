@@ -30,6 +30,7 @@ const ALL = [
   'arrows',
   'story',
   'moments',
+  'deeds',
   'windows',
   'clear',
   'clues',

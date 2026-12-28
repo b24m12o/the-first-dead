@@ -17,6 +17,7 @@ const hash = (x, y) => {
 };
 // which model, and how big, for what lies there
 export function pickModel(k, boon) {
+  if (k.mdl) return [k.mdl, 1.3]; // (a thing of its own: deeds.js)
   if (boon) return ['bn_' + k.id, 1.3];
   if (k.k === 'pouch') return ['pouch', 1.2];
   if (k.k === 'ammo') return k.at ? ['ammo_' + k.at, 1.25] : ['ammo', 1];

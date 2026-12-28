@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { deedPicks } from '../game/deeds.js';
 import { BARREL, BOSS, CRATE, GK, PEOPLE, TILT, WCASE, figK } from '../core/scale.js';
 import { drawFlames, drawPuff } from './flames.js';
 import { boonBlink } from '../game/boons.js';
@@ -535,6 +536,7 @@ export function render() {
     if (k.k === 'pouch') pick(R.pouch || R.medkit, k, 1.2, PICK_GLINT.pouch);
     else if (k.k === 'ammo') pick(R['ammo_' + k.at] || R.ammo, k, k.at ? 1.25 : 1, PICK_GLINT.ammo);
     else pick(R.medkit, k, 1.2, PICK_GLINT.hp);
+  for (const k of deedPicks()) pick(R[k.mdl], k, 1.3, PICK_GLINT.boon);
   for (const k of GS.boonDrops || []) pick(R['bn_' + k.id] || R.medkit, k, 1.3, PICK_GLINT.boon, boonBlink(k), true); // (game/boons.js: it flickers in its last seconds)
   for (const q of GS.parts)
     if (q.k >= 3 && q.k !== 10 && q.k !== 11 && q.k !== 13) {

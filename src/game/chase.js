@@ -7,6 +7,7 @@
 // thing behind closes in. The truck takes the hits: it smokes, it slows, and if it dies it stalls and the fight is
 // on a dead truck (now it can reach you). At the end of the road, if it's still up, it comes round in front: the
 // truck won't get past it. Kill it and the truck goes on to the next place, where it's dawn.
+import { deedSteel } from './deeds.js';
 import { GS } from '../core/gs.js';
 import { clamp, d2, rand } from '../core/util.js';
 import { sfx } from '../audio/sfx.js';
@@ -54,7 +55,7 @@ export function startChase(T) {
   GS.nightT0 = GS.time;
   GS.queue = [];
   GS.bossDue = true; // (the night isn't over while it's up, and the band plays it)
-  T.hp = T.max = CHASE.hp;
+  T.hp = T.max = CHASE.hp * deedSteel(); // (more, with steel on it: deeds.js)
   GS.RUN.chase = { boss: s.chase, t: 0, comeT: 3.2, atkT: 3.5, hold: false, smokeT: 0, warned: 0 };
   banner(`Night ${GS.wave}`, 'Ride to the bridge · something big heard the truck', true, 3);
   return true;
