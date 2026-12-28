@@ -2235,27 +2235,34 @@ function bakeMap() {
       }
     }
   // under each car, what's on the street there (the car itself is its mesh, drawn standing on it: nothing of it painted
-  // into the street, no wheels or body or raised patch for the light to catch): the dark it keeps off the street
-  // under it, soft at its edges, old oil and fluid soaked in, and glass round it
+  // into the street, no wheels or body or raised patch for the light to catch; its shadow goes with it, shoved along by
+  // a giant: render.js): old oil and fluid soaked in, and glass round it
   for (const c of cars) {
     const L = c.truck ? 118 : 78,
       W = c.truck ? 44 : 38;
     a.save();
     a.translate(c.x, c.y);
     a.rotate(c.a);
-    for (const [g, al] of [
-      [4, 0.1],
-      [0, 0.14],
-      [-5, 0.2],
-      [-10, 0.24],
-    ]) {
-      a.fillStyle = `rgba(8,8,10,${al})`;
-      rr(a, -L / 2 - g, -W / 2 - g * 0.6, L + g * 2, W + g * 1.2, 10);
+    // (it soaks away at its edge: a hard one read as a disc once the car was shoved off it)
+    {
+      const x = rand(-L * 0.25, L * 0.25),
+        y = rand(-4, 4),
+        r = rand(12, 20),
+        q = c.burnt ? '14,12,10' : '22,20,16',
+        k = c.burnt ? 0.6 : 0.45;
+      a.save();
+      a.translate(x, y);
+      a.rotate(rand(0, 3));
+      a.scale(1, rand(0.5, 0.65));
+      a.fillStyle = rgrad(a, 0, 0, r, [
+        [0, `rgba(${q},${k})`],
+        [0.45, `rgba(${q},${k * 0.8})`],
+        [1, `rgba(${q},0)`],
+      ]);
+      circ(a, 0, 0, r);
       a.fill();
+      a.restore();
     }
-    a.fillStyle = c.burnt ? 'rgba(14,12,10,0.55)' : 'rgba(22,20,16,0.4)';
-    ell(a, rand(-L * 0.25, L * 0.25), rand(-4, 4), rand(8, 16), rand(5, 9), rand(0, 3));
-    a.fill();
     a.fillStyle = 'rgba(200,220,230,0.5)';
     for (let k = 0; k < 14; k++) {
       const u = rand(-L / 2 - 10, L / 2 + 10),

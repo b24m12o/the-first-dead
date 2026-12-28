@@ -2,6 +2,7 @@
 import { GS } from '../core/gs.js';
 import { $ } from '../core/errors.js';
 import { clamp } from '../core/util.js';
+import { ZOOM } from '../render/sprites.js';
 GS.streakQ = [];
 GS.streakCur = null;
 const STREAK_URGENT = { "They didn't make it": 1, 'It is stuck': 1, 'Scream stopped': 1 };
@@ -30,6 +31,26 @@ const lineOn = id => {
 };
 const across = (a, b, gap) => a.left < b.right + gap && a.right > b.left - gap,
   meets = (a, b, gap) => across(a, b, gap) && a.top < b.bottom + gap && a.bottom > b.top - gap;
+// At the south edge of a place the view stops and you walk on down the screen, to where these lines stand: then they go up
+// under the night's panel instead (a tip lay right over you, with the dead coming at you)
+const YOU = { half: 46, up: 70, down: 40 };
+const youAt = () => {
+  const P = GS.P;
+  if (!P || GS.state !== 'play') return null;
+  const x = (P.x - GS.camX) * ZOOM,
+    y = (P.y - GS.camY) * ZOOM;
+  return { left: x - YOU.half, right: x + YOU.half, top: y - YOU.up, bottom: y + YOU.down };
+};
+function seatHigh(el, r, z) {
+  let top = 74 * z; // (the night's panel is a line taller some of the time)
+  for (const id of ['wavePlate', 'bossBox', 'banner', 'streak', 'gauge']) {
+    const q = $(id);
+    if (!q || q.hidden || (/^(banner|streak)$/.test(id) && !q.classList.contains('show'))) continue;
+    const b = q.getBoundingClientRect();
+    if (across(b, r, 6)) top = Math.max(top, b.bottom);
+  }
+  el.style.bottom = Math.round((innerHeight - top - 14 - r.height) / z) + 'px';
+}
 let seatN = 0;
 export function seat(id) {
   const el = $(id);
@@ -56,6 +77,12 @@ export function seat(id) {
   for (const b of inWay)
     if (meets({ left: r.left, right: r.right, top: innerHeight - up - r.height, bottom: innerHeight - up }, b, 6))
       up = innerHeight - b.top + 14; // (6 of it for one still sliding in)
+  const you = id !== 'radio' && youAt();
+  if (
+    you &&
+    meets({ left: r.left, right: r.right, top: innerHeight - up - r.height, bottom: innerHeight - up }, you, 10)
+  )
+    return seatHigh(el, r, z);
   if (up !== low) el.style.bottom = Math.round(up / z) + 'px';
 }
 // and if two of them do meet (one grew, the window changed size, a scene ended), the one that came last moves
@@ -70,8 +97,10 @@ export function seatLines() {
   const box = Object.fromEntries(on.map(id => [id, $(id).getBoundingClientRect()])),
     g = $('gunPlate').getBoundingClientRect();
   let last = null;
+  const you = youAt();
   for (const a of on)
     if (
+      (you && a !== 'radio' && meets(box[a], you, 0)) ||
       (g.width && meets(box[a], g, 0)) ||
       on.some(b => b !== a && +$(b).dataset.seat < +$(a).dataset.seat && meets(box[a], box[b], 0))
     )

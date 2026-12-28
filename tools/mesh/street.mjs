@@ -159,7 +159,139 @@ void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float w=fbm(p.xz*0.5+p.y), m=model
   [22, 7, 26],
   0.42
 );
+// a power cabinet on the pavement: a sheet-steel box on a concrete plinth, a rain cap over it, a door in its front (+y)
+// with louvres, a lock and the danger plate, a cable coming up its side. Blown: the same box burnt out from inside, its
+// front open on what's left of the breakers (its door goes flying: st_boxdoor). In its own units: 24 wide, 30 high
+const EBOX = `
+const vec3 BX=vec3(12.0,7.5,14.0); // (half its size, above the plinth)
+float plinth(vec3 p){ return sdBox(p,vec3(0.0,0.0,1.2),vec3(13.2,8.7,1.4),0.3); }
+float shell(vec3 p){ return sdBox(p,vec3(0.0,0.0,15.6),BX,0.5); }
+float capt(vec3 p){ float d=sdBox(p,vec3(0.0,0.0,30.2-0.05*p.y),vec3(12.9,8.5,0.7),0.35); return d; }
+float pipe(vec3 p){ float d=cylZ(p,vec2(13.0,-2.0),0.9,0.5,17.0,0.2); return min(d,sdBox(p,vec3(12.6,-2.0,17.2),vec3(1.4,1.2,1.1),0.3)); }
+float leaf(vec3 p){ float d=sdBox(p,vec3(0.0,7.7,15.4),vec3(10.7,0.35,12.6),0.15); // the door itself
+  if(p.z>20.5||p.z<9.5){ float zz=p.z>20.5?p.z-23.6:p.z-6.2; if(abs(p.x)<7.6&&abs(zz)<2.5) d-=0.22*sin(zz*4.2); }
+  return min(d,sdBox(p,vec3(8.6,8.3,15.4),vec3(0.5,0.5,1.6),0.2)); }
+vec3 paint(vec3 p, vec3 base, float w){ vec3 c=base*(0.82+0.3*w);
+  c=mix(c,hx(0x6b3d1f),0.85*smoothstep(0.62,0.74,fbm(p.xz*0.55+p.y*0.3+9.0)-0.012*p.z)); // rust, creeping up from its foot
+  c=mix(c,hx(0x55534c),0.55*smoothstep(5.0,1.0,p.z)); return c; }
+vec3 plate(vec3 p, vec3 c){ // the yellow danger plate, its bolt; a strip of black and yellow under it
+  vec2 q=p.xz-vec2(-1.0,15.6); if(abs(q.x)<3.3&&abs(q.y)<3.0){ float tri=max(abs(q.x)*0.87+q.y*0.5,-q.y)-1.55; c=tri<0.0?hx(0xd9a91c):hx(0xd9d2bd);
+    if(tri<-0.35) c=hx(0xe0b020); vec2 b=q*vec2(1.0,1.0); float z=abs(b.x-0.28*b.y+(b.y>-0.2?-0.25:0.25))-0.26; if(z<0.0&&abs(b.y)<1.15) c=hx(0x16140f); c*=0.8+0.25*fbm(q*2.0); }
+  return c; }`;
+const ebox = base =>
+  of(
+    HEAD +
+      EBOX +
+      `
+float model(vec3 p){ return min(min(plinth(p),min(shell(p),capt(p))),min(pipe(p),leaf(p))); }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float w=fbm(p.xz*0.4+p.y*0.4), m=model(p);
+  gCol=paint(p,hx(${base}),w);
+  if(leaf(p)<=m+0.02) gCol=plate(p,gCol*1.06);
+  if(p.z>30.5) gCol=plate(vec3(p.x*0.8,0.0,15.6-p.y*0.8),gCol*1.08); // (and one on its lid, for whoever's looking down on it)
+  if(p.x>8.0&&p.x<9.2&&p.y>7.9&&abs(p.z-15.4)<1.8) gCol=hx(0x8d8f8a);
+  if(plinth(p)<=m+0.02) gCol=mix(hx(0x8a867c),hx(0x5f5c55),w);
+  if(pipe(p)<=m+0.02) gCol=mix(hx(0x7c7f80),hx(0x55585a),w); }
+`,
+    [-15, -10, -0.4],
+    [15.5, 10, 32],
+    0.42
+  );
+const eboxBlown = base =>
+  of(
+    HEAD +
+      EBOX +
+      `
+float hollow(vec3 p){ return sdBox(p,vec3(0.0,1.4,15.4),vec3(10.7,7.6,12.6),0.3); }
+float hull(vec3 p){ vec3 q=p; q.x+=0.9*sin(q.z*0.22)*smoothstep(4.0,24.0,q.z); q.y-=0.7*sin(q.x*0.33+1.0)*smoothstep(8.0,26.0,q.z); // (buckled by it)
+  float d=shell(q); vec3 c=q; c.z+=0.09*max(0.0,c.x+2.0)*max(0.0,c.x+2.0)*0.12; d=min(d,capt(vec3(q.x,q.y,q.z-0.09*max(0.0,q.x)*0.9))); return max(d,-hollow(q)); }
+float guts(vec3 p){ float d=1e5; for(int i=0;i<3;i++){ float z=8.0+7.0*float(i); d=min(d,sdBox(p,vec3(-1.5+1.2*float(i),-3.6,z),vec3(7.0-1.4*float(i),1.2,2.1),0.3)); }
+  for(int i=0;i<5;i++){ float x=-7.5+3.4*float(i); vec3 q=p-vec3(x,-2.0,4.0); q.y-=1.5*sin(q.z*0.35+x); q.x-=0.8*sin(q.z*0.5+x*2.0); d=min(d,max(length(q.xy)-0.42,abs(q.z-6.0)-6.0)); }
+  return d; }
+float model(vec3 p){ return min(min(plinth(p),hull(p)),min(guts(p),pipe(p))); }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float w=fbm(p.xz*0.4+p.y*0.4), m=model(p);
+  float soot=smoothstep(0.25,0.75,w+0.03*(p.z-8.0)+(p.y>6.0?0.25:0.0));
+  gCol=mix(paint(p,hx(${base})*0.7,w),hx(0x1b1714),0.35+0.6*soot);
+  gCol=mix(gCol,hx(0x7a4526),0.75*smoothstep(0.5,0.68,fbm(p.xy*0.32+p.z*0.3+2.0))); // (burnt to bare metal, and rust coming already)
+  gCol=mix(gCol,hx(0x8b857b),0.5*smoothstep(0.6,0.75,fbm(p.xy*0.5+11.0))); // (ash)
+  if(hollow(p)<0.35) gCol=mix(hx(0x0b0a09),hx(0x2a211a),w);
+  if(guts(p)<=m+0.02) gCol=mix(hx(0x1b1815),p.z>12.0?hx(0x6a3a1c):hx(0x4c4a45),smoothstep(0.35,0.75,w));
+  if(plinth(p)<=m+0.02) gCol=mix(hx(0x5f5c55),hx(0x26241f),smoothstep(0.3,0.7,w));
+  if(pipe(p)<=m+0.02) gCol=mix(hx(0x55585a),hx(0x201e1c),w); }
+`,
+    [-15, -10, -0.4],
+    [15.5, 10, 33],
+    0.42
+  );
+// its door, off its hinges: lying about the origin, its face up
+const boxDoor = base =>
+  of(
+    HEAD +
+      EBOX +
+      `
+vec3 up(vec3 p){ vec3 q=vec3(p.x,p.z+7.7,15.4-p.y); q.y-=0.018*q.x*q.x*0.6-0.4; return q; } // (bowed out by the blast)
+float model(vec3 p){ return leaf(up(p))*0.9; }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; vec3 q=up(p); float w=fbm(q.xz*0.4); gCol=plate(q,paint(q,hx(${base}),w)*1.06);
+  if(p.z<0.0) gCol=mix(hx(0x17130f),hx(0x3a332a),w); gCol*=1.0-0.6*smoothstep(0.55,0.75,fbm(q.xz*0.23+3.0)); }
+`,
+    [-12, -14, -2.2],
+    [12, 14, 2.4],
+    0.42
+  );
+// a fuel pump on its island: a tall steel cabinet, its lit window and dials over it, the red band with FUEL on it, a
+// nozzle in its cradle on the side and the hose hanging in a loop. Blown: the shell of one, split and black
+const PUMP = `
+float isle(vec3 p){ return sdBox(p,vec3(0.0,0.0,1.1),vec3(11.0,8.5,1.5),0.8); }
+float body(vec3 p){ return sdBox(p,vec3(0.0,0.0,17.0),vec3(7.6,5.0,15.0),0.9); }
+float head(vec3 p){ return sdBox(p,vec3(0.0,0.0,36.5),vec3(8.6,5.6,4.6),0.9); }
+float noz(vec3 p){ vec3 q=p-vec3(8.8,1.0,23.0); float d=sdBox(q,vec3(0.0),vec3(1.0,1.2,2.4),0.4); d=min(d,sdBox(q,vec3(0.3,1.8,2.2),vec3(0.55,2.0,0.55),0.4)); return min(d,sdBox(q,vec3(-0.6,0.0,-3.2),vec3(1.0,1.8,0.6),0.2)); }
+float hose(vec3 p){ vec2 q=vec2(p.y-1.0,p.z-20.0); vec2 e=q/vec2(4.4,13.0); float r=length(e); float d2=abs(r-1.0)*4.4; if(q.y>0.0) d2=min(length(q-vec2(4.4,0.0)),length(q+vec2(4.4,0.0))); return length(vec2(d2,p.x-9.6))-0.62; }
+float win(vec3 p){ return sdBox(p,vec3(0.0,6.3,36.7),vec3(6.6,0.4,2.9),0.1); }`;
+const PUMPS = of(
+  HEAD +
+    PUMP +
+    `
+float model(vec3 p){ float d=min(min(isle(p),body(p)),min(head(p),noz(p))); return min(d,min(hose(p),win(p))); }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float w=fbm(p.xz*0.35+p.y*0.4), m=model(p);
+  gCol=mix(hx(0xc9c4b6),hx(0x958f82),w); if(p.z<9.0) gCol*=0.72+0.03*p.z;
+  if(body(p)<=m+0.02&&p.z>21.0&&p.z<28.5) gCol=mix(hx(0x9e2a1e),hx(0x6e2018),w);
+  if(body(p)<=m+0.02&&p.y>4.6){ vec2 q=p.xz-vec2(0.0,13.0); if(abs(q.x)<5.4&&abs(q.y)<5.0) gCol*=0.8; }
+  if(head(p)<=m+0.02) gCol=p.z>40.4?mix(hx(0x8f2a1e),hx(0x651c14),w):mix(hx(0xb8b2a4),hx(0x86806f),w);
+  gCol=mix(gCol,hx(0x6b3d1f),0.8*smoothstep(0.63,0.75,fbm(p.xz*0.5+p.y*0.3+4.0)));
+  if(win(p)<=m+0.02){ gCol=hx(0x11161a); vec2 q=vec2(abs(p.x)-3.2,p.z-36.9); if(abs(q.x)<2.3&&abs(q.y)<0.9) gCol=hx(0x3d4a34); }
+  if(noz(p)<=m+0.02) gCol=hx(0x23252a);
+  if(hose(p)<=m+0.02) gCol=hx(0x141416);
+  if(isle(p)<=m+0.02) gCol=p.z<1.8&&fract((p.x+p.y)*0.12)<0.5?hx(0xb9932c)*0.8:mix(hx(0x8a867c),hx(0x5f5c55),w); }
+`,
+  [-12, -10, -0.4],
+  [12, 10, 42],
+  0.46
+);
+const PUMPBLOWN = of(
+  HEAD +
+    PUMP +
+    `
+float cut(vec3 p){ return p.z-(17.0+5.0*sin(p.x*0.42+1.2)+3.0*sin(p.y*0.8+p.x*0.9)); } // (torn off at half its height)
+float hull(vec3 p){ vec3 q=p; q.x+=0.05*q.z*sin(q.y*0.4); float d=sdBox(q,vec3(0.0,0.0,17.0),vec3(7.6,5.0,15.0),0.9)*0.8; d=max(d,-sdBox(q,vec3(0.0,0.6,18.0),vec3(6.7,4.2,15.0),0.4)); return max(d,cut(p)*0.6); }
+float guts(vec3 p){ float d=cylZ(p,vec2(-2.4,-0.6),1.5,2.0,12.0,0.3); d=min(d,cylZ(p,vec2(2.6,0.4),0.8,2.0,17.0,0.2)); return min(d,sdBox(p,vec3(0.6,-0.6,6.5),vec3(4.4,2.2,1.8),0.4)); }
+float model(vec3 p){ return min(isle(p),min(hull(p),guts(p))); }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float w=fbm(p.xz*0.35+p.y*0.4), m=model(p);
+  gCol=mix(hx(0x4a2d1c),hx(0x12100e),smoothstep(0.25,0.6,w)); if(guts(p)<=m+0.02) gCol=mix(hx(0x2e2b28),hx(0x5a3620),w);
+  if(isle(p)<=m+0.02) gCol=mix(hx(0x55514a),hx(0x1e1c19),smoothstep(0.3,0.65,w)); }
+`,
+  [-12, -10, -0.4],
+  [12, 10, 27],
+  0.46
+);
+const EBASE = ['0x4e6a4a', '0x7a8288']; // the two paints they come in: green, and grey
 export const STREET = {
+  st_ebox0: ebox(EBASE[0]),
+  st_ebox1: ebox(EBASE[1]),
+  st_eboxw0: eboxBlown(EBASE[0]),
+  st_eboxw1: eboxBlown(EBASE[1]),
+  st_boxdoor0: boxDoor(EBASE[0]),
+  st_boxdoor1: boxDoor(EBASE[1]),
+  st_pump: PUMPS,
+  st_pumpw: PUMPBLOWN,
   st_jersey: JERSEY,
   st_horse: HORSE,
   st_hydrant: part(PR, 0, [-10, -8, -0.4], [10, 10.5, 14.5], 0.42),

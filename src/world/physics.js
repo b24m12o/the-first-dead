@@ -1,4 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { fellFence, trampleTick } from './trample.js';
+import { fenceAlong } from '../render/blocks.js';
+import { fallTick } from '../actors/climb.js';
 import { isRuin } from '../render/masonry.js';
 import { GROUND } from '../render/ground.js';
 import { GK, PEOPLE, PROP_K } from '../core/scale.js';
@@ -78,6 +81,7 @@ function corpsePhys(e, dt) {
     e.rvy = (e.ky || 0) + (e.vy || 0) * 0.3;
     e.rw = 0;
   }
+  if (e.offRoof) return void fallTick(e, dt); // (shot on a roof: climb.js)
   if (e.vz || e.z > 0) {
     e.vz = e.vz || 0;
     e.vz -= 900 * GK * dt;
@@ -279,6 +283,7 @@ function lampsTick(cx, cy) {
   }
 }
 function propsTick(dt) {
+  trampleTick(dt);
   const cx = cam.x + viewW / 2,
     cy = cam.y + viewH / 2;
   lampsTick(cx, cy);
@@ -420,8 +425,9 @@ function damageTile(i, amt) {
   }
   if (GS.TDMG[i] >= lim) breakTile(i);
 }
-export function breakTile(i, quiet = false) {
+export function breakTile(i, quiet = false, dx = 0, dy = 0) {
   const t = ttype[i],
+    panel = t === 9 && !quiet && [fenceAlong(i), WHT[i]],
     tx = i % MW,
     ty = (i / MW) | 0,
     x = (tx + 0.5) * TILE,
@@ -436,18 +442,7 @@ export function breakTile(i, quiet = false) {
   radarTile(i);
   if (quiet) return; // opened, not smashed: a door going up
   if (t === 9) {
-    for (let k = 0; k < 2; k++) {
-      const dd = decal(
-        R.wf_fence,
-        x + rand(-8, 8),
-        y + rand(-6, 6),
-        rand(0.8, 1),
-        [0.55, 0.55, 0.55, 1],
-        [0, 0, 0],
-        240
-      );
-      dd.rot = rand(-0.6, 0.6) + (k ? Math.PI / 2 : 0);
-    }
+    fellFence(i, panel[0], panel[1], dx, dy);
     sparks(x, y, [1, 0.85, 0.5], 10, 260);
     playS('dry', 0.35, 0.6, 0, 0);
     sfx.crunch(x, y);
@@ -471,8 +466,37 @@ export function breakTile(i, quiet = false) {
 }
 GS.mipDirty = false;
 GS.mipT = 0;
+// a fence's foot, painted along the ground in a dark line with its posts: the ground beside it drawn over it, strip by
+// strip (a square of one flat colour, as for a wall, showed as a brown patch in the grass)
+function clearFoot(tx, ty) {
+  try {
+    const k = mapA.width / WW,
+      c = mapA.getContext('2d'),
+      i = ty * MW + tx,
+      along = fenceAlong(i),
+      x0 = Math.round(tx * TILE * k),
+      y0 = Math.round(ty * TILE * k),
+      n = Math.round(TILE * k),
+      w = Math.round(9 * k),
+      m = Math.round((n - w) / 2);
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    if (along) c.drawImage(mapA, x0, y0 + m + w, n, w, x0, y0 + m, n, w);
+    else c.drawImage(mapA, x0 + m + w, y0, w, n, x0 + m, y0, w, n);
+    const img = c.getImageData(x0, y0, n, n);
+    c.restore();
+    gl.bindTexture(gl.TEXTURE_2D, texMapA);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, y0, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    GS.mipDirty = true;
+  } catch (err) {
+    /* cosmetic only */
+  }
+}
 function repaintGround(tx, ty, t) {
   occDirty(); // a wall gone: lamp light gets through where it stood (lampocc.js)
+  if (t === 9) return clearFoot(tx, ty); // (a fence)
   if (GROUND.on && isRuin(tx, ty)) return; // (a ruin's floor runs on under its walls: masonry.js)
   // the baked ground still showed the wall's footprint: paint it over with the surrounding ground and refresh the minimap
   try {
@@ -793,7 +817,7 @@ export function hazeCollect() {
   };
   for (const c of cars) if (c.fire && !c.dead) add(c.x, c.y - 40, 90, 1);
   for (const fp of GS.firePools) add(fp.x, fp.y - 30, fp.r * 1.4, Math.min(1, fp.life / 1.5));
-  for (const f of fires) add(f.x, f.y - 30, 50, 0.6);
+  for (const f of fires) if (!f.tip) add(f.x, f.y - 30, 50, 0.6);
   for (let i = 0; i < GS.grassFire.length; i += 9) add(GS.grassFire[i].x, GS.grassFire[i].y - 20, 60, 0.7);
 }
 export function physTick(dt) {

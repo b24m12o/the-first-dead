@@ -12,7 +12,7 @@ export async function run(b) {
     for (const e of GS.enemies) e.dead = true; GS.enemies.length = 0; GS.nightLive = false; GS.interT = 999;
     const hold = () => { GS.queue.length = 0; GS.queue.push('skitter'); GS.spawnT = 1e9; };
     hold();
-    const P = GS.P, open = (x, y) => [-260, -200, -140, -80, -20, 40, 100, 160, 220, 280].every(d => !blockPt(x + d, y) && !blockPt(x + d, y + 40) && !blockPt(x + d, y - 40));
+    const P = GS.P, inWay = (x, y) => [GS.decor, lamps, crystals, GS.barrels].some(l => l.some(o => Math.abs(o.x - x) < 340 && Math.abs(o.y - y) < 60)), open = (x, y) => !inWay(x, y) && Array.from({ length: 46 }, (_, i) => i * 12 - 260).every(d => !blockPt(x + d, y) && !blockPt(x + d, y + 40) && !blockPt(x + d, y - 40));
     let sx = null, sy = null;
     for (let t = 0; t < 4000 && sx === null; t++) {
       const x = 400 + Math.random() * (MW * TILE - 800), y = 300 + Math.random() * (MH * TILE - 600);
@@ -43,6 +43,7 @@ export async function run(b) {
     dijk(L.flow, [Math.floor(sy / TILE) * MW + Math.floor((sx - 300) / TILE)], false);
     for (let i = 0; i < 540; i++) { z.lure = L; z.y = sy; z.x -= 0.4; step(1); GS.enemies = GS.enemies.filter(o => o === z); cam.x = z.x - viewW / 2; cam.y = z.y - viewH / 2; }
     out.theirs = prints().filter(d => d.tint[0] > 0.15).length;
+    out.z = [z.x - sx, z.vx, z.sp, z.bloodSteps, !!z.dead, z.st, z.lurk, z.z, z.held, z.stumT, z.type, z.kind].map(v => (typeof v === 'number' ? +v.toFixed(1) : v ?? 0)).join();
     // one crawling
     z.dead = true; GS.enemies.length = 0;
     const c = makeEnemy('skitter', sx + 160, sy); c.emerge = 1; c.aw = 0; c.crawl = true; c.sup = false; c.down = 0; c.fallA = Math.PI; c.lyG = 0; c.a = Math.PI;

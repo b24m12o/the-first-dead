@@ -120,6 +120,17 @@ export function darkWindows() {
   }
 }
 export let WVN;
+// a fence tile's way: along the screen, or up it. Settled the first time it's asked: a panel left standing on its own
+// when the next one goes down used to turn round where it stood
+export function fenceAlong(i) {
+  let v = GS.fenceWay.get(i);
+  if (v === undefined) {
+    v = ttype[i - 1] === 9 || ttype[i + 1] === 9 || !(ttype[i - MW] === 9 || ttype[i + MW] === 9);
+    GS.fenceWay.set(i, v);
+    for (const j of v ? [i - 1, i + 1] : [i - MW, i + MW]) if (ttype[j] === 9) fenceAlong(j);
+  }
+  return v;
+}
 export function drawBlock(i) {
   const tx = i % MW,
     ty = (i / MW) | 0,
@@ -134,7 +145,7 @@ export function drawBlock(i) {
     if (wallShadow(i)) return;
     setH(H);
     if (st === 'fence') {
-      const horiz = ttype[i - 1] === 9 || ttype[i + 1] === 9 || !(ttype[i - MW] === 9 || ttype[i + MW] === 9),
+      const horiz = fenceAlong(i),
         a = horiz ? 0 : Math.PI / 2,
         c = Math.cos(a),
         sn = Math.sin(a); // a railing throws a railing's shadow: two rails and a row of pickets, light showing between them
@@ -155,7 +166,7 @@ export function drawBlock(i) {
   )
     GS.gA = 0.42 + 0.58 * clamp((GS.P.y - y - (GS.P.vault ? 44 : 14)) / 12, 0, 1); // (see through as you go behind it, and not all at once)
   if (st === 'fence') {
-    const horiz = ttype[i - 1] === 9 || ttype[i + 1] === 9 || !(ttype[i - MW] === 9 || ttype[i + MW] === 9);
+    const horiz = fenceAlong(i);
     if (horiz) quad(R.wf_fence, x, y - H / 2 + 6, 0, 1, H / 26, 0.9, 0.9, 0.9, 1, 0, 0, 0, 0);
     else {
       for (const oy of [-12, 8]) lineQ(x, y + oy, x, y + oy - H, 2.4, 0.08, 0.08, 0.08, 1, 0, 0, 0, 0, R.pixel);

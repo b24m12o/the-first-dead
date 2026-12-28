@@ -15,6 +15,7 @@ import { HUMAN } from './effects.js';
 import { drawEnemy } from './draw-enemies.js';
 import { figCam, figFlush } from './fig3d.js';
 import { LYB, lyState } from './draw-bodies.js';
+import { pieceAO } from './pieces.js';
 import { pileKeep } from '../world/piles.js';
 
 import { lain } from '../world/life.js';
@@ -23,6 +24,7 @@ export const REMAINS = {
   every: 300, // ms between paintings, so a horde's worth goes in over a few seconds, not in one frame
   regions: 4, // patches of ground painted per go
   box: 256, // a patch, in world px
+  piece: 4, // an arm, a leg: after this long lying still
   rest: 6, // a body is painted only once it lies still: under this speed
   age: 20, // brass, burn marks and the like are painted in once they have lain this long
   soon: 6, // what a blast threw out, sooner: there's a lot of it, and it would crowd out the blood waiting its turn
@@ -103,7 +105,7 @@ export function remainsFull() {
   return true;
 }
 
-const bodyR = e => (e.type === 'beetle' ? 104 : 58) * (e.sc || 1);
+const bodyR = e => (e.piece ? 24 : e.type === 'beetle' ? 104 : 58) * (e.sc || 1);
 const markR = d => Math.max(d.reg.w, d.reg.h) * d.s * 0.71;
 // the soft shadow a body lies in (the scene draws the same one under the bodies that are still bodies)
 export function bodyAO(e, al) {
@@ -239,7 +241,9 @@ export function bakeRemains() {
   if (!texMapA || !GS.texAtlA || !R.blob) return;
   const now = performance.now();
   if (now - lastT < REMAINS.every) return;
-  let bodies = GS.corpses.filter(e => e.bake && bodyStill(e)),
+  let bodies = GS.corpses
+      .filter(e => e.bake && bodyStill(e))
+      .concat(GS.pieces.filter(p => !(p.z > 1) && GS.time - p.rest > REMAINS.piece)),
     marks = GS.decals.filter(d => d.bake);
   if (!bodies.length && !marks.length) return;
   lastT = now;
@@ -285,7 +289,9 @@ export function bakeRemains() {
       for (const d of M) if (digs(d)) drawMark(d);
       flush();
       gl.blendEquation(gl.FUNC_ADD);
-      for (const e of B) if (HUMAN[e.type]) bodyAO(e, 0.26);
+      for (const e of B)
+        if (e.piece) pieceAO(e);
+        else if (HUMAN[e.type]) bodyAO(e, 0.26);
       if (shade) {
         // the shadow it lies in: its own shapes in black, pushed off along the moonlight as the shadow pass does, and
         // under the body (drawn over it, a body lying flat came out black: its shadow barely moves off it)
@@ -315,6 +321,7 @@ export function bakeRemains() {
     pass(texMapN, NM, 0, gl.COLOR_ATTACHMENT2, box, draw, false);
     for (const e of B) {
       gone.add(e);
+      if (e.piece) continue;
       pileKeep(e);
       flatten(e);
       lain(e); // (flies stay with it: life.js)
@@ -335,6 +342,7 @@ export function bakeRemains() {
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   if (gone.size) {
     GS.corpses = GS.corpses.filter(e => !gone.has(e));
+    GS.pieces = GS.pieces.filter(p => !gone.has(p));
     GS.decals = GS.decals.filter(d => !gone.has(d));
   }
 }

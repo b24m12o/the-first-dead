@@ -575,7 +575,7 @@ export function updateEnemy(e, dt, p) {
       tx = Math.floor((e.x + Math.cos(ca) * (e.r * 0.8 + 8)) / TILE),
       ty = Math.floor((e.y + Math.sin(ca) * (e.r * 0.8 + 8)) / TILE);
     if (tx > 2 && ty > 2 && tx < MW - 3 && ty < MH - 3 && ttype[ty * MW + tx] === 9) {
-      breakTile(ty * MW + tx);
+      breakTile(ty * MW + tx, false, e.vx, e.vy);
       shake(0.15);
     }
   } // a charge goes straight through chain-link

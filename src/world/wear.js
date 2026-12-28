@@ -9,6 +9,7 @@ import { noise, playS } from '../audio/audio.js';
 import { cam } from '../game/state.js';
 import { part, sparks } from '../render/effects.js';
 import { lampK } from '../render/draw-player.js';
+import { underSeen } from './roofs.js';
 import { WHT, WINAT, WST, WSTN, WVAR, WVN, isBlock } from '../render/blocks.js';
 import { startFlare } from '../game/gadgets.js';
 import { bellHit } from '../game/moments.js';
@@ -260,7 +261,7 @@ export function updateAsh(dt) {
 export function drawAsh() {
   if (GS.ev === 'storm' || false) return;
   for (const a of ash)
-    if (!a.em) {
+    if (!a.em && !underSeen(a.x, a.y)) {
       const f = Math.min(1, a.z / 40);
       // a flake, not a square: ragged, turning over as it falls, so it thins to a line and opens again
       const k = 0.45 * a.s,
@@ -271,7 +272,7 @@ export function drawAsh() {
 export function drawAshGlow() {
   if (GS.ev === 'storm' || false) return;
   for (const a of ash)
-    if (a.em) {
+    if (a.em && !underSeen(a.x, a.y)) {
       const tw = 0.6 + Math.sin(GS.time * 7 + a.ph * 5) * 0.4,
         f = Math.min(1, a.z / 40);
       quad(

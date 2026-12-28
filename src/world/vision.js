@@ -50,8 +50,14 @@ export function sightTick(dt) {
     e.svT = (e.svT || 0) - dt;
     if (e.svT <= 0) {
       e.svT = 0.1;
-      // (one at a window of the house you're in, or coming in at it: you see it through that)
-      e.svW = e.sill || (e.idle && e.idle.in) || sightClear(GS.P.x, GS.P.y, e.x, e.y - (e.z || 0) * 0.5) ? 1 : 0;
+      // (one at a window of the house you're in, or coming in at it: you see it through that; one up on a roof: over it)
+      e.svW =
+        e.sill ||
+        (e.idle && e.idle.in) ||
+        (e.fly && e.z > 34) ||
+        sightClear(GS.P.x, GS.P.y, e.x, e.y - (e.z || 0) * 0.5)
+          ? 1
+          : 0;
     }
     e.sv = (e.sv ?? 1) + ((e.svW ?? 1) - (e.sv ?? 1)) * k;
   };

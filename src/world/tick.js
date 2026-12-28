@@ -1,4 +1,6 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { pieceTick } from '../render/pieces.js';
+import { boxTick } from './powerbox.js';
 import { GS } from '../core/gs.js';
 import { $ } from '../core/errors.js';
 import { TAU, clamp, d2, keepIf, rand, randi } from '../core/util.js';
@@ -7,11 +9,12 @@ import { viewH, viewW } from '../render/sprites.js';
 import { R } from '../render/atlas.js';
 import { sfx } from '../audio/sfx.js';
 import { WH, WW, crystals } from './map.js';
+import { roofOver } from './roofs.js';
 import { solidPt } from './nav.js';
 import { updateLegs } from '../actors/legs.js';
 import { pilesTick } from './piles.js';
 import { remainsTick } from '../render/remains.js';
-import { AC, MUS, RAIN_V, ambG, musLP, playS, rainG, thr } from '../audio/audio.js';
+import { AC, MUS, RAIN_LP, RAIN_V, ambG, musLP, playS, rainG, rainLP, thr } from '../audio/audio.js';
 import { tickCrowd } from '../audio/crowd.js';
 import { tickAmbience } from '../audio/ambience.js';
 import { S, cam } from '../game/state.js';
@@ -64,6 +67,7 @@ export function tickWorld(dt) {
         decal(R['splat' + randi(0, 3)], q.x, q.y, rand(0.1, 0.18), [q.c[0], q.c[1], q.c[2], 0.85], [0, 0, 0], 40);
       if (sp > 160 * GK && q.k !== 9 && Math.random() < 0.2 && thr('tick', 40)) playS('dry', 0.03, 2.2, 0, 0);
     }
+    if (q.pc) pieceTick(q, dt); // (an arm, a leg: render/pieces.js)
     const f = Math.pow(Math.exp(-q.drag), dt);
     q.vx *= f;
     q.vy *= f;
@@ -71,7 +75,7 @@ export function tickWorld(dt) {
     if (q.vz !== undefined) {
       q.vz -= 600 * GK * dt;
       q.z += q.vz * dt;
-      if (q.z < 0) {
+      if (q.z < (q.floor || 0)) {
         if (q.k === 11) {
           q.life = 0;
           if (Math.random() < 0.3) ring(q.x, q.y, 1, 6, 0.3, [0.5, 0.6, 0.7], 0.3);
@@ -94,7 +98,7 @@ export function tickWorld(dt) {
         if (q.k === 9 && q.vz < -60 * GK && !q.spl)
           (q.spl = 1),
             decal(R['splat' + randi(0, 3)], q.x, q.y, rand(0.12, 0.22), [q.c[0], q.c[1], q.c[2], 0.9], [0, 0, 0], 40);
-        q.z = 0;
+        q.z = q.floor || 0;
         q.vz *= -0.35;
         q.vx *= 0.6;
         q.vy *= 0.6;
@@ -124,7 +128,7 @@ export function tickWorld(dt) {
   GS.GIBN = 0;
   for (const q of GS.parts) if (q.k === 9) GS.GIBN++;
   for (const q of GS.parts)
-    if (q.k === 9 && q.life > 0 && q.life < dt * 1.5 && GS.decals.length < 400)
+    if (q.k === 9 && !q.pc && q.life > 0 && q.life < dt * 1.5 && GS.decals.length < 400)
       decal(R['splat' + ((q.x | 0) & 3)], q.x, q.y, q.size0 * 0.22, [0.2, 0.03, 0.03, 0.75], [0, 0, 0], 50); // a gone piece leaves a dark smear where it lay
   for (const q of GS.parts)
     if (q.k === 7 && q.life > 0 && q.life < dt * 1.5 && GS.decals.length < 400)
@@ -235,6 +239,7 @@ export function tickWorld(dt) {
       GS.streakT = 0.22; // the slot is held through the gap: one line at a time
     }
   } // news that has gone stale while it waited (a case already opened) is dropped
+  boxTick(dt);
   for (const c of crystals) {
     if (c.flash > 0) c.flash -= dt;
     if (c.grow < 1) c.grow = Math.min(1, c.grow + dt * 1.5);
@@ -336,6 +341,11 @@ export function tickWorld(dt) {
     if (rainG && wet !== GS.rainOn) {
       GS.rainOn = wet;
       rainG.gain.setTargetAtTime(wet ? RAIN_V : 0, AC.currentTime, wet ? 1.5 : 0.2);
+    }
+    const under = !!(wet && GS.P && !GS.P.ride && roofOver(GS.P.x, GS.P.y));
+    if (rainLP && under !== GS.rainIn) {
+      GS.rainIn = under;
+      rainLP.setTargetAtTime(RAIN_LP[+under], AC.currentTime, 0.25);
     }
   } // the wind fades in once you are out there, and is gone the moment you are back at the menu
   MUS.dist = GS.RUN ? GS.RUN.district : null; // the ground you are on picks the fight song

@@ -250,7 +250,10 @@ export function streetLampHead(L, lh, k) {
 }
 export function drawTrunk(t) {
   if (GROUND.on) {
-    if (!GS.SHMODE) drawTree(t, 'bole');
+    if (!GS.SHMODE) {
+      drawTree(t, 'bole');
+      if (t.fall && t.fall.done) drawTree(t, 'crown');
+    }
     return;
   }
   if (GS.SHMODE) {
@@ -927,6 +930,16 @@ function builtRoof(o) {
       P.y > y0 - 38 - r.rise &&
       P.y < y0 + o.h * TILE + (o.garage && GARAGE && GARAGE.open ? 190 : 4);
   o.fade += ((inside ? 0.12 : 1) - o.fade) * (GS.fadeK || 0.15);
+  // at the foot of a side wall the eaves come out over you: they go thin just there, not the whole roof
+  const eave =
+    P &&
+    !P.ride &&
+    !inside &&
+    P.x > r.cx - r.w / 2 - 12 &&
+    P.x < r.cx + r.w / 2 + 12 &&
+    P.y > y0 - 38 - r.rise &&
+    P.y < y0 + o.h * TILE + 4;
+  o.peek = (o.peek || 0) + ((eave ? 1 : 0) - (o.peek || 0)) * (GS.fadeK || 0.15);
   GS.gA = o.fade;
   drawRoof(o, 1.3);
   if (o.holes) for (const h of o.holes) quad(R.rfhole, h.x, h.y - roofUp(r), h.r, h.s, h.s, 1, 1, 1, 1, 0, 0, 0, 0); // (where a boss went through it: world/roofs.js)

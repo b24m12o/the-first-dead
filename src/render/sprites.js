@@ -160,6 +160,11 @@ export function bset(a, e, n, add) {
     bAdd = add;
   }
 }
+// what's drawn next has a soft hole in it: at (x, y) on the ground, r across, k of it gone. Flush before and after
+export function hole(x, y, r, k) {
+  const px = RW / viewW;
+  gl.uniform4f(P_SPRITE.u.uHole, (x - GS.camX) * px, RH - ((y - GS.camY) * RH) / viewH, r * px, k);
+}
 export function flush() {
   if (!GS.qn) return;
   gl.bindVertexArray(sVAO);

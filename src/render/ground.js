@@ -7,6 +7,7 @@
 // The grass creeps over the edge of the walks and the lots; the paint on the road wears off the high stones first.
 // And the things that lie on it, modelled: heaps of broken concrete, clumps of dead grass. All of it made by
 // tools/ground/build.py. Without it (the pack didn't come) the painted ground is drawn as it was.
+import { treeLean } from '../world/trample.js';
 import { GS } from '../core/gs.js';
 import { NIGHT } from './draw-player.js';
 import { rand, randi } from '../core/util.js';
@@ -346,11 +347,28 @@ export function drawTree(t, part) {
   const s = t.s * 1.45,
     f = t.rot > Math.PI ? -1 : 1;
   thingsOn();
-  if (part === 'shadow') quad(TH['tsh' + t.v], t.x, t.y, 0, s * f, s, 1, 1, 1, 1, 0, 0, 0, 0);
+  const lean = treeLean(t);
+  if (part === 'shadow')
+    quad(TH['tsh' + t.v], t.x, t.y, 0, s * f, s, 1, 1, 1, Math.max(0, Math.cos(lean)) ** 2, 0, 0, 0, 0);
   else if (part === 'bole') quad(TH['bole' + t.v], t.x, t.y - 9 * s, 0, s * f, s, 1, 1, 1, 1, 0, 0, 0, 0);
   else {
-    const w = Math.sin(GS.time * 0.8 + t.sway) * 0.012 + (shocking() ? shockLean(t.x, t.y) * 0.09 : 0);
-    quad(TH['tree' + t.v], t.x + Math.sin(w) * 42 * s, t.y - 42 * s, w, s * f, s, 1, 1, 1, t.fade, 0, 0, 0, 0);
+    const w = lean || Math.sin(GS.time * 0.8 + t.sway) * 0.012 + (shocking() ? shockLean(t.x, t.y) * 0.09 : 0);
+    quad(
+      TH['tree' + t.v],
+      t.x + Math.sin(w) * 42 * s,
+      t.y - Math.cos(w) * 42 * s,
+      w,
+      s * f,
+      s,
+      1,
+      1,
+      1,
+      lean ? Math.max(t.fade, 0.9) : t.fade,
+      0,
+      0,
+      0,
+      0
+    );
   }
   bset(GS.texAtlA, GS.texAtlE, GS.texAtlN, false);
 }

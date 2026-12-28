@@ -18,7 +18,8 @@ import { RD_MUS } from './radio.js';
 // ground. Stereo, each side its own drops, six seconds that loop without a seam.
 // Kept soft: drops a millisecond or two long and dull, not sub-millisecond clicks (those were a crisp crackle that
 // tired the ear in a long storm), few of them close, more of it in the wash, and the top rolled off near 5 kHz
-export const RAIN_V = 0.11;
+export const RAIN_V = 0.11,
+  RAIN_LP = [4800, 720]; // (out in it, and under a roof: the hiss goes, the drumming stays)
 function rainBuf(ac) {
   const sr = ac.sampleRate,
     n = Math.floor(sr * 6),
@@ -55,6 +56,7 @@ function rainBuf(ac) {
   return B;
 }
 export let ambG = null,
+  rainLP = null, // (its brightness)
   rainG = null; // (the rain's hiss on a stormy night: world/tick.js)
 GS.ambOn = false; // the low night-wind bed: only out in the town, never over the menu
 export let AC, master, sfxBus, sfxDuck, radBus, musBus, musLP, musDuck, musGate, revIn, dlyIn, noiseBuf;
@@ -267,7 +269,8 @@ export function initAudio() {
       hp.frequency.value = 90;
       const lp = AC.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 4800;
+      lp.frequency.value = RAIN_LP[0];
+      rainLP = lp.frequency;
       const gust = AC.createGain();
       gust.gain.value = 0.8;
       const lfo = AC.createOscillator(),

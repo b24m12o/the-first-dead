@@ -16,7 +16,7 @@ export async function run(b, part) {
       GS.RUN.lost = ['Marta Kowalski']; GS.kills = 1234; GS.score = 45678; GS.RUN.metrics.elapsed = 1500; 1`);
     await ev(won ? `GS.RUN.stop = 7; startEvac(); winRun(); 1` : `GS.P.hp = 0; gameOver(); 1`);
     await pg.bringToFront(); // panels are fitted on the next frame: a page in the back gets none
-    await pg.waitForTimeout(2600);
+    await pg.waitForTimeout(won ? 2600 : 3800);
     for (let i = 0; i < 30; i++) {
       const fit = await ev(
         `(() => { const pn = document.querySelector('#${won ? 'won' : 'over'} > .panel'); return !!pn && pn.getBoundingClientRect().bottom <= innerHeight + 1; })()`

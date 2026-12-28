@@ -117,7 +117,7 @@ export async function run(b) {
   })()`);
   places.add(await look('pause'));
   await ev(`setPause(false), GS.nightLive = false, gameOver(), 1`);
-  await pg.waitForTimeout(1500);
+  await pg.waitForTimeout(4200);
   places.add(await look('over'));
   await ev(`document.querySelector('#over [data-pg="2"]').click(), 1`);
   places.add(await look('over'));

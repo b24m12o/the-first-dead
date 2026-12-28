@@ -22,12 +22,14 @@ import { FK, MOTION } from './motion.js';
 import { FKC } from './motion-cmu.js';
 import { POLE, giantMove } from './boss-moves.js';
 import { flinch } from './flinch.js';
+import { posePiece } from './pieces.js';
 import { blendPose, easeLegs, inert, twistOn } from './inertia.js';
 import { ragKnock, ragLie, ragPose } from './ragdoll.js';
 import { lowDead, reach } from '../actors/enemy-ai.js';
 import { BLOW, SWIPE } from '../actors/enemy-shape.js';
 import { FEED, feeding } from '../actors/feeding.js';
 import { SILL } from '../actors/sill.js';
+import { climbHold } from '../actors/climb.js';
 import { ZSHIRT } from './draw-enemies.js';
 import { abom3dOn, abomBones, abomPose, abomWhen } from './abom.js';
 // a 3D figure's heights against a pictured one's (whose shadows the lamps and the torch were tuned on): about 0.3
@@ -723,6 +725,19 @@ function tex() {
   return TEX;
 }
 // its row this frame, posed
+// how e was drawn last, all its bones and its looks, for what comes off it (pieces.js); null if it wasn't
+export function rowCopy(e) {
+  const MM = e.__MM;
+  if (!MM || !MM.rest || e._f3 !== frame || !fig3dOn()) return null;
+  const o = e._r3 * TW * 4;
+  return {
+    row: DATA.slice(o, o + TW * 4),
+    rest: MM.rest,
+    ends: MM.ends,
+    gm: modelOf(e),
+    kits: e._kits ? e._kits.slice() : null,
+  };
+}
 function rowOf(e) {
   if (e._f3 === frame) return e._r3;
   if (rowN >= ROWS) return -1;
@@ -1463,7 +1478,7 @@ function poseZombie(e, D, o) {
     Jp = [
       e.x,
       e.y,
-      (r[0][2] * (climb ? 0.58 : 1) - (crouch * 5 + lk * 2.5 + chg * 3) + bob * 0.6 + rear * 2) * k[1] +
+      (r[0][2] * (climb ? (e.clHip ?? 0.58) : 1) - (crouch * 5 + lk * 2.5 + chg * 3) + bob * 0.6 + rear * 2) * k[1] +
         (e.z || 0) +
         (clg ? (e.cling.cab ? CLING.doorZ : CLING.z) + Math.sin(t * 3.4 + id) * 2.2 : 0) - // (up its side, hauling itself up and slipping back)
         (1 - em) * (1 - em) * 52,
@@ -1497,7 +1512,7 @@ function poseZombie(e, D, o) {
         chg * 0.5 -
         scrm * 0.3 +
         bash * 0.35 +
-        (climb ? 1.15 : 0)) *
+        (climb ? (e.clLean ?? 1.15) + Math.sin(ph + 0.5) * 0.16 * mvv : 0)) *
       U *
       (clg ? 0.12 : 1), // (hanging off a side: upright against it)
     side = hs * 0.45 * U,
@@ -1543,7 +1558,7 @@ function poseZombie(e, D, o) {
       spt * 0.55 -
       rear * 0.4 +
       stun * 0.5 -
-      (climb ? 1.0 : 0) +
+      (climb ? (e.clLean ?? 1.15) * 0.87 : 0) +
       Math.sin(ph * 2) * G.bob * mvv, // its head nodding with each step, if it does
     loll = (hsh(id, 7) - 0.5) * 0.5 + Math.sin(t * 0.9 + id) * 0.08 * (dead ? 0 : 1) + G.tilt,
     Rh = mm(Rc, mm(Rz(look * 0.8 - gt * 0.8), mm(Ryb(droop - lean * 0.4 - gl * 0.65), Rxb(loll - gs * 0.6)))), // (a giant's eyes stay on you as his body turns under them)
@@ -1564,6 +1579,13 @@ function poseZombie(e, D, o) {
   const stepG = (strideLen(e) * (1 + 0.15 * chg)) / (run ? 1 : lerp(e.cad || 1, 1, chg)), // (its stride, longer in a charge)
     stepL = (stepG * mvv) / (4 * 0.9 * k[0]), // a quarter stride each way: the planted foot keeps pace with the street
     drag = run ? 1 : 0.55;
+  // a climber on all fours, going flat out: its hands together, then its feet, each set down ahead and pulled back under
+  // it at the pace it goes (p: where in its stride; x, y: about where; up: how high it's lifted on the way forward)
+  const bound = (p, x, y, z, up) => [
+    (x + (Math.cos(p) * mvv * strideLen(e)) / 4 / k[0]) * k[0],
+    y * kp,
+    (e.z || 0) + z * k[1] + Math.max(0, -Math.sin(p)) * up * mvv * k[1],
+  ];
   const W = (lx, ly, lz) => [e.x + fwd[0] * lx + rt[0] * ly, e.y + fwd[1] * lx + rt[1] * ly, lz];
   // on its feet and walking the street, its feet are planted where they land (stepFeet): no sliding, no spinning on a
   // spot; its gait (a limp, a dragged leg, a lift) carried over
@@ -1602,6 +1624,10 @@ function poseZombie(e, D, o) {
         r[ti + 2][2] * k[1] + lift - (1 - em) * 30
       );
       if (em < 1) foot = W(-3 * k[0], sd * 6 * k[0], Jp[2] - 18 * k[1]); // still under the street, hanging below it
+    }
+    if (climb && !feet) {
+      foot = W(...bound(ph + Math.PI + (sd > 0 ? 0 : 0.8), -5, 5 * sd, r[ti + 2][2], 5));
+      foot = climbHold(e, sd, true, k[0]) || foot;
     }
     const pole = lieR && !feet ? mv(Rpp, [1, sd * 0.15, 0]) : mv(Rpp, [1, sd * 0.15, 0]),
       [Rsh, ank] = limb(D, o, ti, ti + 1, Rpp, hip, foot, pole, k);
@@ -1720,10 +1746,10 @@ function poseZombie(e, D, o) {
         Math.sin(t * 3 + id + sd) * 0.6 * (dead ? 0 : 1) +
         swl * Math.sin(t * 27 + sd) * 1.5
     );
-    if (climb) hand[2] = 1.4 * k[0] + Math.max(0, Math.sin(ph + (sd > 0 ? Math.PI : 0))) * 3; // on the ground
+    if (climb) hand = W(...bound(ph + (sd > 0 ? 0 : 0.8), 17, 7.5 * sd, 1.4, 7));
     // running, the arms pump, bent at the elbow, at its sides; walking, a brute's knuckles hang by its thighs
     // (a runner's, as it closes on you, come up and out for you)
-    if (run && !ground)
+    if (run && !ground && !climb)
       hand = lerp3(
         W(h2[0] * 0.65 * ka, h2[1] * 0.55 * kw, Jc[2] - 9 * ka + Math.max(0, h2[0]) * 0.3 * ka),
         hand,
@@ -1751,6 +1777,7 @@ function poseZombie(e, D, o) {
       const g0 = hands[sd > 0 ? 0 : 1];
       hand = [0, 1, 2].map(i => lerp(g0[i], hand[i], uprightK));
     }
+    if (climb) hand = climbHold(e, sd, false, k[0]) || hand;
     if (CL) hand = CL[sd > 0 ? 0 : 1];
     // (down on the street its elbows go out and up, not through it)
     let pole = nrm(add(mul(rt, sd * lerp(1, 0.6, uprightK)), [0, 0, lerp(0.75, -0.8, uprightK)]));
@@ -1898,7 +1925,7 @@ function poseZombie(e, D, o) {
   D.set([lost, LK.hat, LK.sty, 0.35 + hsh(id, 43) * 0.65 + (e.wounds || 0) * 0.15 + (lost ? 0.4 : 0)], q + 24);
   eyeGlow(e, EYE);
   D.set([EYE[0], EYE[1], EYE[2], hsh(id, 45)], q + 28);
-  e._kits = LK.kits;
+  e._kits = e.riot ? null : LK.kits;
   if (e.c3d) e._bm = D.slice(o + 2 * 12, o + 3 * 12); // (a giant's chest, for what's slung on it)
 }
 // a move's weight (0..1) eased in and out over a moment, by the game's clock, not switched in a frame: the brute's
@@ -5066,7 +5093,8 @@ function sitUp(p, t, dt, downed) {
   }
   const all = Math.min(1, since / 0.15) * (downed ? 1 : 1 - lyS(end - 0.3, end - 0.02, S.g)),
     w = S.w * S.w * (3 - 2 * S.w);
-  fkSnap(FK2, FKR2, C.death, Math.min(since, C.death.dur - 0.01), false);
+  // (killed, you're on your way down at once: the recording stands a while first)
+  fkSnap(FK2, FKR2, C.death, Math.min(since + (p.npc ? 0 : 0.35), C.death.dur - 0.01), false);
   if (S.moved) FKR2[0] += SIT.back;
   if (w > 0) {
     fkSnap(SITQ, SITR, C.getup, S.g + 0.012 * Math.sin(t * 3.1) * w * (1 - lyS(SIT.up, 1.05, S.g)), false);
@@ -5708,6 +5736,7 @@ const poseFig = (e, D, o) => {
 };
 const poseFig0 = (e, D, o) => {
   const m = modelOf(e);
+  if (e.piece) return posePiece(e, D, o, NB);
   if (e.hand3d) return poseHand(e, D, o);
   if (e.pk3d) return posePick(e, D, o);
   if (e.veh3d) return poseCar(e, D, o);
@@ -6295,6 +6324,7 @@ let POSE = poseFig;
 // ---------- which figures draw in 3D ----------
 // the model each of the dead is drawn with: by its type, its special kind or its elite trait
 export function modelOf(e) {
+  if (e.piece) return e.gm;
   if (e.hand3d) return 'hand';
   if (e.pk3d) return e.pk3d;
   if (e.c3d) return e.c3d; // a giant in 3D: the Fire Chief, Roadkill (drawGiant3D)
@@ -6317,7 +6347,7 @@ export function modelOf(e) {
     case 'egg':
       return 'egg';
     case 'skitter': {
-      if (e.shield) return 'riot';
+      if (e.shield || e.riot) return 'riot'; // (his shield gone, he's still who he was)
       const k = e.kind,
         t = e.trait;
       if (k)
@@ -7371,7 +7401,7 @@ let CLR = false; // a car: its depth (and the next figures') afresh, since each 
 const depths = {}; // depth buffers by size (the screen's, the remains pass's), and the frame each was last cleared in
 const mode = () => (GS.SHMODE === 3 || GS.SHMODE === 4 ? 2 : GS.SHMODE === 2 ? 3 : GS.SHMODE ? 1 : 0);
 // down on the street: dead, knocked down, crawling, or what's left of one
-const onGround = e => e.dying !== undefined || e.dead || e.down > 0 || e.crawl || e.half;
+const onGround = e => e.rest || e.dying !== undefined || e.dead || e.down > 0 || e.crawl || e.half;
 // draws e in 3D, or queues it to draw with the figures next to it; false if it can't (the picture draws instead)
 export function drawFig3D(e) {
   if (rowOf(e) < 0) return false;
@@ -7543,7 +7573,9 @@ export function figFlush() {
       mn = modelOf(queue[i]) || 'zombie',
       K = meshesOf(mn);
     if (full && e === queue[i]) near++;
-    into(groupOf(m && !ink ? K.shade : full ? (!close && K.play) || K.full : K.light), row);
+    if (e.piece)
+      e.only || into(groupOf(m && !ink ? K.shade : K.play || K.light), row); // (what came off a body)
+    else into(groupOf(m && !ink ? K.shade : full ? (!close && K.play) || K.full : K.light), row);
     // and what it wears over its body (one mesh each, near and far), riding the same bones
     if (e._kits && e === queue[i])
       for (let j = 0; j < e._kits.length; j++) {

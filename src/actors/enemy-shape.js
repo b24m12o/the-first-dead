@@ -73,6 +73,7 @@ export const blankEnemy = () => ({
   elite: undefined,
   kind: undefined,
   shield: undefined,
+  riot: undefined,
   t0: undefined,
   horde: undefined,
   shape: undefined,

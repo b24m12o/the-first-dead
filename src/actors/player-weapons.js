@@ -109,6 +109,8 @@ export const aimH = p => (p && p._mz && GS.time - (p._mzT ?? -9) < 0.25 ? p._mz[
 // to the top of it as the camera's tilt stands it up (bodyTop), a little either side; of two, the one whose middle
 // is nearest. A crawler, one knocked down, a dog: what you point at is what you aim at, not the gun's height above it
 const AIMAT = { x: 0, y: 0, r: 0 }; // (which part of it)
+// how far up the screen one off the ground is drawn (a climber on its roof, at the camera's own tilt)
+const liftOf = e => (e.z || 0) * (e.kind === 'climb' ? TILT : 0.6);
 export function aimedAt(gx, gy) {
   let best = null,
     bd = 1e9;
@@ -116,7 +118,7 @@ export function aimedAt(gx, gy) {
     if (e.dead || e.dying !== undefined || e.emerge < 0.4) continue;
     // (its arms: the dead reach out wide of their bodies, a hand's breadth past their shoulders; its head a little
     // above where a standing figure's picture reaches)
-    const fy = e.y - (e.z || 0) * 0.6,
+    const fy = e.y - liftOf(e),
       top = bodyTop(e),
       pad = e.crawl || e.down > 0 ? 8 : 11;
     for (const [px, py, pr] of bodyParts(e)) {
@@ -191,7 +193,7 @@ export function aimPoint(p, gx, gy) {
     // at it where it stands, and at the height on it the crosshair is on (head, chest, legs: kept a little in on the
     // body, half the spread went past one aimed at the edge): the gun dips or lifts to it (roundH)
     const A = AIMAT,
-      fy = A.y - (e.z || 0) * 0.6,
+      fy = A.y - liftOf(e),
       top = bodyTop(e),
       ay = clamp(gy, fy - top + 4, fy - 4);
     AIMON.e = e;
@@ -328,6 +330,7 @@ export function firePlayer(cwx, cwy, p, target) {
     b.pl = true;
     b.h0 = b.h;
     b.h1 = AIMON.e ? AIMON.h : b.h;
+    b.over = !!(AIMON.e && AIMON.e.fly && AIMON.e.z > 20);
     b.D = Math.max(D, 1);
     b.cv = D > (b.mz || 0) + 40 * GK ? D : 0;
   }
@@ -777,7 +780,7 @@ export function updatePBullet(b, dt) {
     if (e.dead || e.emerge < 0.6 || b.hits.includes(e.id)) return;
     // where the round actually struck: anywhere on its picture, feet to head (the camera's tilt shows it standing up),
     // anywhere along the way it came this frame (a rifle round goes further in one than a body is wide)
-    let fy = e.y - e.z * 0.6,
+    let fy = e.y - liftOf(e),
       ft = fy - bodyTop(e);
     const mv = Math.hypot(b.vx, b.vy) * dt,
       n = Math.max(1, Math.ceil(mv / 6));
@@ -787,12 +790,12 @@ export function updatePBullet(b, dt) {
       py = 0,
       hitIt = false;
     // (yours: where it is on the street, at the height it is at then, against the body standing there, its feet up)
-    const ez = ((e.z || 0) * 0.6) / TILT,
+    const ez = liftOf(e) / TILT,
       eh = bodyTop(e) / TILT;
     for (const [cx0, cy0, cr] of bodyParts(e)) {
       if (hitIt) break;
       const rr2 = cr + 5;
-      fy = cy0 - e.z * 0.6;
+      fy = cy0 - liftOf(e);
       ft = fy - bodyTop(e);
       for (let k = n; k >= 0 && !hitIt; k--) {
         const gx = b.x - (b.vx * dt * k) / n,
@@ -840,7 +843,7 @@ export function updatePBullet(b, dt) {
     GS.HITB = b.small ? null : b;
     // where on it: across its picture, and how far up it from its feet (blood, the flinch: game/combat.js, flinch.js)
     const up = fy - py;
-    e.hitP = [e.type === 'queen' ? px : clamp(px, e.x - e.r, e.x + e.r), e.y, (up + e.z * 0.6) / GK];
+    e.hitP = [e.type === 'queen' ? px : clamp(px, e.x - e.r, e.x + e.r), e.y, (up + liftOf(e)) / GK];
     e.hitHd = up > bodyTop(e) * 0.8 ? 1 : 0;
     // a head shot counts as one: it rocked the head and looked it, and did no more than a body shot (a boss's head
     // is no softer than the rest of it; a pellet's a smaller share of a shot)

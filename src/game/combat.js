@@ -7,6 +7,7 @@ import { stationCatch } from './station.js';
 import { dinerBlast, dinerDoor } from './moments.js';
 import { deedShot } from './deeds.js';
 import { boxCut } from '../world/lights.js';
+import { boxBlown } from '../world/powerbox.js';
 import { GS } from '../core/gs.js';
 import { $ } from '../core/errors.js';
 import { TAU, angDiff, clamp, d2, rand, randi, pick } from '../core/util.js';
@@ -14,7 +15,7 @@ import { opt, saveMeta } from '../core/settings.js';
 import { GUNS, HERO_TRAIT } from './arsenal.js';
 import { DIFF } from '../core/profile.js';
 import { R } from '../render/atlas.js';
-import { MH, MW, TILE, WH, WW, cars, crystals, grid, houses, isWall, ttype } from '../world/map.js';
+import { MH, MW, TILE, WH, WW, cars, crystals, houses, isWall, ttype } from '../world/map.js';
 import { query, blockPt, firstSolid, inCarPt, reachPt } from '../world/nav.js';
 import { MUS, noise, playS, spat, thr, tone } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
@@ -47,6 +48,8 @@ import { hitSign, signKnocked, toWorld } from '../actors/projectiles.js';
 import { STAGGERABLE, breakLantern, interruptBoss, slabHit, tankHit } from '../actors/bosses.js';
 import { BLOOD, ZSKIN } from '../render/draw-enemies.js';
 import { blow } from '../render/draw-player.js';
+import { fig3dOn } from '../render/fig3d.js';
+import { comesOff, sever } from '../render/pieces.js';
 import { camJolt } from '../render/camera.js';
 import { DOWN_T, downAt, lyAngle, pantsOf, supOK } from '../render/draw-bodies.js';
 import { breakWindow, scorchWalls, wallHit } from '../world/wear.js';
@@ -61,7 +64,6 @@ import { COLD, brittle, parkBlast, shatter } from './truckpark.js';
 import { guardBlast, guardKeep } from './guardpost.js';
 import { oxyBlast } from './oxygen.js';
 import { stoneBlast } from './headstones.js';
-import { chuteGeom } from '../render/draw-props.js';
 import { isBlock } from '../render/blocks.js';
 import { blastSmoke, carAt, damageCar, firePool, fireball, flame, hitCar, ignite, smoke } from '../world/fire.js';
 import { makeNoise } from './noise.js';
@@ -73,6 +75,7 @@ import { hordeBlast, hordeKilled } from './horde.js';
 import { TRAP, giveTraps, trapKitShow } from './traps.js';
 import { dropCarried, sporeBurst } from '../actors/specials.js';
 import { turnedDown } from '../actors/turned.js';
+import { climbFall } from '../actors/climb.js';
 import { PIT } from '../actors/grave-pits.js';
 import { bark, heroSay, nearestUp } from '../audio/barks.js';
 GS.HITB = null; // the player's bullet being resolved right now (gun family for boss armour)
@@ -246,6 +249,12 @@ export function makeShield(e) {
   e.sp *= 0.82;
   return e;
 }
+// out of its hand: the same shield, tipping over and lying in the road
+function dropShield(e, x, y, dx, dy) {
+  e.riot = true; // (still in his gear without it: fig3d.js modelOf)
+  if (fig3dOn()) sever(e, 'shield', BLOOD, 60, dx, dy);
+  else decal(R.riotflat, x, y, 0.62, [1, 1, 1, 1], [0, 0, 0], 60);
+}
 export function breakShield(e, kx, ky) {
   const sh = e.shield;
   if (!sh) return;
@@ -255,7 +264,7 @@ export function breakShield(e, kx, ky) {
   chips(sx, sy, 14, [0.55, 0.6, 0.65], 3, 300);
   sparks(sx, sy, [1, 0.9, 0.7], 10, 300);
   const kl = Math.hypot(kx, ky) || 1;
-  decal(R.riotflat, sx + (kx / kl) * 30, sy + (ky / kl) * 30, 0.62, [1, 1, 1, 1], [0, 0, 0], 60);
+  dropShield(e, sx + (kx / kl) * 30, sy + (ky / kl) * 30, kx / kl, ky / kl);
   e.stag = Math.max(e.stag || 0, 0.6);
   if (thr('shieldDown', 900)) floatText(e.x, e.y - 40, 'Shield broken', '#ffd08a', 15);
 }
@@ -453,16 +462,19 @@ export function hurtEnemy(e, dmg, crit, kx, ky, kb = 1, src = 'bolt', hx, hy) {
       e.lyG = 0;
       e.cfall = 0.32;
       const a = e.a + Math.PI;
-      gib(
-        e.x + Math.cos(a) * 18 * GK,
-        e.y + Math.sin(a) * 18 * GK,
-        R.g_leg,
-        pantsOf(e) || ZSKIN[e.sk || 0],
-        bloodOf(e),
-        160,
-        Math.cos(a),
-        Math.sin(a)
-      );
+      for (const leg of ['leg0', 'leg1'])
+        comesOff(
+          e,
+          leg,
+          e.x + Math.cos(a) * 18 * GK,
+          e.y + Math.sin(a) * 18 * GK,
+          R.g_leg,
+          pantsOf(e) || ZSKIN[e.sk || 0],
+          bloodOf(e),
+          110,
+          Math.cos(a),
+          Math.sin(a)
+        );
       bleed(e.x, e.y, 14, Math.cos(a), Math.sin(a), 8, bloodOf(e), 200);
       sfx.gib(e.x, e.y);
     } else if (
@@ -602,7 +614,8 @@ export function hurtEnemy(e, dmg, crit, kx, ky, kb = 1, src = 'bolt', hx, hy) {
     bleed(bx, by, bz, -kx, -ky, 1, col, 110);
     if (P) mist(bx, by - bz * GK, kx, ky, col, crit || dmg > 30 ? 1.4 : 1);
     sfx.squelch(sx, sy);
-    if (dmg > 12 && Math.random() < 0.3) gib(hx, hy, R['g_meat' + randi(0, 1)], [1, 1, 1], col, 180, kx / kl, ky / kl);
+    if (dmg > 12 && Math.random() < 0.3)
+      comesOff(e, 'lump', hx, hy, R['g_meat' + randi(0, 1)], [1, 1, 1], col, 120, kx / kl, ky / kl);
     if (
       HUMAN[e.type] &&
       e.type !== 'mini' &&
@@ -615,7 +628,7 @@ export function hurtEnemy(e, dmg, crit, kx, ky, kb = 1, src = 'bolt', hx, hy) {
       if (!e.lost[i]) {
         e.lost[i] = true;
         const [ax, ay] = toWorld(e, 2, (i ? 1 : -1) * 13);
-        gib(ax, ay, R.g_arm, ZSKIN[e.sk || 0], col, 220, kx / kl, ky / kl);
+        comesOff(e, 'arm' + i, ax, ay, R.g_arm, ZSKIN[e.sk || 0], col, 130, kx / kl, ky / kl);
         bleed(ax, ay, 18, kx, ky, 8, col, 260);
         pool(ax, ay, 0.3, col, 45, Math.atan2(ky, kx));
       }
@@ -700,16 +713,20 @@ function gibAll(e, dx, dy, col) {
     big = e.type === 'beetle' ? 1.6 : 1,
     sp = 280 * GK * big;
   if (HUMAN[e.type]) {
-    if (!e.headless) gib(ex, ey, R.g_head, [1, 1, 1], col, sp, dx, dy);
-    for (let i = 0; i < 2; i++) if (!e.lost || !e.lost[i]) gib(ex, ey, R.g_arm, [1, 1, 1], col, sp, dx, dy, 0.85);
+    if (!e.headless) comesOff(e, 'head', ex, ey, R.g_head, [1, 1, 1], col, sp, dx, dy);
+    for (let i = 0; i < 2; i++)
+      if (!e.lost || !e.lost[i]) comesOff(e, 'arm' + i, ex, ey, R.g_arm, [1, 1, 1], col, sp, dx, dy, 0.85);
     if (e.type !== 'mini') {
       const pc = pantsOf(e) || [0.24, 0.27, 0.34];
-      for (let i = 0; i < 2; i++) gib(ex, ey, R.g_leg, pc, col, sp, dx, dy, 0.85);
+      if (!e.crawl && !e.half)
+        for (let i = 0; i < 2; i++) comesOff(e, 'leg' + i, ex, ey, R.g_leg, pc, col, sp, dx, dy, 0.85);
     }
+    if (!e.half) sever(e, 'hips', col, sp * 0.6, dx, dy);
+    sever(e, 'chest', col, sp * 0.6, dx, dy);
   }
   const nm = Math.round((opt.gore ? 5 : 3) * big);
-  for (let i = 0; i < nm; i++) gib(ex, ey, R['g_meat' + randi(0, 1)], [1, 1, 1], col, sp, dx, dy);
-  for (let i = 0; i < (opt.gore ? 3 : 1); i++) gib(ex, ey, R.g_bone, [1, 1, 1], col, sp, dx, dy);
+  for (let i = 0; i < nm; i++) comesOff(e, 'lump', ex, ey, R['g_meat' + randi(0, 1)], [1, 1, 1], col, sp, dx, dy);
+  for (let i = 0; i < (opt.gore ? 3 : 1); i++) if (!fig3dOn()) gib(ex, ey, R.g_bone, [1, 1, 1], col, sp, dx, dy);
   bleed(ex, ey, 18, dx, dy, 26 * big, col, 380, 1.2);
   pool(ex, ey, Math.min(2.2, (e.r / 13) * rand(1, 1.3)), col, 45, Math.atan2(dy, dx));
   pool(ex + dx * 30, ey + dy * 30, Math.min(1.4, e.r / 18), col, 45, Math.atan2(dy, dx));
@@ -759,11 +776,12 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
   if (GS.P && GS.P.held === e) GS.P.held = null;
   if (e.shield) {
     const [sx, sy] = toWorld(e, 26, 0);
-    decal(R.riotflat, sx, sy, 0.62, [1, 1, 1, 1], [0, 0, 0], 60);
+    dropShield(e, sx, sy, Math.cos(e.a), Math.sin(e.a));
     e.shield = null;
   } // the shield goes down with it
   e.dead = true;
   e.dying = 0;
+  if (e.fly && e.kind === 'climb') climbFall(e); // (off the roof, or off the wall: climb.js)
   if (e.sill) {
     e.y = Math.max(e.y, e.sill.y + 10); // (halfway out of a window: it drops outside)
     e.sill = null;
@@ -952,7 +970,7 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
       e.headless = true;
       bump('heads');
       const [hx, hy] = toWorld(e, 4, 0);
-      gib(hx, hy, R.g_head, [1, 1, 1], col, 240, dx, dy);
+      comesOff(e, 'head', hx, hy, R.g_head, [1, 1, 1], col, 150, dx, dy);
       bleed(hx, hy, 24, dx, dy, 14, col, 300);
       sfx.gib(hx, hy);
     }
@@ -961,13 +979,13 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
       if (!e.lost[i]) {
         e.lost[i] = true;
         const [ax, ay] = toWorld(e, 2, (i ? 1 : -1) * 13);
-        gib(ax, ay, R.g_arm, ZSKIN[e.sk || 0], col, 260, dx, dy);
+        comesOff(e, 'arm' + i, ax, ay, R.g_arm, ZSKIN[e.sk || 0], col, 150, dx, dy);
         bleed(ax, ay, 18, dx, dy, 10, col, 300);
       }
     } // a heavy hit takes an arm with it as it throws the body
     killStop(e, src);
     bleed(ex, ey, 14, dx, dy, big ? 44 : 16, col, big ? 440 : 340, big ? 1.6 : 1.1);
-    if (Math.random() < 0.25) gib(ex, ey, R['g_meat' + randi(0, 1)], [1, 1, 1], col, 200, dx, dy);
+    if (Math.random() < 0.25) comesOff(e, 'lump', ex, ey, R['g_meat' + randi(0, 1)], [1, 1, 1], col, 120, dx, dy);
     if (big)
       GS.later.push({
         t: 0.5,
@@ -1069,8 +1087,8 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
           const x = e.x + rand(-70, 70) * GK,
             y = e.y + rand(-70, 70) * GK;
           bleed(x, y, 30, rand(-1, 1), rand(-1, 1), 20, BLOOD, 420, 1.4);
-          for (let k = 0; k < 4; k++) gib(x, y, R['g_meat' + randi(0, 1)], [1, 1, 1], BLOOD, 380);
-          gib(x, y, R.g_bone, [1, 1, 1], BLOOD, 380);
+          for (let k = 0; k < 5; k++)
+            comesOff(e, 'lump', x, y, R['g_meat' + randi(0, 1)], [1, 1, 1], BLOOD, 300, rand(-1, 1), rand(-1, 1));
           pool(x, y, 1.6, BLOOD, 70);
           sfx.gib(x, y);
           shake(0.2);
@@ -1220,6 +1238,7 @@ export function hurtPlayer(dmg, sx, sy, why, bump = false) {
 /* what a round does when it meets something solid: chain-link barely stops anything, rifle rounds go through car bodies,
    and a shallow hit on concrete or steel skips off with a whine. Returns true when the round flies on. */
 export function passSolid(b, dt) {
+  if (b.over) return true; // (up at one on a roof: over the edge of it)
   const tx = Math.floor(b.x / TILE),
     ty = Math.floor(b.y / TILE);
   if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) return false;
@@ -1441,14 +1460,12 @@ export function hitCrystal(c, dmg, kx, ky) {
   sparks(c.x, c.y - 8, col, 5, 260, Math.atan2(-ky, -kx), 1);
   chips(c.x, c.y - 6, 2, null, 4, 180);
   sfx.ting();
-  if (c.hp <= 0) shatterCrystal(c);
+  if (c.hp <= 0) shatterCrystal(c, kx, ky);
 }
-function shatterCrystal(c) {
-  c.alive = false;
-  const i = c.ty * MW + c.tx;
-  grid[i] = 0;
-  ttype[i] = 0;
-  GS.flowTile = -1;
+function shatterCrystal(c, kx = 0, ky = 0) {
+  c.alive = false; // (what's left of it stands where it stood, as solid as it was: powerbox.js)
+  const kl = Math.hypot(kx, ky) || 1;
+  boxBlown(c, kx / kl, ky / kl);
   const col = crystalCol(c),
     R0 = 150;
   sfx.boom(c.x, c.y, 1.2);
@@ -1581,9 +1598,9 @@ export function updateCrates(dt) {
       if (nx < WW - 4 * TILE && !blockPt(nx + 24, c.y) && !blockPt(nx + 24, c.y + 18) && !blockPt(nx + 24, c.y - 18))
         c.x = nx; // the wind carries it a little
       if (c.z <= 0) {
-        const g = chuteGeom(c),
-          lx = c.x + c.sx,
+        const lx = c.x + c.sx,
           ly = c.y + c.sy * 0.5;
+        const { sx, sy } = c;
         if (!blockPt(lx, ly) && !blockPt(lx + 18, ly) && !blockPt(lx - 18, ly)) {
           c.x = lx;
           c.y = ly;
@@ -1592,6 +1609,7 @@ export function updateCrates(dt) {
         else tip('supply');
         c.z = 0;
         c.landed = true;
+        c.downAt = GS.time;
         c.vz = 70;
         c.vx = c.wx * 34 * 0.9 + WINDX * 0.6;
         c.vy = c.wy * 14 * 0.6;
@@ -1623,18 +1641,17 @@ export function updateCrates(dt) {
           hurtPlayer(8, c.x, c.y, 'a falling supply crate');
         }
         GS.chutesDown.push({
-          x: g.cx,
-          y: c.y + 4,
-          z: c.y - g.cy,
+          x: c.x,
+          y: c.y,
           cx: c.x,
           cy: c.y,
           crate: c,
           t: 0,
           life: 2,
-          s: c.gun ? 1.2 : 1,
-          rot: c.rot,
-          a: rand(-0.35, 0.35),
-          dx: 34 + WINDX,
+          sx, // (how its load was swinging under it)
+          sy,
+          vx: WINDX * 0.55,
+          a: rand(-0.35, 0.35), // (which way the wind takes it)
         });
         GS.later.push({
           t: 0.5,

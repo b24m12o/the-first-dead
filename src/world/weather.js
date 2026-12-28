@@ -3,11 +3,12 @@ import { GS } from '../core/gs.js';
 import { TAU, clamp, d2, lerp, rand } from '../core/util.js';
 import { opt } from '../core/settings.js';
 import { ui } from '../render/gl.js';
-import { VH, VW, quad, setH, softly, sunAt, viewH, viewW } from '../render/sprites.js';
+import { VH, VW, ZOOM, quad, setH, softly, sunAt, viewH, viewW } from '../render/sprites.js';
 import { R } from '../render/atlas.js';
 import { AC, noise } from '../audio/audio.js';
 import { ring, sparks } from '../render/effects.js';
-import { cars } from './map.js';
+import { TILE, cars, houses } from './map.js';
+import { roofOver, seenInto } from './roofs.js';
 import { POOL, inPool } from './layouts.js';
 import { TILT } from '../core/scale.js';
 import { sfx } from '../audio/sfx.js';
@@ -83,7 +84,7 @@ export function updateWeather(dt) {
     if (GS.state === 'play' && Math.random() < dt * 30) {
       const x = GS.camX + rand(0, viewW),
         y = GS.camY + rand(0, viewH);
-      ring(x, y, 1, 8, 0.25, [0.5, 0.55, 0.65], 0.35);
+      if (!roofOver(x, y)) ring(x, y, 1, 8, 0.25, [0.5, 0.55, 0.65], 0.35);
     }
     if (GS.state === 'play') rainOnCars(dt);
   }
@@ -180,17 +181,37 @@ function splashing(dt) {
   for (const e of GS.enemies)
     if (!e.dead && !e.fly && !(e.z > 2)) wade(e, P && Math.abs(e.x - P.x) < 260 && Math.abs(e.y - P.y) < 200);
 }
+// The drops fall past the street, not past the glass: they slide by as you run, a little quicker than the ground, being
+// nearer. None falls in a room you're looking into (it rained on the diner's tables)
 export function drawRainUI() {
   if (GS.ev !== 'storm' || GS.state === 'menu') return;
   ui.save();
+  ui.beginPath();
+  ui.rect(0, 0, VW, VH);
+  let dry = false;
+  for (const o of houses)
+    if (seenInto(o)) {
+      dry = true;
+      ui.rect(
+        (o.x * TILE - GS.camX) * ZOOM,
+        (o.y * TILE - GS.camY) * ZOOM,
+        o.w * TILE * ZOOM,
+        (o.h * TILE - 14) * ZOOM
+      );
+    }
+  if (dry) ui.clip('evenodd');
   ui.strokeStyle = 'rgba(190,205,230,0.28)';
   ui.lineWidth = 1.2;
   ui.beginPath();
   const n = 140,
-    t = GS.time * 1.6;
+    t = GS.time * 1.6,
+    W = VW + 200,
+    H = VH + 60,
+    wrap = (v, m) => ((v % m) + m) % m;
   for (let i = 0; i < n; i++) {
-    const sx = ((i * 97.13 + t * 380 + i * i * 0.37) % (VW + 200)) - 100,
-      sy = ((i * 53.7 + t * 1300 * (0.8 + (i % 7) * 0.05)) % (VH + 60)) - 30;
+    const near = (1.05 + (i % 5) * 0.06) * ZOOM,
+      sx = wrap(i * 97.13 - t * 380 + i * i * 0.37 - GS.camX * near, W) - 100,
+      sy = wrap(i * 53.7 + t * 1300 * (0.8 + (i % 7) * 0.05) - GS.camY * near, H) - 30;
     ui.moveTo(sx, sy);
     ui.lineTo(sx - 6, sy + 22);
   }

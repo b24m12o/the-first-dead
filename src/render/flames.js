@@ -5,7 +5,10 @@
 // laid on top of each other as light: they added up to a flat cream blob with an orange rim.)
 import { GS } from '../core/gs.js';
 import { clamp } from '../core/util.js';
+import { BARREL, TILT } from '../core/scale.js';
 import { WINDX } from '../world/physics.js';
+import { fires } from '../world/map.js';
+import { drumLit } from '../world/fire.js';
 import { R, region } from './atlas.js';
 import { quad, viewH, viewW } from './sprites.js';
 
@@ -243,8 +246,39 @@ function crowded(fp) {
       for (const q of o.tg) if (Math.abs(q.x - fp.x) < fp.r + 10 && Math.abs(q.y - fp.y) < fp.r + 10) near.push(q);
   for (const q of fp.tg) q.by = near.find(o => o !== q && !o.by && Math.hypot(o.x - q.x, (o.y - q.y) * 1.1) < 10);
 }
+// a drum burning at a street corner: the fire stands in its mouth, tall at the back and the middle, licking over the rim.
+// (It was a sprinkle of tongues let go over a flat orange disc: they came off it and the drum looked like a lit ball)
+const DRUM = [
+  // across and down the mouth, how big, its place in the film
+  [-0.3, -0.75, 0.78, 0.13],
+  [0.42, -0.6, 0.7, 0.62],
+  [0.05, -0.2, 1, 0.37],
+  [-0.72, -0.05, 0.6, 0.81],
+  [0.74, 0.05, 0.56, 0.24],
+  [-0.3, 0.55, 0.62, 0.52],
+  [0.34, 0.6, 0.66, 0.95],
+];
+function drums(all) {
+  for (const f of fires) {
+    const k = drumLit(f);
+    if (k <= 0 || f.x < GS.camX - 60 || f.x > GS.camX + viewW + 60 || f.y < GS.camY - 20 || f.y > GS.camY + viewH + 90)
+      continue;
+    f.tg ??= DRUM.map(([u, v, s, ph]) => ({
+      x: f.x + u * 8.5 * BARREL,
+      y: f.y + v * 6.5 * BARREL - 16.5 * TILT * BARREL,
+      s: s * 1.2 * BARREL,
+      ph: (ph + f.ph * 0.37) % 1,
+      lean: u * 0.12,
+    }));
+    for (const q of f.tg) {
+      q.k = k;
+      all.push(q);
+    }
+  }
+}
 function drawBlazes() {
   const all = [];
+  drums(all);
   for (const fp of GS.firePools) {
     if (fp.x < GS.camX - 90 || fp.x > GS.camX + viewW + 90 || fp.y < GS.camY - 60 || fp.y > GS.camY + viewH + 110)
       continue;

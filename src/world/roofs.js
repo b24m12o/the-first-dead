@@ -50,6 +50,9 @@ export function roofStop(x0, y0, tx, ty) {
 // ---- a boss that leaps goes through a roof, it doesn't pass it by: down through it onto you in a shop, or up out of it
 // the roof over (x, y), if there is one
 export const roofOver = (x, y) => houses.find(o => o.roof && !o.open && inside(o, x, y)) || null;
+// a house you're looking into, its roof gone thin: no rain falls in it, no ash
+export const seenInto = o => o.roof && !o.open && o.fade < 0.7;
+export const underSeen = (x, y) => houses.some(o => seenInto(o) && inside(o, x, y));
 // it's up there, or about to be: the ceiling creaks and sheds plaster where it will give
 export function roofShed(x, y, dt) {
   if (Math.random() < dt * 26) {

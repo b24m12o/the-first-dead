@@ -107,25 +107,37 @@ export function paintInteriors() {
       circ(a, 0, 0, 10.6);
       a.fillStyle = '#140c08';
       a.fill();
-      for (let i = 0; i < 6; i++) {
-        a.save();
-        a.translate(rand(-4, 4), rand(-4, 4));
-        a.rotate(rand(0, TAU));
-        a.fillStyle = '#20140c';
-        a.fillRect(-5, -1, 10, 2);
-        a.restore();
-      }
-      for (let i = 0; i < 14; i++) {
+      // a bed of coals, brightest in the middle, and what's burning laid across it, black against the glow
+      const bed = e.createRadialGradient(0, 0, 1, 0, 0, 10);
+      bed.addColorStop(0, 'rgba(255,120,30,0.9)');
+      bed.addColorStop(0.6, 'rgba(190,60,12,0.75)');
+      bed.addColorStop(1, 'rgba(60,12,2,0)');
+      e.fillStyle = bed;
+      circ(e, 0, 0, 10);
+      e.fill();
+      for (let i = 0; i < 16; i++) {
         const x = rand(-8, 8),
           y = rand(-8, 8);
         if (x * x + y * y > 70) continue;
-        const r = rand(0.8, 2.2);
-        a.fillStyle = pick(['#ff9a30', '#ffcf60', '#c84a10']);
-        circ(a, x, y, r);
-        a.fill();
-        e.fillStyle = pick(['rgba(255,150,50,0.95)', 'rgba(255,210,110,0.95)', 'rgba(230,80,20,0.9)']);
-        circ(e, x, y, r);
+        e.fillStyle = pick(['rgba(255,170,70,0.95)', 'rgba(255,215,130,0.95)', 'rgba(30,6,2,0.9)', 'rgba(20,4,1,0.9)']);
+        circ(e, x, y, rand(0.7, 1.5));
         e.fill();
+      }
+      for (let i = 0; i < 5; i++) {
+        const x = rand(-4, 4),
+          y = rand(-4, 4),
+          t = rand(0, TAU);
+        for (const [c, col] of [
+          [a, '#1a100a'],
+          [e, '#120402'],
+        ]) {
+          c.save();
+          c.translate(x, y);
+          c.rotate(t);
+          c.fillStyle = col;
+          c.fillRect(-6, -0.95, 12, 1.9);
+          c.restore();
+        }
       }
     },
     0.2,

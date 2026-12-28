@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { cutShort } from '../game/lastbreath.js';
 import { GS } from './gs.js';
 import { $ } from './errors.js';
 import { opt } from './settings.js';
@@ -116,6 +117,7 @@ export function init() {
     if (GS.state === 'play' && document.activeElement && document.activeElement !== document.body)
       document.activeElement.blur();
     keys.add(k);
+    if (GS.state === 'over' && !e.repeat && cutShort()) return e.preventDefault();
     if (GS.state === 'play' && GS.P && GS.P.ride) {
       if (k === 'escape' || k === 'p') setPause(true);
     } // in the chopper's door: the door gun is all you have
@@ -215,6 +217,7 @@ export function init() {
   glc.addEventListener('mousedown', e => {
     initAudio();
     if (GS.pad && GS.pad.on) GS.pad.kick = true;
+    if (GS.state === 'over') cutShort();
     if (e.button === 0) mouse.down = true;
     if (e.button === 2 && !(GS.P && GS.P.ride)) tryDash();
   });

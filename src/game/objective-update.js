@@ -12,7 +12,8 @@ import { cam } from './state.js';
 import { makeEnemy } from '../actors/enemies.js';
 import { spawnPoint } from './waves.js';
 import { smoke } from '../world/fire.js';
-import { bleed, floatText, gib, pool, sparks } from '../render/effects.js';
+import { bleed, floatText, pool, sparks } from '../render/effects.js';
+import { comesOff } from '../render/pieces.js';
 import { showStreak } from '../ui/callouts.js';
 import { explode } from './combat.js';
 import { BLOOD } from '../render/draw-enemies.js';
@@ -314,7 +315,7 @@ export function updateObjective(dt) {
     if (s.hp <= 0) {
       s.hp = 0;
       bleed(s.x, s.y, 16, 0, 0, 30, BLOOD, 340, 1.3);
-      for (let i = 0; i < 6; i++) gib(s.x, s.y, R['g_meat' + randi(0, 1)], [1, 1, 1], BLOOD, 260);
+      for (let i = 0; i < 6; i++) comesOff(s, 'lump', s.x, s.y, R['g_meat' + randi(0, 1)], [1, 1, 1], BLOOD, 200);
       pool(s.x, s.y, 1.3, BLOOD);
       sfx.gib(s.x, s.y);
       finishObjective(false, `${s.bud ? s.bud.nm : 'The survivor'} is dead`);

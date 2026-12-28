@@ -11,7 +11,7 @@ import { BELL_AT } from '../world/layouts.js';
 import { WINAT } from './blocks.js';
 import { M, MAS, T, TOP, box, drum, face, hash, reseed, rnd, wall } from './masonry.js';
 
-const TH = 15, // a wall's thickness
+const WALLW = 15, // a wall's thickness
   Q = 20, // (half a tile) roofs are shared out by the quarter tile
   rgb = c => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255, 0],
   mixr = (a, b) => a + (b - a) * rnd();
@@ -186,9 +186,9 @@ export function wallLine(tx, ty) {
   L.outE = out(tx + 1, ty);
   L.outN = out(tx, ty - 1);
   L.outS = out(tx, ty + 1);
-  const mid = (TILE - TH) / 2;
-  L.v = L.outW ? [0, TH] : L.outE ? [TILE - TH, TILE] : [mid, mid + TH];
-  L.h = L.outN ? [0, TH] : L.outS ? [TILE - TH, TILE] : [mid, mid + TH];
+  const mid = (TILE - WALLW) / 2;
+  L.v = L.outW ? [0, WALLW] : L.outE ? [TILE - WALLW, TILE] : [mid, mid + WALLW];
+  L.h = L.outN ? [0, WALLW] : L.outS ? [TILE - WALLW, TILE] : [mid, mid + WALLW];
   return L;
 }
 const inner = (x, y) =>
@@ -629,6 +629,7 @@ function pitched(o, P, own, k) {
         e = hip ? (alongX ? Math.min(x - X0, X1 - x) : Math.min(y - Y0, Y1 - y)) * (half / hip) : 1e9;
       return ze + Math.min(d, e) * sl;
     };
+  ROOFZ.set(o, zAt);
   if (alongX) {
     const a = X0 + hip,
       b = X1 - hip;
@@ -804,6 +805,9 @@ function putSigns(o, P, k, at) {
       }
   }
 }
+// how high the roof over (x, y) of a house is, off the street
+const ROOFZ = new WeakMap();
+export const roofZ = (o, x, y) => (ROOFZ.has(o) ? ROOFZ.get(o)(x, y) : TOP + 1.5);
 function roofOf(o, P, own) {
   const k = lookOf(o);
   reseed(o.x * 977 + o.y * 3163);

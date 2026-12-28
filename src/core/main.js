@@ -12,6 +12,7 @@ import { BAKE, bakePrep } from '../render/bake.js';
 import { assetsPrep } from './assets.js';
 import { groundPrep } from '../render/ground.js';
 import { resize, zoomK } from '../render/sprites.js';
+import { tickDown } from '../game/lastbreath.js';
 import { atlA, atlE, atlN, genNormals } from '../render/atlas.js';
 import { paintAtlas } from '../render/atlas-paint.js';
 import { texMapA } from '../world/map.js';
@@ -158,7 +159,7 @@ function frame(now) {
   const sdt = WHEEL.open ? dt * 0.1 : GS.slowmo > 0 ? dt * 0.3 : dt;
   if (GS.slowmo > 0 && !WHEEL.open) GS.slowmo -= dt;
   if (GS.state !== 'menu') {
-    zoomK(1); // (only the title screen is closer in)
+    if (GS.state !== 'over') zoomK(1); // (only the title screen is closer in, and the view of you going down)
     menuQuiet(); // (and its searchlight and far-off rotors are its own)
   }
   if (GS.state === 'play') {
@@ -191,6 +192,7 @@ function frame(now) {
     GS.time += sdt;
     runLater(sdt);
     tickWorld(sdt);
+    tickDown(sdt);
   } else tickWorld(0);
   if (GS.state === 'play' && raw < 1 && frameGap() <= 1000 / 60) keepSmooth(raw, now);
   if (!window.__nr) {

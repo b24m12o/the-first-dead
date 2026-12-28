@@ -99,6 +99,8 @@ const blockSig = B => {
   return s;
 };
 // (which tiles a car's box reaches into: the cars near each, looked up by tile)
+// one has been pushed somewhere else (trample.js): look them all up afresh
+export const carMoved = () => (CMn = -1);
 function carsNear(tx, ty) {
   const B = liveBlock(),
     sig = B ? blockSig(B) : 0;

@@ -15,7 +15,7 @@ import { gunPose, rideCiv } from '../game/evac-ride.js';
 import { GS } from '../core/gs.js';
 import { boardShake } from '../game/boards.js';
 import { TAU, angDiff, clamp, d2, lerp } from '../core/util.js';
-import { lineQ, quad, scaled, setH, viewH, viewW } from './sprites.js';
+import { lineQ, quad, scaled, setH, viewH, viewW, scaleNow } from './sprites.js';
 import { BARREL, BOX, CRATE, GEAR, GEN, JERRY, MANHOLE, TILT, WCASE } from '../core/scale.js';
 import { R } from './atlas.js';
 import { MH, MW, TILE, cars, crystals, fires, lamps, roofs, trees, ttype } from '../world/map.js';
@@ -24,6 +24,7 @@ import { drawRanger, lampHot, thrownAt } from './draw-player.js';
 import { drawEnemy } from './draw-enemies.js';
 import { crows, drawCrow, drawFlies, drawRat, drawSheet, lying, rats, sheets } from '../world/life.js';
 import { victims } from '../actors/feeding.js';
+import { topAt } from '../actors/climb.js';
 import {
   FIG,
   FIGK,
@@ -33,6 +34,7 @@ import {
   drawPick3D,
   drawStreet3D,
   drawOver,
+  drawFig3D,
   figFlush,
   figHold,
   onTruck,
@@ -44,6 +46,10 @@ import { drawCrate3D, drawPickup, pickup3D } from './pickups3d.js';
 import { boonBlink } from '../game/boons.js';
 import { drawBlock } from './blocks.js';
 import { drawGear } from './gear3d.js';
+import { aloft } from './pieces.js';
+import { drawFlat } from '../world/trample.js';
+import { box3dOn, drawBox, drawBoxDoor } from '../world/powerbox.js';
+import { drawAloft, drawFallen, overhead } from './canopy.js';
 import { carTop } from './fig3d.js';
 import { tongue } from './flames.js';
 import { carKey, drawCar, drawWreck } from './cars.js';
@@ -105,119 +111,17 @@ function drawCrate0(c) {
 } // airborne crates cast a landing shadow instead (contact-shadow pass); the canopy is drawn overhead
 const ringUp = p => youRing(p, 0.55);
 GS.chutesDown = [];
-const CHUTE_L = 92; // suspension lines: how far the canopy hangs above its load, in screen height
-export function chuteGeom(c) {
-  const dep = c.dep ?? 1,
-    op = dep >= 1 ? 1 : 1 - Math.pow(1 - dep, 3) + Math.sin(dep * Math.PI) * 0.14;
-  return {
-    cx: c.x - (c.sx || 0) * 0.15,
-    cy: c.y - c.z - CHUTE_L * (0.55 + 0.45 * dep),
-    br: Math.sin(c.t * 3.1 + (c.ph || 0)) * dep,
-    op,
-  };
-} // the canopy rides the wind; the load swings beneath it
+// overhead: the parachutes, on their way down with a load or after it (canopy.js)
 export function drawChutes() {
-  // overhead: the canopy breathes, the load swings under it on a fan of lines
-  for (const c of GS.crates) if (!c.landed) scaled(c.x, c.y - c.z, crateK(c), drawChute, c);
+  for (const c of GS.crates) if (!c.landed) drawAloft(c);
+  for (const h of GS.chutesDown) if (overhead(h)) drawFallen(h);
 }
-function drawChute(c) {
-  {
-    const { cx, cy, br, op } = chuteGeom(c),
-      s0 = c.gun ? 1.2 : 1,
-      s = s0 * Math.max(0.12, op),
-      sx = s * (1 + br * 0.035) * (op < 1 ? 0.7 + 0.3 * op : 1),
-      sy = s * (1 - br * 0.03),
-      RC = 54,
-      kx = c.x + (c.sx || 0),
-      ky = c.y - c.z + (c.sy || 0) - 14,
-      rot = c.rot || 0;
-    for (let i = 0; i < 14; i++) {
-      const g = (i / 14) * TAU + rot,
-        px = cx + Math.cos(g) * RC * 0.94 * sx,
-        py = cy + Math.sin(g) * RC * 0.94 * sy;
-      if (py < cy - RC * 0.2 * sy) continue;
-      lineQ(px, py, kx, ky, 1.0, 0.3, 0.31, 0.24, 0.8, 0, 0, 0, 0, R.pixel);
-    }
-    for (const o of [-9, 9]) lineQ(kx, ky, kx + o, ky + 10, 1.1, 0.2, 0.2, 0.14, 0.9, 0, 0, 0, 0, R.pixel);
-    quad(R.chute2, cx, cy, rot, sx, sy, 1, 1, 1, 1, 0, 0, 0, 0);
-  }
-}
-const smooth01 = v => {
-  const u = clamp(v, 0, 1);
-  return u * u * (3 - 2 * u);
-};
 function drawChuteDown(h) {
-  return scaled(h.cx, h.cy, crateK(h.crate), drawChuteDown0, h);
-}
-function drawChuteDown0(h) {
-  // the canopy comes down after the load, flattens and lies crumpled downwind of it, then is gone
-  const f = clamp(h.t / 1.1, 0, 1),
-    e = f * f * (3 - 2 * f),
-    fade = clamp(h.life / 1.5, 0, 1),
-    L = 74 * h.s + 22,
-    ca = Math.cos(h.a),
-    sa = Math.sin(h.a);
-  const tx = h.cx + ca * L,
-    ty = h.cy + 4 + sa * L,
-    x = lerp(h.x, tx, e),
-    y = lerp(h.y, ty, e),
-    z = h.z * (1 - e);
-  if (GS.SHMODE) {
-    if (e > 0.6) {
-      setH(4);
-      quad(R.chutedn, x, y, h.a, h.s, h.s * e, 1, 1, 1, fade, 0, 0, 0, 0);
-    }
-    return;
-  }
-  if (h.crate && !h.crate.open && fade > 0.05)
-    for (let i = -3; i <= 3; i++) {
-      // its lines: from the near side of the cloth, together at the load's ring; slack once it's down
-      const v = i * 9.5,
-        u = -50 * Math.sqrt(1 - (v / 36) ** 2) * h.s,
-        ax = f < 1 ? x + i * 6 * (1 - e) : x + ca * u - sa * v * h.s,
-        ay = f < 1 ? y - z : y + sa * u + ca * v * h.s,
-        bx = h.cx + i * 0.5,
-        by = h.cy - 6,
-        L2 = Math.hypot(bx - ax, by - ay) || 1,
-        sag = e * (4 + 3 * Math.sin(i * 2.3)) * (i % 2 ? 1 : -0.6);
-      let qx = ax,
-        qy = ay;
-      for (let k = 1; k <= 5; k++) {
-        const w = k / 5,
-          b = Math.sin(w * Math.PI) * sag,
-          nx = lerp(ax, bx, w) - ((by - ay) / L2) * b,
-          ny = lerp(ay, by, w) + ((bx - ax) / L2) * b;
-        lineQ(qx, qy, nx, ny, 0.5, 0.3, 0.3, 0.24, 0.6 * fade, 0, 0, 0, 0, R.pixel);
-        qx = nx;
-        qy = ny;
-      }
-    }
-  // the air goes out of it as it sinks: it flattens and spreads, and only when it's nearly down, the two the same size in
-  // the same place, is it the cloth on the ground (it faded from the one into the other half way, one over the other)
-  const lie = smooth01((e - 0.5) / 0.3);
-  if (e > 0.5)
-    quad(R.chutedn, x, y - z, h.a, h.s * (0.86 + 0.14 * e), h.s * (0.25 + 0.75 * e), 1, 1, 1, lie * fade, 0, 0, 0, 0);
-  if (e < 0.95) {
-    const w = Math.sin(h.t * 17) * 0.05 * (1 - e);
-    quad(
-      R.chute2,
-      x,
-      y - z,
-      h.rot + (angDiff(h.rot * 2, h.a * 2) / 2) * smooth01(e / 0.5), // (round to lie the way it's blown)
-      h.s * (1 + e * 0.1 + w),
-      h.s * (1 - smooth01(e * 1.1) * 0.58 - w),
-      1,
-      1,
-      1,
-      1 - smooth01((e - 0.68) / 0.27),
-      0,
-      0,
-      0,
-      0
-    );
-  }
+  if (!GS.SHMODE && !overhead(h)) drawFallen(h);
 }
 function drawCrystal(c) {
+  if (box3dOn() && drawBox(c)) return; // (world/powerbox.js)
+  if (!c.alive) return;
   return scaled(c.x, c.y, BOX, drawCrystal0, c);
 }
 function drawCrystal0(c) {
@@ -241,6 +145,10 @@ function drawBurnBarrel(f) {
   return scaled(f.x, f.y, BARREL, drawBurnBarrel0, f);
 }
 function drawBurnBarrel0(f) {
+  if (f.tip) {
+    const k = f.tip.t;
+    if (drawStreet3D('burn', f.x, f.y, 0, scaleNow(), k * k, f.tip.fa, 0, k * k * 14.5 * scaleNow())) return; // (over on its side: trample.js)
+  }
   if (GS.SHMODE && propShadow('o_burn', f.x, f.y)) return;
   if (GS.SHMODE) {
     setH(18);
@@ -264,11 +172,11 @@ function drawBurnBarrel0(f) {
     1,
     1,
     1,
-    1.6 * fk,
-    1.2 * fk,
-    1 * fk,
+    1.1 * fk,
+    0.95 * fk,
+    0.9 * fk,
     0
-  );
+  ); // (embers down in it, not a lamp)
 }
 function drawBarrel(b) {
   return scaled(b.x, b.y, BARREL, drawBarrel0, b);
@@ -572,15 +480,22 @@ export function drawCasters() {
   for (const b of GS.leftGuns || []) if (vis(b.x, b.y)) push(b.y - 19, drawLeftGun, b); // the gun of one who got up without it
   for (const b of GS.fallen || []) if (vis(b.x, b.y)) push(b.y - 18, drawHero3D, b); // (lying: under whoever stands by them)
   for (const b of victims) if (vis(b.x, b.y)) push(b.y - 18, drawHero3D, b); // (the town's own dead: the same)
-  for (const c of crystals) if (c.alive && vis(c.x, c.y)) push(c.y + 16, drawCrystal, c);
-  for (const f of fires) if (vis(f.x, f.y)) push(f.y + 12, drawBurnBarrel, f);
+  for (const c of crystals) {
+    if ((c.alive || c.wreck) && vis(c.x, c.y)) push(c.y + (box3dOn() ? 6 : 16), drawCrystal, c);
+    if (c.door && vis(c.door.x, c.door.y)) push(c.door.y + (c.door.still ? -14 : 8), drawBoxDoor, c);
+  }
+  if (!GS.SHMODE) for (const f of GS.flat) if (vis(f.x, f.y)) push(f.y + (f.w ? 6 : -22), drawFlat, f); // (a fence going over: trample.js)
+  for (const f of fires) if (vis(f.x, f.y)) push(f.y + (f.tip ? -6 : 12), drawBurnBarrel, f);
   for (const b of GS.barrels) if (!b.dead && vis(b.x, b.y)) push(b.y + 10, drawBarrel, b);
   {
     const B = liveBlock();
     if (B) for (const c of B.cars) if (vis(c.x, c.y)) push(c.y + 20, drawRoadblock, [c, B]);
   } // the wrecks across the convoy's road: there from the moment you arrive at a place you'll leave by truck
   if (!GS.SHMODE) for (const h of HATCHES) if (h.open > 0 && h.open < 1 && vis(h.x, h.y)) push(h.y - 60, drawHatch, h); // (a lid being shoved off, lifted as it goes: with the street's things; lying flat, with the street: drawFlatHatches)
-  for (const e of GS.corpses) if (vis(e.x, e.y)) push(e.y - 18, drawEnemy, e);
+  for (const e of GS.corpses) if (!e.offRoof && vis(e.x, e.y)) push(e.y - 18, drawEnemy, e);
+  for (const p of GS.pieces) if (!aloft(p) && vis(p.x, p.y)) push(p.y - 16, drawFig3D, p); // (an arm, a leg, a shield: pieces.js)
+  for (const q of GS.parts)
+    if (q.pc && !aloft(q.pc) && vis(q.x, q.y)) push(q.y - 16 + Math.min(24, q.z), drawFig3D, q.pc);
   if (!GS.SHMODE) for (const e of GS.corpses) if (!e.burnt && vis(e.x, e.y, 20)) push(e.y - 17, drawFlies, e); // (life.js)
   if (!GS.SHMODE) for (const e of lying) if (vis(e.x, e.y, 20)) push(e.y - 17, drawFlies, e);
   if (!GS.SHMODE) for (const e of victims) if (vis(e.x, e.y, 20)) push(e.y - 17, drawFlies, e); // (the town's dead too)
@@ -597,7 +512,7 @@ export function drawCasters() {
   }
   for (const c of crows) if (vis(c.x, c.y - c.z * 0.5, 60)) push(c.y + (c.z > 30 ? 60 + c.z : 0), drawCrow, c);
   {
-    let L = GS.enemies.filter(e => !e.fly && vis(e.x, e.y));
+    let L = GS.enemies.filter(e => (!e.fly || e.hid) && vis(e.x, e.y));
     if (GS.SHMODE === 2) {
       L = L.filter(e => (e._fd = d2(e.x, e.y, GS.FLX, GS.FLY)) < 800 * 800);
       if (L.length > FL_CAP) {
@@ -797,7 +712,16 @@ export function drawCasters() {
       setH(m.z + 4);
       scaled(m.x, m.y - m.z, GEAR, quad, R.pipebomb, m.x, m.y - m.z, m.spin, 1, 1, 1, 1, 1, 1, 1.4, 1.4, 1.4, 0);
     }
-  for (const e of GS.enemies) if (e.fly) drawEnemy(e);
+  // what's up on a roof, or coming off one: over the houses
+  for (const p of GS.pieces) if (aloft(p) && vis(p.x, p.y)) drawFig3D(p);
+  for (const q of GS.parts) if (q.pc && aloft(q.pc) && vis(q.x, q.y)) drawFig3D(q.pc);
+  for (const e of GS.corpses) if (e.offRoof && vis(e.x, e.y)) drawEnemy(e);
+  for (const e of GS.enemies)
+    if (e.fly && !e.hid) {
+      if (e.z > 40 && !GS.SHMODE)
+        quad(R.blob, e.x, e.y - topAt(e.x, e.y) * TILT, e.a, 0.55, 0.4, 0, 0, 0, 0.5, 0, 0, 0, 0); // (its shadow, on the roof it's on)
+      drawEnemy(e);
+    }
   for (const m of GS.mortars) {
     setH(m.z);
     if (m.slab) {

@@ -120,13 +120,14 @@ export function drawUI() {
       ui.strokeStyle = 'rgba(20,24,29,0.85)';
       ui.lineWidth = 3;
       const lb = c.alt ? 'WEAPON CASE' : c.gun ? GUNS[c.gun].name.toUpperCase() : c.trapKit ? 'TRAPS' : 'SUPPLIES';
-      const ly = by + (c.landed ? -30 : 34) * GK * ZOOM;
+      const since = GS.time - (c.downAt ?? -9), // (under it in the air, over it on the street: gone for the moment between)
+        ly = by + (c.landed ? -30 : 34) * GK * ZOOM;
       const ovr = ['banner', 'streak'].some(id => {
         const r = hudDomRects()[id];
         if (!r) return false;
         return ly > r.top - 8 && ly < r.bottom + 8 && Math.abs(bx - VW / 2) < r.width * 0.5;
       });
-      ui.globalAlpha = ovr ? 0 : 1;
+      ui.globalAlpha = ovr ? 0 : c.landed ? Math.min(1, Math.max(0, since * 3 - 0.9)) : 1;
       const [lx2, ly2] = safeLabel(lb, bx, ly);
       ui.strokeText(lb, lx2, ly2);
       ui.fillStyle = c.gun ? '#ffd08a' : '#8ff0e8';

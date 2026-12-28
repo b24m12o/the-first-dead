@@ -368,7 +368,7 @@ function land(w) {
       }
     }
   for (const f of fires)
-    if (d2(f.x, f.y, w.x, w.y) < 26 * 26) {
+    if (!f.tip && d2(f.x, f.y, w.x, w.y) < 26 * 26) {
       if (!(f.out > 0)) steam(f.x, f.y - 14, 10);
       f.out = 25; // (it smoulders, and takes again)
     }

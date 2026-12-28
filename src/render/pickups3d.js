@@ -94,14 +94,17 @@ export function drawCrate3D(c, k) {
   if (!pick3dOn(n)) return false;
   const sq = c.squash > 0 ? Math.sin(c.squash * Math.PI) * 0.12 : 0,
     s = k * (c.gun || c.kit ? 1.08 : 1.22),
-    yaw = c.landed ? c.ang || 0 : 0,
-    sw = (c.thx || 0) * 0.5;
+    // (it comes down as it hung, and is knocked round to lie as it lies: it was at its new slant from one frame to the next)
+    u = c.landed ? Math.min(1, Math.max(0, (GS.time - (c.downAt ?? -9)) / 0.3)) : 0,
+    down = u * u * (3 - 2 * u),
+    yaw = (c.ang || 0) * down,
+    sw = (c.thx || 0) * 0.5 * (1 - down);
   if (c.id === undefined) c.id = 21000 + Math.floor(Math.random() * 999);
   // (in the air it hangs where its picture would, up the screen by its height: the canopy's lines meet it there)
   return drawPick3D(
     c,
     n,
-    pickTurn(yaw, yaw, c.landed ? 0 : sw),
+    pickTurn(yaw, yaw, sw),
     c.x + (c.sx || 0),
     c.y - c.z + (c.sy || 0),
     0,

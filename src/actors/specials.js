@@ -25,6 +25,7 @@ import { showStreak } from '../ui/callouts.js';
 import { hurtPlayer, killEnemy, releaseGrab } from '../game/combat.js';
 import { saveMeta } from '../core/settings.js';
 import { S } from '../game/state.js';
+import { climbTick } from './climb.js';
 import { makeEnemy } from './enemies.js';
 
 export const SPECIAL = {
@@ -117,13 +118,6 @@ export function specialTip(e) {
   saveMeta();
   showStreak(SPECIAL[e.kind].name, SPECIAL[e.kind].tip, true);
 }
-const wallAt = (x, y) => !!grid[Math.floor(y / TILE) * MW + Math.floor(x / TILE)];
-// a wall within a step of it: only then does it go up and over (on open street it runs like any other)
-const nearWall = e => {
-  for (let j = -1; j <= 1; j++)
-    for (let i = -1; i <= 1; i++) if (wallAt(e.x + i * 30 * GK, e.y + j * 30 * GK)) return true;
-  return false;
-};
 // away from you along the streets: the neighbouring tile furthest from you by the path, not a straight line into a wall
 function fleeDir(e, p) {
   const cx = Math.floor(e.x / TILE),
@@ -192,52 +186,34 @@ function tell(e, p) {
   sfx[T[0]](e.x, e.y);
   GS.tells[e.kind]++;
 }
+// over whatever stands between you and it (climb.js)
+function climber(e, dt, p) {
+  if (stunned(e)) {
+    // (knocked off a wall, or out of the air; on a roof it takes it where it is)
+    if (e.cl && e.cl.m !== 'top') {
+      e.vz = Math.max(-300, (e.vz || 0) - 780 * dt);
+      e.z = Math.max(0, e.z + e.vz * dt);
+      if (!e.z) {
+        e.cl = null;
+        e.fly = e.hid = false;
+      }
+    }
+    return false;
+  }
+  if (!(GS.time < (e.clT || 0))) {
+    e.clT = GS.time + 0.25;
+    e.clLos = walkLine(e.x, e.y, p.x, p.y);
+  } // (a clear way to you, not just a clear view: through a window it saw you, and stood pawing at the wall under it)
+  const want =
+    !e.cl && e.emerge >= 1 && !e.clLos && (e.aw > 0 || d2(e.x, e.y, p.x, p.y) < (700 * GK) ** 2) && GS.state === 'play';
+  if (!e.cl && !want) return false;
+  return climbTick(e, dt, p, kin(e, dt), want);
+}
 export function specialTick(e, dt, p) {
   specialTip(e);
   tell(e, p);
+  if (e.kind === 'climb') return climber(e, dt, p);
   if (stunned(e)) return false;
-  if (e.kind === 'climb') {
-    if (!(GS.time < (e.clT || 0))) {
-      e.clT = GS.time + 0.25;
-      e.clLos = los(e.x, e.y, p.x, p.y);
-    } // its own look at you: while it is up on a wall the AI counts it as seeing you, which would drop it off every other beat
-    const dx = p.x - e.x,
-      dy = p.y - e.y,
-      d = Math.hypot(dx, dy) || 1,
-      over = (!e.clLos && nearWall(e)) || wallAt(e.x, e.y);
-    if ((e.aw > 0 || d < 700 * GK) && over && e.emerge >= 1) {
-      if (!e.fly) sfx.groan(e.x, e.y);
-      e.fly = true; // over the wall: drawn above the buildings, through nothing
-      e.climbT = GS.time;
-      const k = (wallAt(e.x, e.y) ? 0.62 : 1) * kin(e, dt);
-      e.vx = (dx / d) * e.sp * k;
-      e.vy = (dy / d) * e.sp * k;
-      e.a = Math.atan2(dy, dx);
-      e.x += e.vx * dt;
-      e.y += e.vy * dt;
-      e.anim = (e.anim || 0) + dt * 8;
-      return true;
-    }
-    if (e.fly && !wallAt(e.x, e.y)) {
-      e.fly = false;
-      for (let i = 0; i < 4; i++)
-        part({
-          k: 2,
-          x: e.x,
-          y: e.y,
-          vx: rand(-40, 40),
-          vy: rand(-40, 40),
-          life: 0.6,
-          max: 0.6,
-          size: 0.6,
-          grow: 1,
-          drag: 3,
-          rot: rand(0, TAU),
-          vr: 0,
-        });
-    } // down off the wall, in a puff of plaster dust
-    return false;
-  }
   if (e.kind === 'spore' && e.emerge >= 1 && d2(e.x, e.y, p.x, p.y) < (56 * GK) ** 2) {
     killEnemy(e, 0, 'self');
     return true; // close enough: it splits open on you

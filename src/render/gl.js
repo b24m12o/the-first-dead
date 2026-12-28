@@ -61,11 +61,13 @@ export function init() {
   void main(){ vec2 p=(aPos-uCam.xy)/uCam.zw; gl_Position=vec4(p.x*2.0-1.0,1.0-p.y*2.0,0.0,1.0); vUv=aUv; vTint=aTint; vEmit=aEmit; vRot=aRot; }`;
   SPRITE_FS = `#version 300 es
   precision highp float;
-  uniform sampler2D uAlb; uniform sampler2D uEmi; uniform sampler2D uNrm; uniform float uAdd;
+  uniform sampler2D uAlb; uniform sampler2D uEmi; uniform sampler2D uNrm; uniform float uAdd; uniform vec4 uHole;
   in vec2 vUv; in vec4 vTint; in vec4 vEmit; in vec4 vRot;
   layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
   void main(){
-    vec4 a=texture(uAlb,vUv); vec4 e=texture(uEmi,vUv); float al=a.a*vTint.a;
+    vec4 a=texture(uAlb,vUv); vec4 e=texture(uEmi,vUv);
+    if(uHole.w>0.0){ float h=1.0-uHole.w*(1.0-smoothstep(0.55,1.0,length(gl_FragCoord.xy-uHole.xy)/uHole.z)); a*=h; e*=h; } // (a roof over the place where you stand: masonry.js)
+    float al=a.a*vTint.a;
     vec3 col=mix(a.rgb*vTint.rgb, vec3(a.a), clamp(vEmit.a,0.0,1.0));
     o0=vec4(col*vTint.a, al);
     o1=vec4(e.rgb*vEmit.rgb*vTint.a + vec3(a.a)*max(vEmit.a,0.0)*0.5*vTint.a, al);

@@ -17,6 +17,8 @@ import { bleed, pool, shake } from '../render/effects.js';
 import { syncOpts } from './settings-ui.js';
 import { PK, begin, continueRun, renderKit, renderPauseGuns } from './hangar.js';
 import { setB, setT } from './hud.js';
+import { hideCallouts } from './callouts.js';
+import { goDown } from '../game/lastbreath.js';
 import { FINAL_NIGHT } from '../game/districts.js';
 import { CHAL, chalDone, chalRunSummary, checkChal, openChal, statMax } from '../game/challenges.js';
 import { practiceReport } from '../game/practice.js';
@@ -57,6 +59,9 @@ export function gameOver() {
   // guns, ammo, supplies and people as they were at that dawn); New game starts over (and replaces it)
   const back = !GS.RUN.practice && savedRun();
   $('hint').classList.remove('show', 'tut');
+  $('ticker').classList.remove('show');
+  hideCallouts(); // (a tip on how to get out of it stayed up over the end screen)
+  GS.streakQ.length = 0;
   if (GS.RUN.tut) GS.RUN.tut = null;
   GS.state = 'over';
   GS.P.hp = 0;
@@ -155,13 +160,15 @@ export function gameOver() {
     `${nb || nw ? '<span class="newrec">A new record.</span> ' : ''}Best score <b>${rec.score.toLocaleString()}</b>, furthest night <b>${rec.wave}</b>` +
     bossLogHtml();
   $('bossBox').hidden = true;
-  setTimeout(() => {
+  const show = () => {
     if (GS.state === 'over') {
       $('over').hidden = false;
       $('againBtn').focus({ preventScroll: true });
       $('againBtn').scrollIntoView({ block: 'nearest' });
     }
-  }, 1300);
+  };
+  if (GS.P.ride) setTimeout(show, 1300);
+  else goDown(show); // (first you go down: lastbreath.js)
 }
 function formatRunTime(seconds) {
   const s = Math.max(0, Math.floor(Number(seconds) || 0));

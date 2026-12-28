@@ -11,7 +11,7 @@ import { MH, MW, TILE, houses, ttype } from '../world/map.js';
 import { WINAT } from './blocks.js';
 import { gl, program } from './gl.js';
 import { R } from './atlas.js';
-import { bset, makeTex, quad, setH } from './sprites.js';
+import { bset, flush, hole, makeTex, quad, setH } from './sprites.js';
 import { texFromCanvas } from '../world/nav.js';
 import { planBuildings, roofedAt, wallLine } from './houses.js';
 
@@ -518,13 +518,13 @@ export function buildMasonry() {
   try {
     if (words) texS = texFromCanvas(words, false);
     if (walls.length)
-      render(walls, WALLS, 3.2, 8.4e6, (p, r) => {
+      renderAll(walls, WALLS, 3.2, 8.4e6, (p, r) => {
         r.side = p.side;
         MAS.at.set(p.i, r);
         MAS.h.set(p.i, p.h * T);
       });
     if (roofs.length)
-      render(roofs, ROOFS, 2.7, 5.2e6, (p, r) => {
+      renderAll(roofs, ROOFS, 2.7, 5.2e6, (p, r) => {
         r.rise = p.rise;
         MAS.roof.set(p.o, r);
       });
@@ -540,7 +540,7 @@ export function buildMasonry() {
 }
 // pieces: each a list of faces (L), drawn as the camera sees it, side by side on the sheet; S: how many of its dots to a
 // unit, as many as the sheet has room for; done: told where on it each piece came to be
-function render(pieces, sheet, S, room, done) {
+function renderAll(pieces, sheet, S, room, done) {
   if (!P) P = program(VS, FS);
   if (!tex0) {
     const z = document.createElement('canvas');
@@ -748,6 +748,7 @@ export function drawWall(i, k = 1) {
   bset(GS.texAtlA, GS.texAtlE, GS.texAtlN, false);
   return true;
 }
+const PEEK = 46; // how far round you the eaves you stand under go thin
 // a building's roof (decor.js drawHouseRoofs): one picture, as bright as the open sky leaves it
 export function drawRoof(o, k) {
   const r = MAS.roof.get(o);
@@ -786,6 +787,12 @@ export function drawRoof(o, k) {
       x = c.b;
     }
     piece(x, x1, yA, bot, 1);
+  } else if (o.peek > 0.01) {
+    flush();
+    hole(p.x, p.y - 12, PEEK, o.peek * 0.85);
+    quad(r, r.cx, r.cy, 0, 1, 1, k, k, k, 1, 0, 0, 0, 0);
+    flush();
+    hole(0, 0, 1, 0);
   } else quad(r, r.cx, r.cy, 0, 1, 1, k, k, k, 1, 0, 0, 0, 0);
   bset(GS.texAtlA, GS.texAtlE, GS.texAtlN, false);
   return true;

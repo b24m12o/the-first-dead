@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { spread } from './canopy.js';
 import { deedPicks } from '../game/deeds.js';
 import { BARREL, BOSS, CRATE, GK, PEOPLE, TILT, WCASE, figK } from '../core/scale.js';
 import { drawFlames, drawPuff } from './flames.js';
@@ -66,6 +67,8 @@ import {
   trees,
 } from '../world/map.js';
 import { S, cam } from '../game/state.js';
+import { pieceAO } from './pieces.js';
+import { box3dOn, boxLamp } from '../world/powerbox.js';
 import { HUMAN } from './effects.js';
 import { hsh } from './blocks.js';
 import { shakeOff } from './camera.js';
@@ -93,16 +96,7 @@ import {
 } from './fig3d.js';
 import { occTex } from './lampocc.js';
 import { hazeCollect, hazeSrc } from '../world/physics.js';
-import {
-  chuteGeom,
-  drawCasters,
-  drawChutes,
-  drawFlatHatches,
-  drawFlatPits,
-  drawHeli,
-  heliCrew,
-  heliRotor,
-} from './draw-props.js';
+import { drawCasters, drawChutes, drawFlatHatches, drawFlatPits, drawHeli, heliCrew, heliRotor } from './draw-props.js';
 import { drawUI } from '../ui/draw-ui.js';
 import { buildVisGPU, visH, visTex, visW } from './visgpu.js';
 import { drawRoof } from './masonry.js';
@@ -359,6 +353,9 @@ export function render() {
   parkGround(near); // (the truck stop's frost)
   faceGround(near); // (the wire to the quarry's charges)
   fuelGround(near); // (and what the tanker has lost)
+  for (const c of cars)
+    if (near(c.x, c.y, 80))
+      quad(R.carsh, c.x, c.y, c.a, c.truck ? 118 / 78 : 1, c.truck ? 44 / 38 : 1, 1, 1, 1, 1, 0, 0, 0, 0);
   drawMarks(GS.decals, true);
   drawRiverRed();
   drawWarns();
@@ -377,7 +374,8 @@ export function render() {
     // what's thrown up in the air has its shadow on the street under it, smaller and fainter the higher it is: without
     // one, a piece coming down seemed to slide along the ground
     for (const q of GS.parts)
-      if ((q.k === 9 || q.m3d) && q.life > 0.2) {
+      if (q.pc) pieceAO(q.pc);
+      else if ((q.k === 9 || q.m3d) && q.life > 0.2) {
         const z = Math.max(0, q.z || 0);
         ao(q.x + z * 0.12, q.y + 1 + z * 0.1, 4.2 * (q.size0 || 1) * (1 + z * 0.015), 0.42 / (1 + z * 0.06), 0, 1.2);
       }
@@ -396,12 +394,16 @@ export function render() {
     for (const c of GS.crates)
       if (!c.landed) {
         const k = clamp(c.z / 640, 0, 1),
-          g = chuteGeom(c),
           ck = c.gun ? WCASE : CRATE; // drawn at life size, about the load (draw-props.js)
-        ao(c.x + (c.sx || 0) * ck, c.y, (16 + k * 26) * ck, 0.55 - k * 0.35);
-        if ((c.dep || 0) > 0.3)
-          ao(c.x + (g.cx - c.x) * ck, c.y + 6, (c.gun ? 62 : 52) * (1 + k * 0.4) * ck, 0.2 - k * 0.1);
+        ao(c.x + (c.sx || 0), c.y + (c.sy || 0), (16 + k * 26) * ck, 0.55 - k * 0.35);
+        if ((c.dep || 0) > 0.3) ao(c.x, c.y, 40 * (1 + k * 0.4), 0.2 - k * 0.1);
       }
+    for (const h of GS.chutesDown) {
+      const q = spread(h.crate),
+        up = clamp(q.z / 200, 0, 1);
+      ao(q.x, q.y, Math.max(q.w, q.h) * (1.05 + up * 0.4), (0.42 - up * 0.26) * clamp(h.life / 1.5, 0, 1));
+    }
+    for (const p of GS.pieces) pieceAO(p);
     for (const e of GS.corpses)
       if (HUMAN[e.type] && !(e.z > 2)) bodyAO(e, 0.26 * clamp(((e.keep || 0.55) - e.dying) / 1.5, 0, 1)); // a long soft shadow under the whole body
   }
@@ -560,7 +562,7 @@ export function render() {
   for (const k of deedPicks()) pick(R[k.mdl], k, 1.3, PICK_GLINT.boon);
   for (const k of GS.boonDrops || []) pick(R['bn_' + k.id] || R.medkit, k, 1.3, PICK_GLINT.boon, boonBlink(k), true); // (game/boons.js: it flickers in its last seconds)
   for (const q of GS.parts)
-    if (q.k >= 3 && q.k !== 10 && q.k !== 11 && q.k !== 13) {
+    if (q.k >= 3 && !q.pc && q.k !== 10 && q.k !== 11 && q.k !== 13) {
       if (q.m3d) {
         // an empty magazine (game/state.js): falling, tipping onto its side, lying there; fading as it goes
         if (pick3dOn(q.m3d)) {
@@ -836,7 +838,7 @@ export function render() {
     } // the whole canopy, and anything hiding under it near you, not just its trunk
     t.fade += ((near ? (dead ? 0.2 : 0.3) * (GROUND.on ? 1.6 : 1) : 0.98) - t.fade) * GS.fadeK; // (its thin branches hide less than the painted ones did)
     if (GROUND.on) {
-      drawTree(t, 'crown');
+      if (!t.fall || !t.fall.done) drawTree(t, 'crown'); // (down for good, it lies with the street's things: drawTrunk)
       continue;
     }
     quad(
@@ -1215,7 +1217,8 @@ export function render() {
   }
   for (const c of crystals) {
     if (!c.alive || Math.sin(GS.time * 5 + c.x) < 0.3) continue;
-    quad(R.glow, c.x + 14, c.y - 18, 0, 0.25, 0.25, 0, 0, 0, 1, 0.3, 0.7, 0.9, 0);
+    const [lx, ly, ls] = box3dOn() ? boxLamp(c) : [c.x + 14, c.y - 18, 0.25];
+    quad(R.glow, lx, ly, 0, ls, ls, 0, 0, 0, 1, 0.3, 0.7, 0.9, 0);
   }
   for (const p of GS.pollen) {
     const tw = 0.5 + Math.sin(GS.time * 2 + p.ph) * 0.5;

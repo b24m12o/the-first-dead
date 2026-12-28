@@ -23,7 +23,7 @@ export let carAt = new Int16Array(1);
 GS.firePools = [];
 GS.molos = [];
 // a drum's fire, hosed out (game/hose.js): how much of it is burning, as it takes again
-export const drumLit = f => (f.out > 4 ? 0 : f.out > 0 ? 1 - f.out / 4 : 1);
+export const drumLit = f => (f.tip ? Math.max(0, 1 - f.tip.t * 2.5) : f.out > 4 ? 0 : f.out > 0 ? 1 - f.out / 4 : 1);
 export function hotSpots(o, n, w, h) {
   if (!o.hs) {
     o.hs = [];
@@ -409,11 +409,12 @@ export function updateFire(dt) {
   for (const f of fires)
     if (
       !(f.out > 0) &&
+      !f.tip &&
       Math.abs(f.x - cam.x - viewW / 2) < viewW &&
       Math.abs(f.y - cam.y - viewH / 2) < viewH &&
       Math.random() < dt * 26
     ) {
-      flame(f.x, f.y - 17 * BARREL, 1, 5, 1.15);
+      if (Math.random() < 0.12) flame(f.x, f.y - 26 * BARREL, 1, 4, 0.8); // (a lick of it breaking off the top: the fire itself is flames.js)
       if (Math.random() < 0.15)
         part({
           k: 2,
