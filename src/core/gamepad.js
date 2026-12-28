@@ -10,7 +10,7 @@ import { angDiff, clamp } from './util.js';
 import { mouse } from './input.js';
 import { ZOOM } from '../render/sprites.js';
 import { los } from '../world/nav.js';
-import { WHEEL, cam, cycleGun, startReload, wheelCentre, wheelRelease } from '../game/state.js';
+import { WHEEL, cam, cycleGun, reloadKey, wheelCentre, wheelRelease } from '../game/state.js';
 import { doReroll, openLevel, pickLater } from '../game/upgrades.js';
 import { tryDash, tryShove, useAbility } from '../game/abilities.js';
 import { setPause } from '../ui/screens.js';
@@ -245,7 +245,7 @@ function fight(g, dn, up, dt) {
   if (P.ride) return; // on the truck, in the chopper's door: the gun is all you have
   if (dn(B.A)) tryDash();
   if (dn(B.B)) tryShove();
-  if (dn(B.X)) startReload();
+  if (dn(B.X)) reloadKey();
   if (dn(B.Y)) useAbility();
   if (dn(B.RB)) cycleGun(1);
   if (dn(B.LB)) {

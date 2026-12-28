@@ -1,6 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { spread } from './canopy.js';
 import { deedPicks } from '../game/deeds.js';
+import { canopyK } from '../game/moments.js';
 import { BARREL, BOSS, CRATE, GK, PEOPLE, TILT, WCASE, figK } from '../core/scale.js';
 import { drawFlames, drawPuff } from './flames.js';
 import { boonBlink } from '../game/boons.js';
@@ -100,7 +101,7 @@ import { drawCasters, drawChutes, drawFlatHatches, drawFlatPits, drawHeli, heliC
 import { drawUI } from '../ui/draw-ui.js';
 import { buildVisGPU, visH, visTex, visW } from './visgpu.js';
 import { drawRoof } from './masonry.js';
-import { LAMPV, POLE_H, decorLights, drawHouseRoofs, roofShadows, streetLampHead } from './decor.js';
+import { LAMPV, POLE_H, decorLights, drawHouseRoofs, gaslamp3D, roofShadows, streetLampHead } from './decor.js';
 import { drawWarns } from './warns.js';
 import { drawRiverRed } from '../world/river.js';
 import { drawRoadFlares, flareLights } from './roadflares.js';
@@ -239,7 +240,7 @@ export function render() {
     for (const c of GS.clouds) quad(R.cloud, c.x, c.y, c.r, c.s, c.s * 0.7, 1, 1, 1, 1, 0, 0, 0, 0); // fog and storm cloud cast no hard shadows
   GS.SHS = 0.5;
   for (const L of lamps) {
-    if (L.down) continue;
+    if (L.down || gaslamp3D(L)) continue;
     const lh = L.lantern ? 30 : POLE_H;
     setH(lh);
     lineQ(L.bx, L.by, L.hx, L.hy, L.lantern ? 3 : 2, 1, 1, 1, 1, 0, 0, 0, 0, R.pixel);
@@ -871,6 +872,14 @@ export function render() {
       streetLampHead(L, lh, k);
       continue;
     }
+    if (gaslamp3D(L)) {
+      // the flame behind its panes
+      if (k > 0.02) {
+        quad(R.glow, L.bx, L.by - 24.4, 0, 0.085, 0.05, 0, 0, 0, 0, 2.6 * k, 1.8 * k, 0.8 * k, 0);
+        quad(R.glow, L.bx, L.by - 24.2, 0, 0.04, 0.02, 0, 0, 0, 0, 3 * k, 2.6 * k, 1.7 * k, 0);
+      }
+      continue;
+    }
     lineQ(L.bx, L.by - lh, L.hx, L.hy - lh, 3, 0.18, 0.18, 0.2, 1, 0, 0, 0, 0, R.pixel);
     quad(R.lantern, L.hx, L.hy - lh, L.a, 1, 1, 1, 1, 1, 1, 2.4 * k, 2.2 * k, 1.8 * k, 0);
   }
@@ -881,9 +890,9 @@ export function render() {
       GS.P &&
       Math.abs(GS.P.x - r.x) < R[r.reg].w * 0.5 * r.s + 10 &&
       Math.abs(GS.P.y - r.y + 40) < R[r.reg].h * 0.5 * r.s + 30;
-    r.fade += ((under ? 0.3 : 1) - r.fade) * GS.fadeK;
+    r.fade += ((under ? 0.2 : 1) - r.fade) * GS.fadeK;
     GS.gA = r.fade;
-    const built = drawRoof(r, 1.3); // (houses.js)
+    const built = drawRoof(r, 1.3 - 0.65 * canopyK()); // (houses.js; its own lights hang under it, and light the forecourt, not its top)
     GS.gA = 1;
     if (!built)
       quad(R[r.reg], r.x, r.y - 56, 0, r.s, r.s, 1, 1, 1, r.fade, 1.6 * r.fade, 1.6 * r.fade, 1.6 * r.fade, 0);
@@ -1239,7 +1248,6 @@ export function render() {
       else addLampLight(L.hx, L.hy, 330, 1.05 * k, 0.8 * k, 0.5 * k, L.occ || 0);
     }
   }
-  for (const r of roofs) if (GS.ev !== 'blackout') addLight(r.x, r.y, 380, 0.9, 0.92, 0.95);
   objectiveLights();
   flareLights();
   journeyLights();

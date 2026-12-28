@@ -212,13 +212,15 @@ vec3 burnt(vec3 p, vec3 n){
   float soot=smoothstep(11.0,4.0,p.z)*0.75+smoothstep(0.5,0.0,n.z)*smoothstep(15.0,23.0,p.z)*0.5;
   c=mix(c,vec3(0.06,0.055,0.05),clamp(soot,0.0,0.85)*(0.7+0.3*vn3(p*0.4)));
   return c*mix(1.0,1.25,smoothstep(0.75,0.95,n.z)*smoothstep(20.0,26.0,p.z)); }
+// which way a side faces once its bone has turned, stretched or squashed it (flattened, it faces up, not out)
+vec3 way(vec3 a, vec3 b, vec3 c, vec3 n){ vec3 u=cross(b,c); float d=dot(a,u); return vec3(dot(u,n),dot(cross(c,a),n),dot(cross(a,b),n))*(d<0.0?-1.0:1.0)*inversesqrt(max(dot(u,u),1e-20)); }
 void main(){
   int r=int(aRow+0.5);
   vec3 p=uKp+(aP/256.0-uKp)*uKt.w+uKt.xyz, n=oct(aN);
   int b0=int(aB.x)*3, b1=int(aB.y)*3;
   vec4 a0=T(b0,r), a1=T(b0+1,r), a2=T(b0+2,r), c0=T(b1,r), c1=T(b1+1,r), c2=T(b1+2,r);
   vec3 w0=vec3(dot(a0.xyz,p)+a0.w,dot(a1.xyz,p)+a1.w,dot(a2.xyz,p)+a2.w), w1=vec3(dot(c0.xyz,p)+c0.w,dot(c1.xyz,p)+c1.w,dot(c2.xyz,p)+c2.w);
-  vec3 n0=vec3(dot(a0.xyz,n),dot(a1.xyz,n),dot(a2.xyz,n)), n1=vec3(dot(c0.xyz,n),dot(c1.xyz,n),dot(c2.xyz,n));
+  vec3 n0=way(a0.xyz,a1.xyz,a2.xyz,n), n1=way(c0.xyz,c1.xyz,c2.xyz,n);
   float w=aW.x; vec3 W=mix(w1,w0,w); { vec3 m=mix(n1,n0,w); float l=dot(m,m); vN=l>1e-12?m*inversesqrt(l):vec3(0.0,0.0,1.0); } /* (a limb that's gone is drawn to nothing: no way it faces) */ vO=p; vW=W; vAO=aW.w;
   vec4 E=T(${NB * 3},r); // its eye (x, y), how solid it is, the flare of a hit
   vK=vec4(E.z,E.w,T(${NB * 3 + 7},r).w,T(${NB * 3 + 6},r).w);
@@ -2550,7 +2552,7 @@ function drawBeast3D(e) {
   e.c3d = 'beast';
   if (e._f3 === frame) e._f3 = -1;
   if (!drawFig3D(e)) return false;
-  if (e.dying > 0.2 || !e._hAt) return true;
+  if (e.dying !== undefined || !e._hAt) return true;
   const fr = (X0, Zr) => {
     const X = nrm(X0),
       Z = nrm(sub(Zr, mul(X, dot(Zr, X)))),
@@ -2559,27 +2561,21 @@ function drawBeast3D(e) {
   };
   if (FIG.models.stopsign && e.sign) {
     const p = e._hAt(BEAST_SIGN.p),
-      s = FIGK * 1.6;
-    drawPick3D(
-      e._axeE || (e._axeE = { id: e.id + 1 }),
-      'stopsign',
-      fr(mv(e._hR, BEAST_SIGN.x), mv(e._hR, BEAST_SIGN.up)),
-      p[0],
-      p[1],
-      p[2],
-      s,
-      s,
-      1,
-      99
-    );
+      s = FIGK * 1.6,
+      E = e._axeE || (e._axeE = { id: e.id + 1 }),
+      R = fr(mv(e._hR, BEAST_SIGN.x), mv(e._hR, BEAST_SIGN.up));
+    drawPick3D(E, 'stopsign', R, p[0], p[1], p[2], s, s, 1, 99);
+    holds(e, E, 'stopsign', R, p[0], p[1], p[2], s);
   }
   if (pick3dOn('tyre')) {
     const E = e._sling || (e._sling = BEAST_TYRES.map((_, i) => ({ id: e.id + 2 + i }))),
       up = mv(e._bkR, [1, 0, 0]);
     BEAST_TYRES.forEach((w, i) => {
       const c = e._bAt(w.p),
-        Z = nrm(mv(e._bkR, w.ax));
-      drawPick3D(E[i], 'tyre', fr(sub(up, mul(Z, dot(up, Z))), Z), c[0], c[1], c[2], 0.72, 0.72, 1, 99);
+        Z = nrm(mv(e._bkR, w.ax)),
+        R = fr(sub(up, mul(Z, dot(up, Z))), Z);
+      drawPick3D(E[i], 'tyre', R, c[0], c[1], c[2], 0.72, 0.72, 1, 99);
+      holds(e, E[i], 'tyre', R, c[0], c[1], c[2], 0.72);
     });
   }
   return true;
@@ -2885,15 +2881,32 @@ function poseEgg(e, D, o) {
     sw = clamp(1 - (e.hatch ?? 6) / 1.2, 0, 1), // the last moments before it splits
     beat = 1 + Math.sin(t * (2.2 + sw * 9) + id) * (0.035 + sw * 0.06) + sw * 0.14,
     k = (e.sc || 1) * MM.scale * FIGK,
-    col = dead ? Math.max(0, 1 - e.dying * 2.5) : 1, // shot, it bursts and sags
-    R = mul3(Rz((e.a || 0) + hsh(id, 71) * 6), [k * beat, k * beat * (0.25 + 0.75 * col)]);
-  bone(D, o, 0, R, [e.x, e.y, 0], REST[0]);
-  for (let b = 1; b < REST.length; b++) bone(D, o, b, [0, 0, 0, 0, 0, 0, 0, 0, 0], [e.x, e.y, 0], REST[b]);
+    // shot, or split open: it jumps, and all that was in it runs out: down to a slack skin, wider, shivering as it settles
+    u = dead ? clamp(e.dying / 0.42, 0, 1) : 0,
+    gone = u * u * (3 - 2 * u),
+    wob = dead ? Math.sin(e.dying * 21) * Math.exp(-e.dying * 5) : 0,
+    puff = dead ? Math.exp(-(((e.dying - 0.05) / 0.05) ** 2)) * 0.14 : 0,
+    yaw = (e.a || 0) + hsh(id, 71) * 6,
+    Z = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  // (its eight sides each go their own way: some flat to the street, some left standing in folds between them)
+  for (let b = 0; b < REST.length; b++) {
+    const i = b - 1,
+      up = i & 1 ? 0.36 + 0.22 * hsh(id, 80 + i) : 0.07 + 0.08 * hsh(id, 80 + i),
+      out = i & 1 ? 0.66 + 0.16 * hsh(id, 90 + i) : 0.92 + 0.2 * hsh(id, 90 + i),
+      R =
+        i < 0 || i > 7
+          ? Z
+          : mul3(Rz(yaw + gone * (hsh(id, 60 + i) - 0.5) * 0.34), [
+              k * (dead ? lerp(1, out, gone) + puff + 0.04 * wob : beat),
+              k * (dead ? lerp(1, up, gone) + puff - 0.1 * wob * gone : beat),
+            ]);
+    bone(D, o, b, R, [e.x, e.y, 0], [0, 0, 0]);
+  }
   const q = o + NB * 12,
     fade = dead ? clamp(((e.keep || 0.55) - e.dying) / 1.5, 0, 1) : 1,
     fls = e.flash > 0 && !dead ? 0.1 * Math.min(1, e.flash / 0.05) : 0;
   D.set([e.x, eyeY(e) + 40, fade, fls], q);
-  D.set([0.6, 0.47, 0.42, 0], q + 4); // pale and fleshy
+  D.set([0.6 - 0.1 * gone, 0.47 - 0.06 * gone, 0.42 - 0.12 * gone, 0], q + 4); // pale and fleshy (empty, darker)
   D.set([0.6, 0.55, 0.35, -1], q + 8);
   D.set([0.6, 0.55, 0.35, 1.1], q + 12);
   D.set([0.22, 0.06, 0.12, 0], q + 16); // the veins, dark
@@ -5495,13 +5508,11 @@ export function drawSign3D(k, x, y, a, spin = 0) {
     Z = [0, 0, -1]; // (its face up)
     o = [x - X[0] * 28 * s, y - X[1] * 28 * s, 30];
   } else {
-    const el = 1.0;
-    X = [Math.cos(a) * Math.cos(el), Math.sin(a) * Math.cos(el), Math.sin(el)];
-    Z = faceOf(X, 1.5, a);
-    o = [x - X[0] * 8 * s, y - X[1] * 8 * s, -8 * s * Math.sin(el)]; // (its foot in the asphalt)
+    const q = signStuck(x, y, a);
+    return drawPick3D(SIGN_STUCK, 'stopsign', q.R, q.o[0], q.o[1], q.o[2], s, s, 1, 99);
   }
   const Y = cross(Z, X),
-    E = k === 'fly' ? SIGN_FLY : SIGN_STUCK;
+    E = SIGN_FLY;
   return drawPick3D(
     E,
     'stopsign',
@@ -5514,6 +5525,19 @@ export function drawSign3D(k, x, y, a, spin = 0) {
     1,
     99
   );
+}
+// (stuck: how it's turned, and where its foot is, in the asphalt)
+function signStuck(x, y, a) {
+  const s = FIGK * GIANT3D.roadkill.k,
+    el = 1.0,
+    X = [Math.cos(a) * Math.cos(el), Math.sin(a) * Math.cos(el), Math.sin(el)],
+    Z = faceOf(X, 1.5, a),
+    Y = cross(Z, X);
+  return {
+    R: [X[0], Y[0], Z[0], X[1], Y[1], Z[1], X[2], Y[2], Z[2]],
+    o: [x - X[0] * 8 * s, y - X[1] * 8 * s, -8 * s * Math.sin(el)],
+    s,
+  };
 }
 const SIGN_FLY = { id: 9e6 + 1 },
   SIGN_STUCK = { id: 9e6 + 2 };
@@ -6958,7 +6982,7 @@ export function drawGiant3D(e) {
   if (G.beast) return drawBeast3D(e);
   if (e._f3 === frame) e._f3 = -1;
   if (!drawFig3D(e)) return false;
-  if (FIG.models[G.prop] && A.X && !(e.dying > 0.2)) {
+  if (FIG.models[G.prop] && A.X && e.dying === undefined) {
     const s = FIGK * G.k,
       X = A.X,
       Z = A.Z,
@@ -6966,6 +6990,7 @@ export function drawGiant3D(e) {
       R = [X[0], Y[0], Z[0], X[1], Y[1], Z[1], X[2], Y[2], Z[2]],
       E = e._axeE || (e._axeE = { id: e.id + 1 });
     drawPick3D(E, G.prop, R, A.foot[0], A.foot[1], A.foot[2], s, s, 1, 99);
+    holds(e, E, G.prop, R, A.foot[0], A.foot[1], A.foot[2], s);
     // (the drip bag still hangs off its hook, whichever way up the pole is)
     if (G.bag && FIG.models[G.bag.model]) {
       const p = G.bag.p;
@@ -6979,9 +7004,10 @@ export function drawGiant3D(e) {
       );
     }
   }
-  if (G.back && e._bm && !e.slabGone && !(e.dying > 0.2) && FIG.models[G.back.model]) giantBack(e, G);
+  if (G.back && e._bm && !e.slabGone && (e.dying === undefined || G.back.live) && FIG.models[G.back.model])
+    giantBack(e, G);
   if (G.tow && e._bm && FIG.models[G.tow.link]) giantTow(e, G.tow);
-  if (G.lantern && e._bm && e.lant && !(e.dying > 0.2) && FIG.models.lantern) giantLantern(e, G);
+  if (G.lantern && e._bm && e.lant && e.dying === undefined && FIG.models.lantern) giantLantern(e, G);
   return true;
 }
 // the Gravekeeper's lantern, hung from his belt
@@ -7027,8 +7053,29 @@ function hung(e, key, model, s, id, at) {
     X = nrm(sub(up, mul(ax, dot(up, ax)))),
     Y = cross(ax, X),
     E = e[key + 'E'] || (e[key + 'E'] = { id: e.id + id });
-  drawPick3D(E, model, [X[0], Y[0], ax[0], X[1], Y[1], ax[1], X[2], Y[2], ax[2]], at[0], at[1], at[2], s, s, 1, 99);
+  const R = [X[0], Y[0], ax[0], X[1], Y[1], ax[1], X[2], Y[2], ax[2]];
+  drawPick3D(E, model, R, at[0], at[1], at[2], s, s, 1, 99);
+  holds(e, E, model, R, at[0], at[1], at[2], s);
 }
+// what a giant has on it, noted as it's drawn (n, how it's turned and where, and how fast it goes): let go of, as it
+// dies, it falls from there (world/dropped.js)
+function holds(e, k, n, R, x, y, z, s) {
+  const H = e._holds || (e._holds = new Map());
+  let h = H.get(k);
+  if (!h) H.set(k, (h = { n, o: [x, y, z], v: [0, 0, 0], t: GS.time }));
+  const dt = GS.time - h.t;
+  if (dt > 0) for (const [i, c] of [x, y, z].entries()) (h.v[i] = dt < 0.2 ? (c - h.o[i]) / dt : 0), (h.o[i] = c);
+  h.t = GS.time;
+  h.R = R;
+  h.s = s;
+}
+export const held3D = e => {
+  if (!e._holds) return null;
+  let last = 0;
+  for (const h of e._holds.values()) last = Math.max(last, h.t);
+  return [...e._holds.values()].filter(h => h.t > last - 0.02); // (not what it had and has thrown)
+};
+held3D.sign = sa => (pick3dOn('stopsign') ? signStuck(sa.x, sa.y, sa.a) : null);
 // what a giant drags after him (the Gravekeeper's coffin on its chain): a line of points, each a
 // link's length from the last, the first at his belt, the rest on the road with its drag on them, so it swings wide of a
 // turn and runs up on him when he stops. The last length is the thing at its end, lying as it's pulled
@@ -7093,6 +7140,23 @@ function giantTow(e, W) {
         }
       }
       for (let i = 1; i < P.length; i++) if (P[i][2] < 1.2) P[i][2] = 1.2;
+      // (dead, he comes down beside it, not through it: it's shouldered off to the side)
+      if (e.dying > 0.1 && W.len)
+        for (let i = 2; i < P.length; i++) {
+          const fa = e.fallA ?? yaw + Math.PI,
+            ux = Math.cos(fa),
+            uy = Math.sin(fa),
+            dx = P[i][0] - e.x,
+            dy = P[i][1] - e.y,
+            along = dx * ux + dy * uy,
+            side = -dx * uy + dy * ux,
+            room = i >= n ? 34 : 20;
+          if (along > -14 && along < 112 && Math.abs(side) < room) {
+            const to = (side < 0 ? -1 : 1) * room - side;
+            P[i][0] -= uy * to * 0.12;
+            P[i][1] += ux * to * 0.12;
+          }
+        }
       if (W.len) {
         P[n][2] = Math.min(P[n][2], 2.6); // (too heavy to lift: its foot comes off the ground a hand's breadth)
         P[n + 1][2] = 1.2;
@@ -7153,20 +7217,19 @@ function giantBack(e, G) {
     grown = Array.isArray(b.k)
       ? (e._bk = (e._bk ?? b.k[0]) + ((b.k[Math.min(e.ph > 0 ? e.ph : 0, 1)] ?? b.k[0]) - (e._bk ?? b.k[0])) * 0.03)
       : b.k,
-    s = FIGK * G.k * grown * (b.live ? 1 + 0.035 * Math.sin(GS.time * 5.1) + 0.02 * Math.sin(GS.time * 13) : 1),
-    E = e._backE || (e._backE = { id: e.id + 8 });
-  drawPick3D(
-    E,
-    b.model,
-    [X[0], Y[0], Z[0], X[1], Y[1], Z[1], X[2], Y[2], Z[2]],
-    M[0] * p[0] + M[1] * p[1] + M[2] * p[2] + M[3],
-    M[4] * p[0] + M[5] * p[1] + M[6] * p[2] + M[7],
-    M[8] * p[0] + M[9] * p[1] + M[10] * p[2] + M[11],
-    s,
-    s,
-    1,
-    99
-  );
+    // (dead, they curl up under it as it goes down)
+    lies = e.dying === undefined ? 1 : 1 - 0.6 * clamp(e.dying / 0.7, 0, 1),
+    s =
+      FIGK *
+      G.k *
+      grown *
+      lies *
+      (b.live && lies === 1 ? 1 + 0.035 * Math.sin(GS.time * 5.1) + 0.02 * Math.sin(GS.time * 13) : 1),
+    E = e._backE || (e._backE = { id: e.id + 8 }),
+    R = [X[0], Y[0], Z[0], X[1], Y[1], Z[1], X[2], Y[2], Z[2]],
+    at = [0, 4, 8].map(i => M[i] * p[0] + M[i + 1] * p[1] + M[i + 2] * p[2] + M[i + 3]);
+  drawPick3D(E, b.model, R, at[0], at[1], at[2], s, s, 1, 99);
+  if (!b.live) holds(e, E, b.model, R, at[0], at[1], at[2], s);
 }
 export function drawHero3D(p) {
   if (!FIG.models) return false; // (the meshes come in after the title is up: the picture until then)

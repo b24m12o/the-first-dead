@@ -157,7 +157,14 @@ function lampArm3D(L, q) {
   );
 }
 const lamp3D = L => !L.lantern && pick3dOn('st_lamp');
+// (Hollow Hill's lamps: post and lantern in one)
+export const gaslamp3D = L => L.lantern && pick3dOn('st_gaslamp');
 export function drawLampPole(L) {
+  if (gaslamp3D(L)) {
+    if (GS.SHMODE && GS.SHMODE !== 1) return; // (a thin post: the moon's shadow of it only)
+    drawStreet3D('gaslamp', L.bx, L.by, 0, 1);
+    return;
+  }
   if (lamp3D(L)) {
     if (GS.SHMODE && (GS.SHMODE !== 1 || L.down)) return;
     const q = fallOf(L);
@@ -506,6 +513,7 @@ const ST = {
   mailbox: ['mailbox', 5],
   news: ['news', 4],
   bench: ['bench', 4],
+  wreath: ['wreath', 0],
   cone: ['cone', 3],
   tire: ['tyre', 0],
   dumpster: ['dump', 9],

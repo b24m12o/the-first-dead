@@ -80,6 +80,8 @@ const ALL = [
   'roofbreak',
   'tidy',
   'closein',
+  'quickload',
+  'closecall',
   'readouts',
   'bossmoves',
   'nightfeel',

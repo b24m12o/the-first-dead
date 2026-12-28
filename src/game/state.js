@@ -14,6 +14,7 @@ import { floatText, part } from '../render/effects.js';
 import { mouse } from '../core/input.js';
 import { PK } from '../ui/hangar.js';
 import { tip } from '../audio/radio.js';
+import { quickPress, quickStart } from './quickload.js';
 import { kitCarry, kitMod, setSidearm } from './kits.js';
 import { TRAP_ORDER, have, selectTrap } from './traps.js';
 /* =====================================================================
@@ -33,6 +34,7 @@ GS.freshGraves = [];
 GS.pits = []; // the Gravekeeper's open graves (actors/grave-pits.js)
 GS.enemies = [];
 GS.corpses = [];
+GS.dropped = []; // what the giants had on them (world/dropped.js)
 GS.flat = []; // fence panels gone over (world/trample.js)
 GS.fenceWay = new Map(); // (render/blocks.js)
 GS.pieces = []; // what came off them, lying still (render/pieces.js)
@@ -334,6 +336,11 @@ function bestGun() {
 export function reloadTime(g) {
   return GUNS[g].reload * kitMod(g).reload * (g === 'lever' && S.evo.cowboy ? 0.5 : 1);
 }
+// the reload key: a reload begun, or, pressed again as it goes, the timed one (quickload.js)
+export function reloadKey() {
+  if (GS.P.reload > 0) quickPress(GS.P);
+  else startReload();
+}
 export function startReload() {
   const p = GS.P,
     g = p.gun,
@@ -361,6 +368,7 @@ export function startReload() {
   p.reload = p.reloadMax = reloadTime(g);
   p.trigFresh = false;
   if (GS.RUN && GS.RUN.metrics) GS.RUN.metrics.reloads++;
+  quickStart(p); // (the notch to hit: quickload.js)
   if (G.rev) {
     // the cylinder swings out and six empties drop at your feet
     sfx.reloadStart(p, g, p.mag[g] <= 0, true);

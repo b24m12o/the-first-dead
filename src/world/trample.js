@@ -9,12 +9,14 @@ import { angDiff, clamp, d2, rand } from '../core/util.js';
 import { MH, MW, TILE, cars, crystals, fires, grid, trees, ttype } from './map.js';
 import { SQUARE, carHalf, carMoved, inCarPt } from './nav.js';
 import { breakTile } from './physics.js';
+import { droppedTick } from './dropped.js';
 import { boxFelled } from './powerbox.js';
 import { crushCrystals } from '../game/combat.js';
 import { carAt, smoke } from './fire.js';
 import { occDirty } from '../render/lampocc.js';
 import { chips, decal, dust, shake, sparks } from '../render/effects.js';
 import { lineQ, quad } from '../render/sprites.js';
+import { ironAt } from '../render/blocks.js';
 import { R } from '../render/atlas.js';
 import { sfx } from '../audio/sfx.js';
 import { noise, playS, spat, thr } from '../audio/audio.js';
@@ -38,6 +40,7 @@ export function fellFence(i, along, H, dx = 0, dy = 0) {
   if (GS.flat.length > 90) GS.flat.shift();
 }
 export function drawFlat(f) {
+  if (ironAt(f.x, f.y, f.along, f.th / (Math.PI / 2), f.dir, f.lean)) return;
   const S = Math.sin(f.th),
     C = Math.cos(f.th),
     H = f.H;
@@ -248,6 +251,7 @@ function shoveCar(e, c, dt) {
 const near = (e, x, y, r) => d2(e.x, e.y, x, y) < r * r;
 export function trampleTick(dt) {
   fallTick(dt);
+  droppedTick(dt);
   if (GS.state !== 'play') return;
   for (const e of GS.enemies) {
     if (!e.big || e.dead || e.fly || (e.z || 0) > 10 || !(e.emerge >= 1) || e.cine || e.dormant) continue;

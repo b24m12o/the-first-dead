@@ -83,7 +83,7 @@ in vec2 vUv; out vec4 o;
 vec3 tm(vec3 c){ const float k=0.74; vec3 over=max(c-k,0.0); return min(c,vec3(k))+(1.0-k)*(1.0-exp(-over/(1.0-k))); }
 void main(){
   vec2 uv=vUv;
-  for(int i=0;i<8;i++){ if(i>=uWaveN) break; vec4 w=uWaves[i]; vec2 d=uv-w.xy; d.x*=uAspect; float L=length(d); float x=L-w.z; float k=w.w*exp(-x*x*700.0); if(L>0.0001){ vec2 n=d/L; n.x/=uAspect; uv-=n*k; } }
+  for(int i=0;i<8;i++){ if(i>=uWaveN) break; vec4 w=uWaves[i]; vec2 d=uv-w.xy; d.x*=uAspect; float L=length(d); float x=L-w.z; float k=min(w.w,0.017)*exp(-x*x*700.0)*smoothstep(0.0,0.11,L); if(L>0.0001){ vec2 n=d/L; n.x/=uAspect; uv-=n*k; } }
   for(int i=0;i<6;i++){ if(i>=uHazeN) break; vec4 h=uHaze[i]; vec2 d=vUv-h.xy; d.x*=uAspect; d.y=d.y*0.55; float f=exp(-dot(d,d)/(h.z*h.z))*h.w; uv.x+=sin(vUv.y*260.0-uTime*9.0+h.x*40.0)*0.0008*f; uv.y+=sin(vUv.x*180.0+uTime*6.0)*0.00055*f; }
   vec2 cd=vUv-0.5;
   // A restrained unsharp mask restores fine edges after the soft shadow/light and bloom passes.

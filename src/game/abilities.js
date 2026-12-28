@@ -12,6 +12,7 @@ import { los, query } from '../world/nav.js';
 import { noise, playS, spat, thr } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
 import { S, cam, magSize } from './state.js';
+import { nickFrom } from './closecall.js';
 import { dust, floatText, shake } from '../render/effects.js';
 import { explode, quietKill, quietTarget, releaseGrab, shoveEnemy } from './combat.js';
 import { showStreak } from '../ui/callouts.js';
@@ -391,6 +392,7 @@ export function tryDash() {
   }
   const l = Math.hypot(mx, my) || 1;
   GS.P.dashA = Math.atan2(my, mx);
+  nickFrom(GS.P); // (what comes through here now is off balance: closecall.js)
   const hop = Math.abs(angDiff(GS.P.dashA, GS.P.aimA)) > DASH.back,
     D = hop ? DASH.hop : DASH;
   GS.P.vx = (mx / l) * D.sp;

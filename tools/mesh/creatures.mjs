@@ -117,8 +117,9 @@ export const DOG = {
   MRES: 0.75,
 };
 
-// the egg sac: a swollen, veined bag of rot on the ground, something curled inside. All of it rides the first bone; the
-// rest of the skeleton is unused
+// the egg sac: a swollen, veined bag of rot on the ground, something curled inside. It's carried by eight of the bones,
+// each an eighth of the way round it and shared with the next (EGG.SKIN): together, one bag; each its own way, once
+// it's burst, a slack skin in folds (fig3d.js poseEgg)
 const EGG_BONES = DOG_BONES.map(([n, p, a, b], i) => (i === 0 ? ['sac', -1, [0, 0, 0], [0, 0, 8]] : [n, p, a, b]));
 const EGG_GLSL = `
 int gPart; int gReg; float gU;
@@ -139,6 +140,12 @@ export const EGG = {
     [14, 13, 16],
   ],
   GLSL: EGG_GLSL,
+  SKIN: p => {
+    const u = ((Math.atan2(p[1], p[0]) / (Math.PI * 2) + 1) % 1) * 8,
+      i = Math.floor(u) % 8,
+      f = u - Math.floor(u);
+    return f < 0.5 ? [1 + i, 1 + ((i + 7) % 8), 0.5 + f] : [1 + i, 1 + ((i + 1) % 8), 1.5 - f];
+  },
   REGION,
   SCALE: 1.5, // the size of the pictures
   MRES: 0.9,

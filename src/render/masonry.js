@@ -27,7 +27,7 @@ export const M = {
   brick: 2,
   wood: 3,
   burnt: 4,
-  stone: 5,
+  stone: 5, // (w: so much brighter: carved, and kept clean by the rain)
   dust: 6,
   dark: 7,
   glass: 8,
@@ -49,6 +49,7 @@ export const M = {
   ashlar: 23, // dressed stone
   tin: 24, // corrugated steel, on a roof
   shade: 25, // the shade a thing on a roof stands in
+  slab: 26, // one great slab of a tomb's roof (w, run: its half length and half width)
 };
 export const MAS = { on: false, at: new Map(), h: new Map(), roof: new Map(), win: new Map(), frames: [] };
 let P = null,
@@ -109,10 +110,13 @@ void main(){
         c=mix(c*0.92,pl,on); ln=mix(ln,vec2((fb(q*0.5)-0.5)*0.3,lip*0.4),on); } }
   } else if(m==2){ float r=h1(sd*13.7), r2=h1(sd*3.1+4.0); c=brickCol(r,r2)*(0.8+0.4*fb(L.xy*1.1+sd*9.0)); c=mix(c,hx(0x9a9080)*(0.7+0.5*vn(L.xy*2.0+sd)),smoothstep(0.45,0.7,fb(L.xy*0.7+sd*17.0))*0.75); if(top) c*=1.06; }
   else if(m==3||m==4){ vec2 g=vec2(L.x*0.25,(L.y+L.z)*3.2+sd*31.0); float gr=fb(g)*0.7+0.3*vn(g*vec2(3.0,2.5)); c=mix(hx(0x7c664c),hx(0x4e4030),gr)*(0.85+0.3*h1(sd*5.0)); if(m==4){ float ch=0.5+0.5*vn(vec2(L.x*0.9,L.y*0.9+sd)); c=mix(hx(0x17130f),hx(0x3a3028),gr*ch); } float nl=length(vec2(abs(L.x)-Mt.w*0.86,L.y)); if(m==3&&nl<0.35) c*=0.35; ln.y+=(gr-0.5)*0.5; }
-  else if(m==5){ c=mix(hx(0x9a958a),hx(0x6c675e),fb(W.xy*0.3+W.z*0.4+sd)); c*=0.85+0.3*vn(top?W.xy*1.4:W.xz*1.4); }
+  else if(m==5){ c=mix(hx(0x9a958a),hx(0x6c675e),fb(W.xy*0.3+W.z*0.4+sd)); c*=(0.85+0.3*vn(top?W.xy*1.4:W.xz*1.4))*(1.0+Mt.w); }
   else if(m==25){ vec2 e6=vec2(Mt.w,Mt.z)-abs(L.xy); c=vec3(0.02,0.022,0.03); al=0.62*smoothstep(0.0,5.0,min(e6.x,e6.y)); }
   else if(m==6){ // brick dust and broken plaster, thinning out over the floor
     vec2 p=W.xy; float e=Mt.w; float d=L.z; float n=fb(p*0.14+sd*0.0), g=h2(floor(p*0.95)+3.0), g2=h2(floor(p*0.42)+8.0); al=smoothstep(0.30,0.62,d+0.55*(n-0.5)); c=mix(hx(0x6e6153),hx(0x8a7d6a),fb(p*0.22+4.0)); c=mix(c,hx(0x6a4335),smoothstep(0.4,0.7,fb(p*0.09+20.0))*0.6); if(g>0.86) c=mix(c,g>0.93?hx(0xb0a694):hx(0x7a4636),0.8); if(g2>0.9) c*=0.72; c*=0.8+0.35*vn(p*1.3); ln=vec2(vn(p*0.8)-0.5,vn(p*0.8+9.0)-0.5)*0.8; al*=0.55+0.45*step(0.5,g+al*0.6); }
+  else if(m==26){ vec2 p=L.xy, e7=vec2(Mt.w,Mt.z)-abs(p)-0.5*(vn(W.xy*0.8)-0.5); float e=min(e7.x,e7.y), g=fb(W.xy*0.16+sd*3.0); c=mix(hx(0x8e8a7e),hx(0x5d5a52),clamp(h1(sd*7.3)*0.75+0.5*(g-0.3),0.0,1.0))*(0.82+0.32*vn(W.xy*1.3));
+    c=mix(c,hx(0x46502f)*(0.7+0.6*vn(W.xy*1.7)),0.75*smoothstep(0.50,0.68,fb(W.xy*0.11+20.0)+0.13*smoothstep(3.5,0.0,e))); c=mix(c,hx(0xb3b09c),0.55*smoothstep(0.67,0.73,fb(W.xy*0.33+50.0))); // moss, thickest along the joints; lichen
+    float ck=abs(fb(W.xy*0.045+sd)-0.5); c*=1.0-0.5*(1.0-smoothstep(0.0,0.008,ck)); c*=0.34+0.66*smoothstep(0.1,1.3,e); if(e>1.0&&e<2.2) c*=1.12; ln=(vec2(vn(W.xy*0.9),vn(W.xy*0.9+7.0))-0.5)*0.5; }
   else if(m==7){ c=mix(hx(0x0b0a0a),hx(0x201a17),vn(q)); }
   else if(m==8){ c=hx(0x1a2226); sp=0.8; }
   else if(m==9){ c=mix(hx(0xa39c8c),hx(0x5e564a),fb(q*0.8+sd)); }
@@ -142,8 +146,8 @@ void main(){
   // the light it stands in: darker toward its foot and in under things, the face turned from the sky a shade down
   if(m!=6&&m!=14&&m!=15&&m!=22&&m!=25){ float ao=0.66+0.34*smoothstep(0.0,11.0,W.z); if(top) ao=mix(ao,1.0,0.6); c*=ao; c*=face?1.34:top?1.0:1.05; }
   vec2 n2=N.xy*vec2(0.85,0.40); if(face) n2+=vec2(ln.x,-ln.y*0.45)*0.6; else n2+=ln*0.5; float l=length(n2); if(l>0.95) n2*=0.95/l;
-  if(m==15||m==24) c*=1.0+0.30*N.y+0.22*N.x;
-  if(m==15||m==24) n2=N.xy*0.55+ln*vec2(0.5,0.4);
+  if(m==15||m==24||m==26) c*=1.0+0.30*N.y+0.22*N.x;
+  if(m==15||m==24||m==26) n2=N.xy*0.55+ln*vec2(0.5,0.4);
   o0=vec4(c*al,al); o1=vec4((n2*0.5+0.5)*al,sp*al,al); }`;
 
 // ---- setting it out ----

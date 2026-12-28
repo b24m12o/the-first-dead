@@ -115,7 +115,9 @@ export function puddlePicture(a, v) {
 // ground shows through it, dark where it's deep, and a darker line just inside the edge where it has begun to clot
 // core: only its deep middle, thinning out toward the edge. Laid over all the pools once they're all down, it hides
 // the edges of the ones they ran into, so that pools that meet are one pool with one edge
-export function bloodPicture(a, size, sc, seed, run, core) {
+// soak: on grass or earth, which drink it: no edge to it, no clot and no shine, it goes down between the blades and the
+// clods and leaves them standing in it
+export function bloodPicture(a, size, sc, seed, run, core, soak) {
   const r = dice(seed * 31 + 5, run ? 11 : 3),
     W = Math.ceil(size * sc),
     dir = run ? r(0, TAU) : 0, // (a splash goes off to the right: turned the way it was flung as it's drawn)
@@ -179,6 +181,22 @@ export function bloodPicture(a, size, sc, seed, run, core) {
           e = br - Math.hypot(al, dy * ux - dx * uy);
         if (e > f) f = e;
       }
+      if (soak) {
+        // (blades every way, clumps of them, and the bare earth between)
+        const g = noise(x * 0.09, y * 0.09, seed + 21) * 2.4 + 0.4,
+          u = x * Math.cos(g) + y * Math.sin(g),
+          v = y * Math.cos(g) - x * Math.sin(g),
+          blade = noise(u * 1.9, v * 0.36, seed + 13) * 0.62 + noise(u * 3.1 + 9, v * 0.7, seed + 14) * 0.38,
+          clump = noise(x * 0.27, y * 0.27, seed + 15),
+          q = (j * W + i) * 4,
+          deep = step(-1.5, 8, f + (clump - 0.5) * 6);
+        o[q] = o[q + 1] = o[q + 2] = 255 * (0.86 - 0.42 * deep);
+        o[q + 3] =
+          255 *
+          step(-2.4, 3.5, f + (clump - 0.5) * 7) *
+          (0.2 + 0.74 * step(0.56 + 0.3 * deep, 0.32 + 0.24 * deep, blade));
+        continue;
+      }
       if (f < -0.3) continue;
       if (core && f < 0.9) continue;
       const deep = step(0.4, run ? 9 : 6, f + (noise(x * 0.24, y * 0.24, seed + 9) - 0.5) * 3),
@@ -196,24 +214,41 @@ export function bloodPicture(a, size, sc, seed, run, core) {
   a.drawImage(pix, -size / 2, -size / 2, size, size);
 }
 
-// the same long dry: brown, flat, and thin enough that the ground shows through. Six of them, turned and sized as they
-// are laid on the ground (world/map.js)
+// the same long dry, twelve of them, turned and sized as they are laid on the ground (world/map.js): near black where it
+// lay deep, a dull brown where it was thin, a dark line left round it as it dried inward, and worn: feet and tyres have
+// taken it off the high stones of the road, in patches, and it has cracked where it was thickest
 export function dryBlood() {
-  return Array.from({ length: 6 }, (_, k) => {
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = 152;
-    const c = cv.getContext('2d');
-    c.translate(76, 76);
-    c.scale(2, 2);
-    bloodPicture(c, 76, 2, 40 + k, k < 4);
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.globalCompositeOperation = 'multiply';
-    c.fillStyle = '#4e2114';
-    c.fillRect(0, 0, 152, 152);
-    c.globalCompositeOperation = 'destination-in'; // (only where the blood is)
-    c.translate(76, 76);
-    c.scale(2, 2);
-    bloodPicture(c, 76, 2, 40 + k, k < 4);
+  return Array.from({ length: 12 }, (_, k) => {
+    const N = 228,
+      cv = document.createElement('canvas');
+    cv.width = cv.height = N;
+    const c = cv.getContext('2d', { willReadFrequently: true });
+    c.translate(N / 2, N / 2);
+    c.scale(3, 3);
+    bloodPicture(c, 76, 3, 40 + k, k % 6 < 4);
+    const im = c.getImageData(0, 0, N, N),
+      d = im.data,
+      s = 90 + k * 7;
+    for (let j = 0; j < N; j++)
+      for (let i = 0; i < N; i++) {
+        const o = (j * N + i) * 4;
+        if (!d[o + 3]) continue;
+        const deep = clamp((255 - d[o]) / 130, 0, 1), // (the greys: dark where it's deep and along its edge)
+          x = i / 3,
+          y = j / 3,
+          worn = step(0.42, 0.7, noise(x * 0.11, y * 0.11, s) * 0.6 + noise(x * 0.42, y * 0.42, s + 1) * 0.4),
+          grit = noise(x * 1.5, y * 1.5, s + 2),
+          crack = deep * step(0.045, 0, Math.abs(noise(x * 0.34, y * 0.34, s + 3) - 0.5));
+        d[o] = 84 - 50 * deep + 10 * grit;
+        d[o + 1] = 44 - 28 * deep + 7 * grit;
+        d[o + 2] = 32 - 19 * deep + 6 * grit;
+        d[o + 3] *=
+          (0.5 + 0.5 * deep) *
+          (1 - worn * (0.5 + 0.4 * (1 - deep))) *
+          (1 - 0.7 * step(0.55, 0.9, grit) * (1 - 0.6 * deep)) *
+          (1 - 0.6 * crack);
+      }
+    c.putImageData(im, 0, 0);
     return cv;
   });
 }

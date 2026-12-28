@@ -44,6 +44,7 @@ const KINDS = () => [
   R.pool1,
   R.pool2,
   R.pool3,
+  ...[0, 1, 2, 3].flatMap(k => [R['soak' + k], R['soaks' + k]]),
   R.shell,
   R.brass,
   R.brass9,
@@ -178,7 +179,7 @@ export function drawMarks(list, live) {
     deeps ||
     new Map([
       ...[0, 1, 2, 3].map(k => [R['pool' + k], R['poolc' + k]]),
-      ...[0, 1, 2, 3].map(k => [R['splat' + k], null]),
+      ...[0, 1, 2, 3].flatMap(k => ['splat', 'soak', 'soaks'].map(n => [R[n + k], null])),
     ]);
   for (let pass = 0; pass < 3; pass++)
     for (const d of list) {

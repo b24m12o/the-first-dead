@@ -37,6 +37,7 @@ import { carAt, damageCar, firePool, flame, ignite, smoke } from '../world/fire.
 import { makeNoise, startAlarm } from '../game/noise.js';
 import { chiefOut } from '../game/hose.js';
 import { radarTile } from '../ui/radar.js';
+import { dropAll, signFalls } from '../world/dropped.js';
 GS.curBoss = null;
 // a heavy body gets up to speed over a few strides: a charge starts at a third of its pace and is flat out in 0.4 s
 export const runUp = e => Math.min(1, 0.35 + (e.stAge || 0) / 0.4);
@@ -121,10 +122,19 @@ function bossProps(e) {
       });
   const side = (d, o) => [(Math.cos(a) * d - Math.sin(a) * o) * GK, (Math.sin(a) * d + Math.cos(a) * o) * GK];
   if (e.btype === 'roadkill' && e.signAt) {
-    const d = decal(R.rk_sign, e.signAt.x, e.signAt.y, 1.05, [0.9, 0.9, 0.9, 1], [0, 0, 0], 900);
-    if (d) d.rot = e.signAt.a;
+    signFalls(e.signAt);
     e.signAt = null;
   }
+  if (e.btype === 'chief' && !e.tankGone)
+    GS.later.push({
+      t: 0.2,
+      fn: () => {
+        noise(1.6, 0.08, 6000, 2500, 'highpass', 0, spat(x, y));
+        for (let i = 0; i < 10; i++) smoke(x - Math.cos(a) * 20, y - Math.sin(a) * 20, 1, 70);
+      },
+    }); // (the air tank bleeds out)
+  if (dropAll(e)) return;
+  // (not drawn in 3D: pictures of them)
   if (e.btype === 'roadkill' && e.sign) {
     const [dx, dy] = side(-10, 70);
     put(R.rk_sign, dx, dy, a + 2.2, 1.05);
@@ -133,17 +143,7 @@ function bossProps(e) {
     const [dx, dy] = side(70, -30);
     put(R.cf_axe, dx, dy, a + 0.6, 1.15);
     GS.later.push({ t: 0.45, fn: () => sfx.axeRing(x + dx, y + dy) });
-    if (!e.tankGone) {
-      GS.later.push({
-        t: 0.2,
-        fn: () => {
-          noise(1.6, 0.08, 6000, 2500, 'highpass', 0, spat(x, y));
-          for (let i = 0; i < 10; i++) smoke(x - Math.cos(a) * 20, y - Math.sin(a) * 20, 1, 70);
-        },
-      });
-    }
-  } // the axe drops; the air tank bleeds out
-  else if (e.btype === 'grave') {
+  } else if (e.btype === 'grave') {
     const [dx, dy] = side(60, 40);
     put(R.gk_shovel, dx, dy, a - 0.4, 1.7);
     if (e.lant) {
@@ -961,6 +961,7 @@ export function bossRoadkill(dist, dt, e, lead, ph, spMul) {
       e.tvy = Math.sin(a) * e.sp * 1.3 * spMul;
       return;
     }
+    signFalls(sa); // (it gives it up: left there)
     e.signAt = null;
   }
   const bait =
@@ -1724,12 +1725,13 @@ export function bossLeap(dist, dt, e, ph) {
       const n = 14 + ph * 3,
         off = rand(0, TAU);
       for (let i = 0; i < n; i++) {
-        const a = off + (i / n) * TAU,
-          v = 290 * GK;
+        const a = off + ((i + rand(-0.24, 0.24)) / n) * TAU, // (thrown, not dealt out: no two gaps alike)
+          v = 290 * GK * rand(0.86, 1.08),
+          r0 = rand(48, 66) * GK;
         GS.ebullets.push({
           k: 'acid',
-          x: e.x + Math.cos(a) * 60 * GK,
-          y: e.y + Math.sin(a) * 60 * GK,
+          x: e.x + Math.cos(a) * r0,
+          y: e.y + Math.sin(a) * r0,
           vx: Math.cos(a) * v,
           vy: Math.sin(a) * v,
           r: GLOB,

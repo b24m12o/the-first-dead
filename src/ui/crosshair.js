@@ -6,6 +6,7 @@ import { ui } from '../render/gl.js';
 import { ZOOM } from '../render/sprites.js';
 import { S, magSize, standing } from '../game/state.js';
 import { GUNS } from '../game/arsenal.js';
+import { QUICK } from '../game/quickload.js';
 import { mouse } from '../core/input.js';
 import { HITMK, aimedAt, aimedThing } from '../actors/player-weapons.js';
 export const CH_COLS = {
@@ -144,6 +145,24 @@ function reloadRing(ui, x, y, k) {
   };
   ring('rgba(10,12,16,0.72)', w + 3, n);
   ring('rgba(226,232,220,0.2)', w, n);
-  ring('#ffd08a', w, got);
+  // the notch that makes the rest of it quicker if you press again there (quickload.js): bright and a little proud of the
+  // ring. Hit, all that's left to fill goes pale; missed, it goes a dull red, and what's filled shivers with the fumble
+  const q = p.quick,
+    m = q && q.st < 0 ? clamp(1 - q.t / QUICK.slip, 0, 1) : 0;
+  if (q && (!q.one || p.mag[p.gun] <= q.i || q.st > 0)) {
+    const at = u => -Math.PI / 2 + (((q.one ? q.i : 0) + u) / n) * TAU + (gap / 2) * (1 - 2 * u),
+      hit = q.st > 0 ? Math.max(0, 1 - q.t / 0.3) : 0,
+      arc = (col, lw) => {
+        ui.strokeStyle = col;
+        ui.lineWidth = lw;
+        ui.beginPath();
+        ui.arc(x, y, r + (1 + 3 * hit) * k, at(q.a), at(q.b));
+        ui.stroke();
+      };
+    arc('rgba(10,12,16,0.85)', w + 6 * k);
+    arc(q.st < 0 ? '#7d3a30' : q.st > 0 ? `rgba(255,255,255,${0.55 + 0.45 * hit})` : '#f4f7ee', w + 3 * k);
+  }
+  if (m) ui.translate(Math.sin(q.t * 70) * 1.6 * m * k, 0);
+  ring(q && q.st > 0 ? '#fff0c8' : m ? '#e0907a' : '#ffd08a', w, got);
   ui.restore();
 }

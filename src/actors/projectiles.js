@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { nickLand } from '../game/closecall.js';
 import { chaseProj } from '../game/chase.js';
 import { GS } from '../core/gs.js';
 import { GK, figK } from '../core/scale.js';
@@ -11,6 +12,7 @@ import { cars, crystals } from '../world/map.js';
 import { damageCar } from '../world/fire.js';
 import { blastWorld } from '../world/physics.js';
 import { query, solidPt } from '../world/nav.js';
+import { signFalls } from '../world/dropped.js';
 import { shutDoorAcross } from '../game/doors.js';
 import { playS, thr } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
@@ -204,7 +206,7 @@ function tireProj(b, dt, p) {
     dust(b.x, b.y, 4, 50, 0.9, 0.7);
   } // the slap as it lands flat
   if (b.flat > 2.2) {
-    decal(R.p_tire, b.x, b.y, 1.9, [0.8, 0.8, 0.8, 1], [0, 0, 0], 300);
+    GS.dropped.push({ tyre: { ...b, id: undefined }, still: true, x: b.x, y: b.y });
     b.life = 0;
   } // and it stays in the road
 }
@@ -237,8 +239,7 @@ export function hitSign(e, dmg, x, y) {
     chips(sa.x, sa.y, 10, [0.8, 0.8, 0.8], 4, 300);
     sfx.signClang(sa.x, sa.y);
     sfx.crunch(sa.x, sa.y);
-    const d = decal(R.rk_sign, sa.x, sa.y, 0.6, [0.45, 0.42, 0.4, 1], [0, 0, 0], 900);
-    if (d) d.rot = sa.a;
+    signFalls(sa);
     sfx.roar(e.x, e.y);
     showStreak('The sign is broken', 'It has no shield now · stand in front of a car and it runs into it');
   }
@@ -298,7 +299,7 @@ export function bossProj(b, dt, p) {
     if (b.k === 'sign') {
       if (b.owner && !b.owner.dead && b.owner === GS.boss)
         b.owner.signAt = { x: b.x, y: b.y, a: (b.a || 0) + (b.spin || 0), t: GS.time, hp: SIGN_HP(), max: SIGN_HP() };
-      else decal(R.rk_sign, b.x, b.y, 1.05, [0.9, 0.9, 0.9, 1], [0, 0, 0], 600);
+      else signFalls({ x: b.x, y: b.y, a: (b.a || 0) + (b.spin || 0) });
       chips(b.x, b.y, 8, [0.5, 0.5, 0.5], 4, 200);
       dust(b.x, b.y, 6, 60, 1, 0.8);
       sfx.signClang(b.x, b.y);
@@ -364,6 +365,7 @@ export function bossSlam(e, harm = true) {
   chips(e.x, e.y, 22, null, 4, 460);
   decal(R.hole, e.x, e.y, 3.6, [1, 1, 1, 0.95], [0, 0, 0], 40);
   if (!harm) return;
+  nickLand(e, R0);
   if (GS.state === 'play' && d2(e.x, e.y, GS.P.x, GS.P.y) < (R0 + GS.P.r * 0.3) ** 2)
     hurtPlayer(e.dmg * 1.35 * bigHit(e), e.x, e.y);
   crushCrystals(e.x, e.y, R0);

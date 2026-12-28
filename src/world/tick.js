@@ -166,8 +166,7 @@ export function tickWorld(dt) {
     e.dying += dt;
     if (LYB[e.type] && pd < 0.5) lyMove(e, lyState(e).g);
     if (e.type === 'queen' && e.giant && pd < 0.8 && e.dying >= 0.8) {
-      // a boss hits the ground: the thud, the dust thrown out along the length of it, and what it carried falls from its
-      // hands and lies there
+      // a boss hits the ground: the thud, and the dust thrown out along the length of it (what it carried: dropped.js)
       const fa = e.fallA ?? e.a + Math.PI,
         cx = e.x + Math.cos(fa) * 34,
         cy = e.y + Math.sin(fa) * 34;
@@ -176,19 +175,6 @@ export function tickWorld(dt) {
       sfx.thump(cx, cy);
       sfx.crunch(cx, cy);
       shake(0.35);
-      const gear = e.btype === 'chief' ? R.cf_axe : e.btype === 'grave' ? R.gk_shovel : null;
-      if (gear) {
-        const ga = fa + (e.dieDir || 1) * 1.3 + rand(-0.3, 0.3);
-        decal(
-          gear,
-          cx + Math.cos(ga) * 46,
-          cy + Math.sin(ga) * 46,
-          e.btype === 'chief' ? 1.15 : 1.6,
-          [1, 1, 1, 1],
-          [0.15, 0.15, 0.15],
-          200
-        );
-      }
     }
     if (pd < 0.42 && e.dying >= 0.42 && HUMAN[e.type] && GS.corpses.length < 60) {
       const K = e.type === 'beetle' ? 2 : 1,

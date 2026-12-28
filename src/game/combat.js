@@ -2,6 +2,7 @@
 import { pouchDrop } from './pockets.js';
 import { BOX, CRATE, GK } from '../core/scale.js';
 import { boonDrop, gearK } from './boons.js';
+import { nickHurt } from './closecall.js';
 import { remainsFull } from '../render/remains.js';
 import { stationCatch } from './station.js';
 import { dinerBlast, dinerDoor } from './moments.js';
@@ -56,6 +57,7 @@ import { breakWindow, scorchWalls, wallHit } from '../world/wear.js';
 import { WINAT } from '../render/blocks.js';
 import { MAS } from '../render/masonry.js';
 import { WINDX, blastWorld } from '../world/physics.js';
+import { sacSlack } from '../world/dropped.js';
 import { shockStreet } from '../world/shock.js';
 import { poolBox } from './pool.js';
 import { garageRap } from './journey.js';
@@ -103,6 +105,7 @@ function bossDefense(e, dmg, src, hx, hy) {
       src === 'frag' ||
       src === 'shell'
     );
+  dmg *= nickHurt(e); // (you rolled out from under it, and it hasn't got itself back yet)
   if (src === 'shell') dmg *= 0.6; // big as it is, a 40 mm round only scorches a boss
   const df = Math.abs(angDiff(e.a, Math.atan2(hy - e.y, hx - e.x))),
     back = df > 1.75,
@@ -852,7 +855,7 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
     e.dying = 99;
     bleed(ex, ey, 18, dx, dy, 16, col, 260, 1.1);
     pool(e.x, e.y, 0.9, col, 40);
-    decal(R.ab_egg, e.x, e.y, 1.35, [0.42, 0.46, 0.3, 0.85], [0, 0, 0], 120);
+    sacSlack(e);
     for (let i = 0; i < 6; i++)
       part({
         k: 2,
@@ -872,7 +875,7 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
     sfx.wet(e.x, e.y);
     GS.xp += e.xp;
     return;
-  } // a sac bursts where it sits: no tumbling body, just the split membrane and the bile
+  } // a sac bursts where it sits: no tumbling body, just the slack membrane and the bile
   // blown apart: a blast, or buckshot from within a few metres. A single round, however heavy, throws the body down
   // whole (the heavy-kill path below may take the head or an arm): a hunting-rifle shot used to burst a walker into
   // thirty pieces until the night it had the health to take it
@@ -1174,6 +1177,7 @@ export function hurtPlayer(dmg, sx, sy, why, bump = false) {
   if (GS.boss && !GS.boss.dead) GS.boss.took = (GS.boss.took || 0) + dmg; // what its fight cost you: its crate is graded on it
   if (GS.RUN && GS.RUN.metrics) GS.RUN.metrics.damageTaken += Math.max(0, dmg);
   GS.nightHit = true;
+  GS.P.nick = null; // (it got you: closecall.js)
   if (sx !== undefined) {
     GS.hitDirs.push({ a: Math.atan2(sy - GS.P.y, sx - GS.P.x), life: 0.8, k: clamp(dmg / (S.maxHp * 0.32), 0, 1) });
     if (GS.hitDirs.length > 6) GS.hitDirs.shift();

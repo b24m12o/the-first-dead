@@ -58,7 +58,7 @@ const KINDS = {
   bank: { ...FLAT, skin: 'ashlar', inner: 0x86806c, win: 'ribbon', trim: 0x8a877c },
   laundry: { ...FLAT, skin: 'stucco', col: 0x8a97a0, inner: 0x93a0a4, win: 'shop', band: 0x46708a },
   garage: { ...FLAT, skin: 'stucco', col: 0x7f7c73, inner: 0x73726a, win: 'none', trim: 0x6a6d6c },
-  crypt: { ...FLAT, skin: 'ashlar', inner: 0x77756c, win: 'none', roof: 'slab' },
+  crypt: { skin: 'ashlar', inner: 0x77756c, win: 'none', trim: 0x6f7270, roof: 'tomb' },
 };
 const SIGNS = {
   clinic: ["ST. MARY'S CLINIC", '#e8e6da', '#23564a', 116],
@@ -77,6 +77,14 @@ const SIGNS = {
   laundry: ['LAUNDROMAT', '#3f6c88', '#eef0ea', 92],
   garage: ['AUTO REPAIR', '#d9d3c0', '#8c3327', 78],
   fuel: ['ROUTE 9 GAS', '#a5372a', '#f0ead8', 112],
+  // the families in the tombs on Hollow Hill, on a tablet over the door
+  tomb0: ['HOLLOWAY', '#37372f', '#bdb084', 58],
+  tomb1: ['ABBOTT', '#37372f', '#bdb084', 52],
+  tomb2: ['WHITLOCK', '#37372f', '#bdb084', 58],
+  tomb3: ['CRANE', '#37372f', '#bdb084', 46],
+  tomb4: ['THORNE', '#37372f', '#bdb084', 52],
+  tomb5: ['PRUITT', '#37372f', '#bdb084', 52],
+  tomb6: ['MARSH', '#37372f', '#bdb084', 46],
   help: ['HELP', null, '#e6e2d4', 0],
   sos: ['SOS', null, '#e6e2d4', 0],
 };
@@ -319,7 +327,19 @@ function wallTile(tx, ty, P) {
       hw = (hi - lo) / 2;
     if (band) box(P, cx, y1 + 0.2, w === 'shop' ? 5.5 : 16.5, hw, 0.3, w === 'shop' ? 1.6 : 2.2, M.trim, band);
     if (k.skin !== 'sheet') box(P, cx, y1 + 0.4, 2, hw, 0.8, 2, k.skin === 'ashlar' ? M.ashlar : M.stone, {});
-    if (!L.w || !L.e) {
+    if (k.name === 'crypt') {
+      // (a tomb: a pier at each corner and either side of its door, on a tall base)
+      box(P, cx, y1 + 0.9, 4.5, hw, 1.4, 4.5, M.stone, {});
+      const pier = x => {
+        box(P, x, y1 + 1.1, TOP / 2, 4.2, 1.6, TOP / 2, M.ashlar, { s: 3 });
+        box(P, x, y1 + 1.3, 6, 5.2, 2.2, 6, M.stone, {});
+        box(P, x, y1 + 1.3, TOP - 2.6, 5.2, 2.2, 1.8, M.stone, {});
+      };
+      if (!L.w || tx === o.x) pier(x0 + 5);
+      if (!L.e || tx === o.x + o.w - 1) pier(x0 + TILE - 5);
+      if (tx + 1 === o.x + (o.w >> 1)) pier(x0 + TILE - 5);
+      if (tx - 1 === o.x + (o.w >> 1)) pier(x0 + 5);
+    } else if (!L.w || !L.e) {
       box(P, x0 + (L.w ? hi - 3 : lo + 3), y1 + 1.2, TOP / 2, 1.1, 1.1, TOP / 2, M.trim, { sd: rgb(0x5c605e) });
       if (k.skin === 'board' || k.skin === 'ext')
         box(
@@ -430,9 +450,7 @@ function runs(o, own, dx, dy) {
 }
 const SKY = 9; // how high a parapet stands over the roof
 function flatRoof(o, P, own, k) {
-  const zd = TOP + 1.5,
-    slab = k.roof === 'slab',
-    mat = slab ? M.ashlar : M.felt;
+  const zd = TOP + 1.5;
   // the deck, a row of quarters at a time
   for (let y = o.y * 2; y < (o.y + o.h) * 2; y++) {
     let from = -1;
@@ -443,33 +461,26 @@ function flatRoof(o, P, own, k) {
         const a = from * Q,
           b = x * Q,
           c = y * Q;
-        face(P, [[a, c, zd], [b, c, zd], [b, c + Q, zd], [a, c + Q, zd]], [[a, c], [b, c], [b, c + Q], [a, c + Q]], mat, {}); // prettier-ignore
+        face(P, [[a, c, zd], [b, c, zd], [b, c + Q, zd], [a, c + Q, zd]], [[a, c], [b, c], [b, c + Q], [a, c + Q]], M.felt, {}); // prettier-ignore
         from = -1;
       }
     }
   }
-  const zt = slab ? TOP + 5 : zd + SKY,
+  const zt = zd + SKY,
     cap = { sd: rgb(k.trim || 0x6f7270) },
     edge = (x, y, hx, hy, up) => {
-      if (slab) return box(P, x, y, TOP + 2, hx, hy, 3, M.ashlar, {});
       box(P, x, y, (TOP + zt) / 2, hx, hy, (zt - TOP) / 2, k.mat, { sd: k.sd, run: up ? 1 : 0, s: 3 });
       box(P, x, y, zt + 0.6, hx + (up ? 0.9 : 0), hy + (up ? 0 : 0.9), 0.6, M.trim, cap);
     };
-  const t = slab ? 4.5 : 2.8,
-    ov = slab ? 3 : 0;
-  for (const [a, b, c] of runs(o, own, 0, -1)) edge(((b + c) / 2) * Q, a * Q + t - ov, ((c - b) / 2) * Q + ov, t, 0);
-  for (const [a, b, c] of runs(o, own, -1, 0)) edge(a * Q + t - ov, ((b + c) / 2) * Q, t, ((c - b) / 2) * Q + ov, 1);
-  for (const [a, b, c] of runs(o, own, 1, 0))
-    edge((a + 1) * Q - t + ov, ((b + c) / 2) * Q, t, ((c - b) / 2) * Q + ov, 1);
-  if (!slab) {
-    // (the parapet's own shade on the deck, along the north and the west)
-    for (const [a, b, c] of runs(o, own, 0, -1))
-      shade(P, ((b + c) / 2) * Q - 3, a * Q + 7, ((c - b) / 2) * Q - 6, 4, zd);
-    for (const [a, b, c] of runs(o, own, -1, 0))
-      shade(P, a * Q + 5, ((b + c) / 2) * Q - 3, 3, ((c - b) / 2) * Q - 6, zd);
-  }
+  const t = 2.8;
+  for (const [a, b, c] of runs(o, own, 0, -1)) edge(((b + c) / 2) * Q, a * Q + t, ((c - b) / 2) * Q, t, 0);
+  for (const [a, b, c] of runs(o, own, -1, 0)) edge(a * Q + t, ((b + c) / 2) * Q, t, ((c - b) / 2) * Q, 1);
+  for (const [a, b, c] of runs(o, own, 1, 0)) edge((a + 1) * Q - t, ((b + c) / 2) * Q, t, ((c - b) / 2) * Q, 1);
+  // (the parapet's own shade on the deck, along the north and the west)
+  for (const [a, b, c] of runs(o, own, 0, -1)) shade(P, ((b + c) / 2) * Q - 3, a * Q + 7, ((c - b) / 2) * Q - 6, 4, zd);
+  for (const [a, b, c] of runs(o, own, -1, 0)) shade(P, a * Q + 5, ((b + c) / 2) * Q - 3, 3, ((c - b) / 2) * Q - 6, zd);
   const front = runs(o, own, 0, 1);
-  for (const [a, b, c] of front) edge(((b + c) / 2) * Q, (a + 1) * Q - t + ov, ((c - b) / 2) * Q + ov, t, 0);
+  for (const [a, b, c] of front) edge(((b + c) / 2) * Q, (a + 1) * Q - t, ((c - b) / 2) * Q, t, 0);
   return front;
 }
 // the shade under a thing that stands on it, and to the side the sky's glow doesn't come from
@@ -726,6 +737,78 @@ function pitched(o, P, own, k) {
     }
   return { ze, zr, xm, Y1 };
 }
+// a family's tomb: dressed stone, a heavy moulding round its top, over it a low gable toward the path, roofed in great
+// slabs of stone laid from the eaves up, each lapping the one below, some of them slipped or cracked across; a wreath cut
+// in the gable, a cross standing on its peak, an urn at each front corner. How high its ridge is
+function tomb(o, P) {
+  const xa = o.x * TILE,
+    xb = (o.x + o.w) * TILE,
+    ya = o.y * TILE,
+    y1 = (o.y + o.h) * TILE,
+    xm = (xa + xb) / 2,
+    ym = (ya + y1) / 2,
+    hx = (xb - xa) / 2,
+    hy = (y1 - ya) / 2,
+    fr = 9, // (the band the name is on)
+    half = hx + 4.5,
+    ze = TOP + fr + 2.6,
+    rise = half * 0.4,
+    zr = ze + rise,
+    an = Math.atan2(rise, half),
+    slope = Math.hypot(half, rise),
+    N = 4;
+  ROOFZ.set(o, (x, y) => ze + rise * (1 - Math.min(1, Math.abs(x - xm) / half)) + (y ? 1.4 : 0));
+  box(P, xm, ym, TOP + fr / 2, hx + 0.8, hy + 0.8, fr / 2, M.ashlar, { s: 3 });
+  box(P, xm, ym, TOP + 0.4, hx + 2, hy + 2, 0.9, M.stone, {});
+  box(P, xm, ym, TOP + fr + 1.3, half, hy + 4.5, 1.3, M.stone, {});
+  face(P, [[xa - 3, y1 + 1.2, ze], [xb + 3, y1 + 1.2, ze], [xm, y1 + 1.2, zr - 1]], [[xa, ze], [xb, ze], [xm, zr]], M.ashlar, { s: 9 }); // prettier-ignore
+  for (const s of [-1, 1])
+    for (let c = 0; c < N; c++) {
+      const u = (c + 0.5) / N,
+        cuts = [ya - 4];
+      while (cuts[cuts.length - 1] < y1 - 26) cuts.push(cuts[cuts.length - 1] + mixr(28, 46));
+      cuts.push(y1 + 4.4);
+      for (let i = 1; i < cuts.length; i++) {
+        const r = rnd(),
+          slip = r < 0.14 ? mixr(1.5, 4.5) : 0, // (its cramp rusted through: down a little over the next)
+          len = cuts[i] - cuts[i - 1],
+          put = (y, h, turn, dz) =>
+            box(P, xm + s * (half * (1 - u) + slip), y, ze + rise * u + 1.3 - slip * 0.36 + dz, slope / N / 2 + 1.1, h, 1.1, M.slab, { pitch: -s * an * 0.88, yaw: turn, w: slope / N / 2 + 1.1, run: h }); // prettier-ignore
+        if (r > 0.86) {
+          // cracked across, and the pieces settled apart
+          const f = mixr(0.3, 0.7);
+          put(cuts[i - 1] + (len * f) / 2, (len * f) / 2 - 0.7, mixr(-0.03, 0.03), 0);
+          put(cuts[i] - (len * (1 - f)) / 2, (len * (1 - f)) / 2 - 0.7, mixr(-0.04, 0.04), -0.5);
+        } else put((cuts[i] + cuts[i - 1]) / 2, len / 2 - 0.35, slip ? mixr(-0.05, 0.05) : 0, 0);
+      }
+    }
+  for (let y = ya + 6; y < y1; y += 21)
+    box(P, xm, Math.min(y1 - 6, y), zr + 2, 3.4, 10.2, 1.5, M.slab, { w: 3.4, run: 10.2 });
+  // the gable's raked edges, and the wreath in it
+  for (const s of [-1, 1])
+    box(P, xm + (s * half) / 2, y1 + 3.4, (ze + zr) / 2 + 0.6, slope / 2 + 0.8, 1.7, 1.7, M.stone, {
+      pitch: -s * an,
+      w: 0.3,
+    });
+  for (let q = 0; q < 10; q++) {
+    const a = (q / 10) * Math.PI * 2;
+    box(P, xm + Math.cos(a) * 4.6, y1 + 1.8, ze + rise * 0.4 + Math.sin(a) * 4.6, 1.7, 0.9, 0.9, M.stone, {
+      pitch: a + Math.PI / 2 + 0.35,
+      w: 0.6,
+    });
+  }
+  box(P, xm, y1 - 2, zr + 3.2, 4.6, 4.4, 2, M.stone, { w: 0.05 });
+  box(P, xm, y1 - 2, zr + 20, 1.7, 1.4, 15, M.stone, { w: 0.4 });
+  box(P, xm, y1 - 2, zr + 26, 7, 1.4, 1.8, M.stone, { w: 0.4 });
+  for (const s of [-1, 1]) {
+    const x = xm + s * (half - 5);
+    box(P, x, y1 - 0.5, ze + 2.6, 4.2, 4.2, 2.6, M.stone, { w: 0.4 });
+    drum(P, x, y1 - 0.5, ze + 5, ze + 7, 1.5, M.stone, { w: 0.3 });
+    drum(P, x, y1 - 0.5, ze + 7, ze + 12, 3.1, M.stone, { w: 0.3 });
+    drum(P, x, y1 - 0.5, ze + 12, ze + 13.2, 3.7, M.stone, { w: 0.3 });
+  }
+  return zr;
+}
 // ---- the words on them: drawn onto a sheet of their own first ----
 let WORDS = new Map();
 export function lettering() {
@@ -779,6 +862,7 @@ export function signsOf(o) {
   if (n === 'bait') return [{ key: 'bait', x: X, h: 11, over: 10 }];
   if (n === 'quarry') return [{ key: 'quarry', x: X, h: 9 }];
   if (n === 'garage') return [{ key: 'garage', x: X, h: 12, up: 5 }];
+  if (n === 'crypt') return [{ key: 'tomb' + (houses.filter(q => q.style === 'crypt').indexOf(o) % 7), x: X, h: 4.4 }];
   if (id === 'hospital' && o.y === 12) return [{ key: 'hospital', x: 29.5 * TILE, h: 15, up: 13 }, { key: 'emergency', x: 29.5 * TILE, h: 8, low: true }]; // prettier-ignore
   if (id === 'hospital' && o.x === 34 && o.y === 8) return [{ key: 'sos', paint: [96, 34], dy: 24 }];
   return [];
@@ -814,11 +898,14 @@ function roofOf(o, P, own) {
   k.paint = null;
   for (const s of signsOf(o)) if (s.paint) k.paint = { size: s.paint, dy: s.dy || 0 };
   let at, rise;
-  if (k.roof === 'flat' || k.roof === 'slab') {
+  if (k.roof === 'tomb') {
+    rise = tomb(o, P) - TOP;
+    at = { y: (o.y + o.h) * TILE + 1.2, z: TOP + 4.6 };
+  } else if (k.roof === 'flat') {
     flatRoof(o, P, own, k);
-    if (k.roof === 'flat') plant(o, P, k);
+    plant(o, P, k);
     at = { y: (o.y + o.h) * TILE, z: TOP + SKY - 4 };
-    rise = k.roof === 'slab' ? 4 : 8;
+    rise = 8;
     if ((k.win === 'shop' && k.name !== 'diner') || k.name === 'clinic')
       // a canopy along the shop front, or over the door
       canopy(o, P, k); // (not the diner: what's at its windows is there to be seen, moments.js)

@@ -688,8 +688,8 @@ export function generateMap() {
     for (const r of [27, 33])
       for (let x = 4; x < MW - 4; x++) {
         if (x % 8 === 2 || x % 8 === 3 || Math.abs(x - 30) < 4) continue;
-        if (free(x, r) && !ROAD[r * MW + x]) set(x, r, 9);
-        if (free(r, x) && !ROAD[x * MW + r]) set(r, x, 9);
+        if (free(x, r) && !ROAD[r * MW + x] && !underRoof(x, r)) set(x, r, 9); // (not across a tomb's doorway)
+        if (free(r, x) && !ROAD[x * MW + r] && !underRoof(r, x)) set(r, x, 9);
       }
     for (let y = 4; y < MH - 4; y += 3)
       for (let x = 4; x < MW - 4; x += 2) {
@@ -1680,15 +1680,15 @@ function bakeMap() {
     }
   // old blood: smears, drag marks, handprints
   {
-    // dried stains: thin at the edges, darker where it pooled, brown where it dried; the odd one a spray thrown one way
+    // dried stains: darker where it pooled, worn off in patches; the odd one a spray thrown one way
     const old = dryBlood();
     for (let i = 0; i < 46; i++) {
       const sz = rand(34, 92);
       a.save();
       a.translate(rand(3 * TILE, WW - 3 * TILE), rand(3 * TILE, WH - 3 * TILE));
       a.rotate(rand(0, TAU));
-      a.globalAlpha = rand(0.4, 0.68);
-      a.drawImage(old[i % 6], -sz / 2, -sz / 2, sz, sz);
+      a.globalAlpha = rand(0.62, 0.95);
+      a.drawImage(old[i % 12], -sz / 2, -sz / 2, sz, sz);
       a.restore();
     }
   }

@@ -359,6 +359,8 @@ export function paintBasics() {
     region('splat' + k, 76, 76, a => bloodPicture(a, 76, 2, k, false), 0.6, 0.12, 0);
     region('pool' + k, 76, 76, a => bloodPicture(a, 76, 2, k + 20, true), 0.62, 0.12, 0);
     region('poolc' + k, 76, 76, a => bloodPicture(a, 76, 2, k + 20, true, true), 0.62, 0.12, 0);
+    region('soak' + k, 76, 76, a => bloodPicture(a, 76, 2, k + 20, true, false, true), 0.12, 0.12, 0);
+    region('soaks' + k, 76, 76, a => bloodPicture(a, 76, 2, k, false, false, true), 0.12, 0.12, 0);
   }
   for (let k = 0; k < 3; k++)
     region(

@@ -19,6 +19,8 @@ import { tickPark } from '../game/truckpark.js';
 import { rockSlow, tickFace } from '../game/quarryshot.js';
 import { tickMag } from '../game/magnet.js';
 import { tickOxygen } from '../game/oxygen.js';
+import { loadPace, quickPace } from '../game/quickload.js';
+import { nickTick } from '../game/closecall.js';
 import { hoseFire, hoseSlow, onHose, tickHose } from '../game/hose.js';
 import { gunAim, gunFire, gunStep, onGun, tickGuard } from '../game/guardpost.js';
 import { tickStation } from '../game/station.js';
@@ -360,7 +362,7 @@ export function update(dt) {
     const g = p.gun,
       G = GUNS[g],
       n = magSize(g);
-    p.reload -= dt * S.reloadK * (boonOn('adren') ? BOON.reload : 1);
+    p.reload -= dt * loadPace() * quickPace(p, dt); // (quickload.js)
     if (!G.perShell) sfx.reloadTick(p, 1 - Math.max(0, p.reload) / (p.reloadMax || 1)); // the handling sounds, in step with the reload
     if (p.reload <= 0) {
       if (G.perShell) {
@@ -1139,6 +1141,7 @@ export function update(dt) {
   for (const m of GS.mortars) updateMortar(m, dt, p);
   keepIf(GS.mortars, m => !m.done);
   for (const w of GS.warns) w.t += dt;
+  nickTick(dt);
   warnGrit(dt);
   tickRoadFlares(dt);
   keepIf(GS.warns, w => w.t < w.dur);

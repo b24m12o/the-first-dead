@@ -692,6 +692,27 @@ export const sfx = {
     else this.magIn();
     p.rl = null;
   },
+  // rolled at the last moment (closecall.js): the air it displaces going past your ear, and your heart once
+  nick(big) {
+    noise(big ? 0.34 : 0.22, big ? 0.2 : 0.12, 2600, 240, 'bandpass');
+    tone(big ? 62 : 74, 0.16, 'sine', big ? 0.2 : 0.12, 0.6, 0.05);
+  },
+  // the reload timed right: the heel of the hand on it, a short hard knock; and fumbled: it clatters off the well's edge
+  quickHit() {
+    noise(0.035, 0.16, 2600, 900, 'bandpass');
+    tone(185, 0.06, 'triangle', 0.09, 0.55);
+    tone(1900, 0.03, 'square', 0.02, 0.8, 0.012);
+  },
+  quickMiss() {
+    for (const [t, f] of [
+      [0, 1500],
+      [0.07, 1150],
+      [0.16, 1300],
+    ]) {
+      noise(0.03, 0.09, f * 1.6, f, 'bandpass', t);
+      tone(f, 0.03, 'triangle', 0.022, 0.8, t);
+    }
+  },
   shell() {
     if (GS.P && GS.P.gun === 'lever' && playS('shellL', 0.34 * HANDLING, rand(0.92, 1.04), 0, 0.03)) return; // a round thumbed into the gate: soft, and never twice the same
     if (playS('shell', 0.55 * HANDLING * 0.8, 1.1, 0, 0.05)) return;

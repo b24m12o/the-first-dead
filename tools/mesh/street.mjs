@@ -282,6 +282,84 @@ void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float w=fbm(p.xz*0.35+p.y*0.4), m=
   [12, 10, 27],
   0.46
 );
+// one of the four that hold up the roof over the pumps: a square steel column painted white long ago, a red band round
+// it, rusting up from its foot, bolted to a concrete block with a crash guard round it, struck by a car or two
+const POST = of(
+  HEAD +
+    `
+float isle(vec3 p){ float d=sdBox(p,vec3(0.0,0.0,1.2),vec3(7.0,7.0,1.6),0.7); return d+0.25*max(0.0,fbm(p.xy*0.5+3.0)-0.55); }
+float col(vec3 p){ return sdBox(p,vec3(0.0,0.0,62.0),vec3(3.0,3.0,62.0),0.35); }
+float flange(vec3 p){ float d=min(sdBox(p,vec3(0.0,0.0,3.4),vec3(4.7,4.7,0.5),0.15),sdBox(p,vec3(0.0,0.0,120.5),vec3(5.2,5.2,1.0),0.2)); for(int i=0;i<4;i++) d=min(d,cylZ(p,vec2(i<2?-3.9:3.9,(i==0||i==2)?-3.9:3.9),0.55,3.0,4.8,0.1)); return d; }
+float guard(vec3 p){ vec3 q=p; q.y+=0.8*exp(-dot(p.xz-vec2(1.0,13.0),p.xz-vec2(1.0,13.0))*0.06)*step(0.0,p.y); return max(sdBox(q,vec3(0.0,0.0,12.0),vec3(4.1,4.1,8.6),0.5),-sdBox(q,vec3(0.0,0.0,12.0),vec3(3.3,3.3,12.0),0.3)); }
+float model(vec3 p){ return min(min(isle(p),col(p)),min(flange(p),guard(p))); }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float m=model(p), s=p.x*0.7+p.y*0.7, w=fbm(vec2(s*0.6,p.z*0.12)), r=fbm(vec2(s*1.1+7.0,p.z*0.1));
+  gCol=mix(hx(0xa8a498),hx(0x77746a),w); if(p.z>84.0&&p.z<98.0) gCol=mix(hx(0x8e2c20),hx(0x5e2219),w);
+  gCol=mix(gCol,hx(0x5a3522),clamp((r-0.5)*3.0+0.55*smoothstep(44.0,4.0,p.z),0.0,0.9)*(0.35+0.65*smoothstep(80.0,8.0,p.z)));
+  if(flange(p)<=m+0.02) gCol=mix(hx(0x6a665e),hx(0x4c2c1c),w);
+  if(guard(p)<=m+0.02) gCol=mix(fract((p.x+p.y+p.z)*0.11)<0.5?hx(0xb08c2a):hx(0x24221f),hx(0x6a5038),smoothstep(0.55,0.75,fbm(p.xz*0.5+p.y)));
+  if(isle(p)<=m+0.02) gCol=mix(hx(0x8a867c),hx(0x5f5c55),w); }
+`,
+  [-7.6, -7.6, -0.6],
+  [7.6, 7.6, 124.6],
+  0.55
+);
+// a panel of wrought-iron railing, a tile long (along x): a square post with a ball on it at each end, seven bars with
+// spearheads through two flat rails, a ring between each pair under the top one; black paint, blistered, rust coming
+// through it from the foot up, a bar or two knocked crooked
+const IRON = of(
+  HEAD +
+    `
+float post(vec3 p){ vec3 q=vec3(abs(p.x)-20.0,p.y,p.z); float d=sdBox(q,vec3(0.0,0.0,19.0),vec3(1.25,1.25,19.0),0.15); d=min(d,sdBox(q,vec3(0.0,0.0,38.6),vec3(1.8,1.8,0.6),0.15)); d=min(d,length(q-vec3(0.0,0.0,41.0))-1.75); return min(d,sdBox(q,vec3(0.0,0.0,0.6),vec3(2.3,2.3,0.8),0.2)); }
+float bars(vec3 p){ float k=clamp(floor(p.x/5.0+0.5),-3.0,3.0); float x=p.x-k*5.0; if(k==2.0) x+=0.06*(p.z-10.0)*step(10.0,p.z)*0.6; if(k==-1.0) x-=0.03*(p.z-8.0); vec3 q=vec3(x,p.y,p.z);
+  float d=max(length(q.xy)-0.62,abs(q.z-19.0)-17.5); float h=clamp((q.z-35.6)/5.0,0.0,1.0); float w=h<0.35?mix(0.7,1.75,h/0.35):mix(1.75,0.1,(h-0.35)/0.65); return min(d,max(max(abs(q.x)-w,abs(q.y)-0.4)*0.8,abs(q.z-38.1)-2.5)); }
+float rails(vec3 p){ return min(sdBox(p,vec3(0.0,0.0,6.0),vec3(20.0,0.5,0.85),0.1),min(sdBox(p,vec3(0.0,0.0,33.0),vec3(20.0,0.5,0.85),0.1),sdBox(p,vec3(0.0,0.0,27.4),vec3(20.0,0.45,0.6),0.1))); }
+float rings(vec3 p){ float x=p.x-2.5-5.0*clamp(floor(p.x/5.0),-3.0,2.0); return length(vec2(length(vec2(x,p.z-30.2))-1.75,p.y))-0.4; }
+float model(vec3 p){ return min(min(post(p),bars(p)),min(rails(p),rings(p))); }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float w=fbm(vec2(p.x*0.35+p.y,p.z*0.3)), r=fbm(vec2(p.x*0.6,p.z*0.45)+6.0);
+  gCol=mix(hx(0x34373a),hx(0x1f2123),w); gCol=mix(gCol,mix(hx(0x6a3d22),hx(0x3f2618),r),clamp((r-0.52)*5.0+0.7*smoothstep(12.0,0.0,p.z),0.0,0.85)); if(p.z>35.0) gCol*=1.25; }
+`,
+  [-22.6, -2.6, -0.4],
+  [22.6, 2.6, 43.2],
+  0.36
+);
+// the cemetery's lamps: a cast-iron post on a stepped foot, a collar and a crossbar to lean a ladder on, and on its top a
+// four-sided lantern, wider at the shoulder, its panes smoked, under a little hipped roof with a finial
+const GASLAMP = of(
+  HEAD +
+    `
+float foot(vec3 p){ return min(min(cylZ(p,vec2(0.0),4.4,0.0,1.6,0.3),cylZ(p,vec2(0.0),3.3,1.5,4.0,0.4)),cylZ(p,vec2(0.0),2.4,3.8,9.0,0.6)); }
+float mast(vec3 p){ float a=atan(p.y,p.x), r=1.45-0.006*p.z+0.12*cos(a*8.0); float d=max(length(p.xy)-r,abs(p.z-31.0)-24.0)*0.8; d=min(d,cylZ(p,vec2(0.0),2.1,17.0,18.4,0.4)); return min(d,min(cylZ(p,vec2(0.0),2.3,52.4,55.2,0.6),sdCap(p,vec3(-5.4,0.0,49.0),vec3(5.4,0.0,49.0),0.55,0.55))); }
+float hf(float z){ return mix(2.5,4.3,clamp((z-56.0)/10.5,0.0,1.0)); }
+float panes(vec3 p){ return max(max(abs(p.x),abs(p.y))-hf(p.z)+0.35,abs(p.z-61.2)-5.4)*0.9; }
+float cage(vec3 p){ float h=hf(p.z); vec2 q=abs(p.xy)-h; float d=max(length(q)-0.55,abs(p.z-61.2)-5.8)*0.9; d=min(d,sdBox(p,vec3(0.0,0.0,55.8),vec3(2.9,2.9,0.5),0.15)); return min(d,sdBox(p,vec3(0.0,0.0,66.9),vec3(4.9,4.9,0.5),0.15)); }
+float cap(vec3 p){ float h=mix(4.7,1.3,clamp((p.z-67.2)/4.6,0.0,1.0)); float d=max(max(abs(p.x),abs(p.y))-h,abs(p.z-69.4)-2.4)*0.72; d=min(d,sdBox(p,vec3(0.0,0.0,72.4),vec3(1.5,1.5,0.7),0.2)); return min(d,min(length(p-vec3(0.0,0.0,74.1))-1.05,cylZ(p,vec2(0.0),0.35,74.0,76.6,0.1))); }
+float model(vec3 p){ return min(min(foot(p),mast(p)),min(panes(p),min(cage(p),cap(p)))); }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float w=fbm(vec2(p.x+p.y,p.z*0.25)*0.5), r=fbm(vec2(p.x*0.7+p.y*0.9,p.z*0.3)+3.0), m=model(p);
+  gCol=mix(hx(0x3b4043),hx(0x24272a),w); gCol=mix(gCol,hx(0x5f3a22),clamp((r-0.54)*4.0+0.5*smoothstep(12.0,0.0,p.z),0.0,0.8)); if(p.z>66.3) gCol=mix(gCol,hx(0x2c332d),0.6)*0.42; if(p.z>68.0&&min(abs(abs(p.x)-abs(p.y)),2.0)<0.35) gCol*=2.2;
+  if(panes(p)<=m+0.02) gCol=mix(hx(0xe9cf98),hx(0x8a6c40),clamp(0.9*w+0.35*abs(p.z-60.0)/5.0,0.0,1.0)); }
+`,
+  [-6.4, -5.4, -0.4],
+  [6.4, 5.4, 77],
+  0.42
+);
+// a wreath left on a grave: sprigs of laurel and fir bound round a ring, flowers gone brown in it, a ribbon across
+const WREATH = of(
+  HEAD +
+    `
+float ring(vec3 p){ float a=atan(p.y,p.x), L=length(p.xy); vec2 q=vec2(L-6.3,p.z-1.7); float k=a*19.0/6.2832; float f=fract(k)-0.5; float sp=0.55*sin(a*19.0*1.0+q.x*1.6)+0.45*sin(a*31.0-q.x*2.3+p.z*2.0); return (length(q*vec2(0.86,1.1))-2.0-0.42*sp-0.25*(vn(p.xy*2.2)-0.5))*0.6; }
+vec3 fl(int i){ float a=0.5+float(i)*0.98+0.25*sin(float(i)*3.7); return vec3(cos(a)*6.3,sin(a)*6.3,3.3); }
+float flowers(vec3 p){ float d=1e3; for(int i=0;i<6;i++){ vec3 q=p-fl(i); float b=atan(q.y,q.x); d=min(d,sdEll(q,vec3(0.0),vec3(1.55+0.28*sin(b*5.0),1.55+0.28*sin(b*5.0),0.95))); } return d*0.75; }
+float ribbon(vec3 p){ vec3 q=p-vec3(0.0,5.2,2.6); float d=sdBox(q,vec3(-1.6,3.4,-1.0-0.05*q.y),vec3(0.9,4.4,0.25),0.1); d=min(d,sdBox(q,vec3(1.7,2.6,-1.0),vec3(0.9,3.6,0.25),0.1)); return min(d,sdEll(q,vec3(0.0,0.6,0.9),vec3(2.6,1.3,0.9))); }
+float model(vec3 p){ return min(ring(p),min(flowers(p),ribbon(p))); }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float m=model(p), w=fbm(p.xy*0.8+p.z);
+  gCol=mix(hx(0x2f4a2a),hx(0x55501f),smoothstep(0.35,0.7,w)); gCol*=0.75+0.5*vn(p.xy*3.0);
+  if(flowers(p)<=m+0.02){ int b=0; float bd=1e3; for(int i=0;i<6;i++){ float d=length(p-fl(i)); if(d<bd){ bd=d; b=i; } } gCol=b==0||b==3?hx(0xb9b1a0):b==1||b==4?hx(0x8e2c2a):hx(0x7c5a72); gCol=mix(gCol,hx(0x5a3f22),0.55*vn(p.xy*1.6)); if(bd<0.75) gCol=hx(0x8a6a28); }
+  if(ribbon(p)<=m+0.02) gCol=mix(hx(0x7d2430),hx(0x54181f),w); }
+`,
+  [-9.6, -9.6, -0.6],
+  [9.6, 13.8, 5.4],
+  0.36
+);
 const EBASE = ['0x4e6a4a', '0x7a8288']; // the two paints they come in: green, and grey
 export const STREET = {
   st_ebox0: ebox(EBASE[0]),
@@ -292,6 +370,10 @@ export const STREET = {
   st_boxdoor1: boxDoor(EBASE[1]),
   st_pump: PUMPS,
   st_pumpw: PUMPBLOWN,
+  st_post: POST,
+  st_iron: { ...IRON, ERR: 0.3 }, // (a long run of them at a time: no more triangles than show)
+  st_gaslamp: { ...GASLAMP, ERR: 0.2 },
+  st_wreath: { ...WREATH, ERR: 0.3 },
   st_jersey: JERSEY,
   st_horse: HORSE,
   st_hydrant: part(PR, 0, [-10, -8, -0.4], [10, 10.5, 14.5], 0.42),

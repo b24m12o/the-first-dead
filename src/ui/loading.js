@@ -18,6 +18,8 @@ const TIPS = [
   'Hold {wheel} for the gun wheel. Tap {wheel} for your last gun.',
   'Hit a running zombie hard and it can fall over.',
   'Roll through a gap with {roll} or right-click. Never roll into a corner.',
+  'Roll at the last moment, with a lunge or a charge already on its way, and it is left off balance.',
+  'Press {reload} again as the ring meets its bright notch: the rest of the reload goes twice as fast.',
   'Barrels blow up when you shoot them. Wait until the dead are close to one.',
 ];
 const WAIT_MAX = 20000; // ms at the menu before Start stops waiting

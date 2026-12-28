@@ -17,6 +17,7 @@ import { GIANT_STOP, collide, fenceAt, flow, flowBig, gblk, los, steer, walkLine
 import { updateLegs } from './legs.js';
 import { sfx } from '../audio/sfx.js';
 import { cam } from '../game/state.js';
+import { THROWN, nickBy } from '../game/closecall.js';
 import { showStreak } from '../ui/callouts.js';
 import { ET, makeEnemy } from './enemies.js';
 import { spawnNear } from '../game/waves.js';
@@ -42,6 +43,7 @@ import { downAt, downEl, lyMove, lyState, lyThud } from '../render/draw-bodies.j
 import { sillTick } from './sill.js';
 import { breakTile, corpseMass, ragKick } from '../world/physics.js';
 import { burnTick, carAt, damageCar } from '../world/fire.js';
+import { sacSlack } from '../world/dropped.js';
 import { poundCar, screamAt } from '../game/noise.js';
 import { tip } from '../audio/radio.js';
 import { budTarget, objTarget } from '../game/objective-update.js';
@@ -657,6 +659,7 @@ export function updateEnemy(e, dt, p) {
     // next without a stop)
     swipeAt(e, p, p.inv > 0 && p.inv < (e.type === 'beetle' ? 0.32 : 0.2));
     if (d2(e.x, e.y, p.x, p.y) < rr2 * rr2) {
+      const flung = THROWN[e.st];
       if (e.st === 'bash') {
         const dx = p.x - e.x,
           dy = p.y - e.y,
@@ -675,6 +678,7 @@ export function updateEnemy(e, dt, p) {
         undefined,
         e.type === 'queen' && (e.st === 'move' || e.st === 'roar') // a boss walking into you: a bump, not an attack
       );
+      if (flung && !hit && p.dashT > 0) nickBy(e); // (you rolled through it: closecall.js)
       const st = stays(e) || lowDead(e);
       if (hit && st) e.landT = GS.time;
       if (e.type !== 'queen' && (hit || !st)) {
@@ -1099,6 +1103,7 @@ function moveKind(e, dt, p, pd2, allAw, sees, lure, aware, ot, fd, ux, uy, dist,
           e.dead = true;
           bleed(e.x, e.y, 10, 0, 0, 14, BILE, 200);
           pool(e.x, e.y, 0.8, BILE, 40);
+          sacSlack(e);
           sfx.wet(e.x, e.y);
           for (let i = 0; i < 2; i++) {
             const c = makeEnemy('mini', e.x + rand(-10, 10) * GK, e.y + rand(-10, 10) * GK);

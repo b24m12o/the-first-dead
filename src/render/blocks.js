@@ -11,6 +11,7 @@ import { canLight, groups, kindOf, roofedAt } from './houses.js';
 import { drawBell, drawCrowd } from '../game/moments.js';
 import { WBURN, WHOLES } from '../world/wear.js';
 import { WB_SIZES } from './bake.js';
+import { drawStreet3D } from './fig3d.js';
 /* =====================================================================
    2.5D: extruded blocks, stacked props, cars, roofs, decor
    ===================================================================== */
@@ -122,6 +123,20 @@ export function darkWindows() {
 export let WVN;
 // a fence tile's way: along the screen, or up it. Settled the first time it's asked: a panel left standing on its own
 // when the next one goes down used to turn round where it stood
+// a panel of the iron railings in 3D (tools/mesh/street.mjs): it stands along the tile's foot; q: how far over it has
+// gone (0 up, 1 lying), dir: which way (world/trample.js)
+export const ironAt = (x, y, along, q = 0, dir = 1, lean = 0) =>
+  drawStreet3D(
+    'iron',
+    x,
+    y,
+    (along ? 0 : Math.PI / 2) + lean * q,
+    1,
+    q,
+    along ? (dir * Math.PI) / 2 : dir < 0 ? Math.PI : 0,
+    0,
+    1.2 * q
+  );
 export function fenceAlong(i) {
   let v = GS.fenceWay.get(i);
   if (v === undefined) {
@@ -145,6 +160,7 @@ export function drawBlock(i) {
     if (wallShadow(i)) return;
     setH(H);
     if (st === 'fence') {
+      if (GS.SHMODE === 1 && ironAt(x, y, fenceAlong(i))) return;
       const horiz = fenceAlong(i),
         a = horiz ? 0 : Math.PI / 2,
         c = Math.cos(a),
@@ -167,6 +183,10 @@ export function drawBlock(i) {
     GS.gA = 0.42 + 0.58 * clamp((GS.P.y - y - (GS.P.vault ? 44 : 14)) / 12, 0, 1); // (see through as you go behind it, and not all at once)
   if (st === 'fence') {
     const horiz = fenceAlong(i);
+    if (ironAt(x, y, horiz)) {
+      GS.gA = 1;
+      return;
+    }
     if (horiz) quad(R.wf_fence, x, y - H / 2 + 6, 0, 1, H / 26, 0.9, 0.9, 0.9, 1, 0, 0, 0, 0);
     else {
       for (const oy of [-12, 8]) lineQ(x, y + oy, x, y + oy - H, 2.4, 0.08, 0.08, 0.08, 1, 0, 0, 0, 0, R.pixel);

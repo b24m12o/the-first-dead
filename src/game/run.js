@@ -149,6 +149,7 @@ export function newRun(forMenu = false) {
   GS.corpses = [];
   GS.pieces = [];
   GS.flat = [];
+  GS.dropped = [];
   GS.fenceWay = new Map();
   GS.riverRed = [];
   GS.pbullets = [];

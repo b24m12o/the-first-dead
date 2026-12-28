@@ -47,6 +47,7 @@ import { boonBlink } from '../game/boons.js';
 import { drawBlock } from './blocks.js';
 import { drawGear } from './gear3d.js';
 import { aloft } from './pieces.js';
+import { drawDropped } from '../world/dropped.js';
 import { drawFlat } from '../world/trample.js';
 import { box3dOn, drawBox, drawBoxDoor } from '../world/powerbox.js';
 import { drawAloft, drawFallen, overhead } from './canopy.js';
@@ -195,7 +196,8 @@ function drawBarrel0(b) {
   }
 } // fewer, lighter slices: a drum, not a dark capsule
 function drawPillar(p) {
-  drawPole(p[0], p[1], 56, 6, 0.75);
+  if (drawStreet3D('post', p[0], p[1])) return;
+  drawPole(p[0], p[1], 56, 6, 0.4);
 }
 // a gap in a ruined house's wall, boarded over: three planks across it, fewer as they're torn off, splinters when gone
 function drawBoards(b) {
@@ -484,6 +486,7 @@ export function drawCasters() {
     if ((c.alive || c.wreck) && vis(c.x, c.y)) push(c.y + (box3dOn() ? 6 : 16), drawCrystal, c);
     if (c.door && vis(c.door.x, c.door.y)) push(c.door.y + (c.door.still ? -14 : 8), drawBoxDoor, c);
   }
+  for (const d of GS.dropped) if (vis(d.x, d.y, 90)) push(d.y - (d.still ? 24 : 0), drawDropped, d);
   if (!GS.SHMODE) for (const f of GS.flat) if (vis(f.x, f.y)) push(f.y + (f.w ? 6 : -22), drawFlat, f); // (a fence going over: trample.js)
   for (const f of fires) if (vis(f.x, f.y)) push(f.y + (f.tip ? -6 : 12), drawBurnBarrel, f);
   for (const b of GS.barrels) if (!b.dead && vis(b.x, b.y)) push(b.y + 10, drawBarrel, b);

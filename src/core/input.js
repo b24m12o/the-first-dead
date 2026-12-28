@@ -7,7 +7,7 @@ import { boundKey } from './binds.js';
 import { glc } from '../render/gl.js';
 import { AC, initAudio, sleepAudio, wakeAudio } from '../audio/audio.js';
 import { setMusic, setMuted } from '../audio/music.js';
-import { WHEEL, cycleGun, startReload, switchGun, wheelRelease } from '../game/state.js';
+import { WHEEL, cycleGun, reloadKey, switchGun, wheelRelease } from '../game/state.js';
 import { choose, doReroll, openLevel, pickLater } from '../game/upgrades.js';
 import { tryDash, tryShove, useAbility } from '../game/abilities.js';
 import { setPause } from '../ui/screens.js';
@@ -148,7 +148,7 @@ export function init() {
         WHEEL.downT = performance.now();
         WHEEL.held = 'kbm';
       }
-      if (k === 'r') startReload();
+      if (k === 'r' && !e.repeat) reloadKey();
       if (k === 'e' && !e.repeat) useAbility();
       if (k === 'f' && !e.repeat) trapDown();
       if (k === 'g' && !e.repeat) cycleTrap();

@@ -6,6 +6,7 @@ import { R } from './atlas.js';
 import { MH, MW, ROAD, TILE } from '../world/map.js';
 import { inPool, inRiver } from '../world/layouts.js';
 import { riverStain } from '../world/river.js';
+import { surfaceAt } from '../world/shock.js';
 import { BILE, BLOOD } from './draw-enemies.js';
 import { GK } from '../core/scale.js';
 export function part(o) {
@@ -141,7 +142,8 @@ export function chips(x, y, n, col, kind = 3, sp = 240) {
   }
 }
 let WET = null;
-const wetMarks = () => (WET = WET || Object.keys(R).flatMap(k => (/^(splat|pool|speck)\d$/.test(k) ? [R[k]] : [])));
+const wetMarks = () =>
+  (WET = WET || Object.keys(R).flatMap(k => (/^(splat|pool|speck|soaks?)\d$/.test(k) ? [R[k]] : [])));
 export function decal(reg, x, y, scale, tint, emit, life = 30) {
   if (inPool(x, y)) return {}; // (nothing lies on the motel's pool: blood goes into the water, pool.js)
   if (inRiver(x, y)) {
@@ -177,6 +179,15 @@ export function decal(reg, x, y, scale, tint, emit, life = 30) {
       road = tx >= 0 && ty >= 0 && tx < MW && ty < MH && ROAD[ty * MW + tx];
     tint = road ? [tint[0] * 0.7, tint[1] * 0.6, tint[2] * 0.6, tint[3] * 0.92] : [tint[0], tint[1], tint[2], tint[3]];
   } // on asphalt blood soaks in almost black; on pale concrete it stays red
+  // on grass and earth it soaks in: the same mark, gone down between the blades (world/stains.js)
+  if (reg && tint && wetMarks().includes(reg) && surfaceAt(x, y) === 'd') {
+    const k = [0, 1, 2, 3].find(k => reg === R['pool' + k] || reg === R['splat' + k]);
+    if (k !== undefined) {
+      reg = R[(reg === R['pool' + k] ? 'soak' : 'soaks') + k];
+      tint = [tint[0] * 0.75, tint[1] * 0.95, tint[2] * 0.5, tint[3]];
+      emit = [0, 0, 0];
+    }
+  }
   if (GS.decals.length > 420) GS.decals.shift();
   const d = { reg, x, y, rot: rand(0, TAU), s: scale * GK, tint, emit, life, max: life }; // life size (core/scale.js)
   if (isBlood) {
@@ -190,6 +201,9 @@ export function decal(reg, x, y, scale, tint, emit, life = 30) {
 export function flashLight(x, y, r, col, life) {
   GS.dlights.push({ x, y, r: r * GK, col, life, max: life });
 }
+// the air of a blast, a stamp, a roar: what's behind its front shifts a little as it goes by. No more than that, and least
+// at the middle (render/post.js): strong, and close in, it turned the picture inside out: a whirl like a drain, for a
+// tenth of a second, over whatever had gone off or come down there
 export function distort(x, y, s, sp, life) {
   if (GS.dwaves.length >= 8) GS.dwaves.shift();
   GS.dwaves.push({ x, y, s: s / (1 + GS.shakeLoad * 0.8), sp: sp * GK, t: 0, life });
