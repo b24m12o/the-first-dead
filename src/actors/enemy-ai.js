@@ -642,7 +642,7 @@ export function updateEnemy(e, dt, p) {
   if (em && e.type !== 'flower' && e.dmg > 0 && e.z < 12 && !(e.down > 0) && !e.under) {
     const rr2 = reach(e, p);
     // (body to body, not one inside the other: pushed in from behind, or come in too fast to stop, it's eased back out)
-    if (stays(e)) {
+    if (stays(e) || lowDead(e) || (e.type === 'hound' && !(p.dashT > 0))) {
       const dx = e.x - p.x,
         dy = e.y - p.y,
         dl = Math.hypot(dx, dy) || 1,
@@ -675,14 +675,14 @@ export function updateEnemy(e, dt, p) {
         undefined,
         e.type === 'queen' && (e.st === 'move' || e.st === 'roar') // a boss walking into you: a bump, not an attack
       );
-      const st = stays(e);
+      const st = stays(e) || lowDead(e);
       if (hit && st) e.landT = GS.time;
       if (e.type !== 'queen' && (hit || !st)) {
         // (one that stays by you gives a half step at most: thrown back off you, it bobbed in and out like a ball)
         const dx = e.x - p.x,
           dy = e.y - p.y,
           dl = Math.hypot(dx, dy) || 1,
-          k = (st ? 90 : 300) * GK;
+          k = (st ? 90 : e.type === 'hound' ? 45 : 300) * GK; // (a dog gets clear on its own legs: thrown back, it slid)
         e.kx += (dx / dl) * k;
         e.ky += (dy / dl) * k;
       }
@@ -690,10 +690,17 @@ export function updateEnemy(e, dt, p) {
         e.st = 'move';
         e.stT = 1.2;
         // (run into you, it stops against you: it carried on through, and came out on your other side)
-        if (st && !(p.dashT > 0)) {
+        if ((st || e.type === 'hound') && !(p.dashT > 0)) {
           e.vx *= 0.1;
           e.vy *= 0.1;
         }
+      }
+      if (e.type === 'hound' && e.st !== 'away') {
+        e.st = 'away';
+        e.stT = rand(0.7, 0.95) + (hit ? 0.2 : 0);
+        // (to the side its shoulders are already turned to)
+        e.side = Math.sin(Math.atan2(p.y - e.y, p.x - e.x) - e.a) > 0 ? -1 : 1;
+        if (hit) e.bitT = GS.time;
       }
       if (e.hr === 'in') hrOut(e, p); // the elite runner: one swipe, then back into the dark
     }
@@ -706,7 +713,11 @@ export const stays = e =>
 // how near it comes, and how near it has to be to hurt you: an arm's length off for one that stays by you, its hands on
 // you and not its chest in yours (they stood inside you, all of them, with their arms out behind your back)
 const ARM = 5.5;
-export const reach = (e, p) => e.r + p.r + (stays(e) ? ARM : 0);
+const LOOP = 95; // how far off a dog circles between two bites
+export const reach = (e, p) => e.r + p.r + (lowDead(e) ? HANDS_ON : stays(e) || e.type === 'hound' ? ARM : 0); // (a dog's muzzle, not its shoulders)
+// one that crawls, on what's left of it: it stops with its hands on your boots (they crawled on in under your feet)
+export const lowDead = e => (e.type === 'mini' || e.crawl) && !e.lurk && !e.pin && !(e.down > 0);
+const HANDS_ON = 16;
 // its arms, at whoever it has got to: you, or one of yours (they only leaned on your people, and those bled)
 export function swipeAt(e, o, now) {
   if (e.lunge > 0 || (GS.time < e.swipeT && !now) || d2(e.x, e.y, o.x, o.y) >= (reach(e, o) + 22 * GK) ** 2) return;
@@ -1018,7 +1029,8 @@ function moveKind(e, dt, p, pd2, allAw, sees, lure, aware, ot, fd, ux, uy, dist,
         } else {
           // (by you it comes straight in and stops at arm's reach: weaving, and too heavy to stop, it went round and round you)
           // (it's you it's coming for, or one of yours, not a body or a window)
-          const on = stays(e) && em && !fd && (ot ? ot.aimA !== undefined && e.losO : aware && e.los && !lure),
+          const on =
+              (stays(e) || lowDead(e)) && em && !fd && (ot ? ot.aimA !== undefined && e.losO : aware && e.los && !lure),
             rr = reach(e, on && ot ? ot : p),
             by = on ? clamp((dist - rr) / (70 * GK), 0, 1) : 1,
             halt = on ? comeOn(e, dist, rr) : 1,
@@ -1069,7 +1081,9 @@ function moveKind(e, dt, p, pd2, allAw, sees, lure, aware, ot, fd, ux, uy, dist,
         break;
       }
       case 'mini': {
-        const pull = 0.45 + Math.max(0, Math.sin((e.stride || 0) * TAU)) * 1.1;
+        const pull =
+          (0.45 + Math.max(0, Math.sin((e.stride || 0) * TAU)) * 1.1) *
+          (em && !ot && !lure ? comeOn(e, dist, reach(e, p)) : 1);
         tvx = ux * e.sp * pull;
         tvy = uy * e.sp * pull;
         rate = 4;
@@ -1112,6 +1126,19 @@ function moveKind(e, dt, p, pd2, allAw, sees, lure, aware, ot, fd, ux, uy, dist,
             e.lx = Math.cos(face);
             e.ly = Math.sin(face);
             sfx.growl(e.x, e.y);
+          }
+        } else if (e.st === 'away') {
+          // it has bitten: off to the side and round in a loop, then at you again. (It stood where it was with its head
+          // in you, galloping on the spot, and bit once a second for as long as you let it)
+          const hangs = GS.time - (e.bitT ?? -9) < 0.24, // (its teeth in you first)
+            to = Math.atan2(p.y - e.y, p.x - e.x),
+            a = to + e.side * (Math.PI / 2 + clamp((LOOP * GK - dist) / (45 * GK), -0.8, 1) * 1.15);
+          tvx = hangs ? 0 : Math.cos(a) * e.sp;
+          tvy = hangs ? 0 : Math.sin(a) * e.sp;
+          if (hangs) face = to;
+          if (e.stT <= 0) {
+            e.st = 'move';
+            e.stT = rand(0, 0.25);
           }
         } else {
           const w = dist > 220 * GK ? Math.sin(GS.time * 2.4 + e.id * 2.1) * 0.75 : 0.1,

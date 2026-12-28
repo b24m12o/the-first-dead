@@ -258,12 +258,26 @@ export function paintSkid(a, x, y, g, bend, n, al) {
       px += Math.cos(gg) * 4;
       py += Math.sin(gg) * 4;
     }
-    smear(a, pts, r, [
-      [7, [0, 0.45], [0.5, 1], [3, 5], 0.6, q => `rgba(12,12,14,${q(0.12, 0.3) * al})`],
-      [9, [0, 0.4], [0.35, 1], [0.6, 1.3], 2.2, q => `rgba(8,8,10,${q(0.3, 0.7) * al})`],
-    ]);
+    rubber(a, pts, r, 1, al);
   }
 }
+function rubber(a, pts, r, w, al) {
+  smear(a, pts, r, [
+    [7, [0, 0.45], [0.5, 1], [3 * w, 5 * w], 0.6 * w, q => `rgba(12,12,14,${q(0.12, 0.3) * al})`],
+    [9, [0, 0.4], [0.35, 1], [0.6, 1.3], 2.2 * w, q => `rgba(8,8,10,${q(0.3, 0.7) * al})`],
+  ]);
+}
+// one tyre's mark along a curve you give: at(t), t from 0 to 1, is a point on it, len about how long it is. w: 1 for a
+// car's tyre (every mark on the road is laid on this way: drawn as one flat line it was a dark bar with cut ends)
+export function paintTyre(a, at, len, w, al) {
+  const n = Math.max(4, Math.ceil(len / 4)),
+    pts = Array.from({ length: n + 1 }, (_, k) => at(k / n));
+  rubber(a, pts, dice(pts[0][0], pts[0][1]), w, al);
+}
+export const curve = (x0, y0, x1, y1, x2, y2) => t => {
+  const u = 1 - t;
+  return [u * u * x0 + 2 * u * t * x1 + t * t * x2, u * u * y0 + 2 * u * t * y1 + t * t * y2];
+};
 // dragged: heavy where the body started, thinning out, streaked by fingers and clothes
 export function paintDrag(a, pts, w) {
   const r = dice(pts[0][0], pts[0][1]);

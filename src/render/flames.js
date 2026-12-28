@@ -7,7 +7,7 @@ import { GS } from '../core/gs.js';
 import { clamp } from '../core/util.js';
 import { WINDX } from '../world/physics.js';
 import { R, region } from './atlas.js';
-import { quad } from './sprites.js';
+import { quad, viewH, viewW } from './sprites.js';
 
 const N = 12, // pictures in the film
   FPS = 17,
@@ -214,6 +214,67 @@ export function tongue(x, y, sc, lean, ph, al, hot = 1) {
     0
   );
 }
+// a patch of ground on fire: one blaze, not sparks. Its tongues have their own places, close enough to stand in each
+// other, tall in the middle and low at the rim, and they stay there, swaying together as the air pulls them; it takes
+// hold from the middle out, and goes out tongue by tongue. (Every tongue was thrown down anywhere in it and gone in half
+// a second: a wall of fire looked like a row of candles blown about)
+function seat(fp) {
+  const n = clamp(Math.round((fp.r * fp.r) / (fp.line ? 52 : 58)), 5, 44);
+  return Array.from({ length: n }, (_, i) => {
+    const d = Math.sqrt((i + 0.4) / n),
+      a = i * 2.39996 + fp.x,
+      j = () => Math.random() - 0.5;
+    return {
+      x: fp.x + Math.cos(a) * d * fp.r * 0.86 + j() * (5 + fp.r * 0.14),
+      y: fp.y + Math.sin(a) * d * fp.r * 0.7 + j() * (5 + fp.r * 0.14),
+      s: (fp.line ? 0.92 : 0.86) * (1 - 0.6 * d * d) * (0.68 + Math.random() * 0.6),
+      d,
+      ph: Math.random(),
+      lean: j() * 0.3 + Math.cos(a) * d * -0.16, // (drawn in toward the middle, where the air goes up)
+    };
+  });
+}
+// where patches lie over each other, one tongue to a spot: the later one waits till the other has gone out. (All of them
+// at once, a wall of fire was one flat pale sheet)
+function crowded(fp) {
+  const near = [];
+  for (const o of GS.firePools)
+    if (o.tg)
+      for (const q of o.tg) if (Math.abs(q.x - fp.x) < fp.r + 10 && Math.abs(q.y - fp.y) < fp.r + 10) near.push(q);
+  for (const q of fp.tg) q.by = near.find(o => o !== q && !o.by && Math.hypot(o.x - q.x, (o.y - q.y) * 1.1) < 10);
+}
+function drawBlazes() {
+  const all = [];
+  for (const fp of GS.firePools) {
+    if (fp.x < GS.camX - 90 || fp.x > GS.camX + viewW + 90 || fp.y < GS.camY - 60 || fp.y > GS.camY + viewH + 110)
+      continue;
+    const up = Math.min(1, (fp.max - fp.life) * 2.6),
+      left = clamp(fp.life / 1.6, 0, 1);
+    if (!fp.tg) {
+      fp.tg = seat(fp);
+      crowded(fp);
+    }
+    for (const q of fp.tg) {
+      q.k = clamp(up * 1.8 - q.d * 0.8, 0, 1) * clamp(left * 1.7 - (0.25 + 0.45 * q.ph), 0, 1);
+      q.at = GS.time;
+      if (q.k > 0.02 && !(q.by && q.by.k > 0.2 && q.at - q.by.at < 0.2)) all.push(q);
+    }
+  }
+  all.sort((a, b) => a.y - b.y);
+  const t = GS.time;
+  for (const q of all) {
+    const gust = Math.sin(t * 2.3 + q.x * 0.03) * 0.09 + Math.sin(t * 5.1 + q.ph * 30) * 0.06;
+    tongue(
+      q.x,
+      q.y + 3,
+      q.s * (0.35 + 0.65 * q.k) * (0.92 + 0.14 * Math.sin(t * 7 + q.ph * 50)),
+      q.lean + gust + WINDX * 0.006,
+      q.ph,
+      0.88 * Math.min(1, q.k * 1.8),
+      0.8
+    );
+  }
+}
 // everything that burns, over the street and whoever's in it, under the glow
 export function drawFlames() {
   for (const q of GS.parts)
@@ -229,7 +290,7 @@ export function drawFlames() {
         cold = 0.18 + 0.5 * q.co,
         h = clamp((f - cold) / (1 - cold), 0, 1),
         hot = light(0.2 + h * 0.72).map(x => (x / 255) * HOT * Math.min(1, h * h * 3.2) * (0.95 - 0.35 * q.co)),
-        so = 0.035 + 0.05 * q.co + 0.05 * (1 - h);
+        so = 0.05 + 0.06 * q.co + 0.07 * (1 - h);
       drawPuff(
         q,
         t * 0.45,
@@ -238,12 +299,13 @@ export function drawFlames() {
         so,
         so * 0.94,
         so * 0.88,
-        Math.min(1, t * 14) * Math.min(1, f * 2.4) * (0.62 + 0.33 * h),
+        Math.min(1, t * 14) * Math.min(1, f * 2.4) * (0.24 + 0.71 * Math.min(1, h * 2.2)), // (gone cold it's thin: you see what's in it)
         hot[0],
         hot[1],
         hot[2]
       );
     }
+  drawBlazes();
   for (const q of GS.parts)
     if (q.k === 10) {
       const f = q.life / q.max,

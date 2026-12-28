@@ -126,6 +126,7 @@ function stand(o, dt) {
   if (!to && !was) return false;
   if (to && !was && !o.dead) splash(o.x, o.y, o.big ? 1.6 : 1);
   o.wade = to > was ? Math.min(to, was + dt * (o.dead && was > 2 ? 2 : 60)) : Math.max(to, was - dt * 60);
+  if (o.wade > 5 && o.stains && o.stains.length && Math.random() < dt * 3) o.stains.shift(); // (it washes the blood off you)
   return to > 0;
 }
 export const poolSlow = o => (o.wade > 5 ? WATER.wade.you : 1); // (yours: update.js)

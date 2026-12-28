@@ -41,7 +41,6 @@ import {
   ring,
   shake,
   sparks,
-  splatterScreen,
 } from '../render/effects.js';
 import { gameOver } from '../ui/screens.js';
 import { hitSign, signKnocked, toWorld } from '../actors/projectiles.js';
@@ -64,7 +63,7 @@ import { oxyBlast } from './oxygen.js';
 import { stoneBlast } from './headstones.js';
 import { chuteGeom } from '../render/draw-props.js';
 import { isBlock } from '../render/blocks.js';
-import { carAt, damageCar, firePool, fireball, flame, hitCar, ignite, smoke } from '../world/fire.js';
+import { blastSmoke, carAt, damageCar, firePool, fireball, flame, hitCar, ignite, smoke } from '../world/fire.js';
 import { makeNoise } from './noise.js';
 import { INF } from './districts.js';
 import { bump, checkChal, stat, statMax } from './challenges.js';
@@ -982,7 +981,6 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
           ),
       });
   }
-  splatterScreen(e.x, e.y, overkill ? 4 : 2);
   flashLight(ex, ey, e.r * 4, [0.5, 0.08, 0.05], 0.15);
   if (GS.HITB) sfx.splat();
   else sfx.splat(e.x, e.y);
@@ -1193,7 +1191,8 @@ export function hurtPlayer(dmg, sx, sy, why, bump = false) {
   shake(0.24 + 0.36 * hard);
   if (sx !== undefined) camJolt(GS.P.hurtA, 3 + 8 * hard);
   GS.hitstop = Math.max(GS.hitstop, 0.03 + 0.065 * hard);
-  GS.blur = 0.004 + 0.01 * hard;
+  // (a scratch doesn't smear the street: in a crowd it was smeared a third of the time, just when you had to see)
+  GS.blur = Math.max(GS.blur, 0.013 * clamp((hard - 0.3) / 0.7, 0, 1));
   sfx.hurt(hard);
   // (blood, thrown the way the blow went: it was a shower of sparks, as off a car door)
   if (sx !== undefined)
@@ -1390,7 +1389,7 @@ export function explode(x, y, R0, dmg, hurtsPlayer = true, core = 0) {
   } // burning bits
   dust(x, y, 10, R0 * 1.4, 1.8, 1.6, [0.3, 0.27, 0.24]); // thrown-up dirt and grit, not a pale cloud
   if (core) chips(x, y, 14, null, 4, 420); // (one that digs throws up what it dug: shock.js)
-  GS.later.push({ t: 0.45, fn: () => smoke(x, y, 9, R0, true) }); // the fireball cools into its own soot first
+  blastSmoke(x, y, R0); // the fireball cools into its own soot first
   if (!dig) decal(R.scorch, x, y, R0 / 50, [1, 1, 1, 0.9], [0, 0, 0], 40); // (round a hole it dug, the soot is under it: shock.js)
   ring(x, y, 10, R0 * 1.3, 0.22, [0.5, 0.42, 0.32], 0.22); // the shock front: a faint, quick ripple, the distortion does the rest
   if (dmg > 0) {

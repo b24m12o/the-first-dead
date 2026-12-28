@@ -9,7 +9,6 @@ import { RH, RW, VH, VW, ZOOM } from '../render/sprites.js';
 import { WHEEL } from '../game/state.js';
 import { drawWheel } from './wheel.js';
 import { hudDomRects } from './callouts.js';
-import { spatSprite } from '../render/effects.js';
 import { mouse } from '../core/input.js';
 import { drawRadar } from './radar.js';
 import { jobBar } from './jobbar.js';
@@ -39,39 +38,9 @@ export function drawUI() {
     ui.fillText(s, fx, fy);
     ui.textAlign = 'left';
   } // the frame-rate readout: bottom right, just over the gun's panel
-  if (GS.P && GS.P.spore > 0.01 && GS.state === 'play') {
-    const k = GS.P.spore,
-      g = ui.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.12, VW / 2, VH / 2, Math.max(VW, VH) * 0.6);
-    g.addColorStop(0, `rgba(118,124,64,${0.18 * k})`);
-    g.addColorStop(1, `rgba(70,74,36,${0.82 * k})`);
-    ui.fillStyle = g;
-    ui.fillRect(0, 0, VW, VH);
-  } // inside a spore cloud: the world closes in, yellow-grey, to a little circle round you
   if (GS.whiteFlash > 0.01) {
     ui.fillStyle = `rgba(255,252,240,${Math.min(opt.flash ? 0.1 : 0.75, GS.whiteFlash)})`;
     ui.fillRect(0, 0, VW, VH);
-  }
-  for (const b of GS.screenBlood) {
-    const sp = spatSprite(b.k || 0),
-      a = Math.min(1, b.life / 0.8) * 0.5,
-      x = b.x * VW,
-      y = b.y * VH,
-      sc = b.r / 40,
-      age = b.max - b.life;
-    ui.save();
-    ui.globalAlpha = a;
-    ui.translate(x, y);
-    ui.strokeStyle = 'rgba(70,4,6,0.85)';
-    ui.lineCap = 'round';
-    ui.lineWidth = 2.2 * sc;
-    ui.beginPath();
-    ui.moveTo(0, 0);
-    ui.lineTo(Math.sin(b.seed) * 2, Math.min(60, age * 22) * sc);
-    ui.stroke();
-    ui.rotate(b.rot || 0);
-    ui.drawImage(sp, -64 * sc, -64 * sc, 128 * sc, 128 * sc);
-    ui.restore();
-    continue;
   }
   const toS = (x, y) => [(x - GS.camX) * ZOOM, (y - GS.camY) * ZOOM];
   ui.textAlign = 'center';

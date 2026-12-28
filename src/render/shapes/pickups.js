@@ -51,9 +51,14 @@ export function shapePickups() {
       for(int i=0;i<4;i++){ vec2 c=vec2(i<2?-12.5:12.5,(i==0||i==2)?-12.5:12.5); d=min(d,sdBox(p,vec3(c,6.3),vec3(1.6,1.6,4.75),0.3)); } /* steel corner caps */
       for(int s=-1;s<=1;s+=2){ float x=float(s)*8.2; d=min(d,sdBox(p,vec3(x,0.0,6.3),vec3(1.25,13.9,4.82),0.2)); d=min(d,sdBox(p,vec3(x,-6.0,11.15),vec3(1.7,1.1,0.25),0.2)); } /* two straps, each with its buckle */
     }
-    else if(k==9){ /* two auto-injectors on their card, blue safety caps at the back, orange needle ends */
-      d=sdBox(p,vec3(0.0,0.0,0.35),vec3(13.0,7.2,0.3),0.4);
-      for(int s=-1;s<=1;s+=2){ float y=float(s)*3.3; d=min(d,sdCap(p,vec3(-9.6,y,2.7),vec3(10.6,y,2.7),2.3,2.3)); d=min(d,sdCap(p,vec3(-12.4,y,2.7),vec3(-9.8,y,2.7),2.6,2.6)); }
+    else if(k==9){ /* a nurse's emergency kit, open: a red case lined with foam, one big syringe drawn up and ready in it, a vial by it */
+      d=sdBox(p,vec3(0.0,0.0,1.9),vec3(12.6,8.0,1.7),0.9); d=smax(d,-sdBox(p,vec3(0.0,0.0,4.2),vec3(11.4,6.8,2.2),0.7),0.25);
+      d=min(d,sdBox(p,vec3(0.0,0.6,2.0),vec3(11.6,7.0,0.5),0.2));
+      float b=sdCap(p,vec3(-3.6,-1.6,4.2),vec3(5.0,-1.6,4.2),1.9,1.9); b=smax(b,max(p.x-5.6,-4.4-p.x),0.3); d=min(d,b); /* its barrel */
+      d=min(d,sdBox(p,vec3(-4.4,-1.6,4.2),vec3(0.35,3.3,1.5),0.2)); /* the finger flange */
+      d=min(d,sdCap(p,vec3(-9.4,-1.6,4.2),vec3(-4.0,-1.6,4.2),0.75,0.75)); d=min(d,sdBox(p,vec3(-9.7,-1.6,4.2),vec3(0.35,2.0,1.6),0.2)); /* the plunger */
+      d=min(d,sdCap(p,vec3(5.4,-1.6,4.2),vec3(6.8,-1.6,4.2),0.95,0.6)); d=min(d,sdCap(p,vec3(6.8,-1.6,4.2),vec3(10.6,-1.6,4.2),0.42,0.3)); /* the needle */
+      d=min(d,sdCap(p,vec3(-2.6,4.2,3.6),vec3(2.4,4.2,3.6),1.6,1.6)); d=min(d,sdCap(p,vec3(3.2,4.2,3.6),vec3(4.8,4.2,3.6),1.15,1.15));
     }
     else if(k==10){ /* a box of duty rounds: navy card, open, the brass standing in rows */
       float L=8.4, Wd=6.0; d=sdBox(p,vec3(0.0,0.0,2.4),vec3(L,Wd,2.2),0.4);
@@ -220,7 +225,10 @@ export function shapePickups() {
         if(p.z>10.6&&abs(p.x)<6.4){ vec2 q=p.xy-vec2(0.0,1.0); if(abs(q.x)<5.0&&abs(q.y)<7.5&&fract(q.y*0.42)<0.45&&abs(q.x)<(fract(q.y*0.13)<0.5?4.6:3.0)) c=hx(0xd8d2b8); } /* stencilled lot markings */
         if(abs(abs(p.x)-8.2)<1.25) c=hx(0xb89c48)*(0.85+0.25*fbm(vec2(p.x*3.0,p.y*0.6))); if(abs(abs(p.x)-8.2)<1.7&&abs(p.y+6.0)<1.1&&p.z>11.0) c=hx(0x8a8c88); } /* straps, buckles */
       c=mix(c,hx(0x3a2e20),clamp((fbm(p.xy*0.35+2.0)-0.62)*1.4,0.0,0.3)); return c; }
-    if(k==9){ if(p.z<0.9) return hx(0xd4d8d4)*(0.88+0.12*fbm(p.xy*1.5)); if(p.x<-9.7) c=hx(0x2a58d0); else if(p.x>8.8) c=hx(0xe8601c); else c=hx(0xe6c024)*(0.9+0.15*fbm(p.xy*2.0)); if(abs(p.x-0.6)<3.0&&p.x>-9.7&&p.x<8.8) c=hx(0xf0eee4); return c; }
+    if(k==9){ if(abs(p.x)>11.3||abs(p.y)>6.7||p.z<1.4) return hx(0xc2281c)*(0.88+0.2*fbm(p.xy*0.8)); if(p.z<2.75) return hx(0x23262a)*(0.85+0.3*fbm(p.xy*1.6)); /* the case; its foam */
+      if(p.y>1.9){ if(p.x>4.0) return hx(0xc9ccd0); if(p.x>2.6) return hx(0x9aa0a6); return abs(p.x)<1.9?hx(0xf2efe6):hx(0xd98a2a); } /* the vial: its label, its cap */
+      if(p.x<-4.0) return hx(0xeef0ee); if(p.x<5.7){ if(p.x<-2.7) return hx(0x2c2e32); c=mix(hx(0xf2a024),hx(0xffc65a),smoothstep(4.8,6.0,p.z)); if(p.y<-2.4&&fract((p.x+3.0)/1.4)<0.3) c=hx(0x4a3416); return c; } /* the draught in it, its marks */
+      return p.x<6.9?hx(0xe8641c):hx(0xc4c9ce); }
     if(k==10){ c=hx(0x1e2a4a)*(0.85+0.2*fbm(p.xy*0.8)); if(p.x<-8.4) c*=0.8; if(abs(p.x)<8.4&&abs(p.y)<5.2&&p.z>4.0){ c=hx(0xc89a40)*(0.85+0.3*fbm(p.xy*3.0)); vec2 q=fract((p.xy+vec2(8.4-2.4,6.0-2.4))/2.4+0.5)-0.5; if(length(q)<0.22) c=hx(0xb06a3a); } if(abs(abs(p.y)-5.9)<0.5&&p.z>1.0&&p.z<3.6) c=hx(0xd8b040); return c; }
     if(k==11){ c=hx(0x1e2024)*(0.82+0.3*fbm(p.xy*1.2)); if(abs(p.y)<0.6&&p.z>8.6&&abs(p.x)<9.4) c=hx(0x8a8c90); if(p.z>9.0&&abs(abs(p.y)-1.7)<1.0&&abs(p.x)<5.6) c=hx(0x2c2e32); if(p.z>7.2&&abs(p.x+6.0)<3.0&&abs(p.y-4.4)<1.5){ c=hx(0x203a78); if(abs(p.y-4.4)<0.45&&fract(p.x*0.9)<0.62) c=hx(0xe8e8e4); } if(p.x>12.2) c*=0.85; return c; }
     if(k==12){ if(gearHelm(p)<gearCoat(p)){ vec3 q=gearQ(p);

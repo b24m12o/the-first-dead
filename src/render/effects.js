@@ -1,7 +1,6 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
-import { bloodPicture } from '../world/stains.js';
 import { GS } from '../core/gs.js';
-import { TAU, clamp, d2, keepIf, rand, randi } from '../core/util.js';
+import { TAU, clamp, keepIf, rand, randi } from '../core/util.js';
 import { opt } from '../core/settings.js';
 import { R } from './atlas.js';
 import { MH, MW, ROAD, TILE } from '../world/map.js';
@@ -337,38 +336,4 @@ export function pool(x, y, scale, col, life = 45, dir = null) {
     d.gs = d.s;
     d.s *= 0.4;
   }
-}
-const SPATS = [];
-export function spatSprite(k) {
-  // a spatter of blood on the glass: the splash the ground gets (world/stains.js), seen through, so darker
-  if (SPATS[k]) return SPATS[k];
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d');
-  g.translate(64, 64);
-  g.scale(1.5, 1.5);
-  bloodPicture(g, 76, 2, 60 + k, false);
-  g.globalCompositeOperation = 'source-in';
-  g.fillStyle = 'rgba(92,8,8,0.8)';
-  g.fillRect(-64, -64, 128, 128);
-  return (SPATS[k] = c);
-}
-export function splatterScreen(x, y, n) {
-  if (!opt.gore || !GS.P || d2(x, y, GS.P.x, GS.P.y) > 95 * 95) return;
-  for (let i = 0; i < Math.min(n, 2); i++) {
-    const edge = randi(0, 3),
-      u = rand(0.04, 0.96),
-      w = rand(0.02, 0.16);
-    GS.screenBlood.push({
-      x: edge === 0 ? w : edge === 1 ? 1 - w : u,
-      y: edge === 2 ? w : edge === 3 ? 1 - w : u,
-      r: rand(22, 46),
-      life: rand(1.6, 2.6),
-      max: 2.6,
-      seed: Math.random() * 99,
-      k: randi(0, 3),
-      rot: rand(0, TAU),
-    });
-  } // a few drops hit the edge of the view, not big red discs
-  if (GS.screenBlood.length > 14) GS.screenBlood.splice(0, GS.screenBlood.length - 14);
 }

@@ -27,7 +27,6 @@ GS.pools = [];
 GS.gasClouds = [];
 GS.mortars = [];
 GS.warns = [];
-GS.screenBlood = [];
 GS.bangs = [];
 GS.whiteFlash = 0;
 GS.freshGraves = [];

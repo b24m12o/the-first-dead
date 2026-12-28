@@ -182,11 +182,14 @@ export function nightCleared() {
   GS.later.push({ t: 1.6, fn: beginVigil }); // (one of you lost: the others go to them)
   endHorde();
   if (GS.wave > 0 && !bossNight(GS.wave)) sfx.clear();
-  if (GS.P && GS.P.stains)
-    for (const st of GS.P.stains) {
-      st.c = 0.24;
-      st.a = 0.8;
-    } // by dawn the night's blood has dried dark
+  for (const p of [GS.P, ...GS.buddies])
+    if (p && p.stains) {
+      p.stains.splice(0, Math.ceil(p.stains.length * 0.6));
+      for (const st of p.stains) {
+        st.c = 0.24;
+        st.a = 0.8;
+      }
+    } // by dawn you have the worst of the night's blood off you, and what's left has dried dark
   if (GS.obj && !GS.obj.done) {
     if (GS.obj.type === 'rescue')
       finishObjective(GS.obj.state === 'follow' && GS.obj.s.hp > 0, 'You did not get to them in time');

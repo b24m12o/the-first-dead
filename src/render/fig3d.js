@@ -24,6 +24,7 @@ import { POLE, giantMove } from './boss-moves.js';
 import { flinch } from './flinch.js';
 import { blendPose, easeLegs, inert, twistOn } from './inertia.js';
 import { ragKnock, ragLie, ragPose } from './ragdoll.js';
+import { lowDead, reach } from '../actors/enemy-ai.js';
 import { BLOW, SWIPE } from '../actors/enemy-shape.js';
 import { FEED, feeding } from '../actors/feeding.js';
 import { SILL } from '../actors/sill.js';
@@ -610,11 +611,16 @@ void main(){
     if(sty==2) c=mix(c,mix(vec3(0.5,0.09,0.07),vec3(0.82,0.76,0.64),step(0.68,vn(q.yz*3.2+q.x))),vM.y);
     if(sty==3) c=mix(c,vSk*0.62*(0.8+0.4*vn(q.yz*9.0)),vM.y); }
   // what it's made of (MATTER): its own colour worn, stained and torn, the lie of its surface, how it shines
-  float bl=smoothstep(0.58,0.7,fbm(vO.xz*0.16+vO.y*0.11+seed*1.7))*max(vK.w,0.0); // old blood, soaked in
+  float bl=smoothstep(0.58,0.7,fbm(vO.xz*0.16+vO.y*0.11+seed*1.7))*clamp(vK.w,0.0,1.99); // old blood, soaked in
+  if(vK.w>=2.0){ // the living: what has come off the dead and out of them so far tonight (bloodOn), in splashes and flecks, their front first
+    float gb=vK.w-2.0, fr=smoothstep(-3.0,5.0,vO.x), hv=fbm(vO.yz*0.27+vO.x*0.19+3.7);
+    bl=max(bl*0.12,smoothstep(0.0,0.07,hv-(0.76-gb*(0.12+0.12*fr)))*step(0.01,gb));
+    bl=max(bl,smoothstep(0.0,0.08,vn(vO.yz*0.85+vO.x*0.4)-(1.02-gb*(0.1+0.14*fr)))*0.9); }
   bool pk=vK.w<-1.5; // a thing to pick up (posePick): low on the street, so not darkened as a figure's feet are
   float sp=0.1, hgt=0.0, rimK=0.2;
   float px=max(length(dFdx(vO)),length(dFdy(vO))); // how much of it a pixel covers: what is finer than that is left out
   matter(int(vF.z), px, seed, bl, vK.w<-0.5?1:0, vS>0.5&&uKit==0&&pat>=10&&distance(vC,vSk)>0.02&&distance(c,vSk*0.86)<(pat==29?0.2:pat==26?0.1:0.04), c, hgt, sp, rimK);
+  if(vK.w>=2.0){ c=mix(c,vec3(0.21,0.018,0.014)*(0.7+0.6*v3(vO*0.8)),bl*0.88); sp=mix(sp,0.5,bl); } // (on skin and kit as much as on cloth)
   { // the lie of its surface, as light falls on it: the height turned into a tilt of its normal
     vec3 sx=dFdx(vW), sy=dFdy(vW); float k=length(sx)/max(length(dFdx(vO)),1e-4);
     vec3 r1=cross(sy,n), r2=cross(n,sx); float dt=dot(sx,r1);
@@ -1366,6 +1372,8 @@ function poseZombie(e, D, o) {
         Jp = C.Jp;
         chestSide = C.roll;
         headUp = -0.5 + C.bob;
+        gripBoot(e, hands, hd, gz);
+        headUp -= 0.35 * (e._gr || 0);
       } else if (!dead && e.lurk === 'grab' && GS.P) {
         hands = [1, -1].map(sd => (sd > 0 ? [GS.P.x, GS.P.y, gz] : G(Jp, 16 * kh, -9 * kw, gz))); // it has your ankle
       } else {
@@ -1929,6 +1937,32 @@ function crawlHd(e) {
   H.t = t;
   return H.a;
 }
+// by you, a crawler's nearer hand has hold of your boot; it hauls on it as its blow lands
+function gripBoot(e, hands, hd, gz) {
+  const P = GS.P,
+    dt = clamp(GS.time - (e._grT ?? GS.time), 0, 0.1),
+    d = P ? Math.hypot(P.x - e.x, P.y - e.y) : 999,
+    off = P ? angDiff(hd, Math.atan2(P.y - e.y, P.x - e.x)) : 9,
+    on =
+      P &&
+      !e.lurk &&
+      P.hp > 0 &&
+      !P.ride &&
+      !(P.dashT > 0) &&
+      lowDead(e) &&
+      d < reach(e, P) * 1.25 &&
+      Math.abs(off) < 1.1;
+  e._grT = GS.time;
+  if (on && !(e._gr > 0.02)) e._grS = off > 0 ? 0 : 1; // (hands: right, left)
+  const g = (e._gr = (e._gr || 0) + ((on ? 1 : 0) - (e._gr || 0)) * Math.min(1, dt * 9));
+  if (!(g > 0.02) || !P) return;
+  const h = hands[e._grS || 0],
+    haul = Math.max(0, Math.sin(clamp((GS.time - (e.landT ?? -9)) / 0.45, 0, 1) * Math.PI)) * 5,
+    c = (P.x - e.x) / (d || 1),
+    s = (P.y - e.y) / (d || 1),
+    at = [P.x - c * (4 + haul), P.y - s * (4 + haul), gz + 4 + haul * 0.4];
+  hands[e._grS || 0] = [0, 1, 2].map(i => lerp(h[i], at[i], g));
+}
 const RCH = 31,
   PULL = 12, // (a hand is lifted while still a little ahead of its shoulder: hauled past it, the arm folds)
   WIDE = 14; // (and put down well out to its side: with the shoulder come right over the hand, the elbow flipped across it)
@@ -2079,11 +2113,22 @@ function poseDog(e, D, o) {
   D3(0, Rp, Jp);
   D3(1, Rb, Jb);
   D3(2, Rc, Jc);
-  // the head: low and thrust forward at a run or crouched to spring, snapping; turned toward what it hunts
-  const look = dead ? 0 : clamp(angDiff(yaw, orNum(e.hl, yaw)), -0.8, 0.8),
+  // the head: low and thrust forward at a run or crouched to spring, snapping; turned toward what it hunts. Its teeth
+  // in you, it hangs on for a moment and wrenches its head from side to side as it goes
+  const bt = !dead && e.bitT !== undefined ? t - e.bitT : 9,
+    tug = bt < 0.42 ? Math.sin((bt / 0.42) * Math.PI) : 0,
+    look = dead ? 0 : clamp(angDiff(yaw, orNum(e.hl, yaw)), -0.8, 0.8),
     Rh = mm(
       Rc,
-      mm(Rz(look * 0.7), Ryb(0.15 * mvv + crouch * 0.35 - leap * 0.2 + Math.sin(t * 9 + id) * 0.05 + fl * 0.4))
+      mm(
+        Rz(look * (0.7 + 0.45 * tug) + tug * Math.sin(bt * 34) * 0.34),
+        mm(
+          Ryb(
+            0.15 * mvv + crouch * 0.35 - leap * 0.2 - tug * 0.22 + Math.sin(t * 9 + id) * 0.05 * (1 - tug) + fl * 0.4
+          ),
+          rotA([1, 0, 0], tug * Math.sin(bt * 34 + 0.6) * 0.4)
+        )
+      )
     ),
     Jh = add(Jc, mv(Rc, sc3(sub(r[3], r[2]), k)));
   D3(3, Rh, Jh);
@@ -3971,6 +4016,17 @@ export const onTruck = p =>
   !!(GS.truck && p === GS.P && (p.ride === 'truck' || (GS.truck.climb && !p.ride && (p._lad || p._climbZ > 0))));
 // (and so are the dead hanging off its sides, on the ride)
 const eyeY = p => ((p.cling && GS.truck) || onTruck(p) ? GS.truck.y : p.y);
+// how much blood is on you by now, 0 to 1: every blow taken and everything that came apart at arm's length leaves some
+// (stains: combat.js, blow in draw-player.js). It soaks in over a moment, and stays the night
+function bloodOn(p) {
+  let n = 0;
+  for (const s of p.stains || []) n += s.s;
+  const to = Math.min(1, n / 15);
+  if (p._blOn === undefined || to < p._blOn || !(GS.time >= p._blT)) p._blOn = to;
+  else p._blOn = Math.min(to, p._blOn + (GS.time - p._blT) * 0.5);
+  p._blT = GS.time;
+  return p._blOn;
+}
 // the hero's (or a survivor's) looks, after its bones in its row
 function heroLooks(p, D, o, id) {
   const q = o + NB * 12,
@@ -3985,7 +4041,7 @@ function heroLooks(p, D, o, id) {
   D.set([...L.pa, 1.1], q + 12);
   D.set([...L.ha, 0], q + 16);
   D.set([1, 1, 1, L.pat], q + 20);
-  D.set([0, L.hat || 0, 0, 0.25], q + 24);
+  D.set([0, L.hat || 0, 0, 2 + bloodOn(p)], q + 24);
   p._kits = L.kits || (L.kits = [L.hd]);
   D.set([0, 0, 0, 0], q + 28);
 }
@@ -4131,7 +4187,57 @@ const throwU = (p, t) => {
 };
 // the roll's length, and the recording's moment at u through it: down into it from a crouch with his weight going forward
 // (begun in the middle of the dive he was upright one frame and upside down two later), over, and up onto his feet
-const HOP = { t: 0.23, h: 13 }; // the hop back: how long in the air, s, and how high
+const HOP = { t: 0.21, h: 10, end: 0.4 }; // the hop back: how long in the air, s, and how high; and up off his bent knees by
+// his legs through it, s seconds in: the front foot shoves off and leads up and out, the knees draw up, the back foot
+// reaches behind him for the ground, and his weight comes down on it over bent knees. Into FK2 (the legs' bones) and
+// FKR2 (how high his hips are); returns how much of it there is
+const HOP_LEG = [
+  // t; the front leg: thigh, shin; the back one's (rad, back of straight down)
+  [0, -0.28, 0.62, 0.05, 0.75],
+  [0.06, -0.62, 0.02, -0.2, 0.85],
+  [0.13, -0.78, 0.3, -0.1, 1],
+  [0.21, -0.66, 0.1, 0.3, 0.62],
+  [0.27, -0.8, 0.12, -0.12, 0.95],
+  [0.4, -0.45, 0.2, 0.05, 0.42],
+];
+function hopping(s, r, k, leg) {
+  let i = 0;
+  while (i < HOP_LEG.length - 2 && s > HOP_LEG[i + 1][0]) i++;
+  const A = HOP_LEG[i],
+    B = HOP_LEG[i + 1],
+    w = lyS(A[0], B[0], s),
+    v = n => lerp(A[n], B[n], w),
+    y = (b, a, z) => {
+      FK2[b * 4] = -Math.sin(z / 2) * Math.sin(a / 2);
+      FK2[b * 4 + 1] = Math.cos(z / 2) * Math.sin(a / 2);
+      FK2[b * 4 + 2] = Math.sin(z / 2) * Math.cos(a / 2);
+      FK2[b * 4 + 3] = Math.cos(z / 2) * Math.cos(a / 2);
+    },
+    air = lyS(0.02, 0.08, s) * (1 - lyS(HOP.t - 0.03, HOP.t + 0.02, s));
+  let hi = 0;
+  for (const [b, j, z] of [
+    [14, 1, 0.12],
+    [18, 3, -0.3],
+  ]) {
+    const a = v(j),
+      c = v(j + 1);
+    y(b, a, z);
+    y(b + 1, c, z);
+    y(b + 2, (j === 1 ? -0.25 : 0.4) * air, z);
+    y(b + 3, (j === 1 ? -0.25 : 0.4) * air, z);
+    hi = Math.max(
+      hi,
+      (r[b][2] - r[b + 1][2]) * Math.cos(a) +
+        (r[b + 1][2] - r[b + 2][2]) * Math.cos(c) +
+        r[b + 2][2] +
+        r[0][2] -
+        r[b][2]
+    );
+  }
+  FKR2[0] = FKR2[1] = 0;
+  FKR2[2] = ((hi - r[0][2]) * k) / leg;
+  return lyS(0, 0.05, s) * (1 - lyS(HOP.t + 0.07, HOP.end, s));
+}
 const ROLL_T = 0.56,
   ROLL_KEYS = [
     [0, 0.08],
@@ -4410,7 +4516,8 @@ function poseHeroFK(p, D, o) {
   // the feet step in under him, the one in the air first (it ran on to the next foot down, and he hung there on his
   // toes, both feet behind him)
   if (started) p._fph = Math.floor(p._fph || 0) + 0.5;
-  const rate = cyc > 0.01 && sL > 0.25 ? sL / cyc : 0;
+  const hopS = p._rollX && !p.vault ? t - (p._rollT0 ?? -9) : 9, // (hopping back: seconds in)
+    rate = cyc > 0.01 && sL > 0.25 && hopS > HOP.t ? sL / cyc : 0;
   if (rate > 0) {
     p._fph = (p._fph || 0) + dt * rate;
   } else p._fph ??= 0; // (never yet moved)
@@ -4464,7 +4571,7 @@ function poseHeroFK(p, D, o) {
     p._rollD = ROLL_T;
     // thrown back the way he faces (backing off), not a roll: a quick dash back on his feet, still on his aim (the legs
     // step it: stepFeet); the roll is for going forward or to the side
-    p._rollX = Math.abs(angDiff(da, aim)) > 2.0;
+    p._rollX = !!p.dashHop;
   }
   {
     // backing off: a hop back off both feet, the gun still on the target, down on bent knees (he glided back over the
@@ -4491,6 +4598,11 @@ function poseHeroFK(p, D, o) {
     p._rollT0 = undefined;
     for (let b = 0; b < 22; b++) fkMix(FKQ, FK2, b, rollK);
     for (let j = 0; j < 3; j++) FKR[j] += (FKR2[j] - FKR[j]) * rollK;
+  }
+  if (hopS < HOP.end) {
+    const w = hopping(hopS, r, k[1], Hl);
+    for (let b = 14; b < 22; b++) fkMix(FKQ, FK2, b, w);
+    for (let j = 0; j < 3; j++) FKR[j] += (FKR2[j] - FKR[j]) * w;
   }
   // killed (or one of your people, downed): his knees go and he falls back, as recorded, and lies there (the gun still
   // in his hand). One of your people being helped sits up, and is pulled to their feet (sitUp)

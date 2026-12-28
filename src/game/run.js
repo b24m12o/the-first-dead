@@ -106,6 +106,7 @@ export function newRun(forMenu = false) {
     dashCd: 0,
     dashT: 0,
     dashA: 0,
+    dashHop: false, // backing off: a hop, not a roll (abilities.js)
     vault: null, // going through a window (windows.js)
     inv: 0,
     recoil: 0,
@@ -178,7 +179,6 @@ export function newRun(forMenu = false) {
   GS.freshGraves = [];
   GS.pits = [];
   GS.warns = [];
-  GS.screenBlood = [];
   GS.barrels = barrelSpots.map(b => ({ x: b.x, y: b.y, r: 14, hp: 20, dead: false }));
   GS.butterflies = [];
   GS.pollen = [];

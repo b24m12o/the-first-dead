@@ -5,12 +5,12 @@
 // (render.js).
 import { GS } from '../core/gs.js';
 import { GK } from '../core/scale.js';
-import { drawPick3D, pick3dOn, pickTurn } from './fig3d.js';
+import { FIG, drawPick3D, pick3dOn, pickTurn } from './fig3d.js';
 
 export const PICK_K = 1.25; // a little over life size: found at a glance from above
 const TOSS = 0.42, // the first arc, s
   BOUNCE = 0.2, // the bounce after it
-  EXT = { wcase: 36, crate: 20, bn_drum: 24 }; // how far its shine runs, in its own units (the rest: 17)
+  EXT = { wcase: 36, crate: 20, bn_drum: 24, auto: 24 }; // how far its shine runs, in its own units (the rest: 17)
 const hash = (x, y) => {
   const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
   return s - Math.floor(s);
@@ -18,6 +18,7 @@ const hash = (x, y) => {
 // which model, and how big, for what lies there
 export function pickModel(k, boon) {
   if (k.mdl) return [k.mdl, 1.3]; // (a thing of its own: deeds.js)
+  if (boon && k.id === 'drum' && pick3dOn('auto')) return ['auto', 1.45]; // (the gun itself, as you'll hold it)
   if (boon) return ['bn_' + k.id, 1.3];
   if (k.k === 'pouch') return ['pouch', 1.2];
   if (k.k === 'ammo') return k.at ? ['ammo_' + k.at, 1.25] : ['ammo', 1];
@@ -74,6 +75,15 @@ export function drawPickup(k, boon = false, al = 1) {
   const [n, sc] = pickModel(k, boon);
   if (!pick3dOn(n)) return false;
   stateOf(k);
+  if (n === 'auto') {
+    // on its side in the street, turned about its middle
+    const [a, b, c, d, e, f, g, h, i] = pickTurn(k._pyaw, k._pa, k._pth),
+      s = sc * FIG.figk;
+    const R = [a, -c, b, d, -f, e, g, -i, h],
+      at = [k.x, k.y, k._pz + 1.4, s, s, al, shine(k, EXT.auto), [6, 0, 0]];
+    if (pick3dOn('mag_auto')) drawPick3D((k._mag ??= {}), 'mag_auto', R, ...at); // (and its drum on it)
+    return drawPick3D(k, n, R, ...at);
+  }
   const s = sc * GK * PICK_K;
   return drawPick3D(k, n, pickTurn(k._pyaw, k._pa, k._pth), k.x, k.y, k._pz, s, s, al, shine(k, EXT[n] || 17));
 }

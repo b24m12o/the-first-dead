@@ -102,6 +102,38 @@ export function smoke(x, y, n, R0 = 60, dark = false) {
     });
   }
 }
+// what a blast leaves: its smoke climbs away off the street and goes with the wind, dark at first, paler and thinner as
+// it spreads, in billows with gaps between them. (It lay where it went off, a black ball for two seconds, and whatever
+// came through it was on you before you saw it)
+export function blastSmoke(x, y, R0) {
+  const n = Math.round(clamp(R0 / 13, 6, 14)),
+    k = clamp(R0 / 110, 0.7, 2.2);
+  for (let i = 0; i < n; i++)
+    GS.later.push({
+      t: 0.25 + (i / n) * 0.55,
+      fn: () => {
+        const L = rand(1.9, 3.1),
+          g = rand(0.15, 0.28);
+        part({
+          k: 2,
+          x: x + rand(-0.42, 0.42) * R0 * GK,
+          y: y - 6 + rand(-0.3, 0.3) * R0 * GK,
+          vx: rand(-16, 16) + WINDX * 0.5,
+          vy: -rand(95, 210) * Math.sqrt(k),
+          life: L,
+          max: L,
+          size: rand(0.85, 1.4) * k,
+          grow: rand(1.1, 1.9),
+          rot: rand(0, TAU),
+          vr: rand(-0.7, 0.7),
+          drag: 0.55,
+          c: [g, g * 0.95, g * 0.88],
+          wind: 1.3,
+          soot: 1,
+        });
+      },
+    });
+}
 export function fireball(x, y, R0) {
   // a rolling ball of flame: billowing puffs that cool from yellow to orange to dull red, a few licking tongues on top
   let L;
@@ -454,14 +486,14 @@ export function updateFire(dt) {
   for (const fp of GS.firePools) {
     fp.life -= dt;
     const k = Math.min(1, fp.life / 1.5);
-    const area = ((fp.r * fp.r) / 2500) * (fp.line ? 3 : 1), // (a line of it stands up as a wall, not a row of embers)
+    const area = ((fp.r * fp.r) / 2500) * (fp.line ? 2 : 1), // (what flies up off it; the blaze itself: render/flames.js)
       onS = Math.abs(fp.x - cam.x - viewW / 2) < viewW && Math.abs(fp.y - cam.y - viewH / 2) < viewH;
-    if (onS && Math.random() < dt * 34 * Math.max(0.3, area) * k) {
+    if (onS && Math.random() < dt * 11 * Math.max(0.3, area) * k) {
       const a = rand(0, TAU),
         d = Math.sqrt(Math.random()) * fp.r * 0.9;
       flame(fp.x + Math.cos(a) * d, fp.y + Math.sin(a) * d, 1, 4, rand(0.9, 1.5) * (1 - (d / fp.r) * 0.4));
     }
-    if (onS && Math.random() < dt * 2.5 * area * k) smoke(fp.x + rand(-fp.r, fp.r) * 0.5, fp.y - 20, 1, 70, true); // more tongues, taller in the middle, and the oily smoke a fuel fire throws up
+    if (onS && Math.random() < dt * 2.5 * area * k) smoke(fp.x + rand(-fp.r, fp.r) * 0.5, fp.y - 20, 1, 70, true); // the oily smoke a fuel fire throws up
     if (GS.state !== 'play') continue;
     query(fp.x, fp.y, fp.r + 30, e => {
       if (!e.dead && e.z < 12 && d2(e.x, e.y, fp.x, fp.y) < (fp.r + e.r * 0.5) ** 2) ignite(e, 2.6);

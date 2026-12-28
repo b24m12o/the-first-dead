@@ -24,6 +24,7 @@ export async function run(b) {
       const p = { id: STOPS[q].id, walls: 0, pics: 0, low: 0, odd: 0, frames: doorFrames().length, up: 0, bare: 0, roofs: 0, noroof: 0, dim: 0, words: 0, sheets: [WALLS.h, ROOFS.h || 0] }; out.places.push(p);
       for (const h of houses) { if (!h.roof) continue; p.roofs++; const f = MAS.roof.get(h); if (!f || !(f.w >= h.w * TILE - 42 && f.h >= h.h * TILE - 42)) p.noroof++; if (signsOf(h).length) p.words++; for (let y = h.y; y < h.y + h.h; y++) for (let x = h.x; x < h.x + h.w; x++) { const i = y * MW + x; if (ttype[i] !== 5) continue; p.up++; if (!MAS.at.get(i)) p.bare++; } }
       for (const w of windows) if (roofedAt(w.i % MW, (w.i / MW) | 0) && !MAS.win.get(w.i)) p.dim++;
+      if (!out.awn) { const h = houses.find(o => MAS.roof.get(o) && o.awn && o.awn.length > 1); if (h) { const c = h.awn[0]; const y1 = (h.y + h.h) * TILE; const go = y => { GS.P.x = (c.a + c.b) / 2; GS.P.y = y; for (let k = 0; k < 40; k++) { GS.fadeK = 0.15; drawRoof(h, 1); } return [c.f, h.awn[h.awn.length - 1].f]; }; const near = go(y1 + 9); out.awn = [near[0], h.awn.length > 3 ? near[1] : 1, go(y1 + 200)[0]]; } }
       if (p.id === 'clinic') { const [a, b] = houses.filter(o => kindOf(o) === 'clinic'); GS.P.x = (a.x + a.w / 2) * TILE; GS.P.y = (a.y + a.h / 2) * TILE; updateCamera(9); GS.camX = GS.P.x - viewW / 2; GS.camY = GS.P.y - viewH / 2; for (const t = performance.now(); performance.now() - t < 1200; ) render(); out.lift = [a.fade, b.fade]; }
       for (const h of houses) { if (h.roof) continue; for (let y = h.y; y < h.y + h.h; y++) for (let x = h.x; x < h.x + h.w; x++) { const i = y * MW + x; if (ttype[i] !== 5 || !(x === h.x || y === h.y || x === h.x + h.w - 1 || y === h.y + h.h - 1)) continue; p.walls++; const r = MAS.at.get(i); if (!r) continue; p.pics++; if (!(MAS.h.get(i) >= 5)) p.low++; if (!(r.u0 >= 0 && r.v0 >= 0 && r.u1 <= 1.0001 && r.v1 <= 1.0001 && r.w < 90 && r.h < 110)) p.odd++; } }
     }
@@ -51,6 +52,10 @@ export async function run(b) {
   for (const id of ['clinic', 'gas', 'motel', 'quarry', 'bridge', 'hospital'])
     check((o.places.find(p => p.id === id) || {}).words > 0, `${id} has its name up`);
   check(o.lift && o.lift[0] < 0.2 && o.lift[1] > 0.9, `the roof lifts off your room only (${o.lift})`);
+  check(
+    o.awn && o.awn[0] < 0.3 && o.awn[1] === 1 && o.awn[2] === 1,
+    `the awning you are under goes thin, no other (${o.awn})`
+  );
   check(o.solid[1] > 10 && o.solid[0] / o.solid[1] > 0.95, `solid where a wall stands (${o.solid})`);
   check(o.same && o.gl === 0 && o.gone, `built the same twice, no trouble on the card (${o.same}, ${o.gl}, ${o.gone})`);
   check(!errs.length, 'page errors: ' + errs.join(' | '));

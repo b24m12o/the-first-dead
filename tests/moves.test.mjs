@@ -27,6 +27,9 @@ export async function run(b) {
     keys.add('d'); for (let i = 0; i < 40; i++) fr(); keys.clear(); for (let i = 0; i < 24; i++) fr();
     { const h = J(P, 0), a = J(P, 16), c = J(P, 20); out.feet = +Math.hypot((a[0] + c[0]) / 2 - h[0], (a[1] + c[1]) / 2 - h[1]).toFixed(1); }
     // a roll: the lowest any joint of him, or his pack, goes
+    // a dodge always goes as far: a roll 3.7 m; thrown back from what you aim at, a hop of 2.5 m
+    out.dash = [1, -1].map(d => { P.x = spot[0]; P.y = spot[1]; P.vx = P.vy = 0; P.aimA = P.bodyA = 0; P.dashCd = 0; keys.clear(); keys.add(d > 0 ? 'd' : 'a'); tryDash(); const x = P.x; for (let i = 0; i < 60 && P.dashT > 0; i++) fr(); keys.clear(); return [(P.x - x) * d, P.dashHop]; });
+    P.x = spot[0]; P.y = spot[1]; for (let i = 0; i < 40; i++) fr();
     keys.add('d'); for (let i = 0; i < 20; i++) fr(); P.dashCd = 0; tryDash(); let low = 99;
     for (let i = 0; i < 40; i++) { fr(); for (let b = 0; b < 22; b++) low = Math.min(low, J(P, b)[2]);
       const q = P._r3 * TWn * 4 + 3 * 12, r = FIG.models.hero.rest[3]; low = Math.min(low, DATA[q + 8] * (r[0] - 9) + DATA[q + 9] * r[1] + DATA[q + 10] * (r[2] + 2) + DATA[q + 11]); }
@@ -48,6 +51,10 @@ export async function run(b) {
   })()`);
   await pg.close();
   check(!o.err, o.err);
+  check(
+    Math.abs(o.dash[0][0] - 74) < 4 && !o.dash[0][1] && Math.abs(o.dash[1][0] - 50) < 4 && o.dash[1][1],
+    `a roll goes 3.7 m, a hop back 2.5 m: ${JSON.stringify(o.dash)}`
+  );
   check(o.stands, 'before you have taken a step you should stand there, posed');
   check(o.feet < 7, `stopped, your feet should come in under you: their middle ${o.feet} from your hips`);
   check(o.rollLow > -1, `rolling, nothing of you should go through the street: down to ${o.rollLow}`);

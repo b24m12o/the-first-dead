@@ -158,6 +158,20 @@ function drawSmoke(low) {
         a = Math.min(1, (q.life / q.max) * 2) * 0.7,
         sc = q.size * (0.6 + t * q.grow * 1.5);
       const tc = q.c || [1, 1, 1];
+      if (q.haze) {
+        // a spore's dust: fine and even, thin enough round you that you can see where you stand
+        const p = GS.P,
+          near = p ? clamp((Math.hypot(q.x - p.x, q.y - p.y) - 14) / 60, 0, 1) : 1,
+          al = Math.min(1, t * 6, (q.life / q.max) * 2.2) * q.haze * (0.22 + 0.78 * near);
+        drawPuff(q, Math.max(t, q.th), sc, sc, tc[0], tc[1], tc[2], al, al * 0.022, al * 0.021, al * 0.009);
+        continue;
+      }
+      if (q.soot) {
+        const al = Math.min(1, t * 7) * (1 - t) * 0.82,
+          pale = 1 + t * 1.5;
+        drawPuff(q, t * 1.1, sc, sc, tc[0] * pale, tc[1] * pale, tc[2] * pale, al);
+        continue;
+      }
       const em = (q.em || 0) * a; // spores glow faintly sick, so you can see the cloud in the dark and keep out of it
       drawPuff(q, t, sc, sc, tc[0], tc[1], tc[2], q.c ? a * 0.9 : a, em, em, em * 0.45);
     }
@@ -360,6 +374,13 @@ export function render() {
       youRing(GS.P);
     }
     for (const b of GS.buddies) ao(b.x - 0.5, b.y + 1, 18 * PEOPLE * 1.2, 0.4, b.bodyA, 1.15);
+    // what's thrown up in the air has its shadow on the street under it, smaller and fainter the higher it is: without
+    // one, a piece coming down seemed to slide along the ground
+    for (const q of GS.parts)
+      if ((q.k === 9 || q.m3d) && q.life > 0.2) {
+        const z = Math.max(0, q.z || 0);
+        ao(q.x + z * 0.12, q.y + 1 + z * 0.1, 4.2 * (q.size0 || 1) * (1 + z * 0.015), 0.42 / (1 + z * 0.06), 0, 1.2);
+      }
     for (const b of GS.fallen || []) ao(b.x - 0.5, b.y + 1, 22 * PEOPLE * 1.2, 0.3, b.bodyA, 1.6);
     for (const b of victims) ao(b.x - 0.5, b.y + 1, 22 * PEOPLE * 1.2, 0.3, b.bodyA, 1.6);
     for (const e of GS.enemies)
@@ -1414,6 +1435,7 @@ export function render() {
     ll = Math.hypot(...Lv);
   gl.uniform3f(P_COMP.u.uL, Lv[0] / ll, Lv[1] / ll, Lv[2] / ll);
   gl.uniform1f(P_COMP.u.uCav, gfxPreset().cav);
+  gl.uniform4f(P_COMP.u.uEyeW, GS.camX, -GS.camY, viewW / viewH, GS.time % 4096);
   [rtScene.texs[0], rtScene.texs[1], rtLight.texs[0], rtScene.texs[2], rtShadow.texs[0]].forEach((t, i) => {
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, t);
@@ -1515,6 +1537,7 @@ export function render() {
   gl.uniform2f(P_FINAL.u.uTexel, 1 / RW, 1 / RH);
   gl.uniform1f(P_FINAL.u.uSharpen, gfxPreset().sharpen);
   gl.uniform4f(P_FINAL.u.uWx, WXV[0], WXV[1], WXV[2], WXV[3]);
+  gl.uniform4f(P_FINAL.u.uSpore, GS.state === 'play' ? GS.P.sporeV || 0 : 0, GS.camX, -GS.camY - viewH, viewH);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   drawUI();
 }

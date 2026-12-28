@@ -2,6 +2,7 @@
 // The dead up against you. A walker, a runner or a brute that has reached you stays there and strikes, again and again:
 // it doesn't run through you, circle you or bounce off you like a ball. A brute's blow is one you can see, a great arm up
 // over its head and down. And held at a door they beat on it, the door jolting with each blow, not shaking by itself.
+// A dog bites, lets go, circles and comes in again. One that crawls stops at your boots and has hold of one.
 // A boss is as solid: run at one and you slide off round it, never stood inside it; a roll still takes you past it.
 import { openGame, check } from './lib/harness.mjs';
 
@@ -74,6 +75,34 @@ export async function run(b) {
       keys.clear(); out.boss[bt] = R;
     }
     GS.boss = null;
+    // a dog: in, a bite, away and round, and in again. Ten seconds of it
+    {
+      const e = put('hound', at[0] + 120, at[1] + 6), rr = reach(e, P), R = { bites: 0, near: 9, stay: 0, out: 0 };
+      let b0 = e.bitT, by = 0; P.inv = 0;
+      for (let f = 0; f < 600; f++) {
+        step(e);
+        const d = Math.hypot(e.x - P.x, e.y - P.y) / rr;
+        if (e.bitT !== b0) { b0 = e.bitT; R.bites++; }
+        R.near = Math.min(R.near, d); by = d < 1.15 ? by + 1 : 0; R.stay = Math.max(R.stay, by / 60);
+        if (R.bites) R.out = Math.max(R.out, d);
+      }
+      for (const k in R) R[k] = +R[k].toFixed(2);
+      out.dog = R;
+    }
+    // one that crawls: it stops with a hand on your boot, its body not under your feet
+    {
+      const e = put('mini', at[0] + 45, at[1] + 4), R = { near: 99, hits: 0, grip: 0 };
+      P.inv = 0;
+      let l0 = e.landT;
+      for (let f = 0; f < 480; f++) {
+        step(e);
+        R.near = Math.min(R.near, Math.hypot(e.x - P.x, e.y - P.y) / figK(e));
+        if (e.landT !== l0) { l0 = e.landT; R.hits++; }
+        R.grip = Math.max(R.grip, e._gr || 0);
+      }
+      for (const k in R) R[k] = +R[k].toFixed(2);
+      out.low = R;
+    }
     // at a door
     const wallAt = (x, y) => !!grid[Math.floor(y / TILE) * MW + Math.floor(x / TILE)];
     const d = GS.doors.find(d => d.w === 1 && [60, 100].every(k => !wallAt(d.x - d.nx * k, d.y - d.ny * k) && !wallAt(d.x + d.nx * k, d.y + d.ny * k)));
@@ -104,6 +133,18 @@ export async function run(b) {
     o.by.brute.up > 8 && o.by.brute.down >= 3,
     `a brute's arm should come up over it and down: ${JSON.stringify(o.by.brute)}`
   );
+  check(
+    o.dog.bites >= 4 && o.dog.bites <= 10 && o.dog.near > 0.6,
+    `a dog should bite, again and again, and not run through you: ${JSON.stringify(o.dog)}`
+  );
+  check(
+    o.dog.stay < 0.8 && o.dog.out > 1.5 && o.dog.out < 6,
+    `a dog should let go and circle, not stand in you: ${JSON.stringify(o.dog)}`
+  );
+  check(
+    o.low.near > 22 && o.low.hits >= 3 && o.low.grip > 0.8,
+    `a crawler should stop at your boots, get hold of one and hurt you: ${JSON.stringify(o.low)}`
+  );
   check(o.charge > 0.75, `a brute's charge should stop against you, not go through: ${o.charge} of touching`);
   for (const [k, v] of Object.entries(o.boss)) {
     check(v.near > 2.8, `${k}: running at it should stop you against it, not put you inside: ${JSON.stringify(v)}`);
@@ -119,6 +160,7 @@ export async function run(b) {
   return Object.entries(o.by)
     .map(([k, v]) => `${k} ${v.near} to ${v.far} of touching, ${v.blows} blows`)
     .concat(
+      `a dog ${o.dog.bites} bites in 10 s, off to ${o.dog.out}`,
       `a charge stops at ${o.charge}`,
       `a boss at ${Math.min(...Object.values(o.boss).map(v => v.near))} of you`,
       `${o.door.jolts} on the door`

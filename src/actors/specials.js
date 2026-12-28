@@ -15,7 +15,7 @@
 import { heroSay } from '../audio/barks.js';
 import { GK } from '../core/scale.js';
 import { GS } from '../core/gs.js';
-import { TAU, angDiff, d2, rand } from '../core/util.js';
+import { TAU, angDiff, clamp, d2, damp, lerp, rand } from '../core/util.js';
 import { MH, MW, TILE, grid } from '../world/map.js';
 import { collide, dijk, flow, los, steer, walkLine } from '../world/nav.js';
 import { NOISE } from '../game/noise.js';
@@ -566,58 +566,81 @@ export function dragPlayer(e, dt, p) {
     hurtPlayer(4 + GS.wave * 0.4, e.x, e.y, 'a dragger');
   }
 }
-// a spore's death: the cloud
+// a spore's death: the cloud. Dust: it's thrown out dense and dark from the body, then hangs there, thinner to its
+// edges, slowly turning over, specks of it catching what light there is
+const DUST = { dark: [0.27, 0.255, 0.135], pale: [0.5, 0.465, 0.27] };
+function dustPuff(s, x, y, vx, vy, life, size, th) {
+  const out = clamp(Math.hypot(x - s.x, y - s.y) / s.r, 0, 1),
+    k = clamp(out * 0.7 + rand(-0.1, 0.4), 0, 1);
+  part({
+    k: 2,
+    x,
+    y,
+    vx,
+    vy,
+    life,
+    max: life,
+    size: size * (1.1 - 0.25 * out),
+    grow: rand(0.7, 1.1),
+    drag: 1.6,
+    rot: rand(0, TAU),
+    vr: rand(-0.35, 0.35),
+    c: DUST.dark.map((v, i) => lerp(v, DUST.pale[i], k)),
+    haze: 0.8 - 0.25 * out,
+    th,
+    wind: 0.25,
+  });
+}
 export function sporeBurst(e) {
-  GS.spores.push({ x: e.x, y: e.y, r: 120 * GK, t: 7, max: 7 });
+  const s = { x: e.x, y: e.y, r: 120 * GK, t: 7, max: 7 };
+  GS.spores.push(s);
   sfx.groan(e.x, e.y);
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 24; i++) {
     const a = rand(0, TAU),
-      s = rand(30, 150);
-    part({
-      k: 2,
-      x: e.x,
-      y: e.y,
-      vx: Math.cos(a) * s,
-      vy: Math.sin(a) * s,
-      life: rand(2.5, 4),
-      max: 4,
-      size: rand(1, 1.6),
-      grow: rand(1.2, 1.8),
-      drag: 1.8,
-      rot: rand(0, TAU),
-      vr: rand(-0.5, 0.5),
-      c: [0.62, 0.62, 0.36],
-    });
+      v = rand(20, 230);
+    dustPuff(s, e.x, e.y, Math.cos(a) * v, Math.sin(a) * v * 0.85, rand(1.6, 3.2), rand(1.2, 2), 0);
   }
 }
 export function tickSpores(dt) {
   let inS = 0;
+  const p = GS.P;
   for (const s of GS.spores) {
     s.t -= dt;
-    const k = Math.min(1, s.t / 1.5);
-    if (Math.random() < dt * 40 * k) {
-      const a = rand(0, TAU),
-        r = Math.sqrt(Math.random()) * s.r;
+    const k = Math.min(1, s.t / 1.5),
+      a = rand(0, TAU),
+      r = Math.sqrt(Math.random()) * s.r;
+    if (Math.random() < dt * 34 * k)
+      dustPuff(
+        s,
+        s.x + Math.cos(a) * r * 0.92,
+        s.y + Math.sin(a) * r * 0.86,
+        rand(-14, 14),
+        rand(-16, 6),
+        rand(2, 3.2),
+        rand(1.8, 2.6),
+        0.84
+      ); // (it keeps turning over)
+    if (Math.random() < dt * 14 * k) {
+      const c = rand(0.1, 0.24);
       part({
-        k: 2,
+        k: 0,
         x: s.x + Math.cos(a) * r,
         y: s.y + Math.sin(a) * r,
-        vx: rand(-12, 12),
-        vy: rand(-16, 4),
-        life: rand(1.8, 2.8),
-        max: 2.8,
-        size: rand(1.5, 2.3),
-        grow: rand(1, 1.5),
-        drag: 1,
-        rot: rand(0, TAU),
-        vr: rand(-0.4, 0.4),
-        c: [0.66, 0.66, 0.32],
-        em: 0.16,
-        wind: 0.3,
+        vx: rand(-22, 22),
+        vy: rand(-26, 8),
+        life: rand(0.8, 1.8),
+        max: 1.8,
+        size: rand(0.05, 0.09),
+        drag: 0.4,
+        c: [c, c * 0.95, c * 0.5],
       });
-    } // the cloud keeps billowing
-    if (GS.P && d2(GS.P.x, GS.P.y, s.x, s.y) < s.r * s.r) inS = Math.max(inS, k);
+    }
+    if (p && d2(p.x, p.y, s.x, s.y) < s.r * s.r) inS = Math.max(inS, k);
   }
   GS.spores = GS.spores.filter(s => s.t > 0);
-  if (GS.P) GS.P.spore = inS; // read by movement, aim and the screen tint
+  if (p) {
+    p.spore = inS; // read by movement and aim
+    p.sporeV = lerp(p.sporeV || 0, inS, damp(inS ? 5 : 2.5, dt)); // and by the picture, which closes in and clears (post.js)
+    if (p.sporeV < 0.004) p.sporeV = 0;
+  }
 }

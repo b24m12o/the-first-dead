@@ -32,7 +32,7 @@ export async function run(b) {
     out.x0 = Math.round(P.x - sx);
     walkOn(200); step(10);
     out.x1 = Math.round(P.x - sx);
-    const mine = prints().filter(d => d.tint[0] > 0.3);
+    const mine = prints().filter(d => d.tint[0] > 0.15);
     out.mine = mine.length;
     out.past = mine.filter(d => d.x > sx + 40).length; // (carried on past it)
     // one of the dead, through it
@@ -42,7 +42,7 @@ export async function run(b) {
     const L = { x: sx - 300, y: sy, alarm: 1e9, flow: new Uint16Array(MW * MH) };
     dijk(L.flow, [Math.floor(sy / TILE) * MW + Math.floor((sx - 300) / TILE)], false);
     for (let i = 0; i < 540; i++) { z.lure = L; z.y = sy; z.x -= 0.4; step(1); GS.enemies = GS.enemies.filter(o => o === z); cam.x = z.x - viewW / 2; cam.y = z.y - viewH / 2; }
-    out.theirs = prints().filter(d => d.tint[0] > 0.3).length;
+    out.theirs = prints().filter(d => d.tint[0] > 0.15).length;
     // one crawling
     z.dead = true; GS.enemies.length = 0;
     const c = makeEnemy('skitter', sx + 160, sy); c.emerge = 1; c.aw = 0; c.crawl = true; c.sup = false; c.down = 0; c.fallA = Math.PI; c.lyG = 0; c.a = Math.PI;

@@ -5,7 +5,7 @@
 //  · a nurse: Adrenaline, a pair of auto-injectors. Faster on your feet, reloads twice as quick, nothing holds you.
 //  · a cop: their go-bag (every gun topped up), or a box of duty rounds (every shot goes through and hits harder).
 //  · a firefighter: a Fire coat. Fire and blasts can't touch you; everything else hurts less.
-//  · an armored one in riot gear: a drum-fed auto shotgun, one drum, then it's gone.
+//  · an armored one in riot gear: an auto shotgun, one magazine, then it's gone.
 import { GS } from '../core/gs.js';
 import { $ } from '../core/errors.js';
 import { d2 } from '../core/util.js';
@@ -31,7 +31,12 @@ export const BOONS = {
     t: 25,
     col: '#ffd25a',
   },
-  drum: { name: 'Drum shotgun', sub: 'Use up its one drum, then it’s gone', t: 0, col: '#ff7a6a' },
+  drum: {
+    name: 'Auto shotgun',
+    sub: 'Fires as fast as you hold it · one magazine, then it’s gone',
+    t: 0,
+    col: '#ff7a6a',
+  },
 };
 export const BOON = {
   chance: 0.06, // a dead one in the right uniform
@@ -104,7 +109,7 @@ function dropTemp(P) {
   P.owned = P.owned.filter(o => o !== g);
   delete P.mag[g];
   if (P.gun === g) equip(P.owned.includes(P.lastGun) ? P.lastGun : P.owned[0] || 'pistol');
-  floatText(P.x, P.y - 40, 'Drum empty', '#ffb08a', 15);
+  floatText(P.x, P.y - 40, 'Auto shotgun empty', '#ffb08a', 15);
 }
 export function tickBoons(dt) {
   const P = GS.P;

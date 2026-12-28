@@ -369,6 +369,9 @@ export function landShove(due = false) {
   if (GS.RUN && GS.RUN.metrics) GS.RUN.metrics.shoves = (GS.RUN.metrics.shoves || 0) + 1;
   return n;
 }
+// Your roll carries you 3.7 m whichever way you throw it, so you can count on it. Backing away from what you aim at you
+// don't roll, you hop: 2.5 m, still on your aim, planted as you land (so you're off again sooner), and sooner ready
+export const DASH = { sp: 1050 * GK, t: 0.17, back: 2, hop: { sp: 243, t: 0.2, plant: 0.25, cd: 0.75, inv: 0.24 } };
 export function tryDash() {
   if (GS.state === 'play' && GS.P.held) {
     if (GS.P.dashCd > 0) {
@@ -388,11 +391,14 @@ export function tryDash() {
   }
   const l = Math.hypot(mx, my) || 1;
   GS.P.dashA = Math.atan2(my, mx);
-  GS.P.vx = (mx / l) * 1050 * GK;
-  GS.P.vy = (my / l) * 1050 * GK;
-  GS.P.dashT = vault(GS.P, mx / l, my / l) ? VAULT.t : 0.17; // (at a window, through it: windows.js)
-  GS.P.dashCd = S.dashCd;
-  GS.P.inv = Math.max(GS.P.inv, GS.P.vault ? 0.55 : 0.3);
+  const hop = Math.abs(angDiff(GS.P.dashA, GS.P.aimA)) > DASH.back,
+    D = hop ? DASH.hop : DASH;
+  GS.P.vx = (mx / l) * D.sp;
+  GS.P.vy = (my / l) * D.sp;
+  GS.P.dashT = vault(GS.P, mx / l, my / l) ? VAULT.t : D.t; // (at a window, through it: windows.js)
+  GS.P.dashHop = hop && !GS.P.vault;
+  GS.P.dashCd = S.dashCd * (GS.P.dashHop ? D.cd : 1);
+  GS.P.inv = Math.max(GS.P.inv, GS.P.vault ? 0.55 : GS.P.dashHop ? D.inv : 0.3);
   if (GS.RUN && GS.RUN.metrics) GS.RUN.metrics.rolls++;
   rollLoad(GS.P);
   sfx.dash();

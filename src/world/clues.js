@@ -10,6 +10,7 @@
 import { GS } from '../core/gs.js';
 import { TAU, rand } from '../core/util.js';
 import { LAYOUT, TILE, cars } from './map.js';
+import { curve, paintTyre } from './stains.js';
 import { PIT } from './layouts.js';
 import { heroSay } from '../audio/barks.js';
 import { CLUE_LINES, radio } from '../audio/radio.js';
@@ -106,13 +107,8 @@ export function paintClues(a, id) {
     const [px, py] = [11.2 * TILE, 30.1 * TILE]; // where it lay
     // his tyres, locked, from where he saw it: along the road, through it and off to the tree
     for (const o of [-6.5, 6.5]) {
-      a.lineCap = 'butt';
-      a.strokeStyle = 'rgba(12,12,13,0.5)';
-      a.lineWidth = 3.6;
-      a.beginPath();
-      a.moveTo(7.2 * TILE, 30.6 * TILE + o);
-      a.bezierCurveTo(9.5 * TILE, 30.6 * TILE + o, 11.4 * TILE, 30.2 * TILE + o, 13.9 * TILE, 28.75 * TILE + o);
-      a.stroke();
+      const at = curve(7.2 * TILE, 30.6 * TILE + o, 11 * TILE, 30.75 * TILE + o, 13.9 * TILE, 28.75 * TILE + o);
+      paintTyre(a, at, 7 * TILE, 0.8, 1.1);
     }
     for (const [dx, dy, r, o] of [
       [0, 0, 30, 0.62],

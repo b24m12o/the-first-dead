@@ -2,7 +2,9 @@
 export const COMP_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uAlb; uniform sampler2D uEmi; uniform sampler2D uLight; uniform sampler2D uNrm; uniform sampler2D uShadow;
-uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uL; uniform float uCav;
+uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uL; uniform float uCav; uniform vec4 uEyeW;
+float wh(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5453); }
+float wn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(wh(i),wh(i+vec2(1.0,0.0)),f.x),mix(wh(i+vec2(0.0,1.0)),wh(i+vec2(1.0,1.0)),f.x),f.y); }
 // indoors (world/buildings.js): the moon and the sky's fill don't reach under a roof; lamps, fires and your flashlight do
 in vec2 vUv; out vec4 o;
 vec3 unpackN(vec4 q){ vec2 xy=q.a>0.004?(q.rg/q.a)*2.0-1.0:vec2(0.0); return vec3(xy,sqrt(max(0.0,1.0-dot(xy,xy)))); }
@@ -26,10 +28,18 @@ void main(){
   float fresnel=pow(1.0-clamp(N.z,0.0,1.0),5.0)*0.12;
   float ls=texture(uLight,vUv).a; vec3 lc=l/max(max(l.r,max(l.g,l.b)),0.25);
   vec3 sky=uSky, sun=uSun;
+  // standing water: dark, with the night's clouds in it. What it holds is far off, so it stays where it is on the
+  // screen while the street goes by under it, and it shivers a little. (It was one flat pale tone, edge to edge, and
+  // lay on the road like cut paper)
+  float wa=smoothstep(0.81,0.91,sp)*smoothstep(0.93,0.985,N.z);
+  if(wa>0.0){ vec2 q=uEyeW.xy*0.22+vUv*vec2(uEyeW.z,1.0)*720.0;
+    q+=vec2(wn(q*0.11+uEyeW.w*0.7),wn(q*0.11+9.0-uEyeW.w*0.6))*5.0; vec2 d=vec2(uEyeW.w*1.7,0.0);
+    float cl=wn(q*vec2(0.011,0.017)+d*0.01)*0.6+wn(q*vec2(0.027,0.043)+d*0.016)*0.28+wn(q*0.09+d*0.03)*0.12;
+    cl=smoothstep(0.26,0.86,cl);
+    a*=1.0-0.34*wa; spec*=mix(1.0,0.35+0.45*cl,wa); e+=sky*wa*(0.17+0.33*cl); }
   vec3 ambient=sky*(0.58+0.42*clamp(N.z,0.0,1.0))*(1.0-cavity);
   vec3 diffuse=sun*ndl*lit;
   vec3 c=a*(ambient+diffuse+sky*(rim+fresnel)+l*0.82)*(1.0-cavity*0.5)+sun*spec*1.48+lc*ls*0.92+e;
-  c+=sky*smoothstep(0.83,0.91,sp)*0.32; // standing water holds a little of the night sky
   float moon=pow(clamp(dot(N.xy,vec2(-0.53,-0.85)),0.0,1.0),1.4)*(1.0-0.7*N.z);
   c+=sky*moon*0.9; // the moon behind: a cold edge on whatever stands up off the ground, so a dark figure still has an outline
   o=vec4(c,1.0);
@@ -65,7 +75,10 @@ precision highp float;
 uniform sampler2D uScene; uniform sampler2D uBloom; uniform vec4 uWaves[8]; uniform int uWaveN; uniform vec4 uHaze[6]; uniform int uHazeN;
 uniform float uAspect; uniform float uDaze; uniform vec2 uEye; uniform float uHurt; uniform vec3 uHurtA; uniform float uBloomK; uniform float uTime; uniform float uGrain;
 uniform vec2 uTexel; uniform float uSharpen;
-uniform sampler2D uVis; uniform float uVisOn; uniform vec4 uWx; uniform vec2 uVisTx;
+uniform sampler2D uVis; uniform float uVisOn; uniform vec4 uWx; uniform vec2 uVisTx; uniform vec4 uSpore;
+float ph(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5453); }
+float pn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(ph(i),ph(i+vec2(1.0,0.0)),f.x),mix(ph(i+vec2(0.0,1.0)),ph(i+vec2(1.0,1.0)),f.x),f.y); }
+float pf(vec2 p){ return pn(p)*0.5+pn(p*2.1+7.3)*0.28+pn(p*4.3+1.7)*0.15+pn(p*9.1)*0.07; }
 in vec2 vUv; out vec4 o;
 vec3 tm(vec3 c){ const float k=0.74; vec3 over=max(c-k,0.0); return min(c,vec3(k))+(1.0-k)*(1.0-exp(-over/(1.0-k))); }
 void main(){
@@ -108,6 +121,12 @@ void main(){
   // Cool shadow tint and gently compressed highlights help the street lights stand apart from darkness.
   float shadowTint=(1.0-smoothstep(0.06,0.38,l))*0.055;
   c*=mix(vec3(1.0),vec3(0.90,0.98,1.08),shadowTint);
+  if(uSpore.x>0.004){ // in a spore's cloud: its dust hangs in the air between you and everything, thicker with every step away, drifting
+    vec2 q=vUv-uEye; q.x*=uAspect; vec2 w=(vUv*vec2(uSpore.w*uAspect,uSpore.w)+uSpore.yz)*0.011; // (it hangs in the street, not on the screen)
+    float n1=pf(w+vec2(uTime*0.05,uTime*0.09)+pn(w*0.7-uTime*0.06)*1.3), n2=pf(w*2.3-vec2(uTime*0.11,uTime*0.05));
+    float d=length(q)+(n1-0.5)*0.34, a=uSpore.x*smoothstep(0.1,0.5,d);
+    vec3 dust=vec3(0.17,0.158,0.09)*(0.15+smoothstep(0.25,0.8,n1)*0.95+0.35*n2)+c*vec3(0.2,0.19,0.12);
+    c=mix(c,dust,a*0.97); }
   if(uHurt+uHurtA.z>0.0){ float r=length(vd), e=smoothstep(0.35,0.95,r); // badly hurt: all round; a hit: from the side it came from
     float s=smoothstep(-0.25,1.0,dot(vd/max(r,0.001),uHurtA.xy)); c=mix(c,vec3(0.62,0.035,0.07),min(0.6,e*uHurt+smoothstep(0.3,1.0,r)*s*uHurtA.z)); }
   o=vec4(c,1.0); }`;

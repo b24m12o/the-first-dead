@@ -103,6 +103,7 @@ function drawCrate0(c) {
     ); // a little bigger than before: an air-dropped supply box is about waist-high
   } /* lit like the street, not glowing: the long case and the square box stay readable under a lamp */
 } // airborne crates cast a landing shadow instead (contact-shadow pass); the canopy is drawn overhead
+const ringUp = p => youRing(p, 0.55);
 GS.chutesDown = [];
 const CHUTE_L = 92; // suspension lines: how far the canopy hangs above its load, in screen height
 export function chuteGeom(c) {
@@ -141,6 +142,10 @@ function drawChute(c) {
     quad(R.chute2, cx, cy, rot, sx, sy, 1, 1, 1, 1, 0, 0, 0, 0);
   }
 }
+const smooth01 = v => {
+  const u = clamp(v, 0, 1);
+  return u * u * (3 - 2 * u);
+};
 function drawChuteDown(h) {
   return scaled(h.cx, h.cy, crateK(h.crate), drawChuteDown0, h);
 }
@@ -149,16 +154,14 @@ function drawChuteDown0(h) {
   const f = clamp(h.t / 1.1, 0, 1),
     e = f * f * (3 - 2 * f),
     fade = clamp(h.life / 1.5, 0, 1),
-    L = 66 * h.s + 16,
+    L = 74 * h.s + 22,
     ca = Math.cos(h.a),
     sa = Math.sin(h.a);
   const tx = h.cx + ca * L,
     ty = h.cy + 4 + sa * L,
     x = lerp(h.x, tx, e),
     y = lerp(h.y, ty, e),
-    z = h.z * (1 - e),
-    axn = x - ca * 50 * h.s,
-    ayn = y - sa * 50 * h.s; // (its near edge, where the lines are)
+    z = h.z * (1 - e);
   if (GS.SHMODE) {
     if (e > 0.6) {
       setH(4);
@@ -167,25 +170,52 @@ function drawChuteDown0(h) {
     return;
   }
   if (h.crate && !h.crate.open && fade > 0.05)
-    for (const o of [-5, 0, 5])
-      lineQ(
-        f < 1 ? x : axn,
-        (f < 1 ? y - z : ayn) + o * 0.4,
-        h.cx + o * 0.6,
-        h.cy - 6,
-        0.6,
-        0.14,
-        0.15,
-        0.1,
-        0.65 * fade,
-        0,
-        0,
-        0,
-        0,
-        R.pixel
-      );
-  if (f < 1) quad(R.chute2, x, y - z, h.rot, h.s * (1 + e * 0.3), h.s * (1 - e * 0.7), 1, 1, 1, 1 - e, 0, 0, 0, 0);
-  if (e > 0.05) quad(R.chutedn, x, y, h.a, h.s * (0.6 + 0.4 * e), h.s * (0.3 + 0.7 * e), 1, 1, 1, e * fade, 0, 0, 0, 0);
+    for (let i = -3; i <= 3; i++) {
+      // its lines: from the near side of the cloth, together at the load's ring; slack once it's down
+      const v = i * 9.5,
+        u = -50 * Math.sqrt(1 - (v / 36) ** 2) * h.s,
+        ax = f < 1 ? x + i * 6 * (1 - e) : x + ca * u - sa * v * h.s,
+        ay = f < 1 ? y - z : y + sa * u + ca * v * h.s,
+        bx = h.cx + i * 0.5,
+        by = h.cy - 6,
+        L2 = Math.hypot(bx - ax, by - ay) || 1,
+        sag = e * (4 + 3 * Math.sin(i * 2.3)) * (i % 2 ? 1 : -0.6);
+      let qx = ax,
+        qy = ay;
+      for (let k = 1; k <= 5; k++) {
+        const w = k / 5,
+          b = Math.sin(w * Math.PI) * sag,
+          nx = lerp(ax, bx, w) - ((by - ay) / L2) * b,
+          ny = lerp(ay, by, w) + ((bx - ax) / L2) * b;
+        lineQ(qx, qy, nx, ny, 0.5, 0.3, 0.3, 0.24, 0.6 * fade, 0, 0, 0, 0, R.pixel);
+        qx = nx;
+        qy = ny;
+      }
+    }
+  // the air goes out of it as it sinks: it flattens and spreads, and only when it's nearly down, the two the same size in
+  // the same place, is it the cloth on the ground (it faded from the one into the other half way, one over the other)
+  const lie = smooth01((e - 0.5) / 0.3);
+  if (e > 0.5)
+    quad(R.chutedn, x, y - z, h.a, h.s * (0.86 + 0.14 * e), h.s * (0.25 + 0.75 * e), 1, 1, 1, lie * fade, 0, 0, 0, 0);
+  if (e < 0.95) {
+    const w = Math.sin(h.t * 17) * 0.05 * (1 - e);
+    quad(
+      R.chute2,
+      x,
+      y - z,
+      h.rot + (angDiff(h.rot * 2, h.a * 2) / 2) * smooth01(e / 0.5), // (round to lie the way it's blown)
+      h.s * (1 + e * 0.1 + w),
+      h.s * (1 - smooth01(e * 1.1) * 0.58 - w),
+      1,
+      1,
+      1,
+      1 - smooth01((e - 0.68) / 0.27),
+      0,
+      0,
+      0,
+      0
+    );
+  }
 }
 function drawCrystal(c) {
   return scaled(c.x, c.y, BOX, drawCrystal0, c);
@@ -591,9 +621,12 @@ export function drawCasters() {
   }
   if (GS.P && onTruck(GS.P) && !GS.NOHERO)
     push(carKey(GS.truck) + 0.01, drawClimber, GS.P); // up its ladder and along its roof (walking round to it, he's where he stands: behind the truck when it's between you and him)
-  else if (GS.P && (GS.state !== 'over' || GS.P.down > 0) && !GS.NOHERO && !GS.P.ride)
+  else if (GS.P && (GS.state !== 'over' || GS.P.down > 0) && !GS.NOHERO && !GS.P.ride) {
+    // (up against a wall, the half of your ring that lies under it goes up it, faintly, behind you: it was cut in two)
+    if (!GS.SHMODE && !GS.P.vault && [-12, 0, 12].some(d => solidPt(GS.P.x + d, GS.P.y - GS.P.r - 6)))
+      push(atSill(GS.P) - 0.01, ringUp, GS.P);
     push(atSill(GS.P), drawRanger, GS.P);
-  else if (GS.P && GS.P.ride === 'truck' && GS.truck && !GS.NOHERO) push(carKey(GS.truck) + 0.02, drawClimber, GS.P); // up on the truck, on its gun // aboard the chopper, you're up in its door; dead, you lie where you fell
+  } else if (GS.P && GS.P.ride === 'truck' && GS.truck && !GS.NOHERO) push(carKey(GS.truck) + 0.02, drawClimber, GS.P); // up on the truck, on its gun // aboard the chopper, you're up in its door; dead, you lie where you fell
   for (const s of rideCiv()) push(s.y, drawRanger, s);
   if (GS.obj && GS.obj.type === 'gen' && GS.obj.hp > 0) push(GS.obj.y, drawGen, null);
   if (GS.obj && GS.obj.type === 'siege') {
@@ -637,11 +670,11 @@ export function drawCasters() {
     // behind a high trailer was gone altogether
     const wall = !P.ride && !P.vault && [10, 24, 38].some(d => solidPt(P.x, P.y + d));
     if (GS.enemies.some(over) || GS.corpses.some(over) || mob || wall) {
+      if (mob || wall) youRing(P, 0.5); // (under your own figure: it ran across your head and your gun)
       GS.xray = 0.5;
       drawOver(drawRanger, P);
       GS.xray = 0;
       GS.gA = 1;
-      if (mob || wall) youRing(P, 0.55);
     }
   } // a boss standing over you, alive or dead, or a trailer, never hides you: you show through it, faintly
   for (const g of GS.bangs) {

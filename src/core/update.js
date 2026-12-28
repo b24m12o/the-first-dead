@@ -97,7 +97,7 @@ import { hatchFor, openHatch, tickHatches } from '../world/sewers.js';
 import { cameUp, wayUp } from '../game/ways-up.js';
 import { graveShut, tickStones } from '../game/headstones.js';
 import { makePinned } from '../actors/idle.js';
-import { landShove } from '../game/abilities.js';
+import { DASH, landShove } from '../game/abilities.js';
 // Bodies shove each other apart, the lighter giving way. A fine grid of its own (cells as wide as two walkers) in flat
 // arrays: a horde of 400 packed round you is ~30 neighbours each to check, not ~120 through a callback
 const SEP = 40 * GK,
@@ -252,14 +252,14 @@ export function update(dt) {
   const [mx, my] = moveInput();
   if (p.dashT > 0) {
     p.dashT -= dt;
-    const hop = !p.vault && Math.abs(angDiff(p.dashA, p.aimA)) > 2; // (backing off: a hop, not a roll. It throws up dust where it comes down)
+    const hop = p.dashHop; // (backing off: a hop, not a roll. It throws up dust where it comes down)
     if (hop && p.dashT <= 0) dust(p.x, p.y, 5, 55, 0.7, 0.6);
     if (!hop && !p.vault && Math.random() < dt * 40)
       dust(p.x - Math.cos(p.dashA) * 10 * GK, p.y - Math.sin(p.dashA) * 10 * GK, 1, 30, 0.7, 0.6);
     if (p.dashT <= 0) {
       p.vault = null;
-      p.vx *= 0.4;
-      p.vy *= 0.4;
+      p.vx *= hop ? DASH.hop.plant : 0.4;
+      p.vy *= hop ? DASH.hop.plant : 0.4;
     }
   } else {
     const dz2 =

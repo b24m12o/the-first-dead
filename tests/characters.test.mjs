@@ -37,6 +37,8 @@ export async function run(b) {
     const along = s => { if (s < 0) P.throwT = -9; else { P.throwT = GS.time - s; P.throwA = 0; } drawRanger(P); return P.__th[0] - P.x; }, gripAt = () => Math.hypot(P.__th[0] - P._grip[0], P.__th[1] - P._grip[1]);
     out.grip = along(-1); out.back = along(0.13); out.rel = along(0.24); out.after = along(0.61); out.home = gripAt();
     // a roll and a badly hurt stance draw without trouble
+    // the blood you have on you shows on you, more of it with every close kill (it was counted and never drawn)
+    P.stains = []; GS.enemies.length = 0; fig3dFrame(); drawRanger(P); const row = () => DATA[P._r3 * FIG.tw * 4 + NB * 12 + 27]; out.bl = [row()]; P.stains = Array.from({ length: 20 }, () => ({ s: 0.7 })); for (let i = 0; i < 4; i++) { P.inv = 1; fr(30); GS.enemies.length = 0; fig3dFrame(); drawRanger(P); } out.bl.push(row());
     P.dashT = 0.1; P.dashA = 1; P.hp = S.maxHp * 0.1; drawRanger(P); out.rollOk = Number.isFinite(P.__th[0]);
     P.dashT = 0; P.hp = S.maxHp;
     return out;
@@ -47,6 +49,7 @@ export async function run(b) {
     Math.abs(o.blowA + Math.PI / 4) < 0.01 && o.blowNow && o.stains === 1,
     `a blow should note where it came from and leave blood: angle ${o.blowA}, now ${o.blowNow}, stains +${o.stains}`
   );
+  check(o.bl[0] === 2 && o.bl[1] > 2.6 && o.bl[1] <= 3, `the blood on you should show: ${JSON.stringify(o.bl)}`);
   check(o.sv.blow && o.sv.stains > 0, `a bitten survivor should flinch and keep the blood: ${JSON.stringify(o.sv)}`);
   check(
     o.bsMin >= 0.93 && o.bsMax <= 1.08 && o.bsMax - o.bsMin > 0.08 && o.bsBrute === 1,

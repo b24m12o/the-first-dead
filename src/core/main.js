@@ -25,7 +25,6 @@ import { runLater } from './later.js';
 import { update } from './update.js';
 import { updateCamera } from '../render/camera.js';
 import { PREG } from '../render/draw-props.js';
-import { spatSprite } from '../render/effects.js';
 import { render } from '../render/render.js';
 import { updateHud } from '../ui/hud.js';
 import { tickWorld } from '../world/tick.js';
@@ -241,7 +240,6 @@ async function boot() {
   await breathe();
   paintAtlas();
   GS.PARTREG = PREG();
-  for (let k = 0; k < 4; k++) spatSprite(k); // (made when first wanted, each held a frame up for a tenth of a second, just as something died in your face)
   {
     const D = BAKE.diag;
     let gpu = '';

@@ -10,6 +10,7 @@ import { TAU, pick, rand, randi } from '../core/util.js';
 import { MH, MW, ROAD, TILE, grid } from './map.js';
 import { GS } from '../core/gs.js';
 import { spray } from './marks.js';
+import { paintTyre } from './stains.js';
 import { paintClues, putAmbulance, putDaniel } from './clues.js';
 
 const at = (x, y) => y * MW + x;
@@ -675,12 +676,12 @@ function paintPark(a) {
       y = rand(44.5, 52) * T,
       r = rand(60, 190),
       g = rand(0, TAU);
-    a.strokeStyle = `rgba(16,16,17,${rand(0.14, 0.34)})`;
-    a.lineWidth = rand(5, 8);
+    const al = rand(0.14, 0.34) * 1.8,
+      w = rand(5, 8) / 5;
     for (const o of [0, 13]) {
-      a.beginPath();
-      a.arc(x, y, r + o, g, g + rand(0.4, 1.1));
-      a.stroke();
+      const sw = rand(0.4, 1.1),
+        R = r + o;
+      paintTyre(a, t => [x + Math.cos(g + sw * t) * R, y + Math.sin(g + sw * t) * R], R * sw, w, al);
     }
   }
   const stain = (x, y, r, c) => {

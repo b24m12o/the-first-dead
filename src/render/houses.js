@@ -857,18 +857,22 @@ function mast(P, x, y) {
   drum(P, x - 7, y + 4, TOP + H - 42, TOP + H - 38, 8, M.trim, { sd: rgb(0xb3b5ae) }); // the dish
   box(P, x + 17, y + 6, TOP + 8, 8, 5.5, 6.5, M.casing, { sd: rgb(0x86897f), w: 8 }); // the set in its cabinet
 }
+// (o.awn: each stretch of it, from x to x, so the one you're under can go see-through: masonry.js drawRoof)
 function canopy(o, P, k) {
+  o.awn = [];
   const y1 = (o.y + o.h) * TILE,
     ty = o.y + o.h - 1;
   if (k.name === 'clinic') {
     if (o.h !== 7) return;
     box(P, 28.5 * TILE, y1 + 7, TOP - 4.5, 64, 7.5, 1.8, M.trim, { sd: rgb(k.band) });
+    o.awn.push({ a: 28.5 * TILE - 64, b: 28.5 * TILE + 64, f: 1 });
     return;
   }
   for (let x = o.x; x < o.x + o.w; x++) {
     if (!wall(x, ty) || x === o.x || x === o.x + o.w - 1) continue;
     const a = x * TILE + 1.2,
       b = a + TILE - 2.4;
+    o.awn.push({ a: a - 1.2, b: b + 1.2, f: 1 });
     face(P, [[a, y1 + 13, 47], [b, y1 + 13, 47], [b, y1, 55], [a, y1, 55]], [[a, 0], [b, 0], [b, 15], [a, 15]], M.awning, { sd: rgb(k.band), s: 5 }); // prettier-ignore
     box(P, (a + b) / 2, y1 + 13, 45.6, (b - a) / 2, 0.4, 1.5, M.awning, { sd: rgb(k.band), s: 90 });
   }

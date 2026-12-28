@@ -11,19 +11,38 @@ export function paintInteriors() {
     10,
     16,
     a => {
-      // boot sole: tread bars on the ball, a separate heel block
-      a.fillStyle = '#fff';
-      for (let i = 0; i < 6; i++) {
-        const y = -6.6 + i * 1.5,
-          w = 2.9 - Math.abs(i - 2) * 0.25;
-        a.fillRect(-w, y, w * 2, 0.95);
-      }
+      // boot sole: the ball and the heel, whole shapes with the tread cut into them, pressed unevenly. (It was a row
+      // of bars: from up here, red dashes)
+      const sole = al => {
+        a.fillStyle = `rgba(255,255,255,${al})`;
+        a.beginPath();
+        a.moveTo(-1.5, 1.9);
+        a.bezierCurveTo(-3.3, -1.2, -3.2, -6.9, 0.2, -7.3);
+        a.bezierCurveTo(3.3, -7, 3, -1.4, 1.7, 1.9);
+        a.closePath();
+        a.ellipse(0.1, 4.9, 2.1, 2.3, 0, 0, TAU);
+        a.fill();
+      };
+      sole(0.5);
+      a.save();
       a.beginPath();
-      a.ellipse(0, -6.4, 2.4, 1.1, 0, Math.PI, TAU);
-      a.fill();
-      for (let i = 0; i < 3; i++) a.fillRect(-2.1, 3.2 + i * 1.35, 4.2, 0.9);
-      a.fillStyle = 'rgba(255,255,255,0.45)';
-      a.fillRect(-0.4, -6.8, 0.8, 9);
+      for (let i = 0; i < 9; i++) a.rect(-4, -7.2 + i * 1.62, 8, 1.05);
+      a.clip();
+      sole(0.75);
+      a.restore();
+      a.globalCompositeOperation = 'destination-out';
+      for (const [x, y, r] of [
+        [-1.8, -4.6, 0.8],
+        [1.5, -0.6, 0.9],
+        [0.7, 5.8, 0.7],
+        [2.2, -5.2, 0.6],
+      ]) {
+        a.fillStyle = 'rgba(0,0,0,0.6)';
+        a.beginPath();
+        a.arc(x, y, r, 0, TAU);
+        a.fill();
+      }
+      a.globalCompositeOperation = 'source-over';
     },
     0.3,
     0.6,

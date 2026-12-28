@@ -216,8 +216,6 @@ export function tickWorld(dt) {
   physTick(dt);
   GS.corpses = GS.corpses.filter(e => e.dying < (e.keep || 0.55));
   GS.whiteFlash = Math.max(0, GS.whiteFlash - dt * 1.6);
-  for (const b of GS.screenBlood) b.life -= dt;
-  keepIf(GS.screenBlood, b => b.life > 0);
   for (const h of GS.hitDirs) h.life -= dt;
   keepIf(GS.hitDirs, h => h.life > 0);
   if (GS.streakT > 0) {

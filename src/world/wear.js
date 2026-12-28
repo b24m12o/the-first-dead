@@ -262,7 +262,10 @@ export function drawAsh() {
   for (const a of ash)
     if (!a.em) {
       const f = Math.min(1, a.z / 40);
-      quad(R.pixel, a.x, a.y - a.z * 0.5, a.ph + GS.time * 0.8, a.s, a.s * 0.6, 0.6, 0.58, 0.56, 0.75 * f, 0, 0, 0, 0);
+      // a flake, not a square: ragged, turning over as it falls, so it thins to a line and opens again
+      const k = 0.45 * a.s,
+        turn = 0.3 + 0.7 * Math.abs(Math.sin(GS.time * 1.7 + a.ph * 3));
+      quad(R.chip, a.x, a.y - a.z * 0.5, a.ph + GS.time * 0.8, k, k * turn, 0.6, 0.58, 0.56, 0.7 * f, 0, 0, 0, 0);
     }
 }
 export function drawAshGlow() {

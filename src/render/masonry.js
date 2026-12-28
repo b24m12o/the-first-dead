@@ -754,7 +754,39 @@ export function drawRoof(o, k) {
   if (!r) return false;
   bset(ROOFS.a, tex0, ROOFS.n, false);
   setH(TOP * T + 4 + r.rise * 0.5);
-  quad(r, r.cx, r.cy, 0, 1, 1, k, k, k, 1, 0, 0, 0, 0);
+  const y1 = o.awn && o.awn.length ? (o.y + o.h) * TILE : 0,
+    p = GS.P;
+  let some = false;
+  if (y1)
+    for (const c of o.awn) {
+      // under its awning you see yourself: that stretch of it goes thin (it had your head and your gun)
+      const under = p && p.y > y1 - 2 && p.y < y1 + 26 && p.x > c.a - 15 && p.x < c.b + 15;
+      c.f += ((under ? 0.22 : 1) - c.f) * (GS.fadeK || 0.15);
+      if (c.f > 0.985) c.f = 1;
+      else some = true;
+    }
+  if (some) {
+    const x0 = r.cx - r.w / 2,
+      x1 = r.cx + r.w / 2,
+      top = r.cy - r.h / 2,
+      bot = r.cy + r.h / 2,
+      yA = y1 - 27.2,
+      piece = (a, b, c, d, f) => {
+        if (b - a < 0.01 || d - c < 0.01) return;
+        const u = x => r.u0 + ((x - x0) / r.w) * (r.u1 - r.u0),
+          v = y => r.v0 + ((y - top) / r.h) * (r.v1 - r.v0),
+          q = { w: b - a, h: d - c, u0: u(a), u1: u(b), v0: v(c), v1: v(d) };
+        quad(q, (a + b) / 2, (c + d) / 2, 0, 1, 1, k, k, k, f, 0, 0, 0, 0);
+      };
+    piece(x0, x1, top, yA, 1);
+    let x = x0;
+    for (const c of o.awn) {
+      piece(x, c.a, yA, bot, 1);
+      piece(c.a, c.b, yA, bot, c.f);
+      x = c.b;
+    }
+    piece(x, x1, yA, bot, 1);
+  } else quad(r, r.cx, r.cy, 0, 1, 1, k, k, k, 1, 0, 0, 0, 0);
   bset(GS.texAtlA, GS.texAtlE, GS.texAtlN, false);
   return true;
 }

@@ -5,7 +5,7 @@ import { buildEdge } from './edge.js';
 import { GROUND, groundMap } from '../render/ground.js';
 import { GS } from '../core/gs.js';
 import { paintMarks, paintSchool } from './marks.js';
-import { dryBlood, paintDrag, paintPuddle, paintSkid } from './stains.js';
+import { dryBlood, paintDrag, paintPuddle, paintSkid, paintTyre, curve } from './stains.js';
 import { paintBoards } from './boards.js';
 import { TAU, clamp, pick, rand, randi } from '../core/util.js';
 import { DLOOK } from '../core/profile.js';
@@ -1412,12 +1412,10 @@ function bakeMap() {
     for (let i = 0; i < 40; i++) {
       const x = rand(3 * TILE, WW - 3 * TILE),
         y = rand(27 * TILE, 34 * TILE);
-      a.strokeStyle = 'rgba(20,20,22,0.45)';
-      a.lineWidth = rand(6, 9);
-      a.beginPath();
-      a.moveTo(x, y);
-      a.lineTo(x + rand(60, 160), y + rand(-10, 10));
-      a.stroke();
+      const w = rand(6, 9) / 6,
+        L = rand(60, 160),
+        dy = rand(-10, 10);
+      paintTyre(a, t => [x + L * t, y + dy * t * t], L, w, 0.42);
     }
     // every wreck on the road tells how it got there: tyre streaks back along its lane (swerving on the ones that
     // jack-knifed), fuel and oil soaked into the asphalt under it, a spray of glass off the front, bits of trim, and a
@@ -1439,18 +1437,23 @@ function bakeMap() {
         for (const off of [-11, 11]) {
           const ox = -sa * off,
             oy = ca * off;
-          a.strokeStyle = `rgba(14,14,15,${rand(0.28, 0.42)})`;
-          a.lineWidth = rand(4.5, 6);
-          a.lineCap = 'round';
-          a.beginPath();
-          a.moveTo(bx + ox, by + oy);
-          a.quadraticCurveTo(
-            bx + ox - lx * len * 0.5 - ly * sw,
-            by + oy - ly * len * 0.5 + lx * sw,
-            bx - ox * 0.4 - lx * len,
-            by - oy * 0.4 - ly * len
+          const al = rand(0.28, 0.42) * 1.5,
+            w = rand(4.5, 6) / 5;
+          // (from the wreck back: darkest where it stopped)
+          paintTyre(
+            a,
+            curve(
+              bx - ox * 0.4 - lx * len,
+              by - oy * 0.4 - ly * len,
+              bx + ox - lx * len * 0.5 - ly * sw,
+              by + oy - ly * len * 0.5 + lx * sw,
+              bx + ox,
+              by + oy
+            ),
+            len,
+            w,
+            al
           );
-          a.stroke();
         }
       {
         const g = a.createRadialGradient(c.x, c.y, 2, c.x, c.y, L * 0.8);
@@ -1486,9 +1489,22 @@ function bakeMap() {
         a.save();
         a.translate(fx + Math.cos(t) * d, fy + Math.sin(t) * d);
         a.rotate(rand(0, TAU));
-        a.fillStyle = Math.random() < 0.5 ? 'rgba(30,30,32,0.85)' : 'rgba(110,108,104,0.8)';
-        rr(a, -rand(6, 12), -2, rand(12, 24), rand(3, 5), 1.5);
-        a.fill();
+        // thin and bent, with a shadow and a lit edge. (It was a dark lozenge, and looked like a hole in the road)
+        const chrome = Math.random() >= 0.5,
+          x0 = -rand(6, 12),
+          l = rand(12, 24),
+          bow = rand(3, 5) * 0.5;
+        const strip = (o, w, c) => {
+          a.strokeStyle = c;
+          a.lineWidth = w;
+          a.beginPath();
+          a.moveTo(x0, o);
+          a.quadraticCurveTo(x0 + l * 0.62, o - bow, x0 + l, o + bow * 0.4);
+          a.stroke();
+        };
+        strip(1, 2.4, 'rgba(6,6,8,0.4)');
+        strip(0, 1.9, chrome ? 'rgba(96,95,92,0.95)' : 'rgba(34,34,37,0.95)');
+        strip(-0.5, 0.6, chrome ? 'rgba(158,156,150,0.7)' : 'rgba(84,84,90,0.8)');
         a.restore();
       } // a bumper end, a strip of trim
     }
@@ -1882,15 +1898,10 @@ function bakeMap() {
     a.fillStyle = 'rgba(30,30,32,0.5)';
     a.fillRect(-9, 2.5, 18, 1.5);
     a.restore();
-    a.strokeStyle = 'rgba(28,28,30,0.3)';
-    a.lineCap = 'round';
     for (let i = 0; i < 2; i++) {
-      const yy = rand(-22, 22);
-      a.lineWidth = rand(8, 12);
-      a.beginPath();
-      a.moveTo(-150, yy);
-      a.quadraticCurveTo(0, yy + rand(-14, 14), 150, yy + rand(-10, 10));
-      a.stroke();
+      const yy = rand(-22, 22),
+        w = rand(8, 12) / 8;
+      paintTyre(a, curve(-150, yy, 0, yy + rand(-14, 14), 150, yy + rand(-10, 10)), 300, w, 0.32);
     } /* tyre marks across it from whoever drove through since */
     a.lineCap = 'butt';
     a.lineJoin = 'miter';
