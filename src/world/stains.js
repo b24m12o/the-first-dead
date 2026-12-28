@@ -73,7 +73,7 @@ export function paintPuddle(a, h, x, y, w, ht, sc) {
   const seed = Math.round(x * 3 + y * 17);
   a.drawImage(
     water(w, ht, sc, seed, (wa, deep, damp) => {
-      const al = damp * 0.3 * (1 - wa) + wa * (0.3 + 0.24 * deep);
+      const al = damp * damp * 0.36 * (1 - wa) + wa * (0.36 + 0.16 * deep); // (at its edge a skin of water, the road seen through it; dark only where it's deep)
       return al > 0.004 && [10 + 12 * deep * wa, 13 + 17 * deep * wa, 18 + 28 * deep * wa, al];
     }),
     x - w * 2,
@@ -83,8 +83,8 @@ export function paintPuddle(a, h, x, y, w, ht, sc) {
   );
   h.drawImage(
     water(w, ht, 0.5, seed, (wa, deep, damp) => {
-      const m = Math.min(1, wa * 2.5); // (it shines right to its edge: dark water that didn't drew a black line round it)
-      return damp > 0.01 && [0, 110 + 130 * m, 0, damp * 0.5 * (1 - m) + m];
+      const m = Math.min(1, wa * 2.5); // (it shines right to its edge: dark water that didn't drew a black line round it; and more the deeper it is)
+      return damp > 0.01 && [0, 110 + (84 + 50 * step(0.05, 0.75, deep)) * m, 0, damp * 0.5 * (1 - m) + m];
     }),
     x - w * 2,
     y - ht * 2,

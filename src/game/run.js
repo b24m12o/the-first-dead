@@ -150,6 +150,7 @@ export function newRun(forMenu = false) {
   GS.pieces = [];
   GS.flat = [];
   GS.dropped = [];
+  GS.planks = [];
   GS.fenceWay = new Map();
   GS.riverRed = [];
   GS.pbullets = [];
@@ -209,6 +210,7 @@ export function newRun(forMenu = false) {
   cam.y = GS.P.y - viewH / 2;
   cam.vx = cam.vy = cam.lx = cam.ly = 0;
   GS.crates = [];
+  GS.opened = [];
   GS.chutesDown = [];
   GS.hitDirs = [];
   GS.slowmo = 0;

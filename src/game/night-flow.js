@@ -267,7 +267,7 @@ function dropKit(kit, t) {
         null,
         null,
         null,
-        'Mines, gas drums and a noise maker · open the crate, then set them up before dark',
+        'Mines, fuel cans and a noise maker · open the crate, then set them up before dark',
         null,
         'Trap kit'
       );

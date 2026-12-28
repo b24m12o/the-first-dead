@@ -33,9 +33,12 @@ import { GRAVES } from './graves.mjs';
 import { TRUCKSTOP } from './truckstop.mjs';
 import { GUARDPOST } from './guardpost.mjs';
 import { TRUCKGUN } from './truckgun.mjs';
+import { ROOFGAP } from './roofgap.mjs';
 import { OXYGEN } from './oxygen.mjs';
 import { HOSEGEAR } from './hose.mjs';
 import { ROOMS } from './rooms.mjs';
+import { BOARDS } from './boards.mjs';
+import { WEEDS } from './weeds.mjs';
 import { WARD } from './ward.mjs';
 import { SCANNER } from './scanner.mjs';
 import { GEAR_MESH } from './gear.mjs';
@@ -71,9 +74,12 @@ const MODELS = Object.fromEntries(
     ...TRUCKSTOP,
     ...GUARDPOST,
     ...TRUCKGUN,
+    ...ROOFGAP,
     ...OXYGEN,
     ...HOSEGEAR,
     ...ROOMS,
+    ...BOARDS,
+    ...WEEDS,
     ...WARD,
     ...SCANNER,
     ...GEAR_MESH,
@@ -450,7 +456,7 @@ try {
       };
       // close up, the small things (boots) carved out of the body and built again on their own finer grid
       const F = !li && M.FINE;
-      const G = F && F.ALL ? [] : [await grid(F ? F.CUT : M.GLSL, lo, hi, RES)]; // (ALL: made of pieces, no body they're cut from)
+      const G = M.RAW ? [M.RAW()] : F && F.ALL ? [] : [await grid(F ? F.CUT : M.GLSL, lo, hi, RES)]; // (ALL: made of pieces, no body they're cut from)
       if (F) for (const Q of F.PARTS) G.push(await grid(Q.GLSL, Q.BOUNDS[0], Q.BOUNDS[1], Q.RES));
       let nv = G.reduce((a, g) => a + g.nv, 0),
         pos = new Float32Array(nv * 3),
@@ -507,7 +513,7 @@ try {
         nv = L.keep.length;
         net.idx = L.idx;
       }
-      if (M.RIGID && !M.REMAP) {
+      if (M.RIGID && !M.REMAP && !M.RAW) {
         // (all of a piece: its flat sides need no more than a few triangles)
         const L = simplify({ pos, nrm, ao, reg, col, part, idx }, (M.ERR || 0.09) * RES); // (ERR: how far off its shape it may be, in grid steps)
         ({ pos, nrm, ao, reg, col, part } = L);

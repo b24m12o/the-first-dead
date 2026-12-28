@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { growWeeds } from './weeds.js';
 import { buildMasonry, isRuin } from '../render/masonry.js';
 import { kindOf } from '../render/houses.js';
 import { buildEdge } from './edge.js';
@@ -7,6 +8,7 @@ import { GS } from '../core/gs.js';
 import { paintMarks, paintSchool } from './marks.js';
 import { dryBlood, paintDrag, paintPuddle, paintSkid, paintTyre, curve } from './stains.js';
 import { paintBoards } from './boards.js';
+import { paintCarpet, paintRug } from './carpets.js';
 import { TAU, clamp, pick, rand, randi } from '../core/util.js';
 import { DLOOK } from '../core/profile.js';
 import { gl } from '../render/gl.js';
@@ -1089,19 +1091,10 @@ function ruinFloor(a, o, x, y, w, h) {
           a.globalAlpha = rand(0.72, 0.92);
           a.fillRect(rx + i * 13, ry + j * 13, 12.6, 12.6);
         }
-    } else {
-      a.fillStyle = pick(['#5a3a34', '#3f4a42', '#54483a']);
-      a.globalAlpha = 0.85;
-      a.fillRect(rx, ry, rw, rh);
-      a.globalAlpha = 0.5;
-      a.strokeStyle = '#8c7a58';
-      a.lineWidth = 2;
-      a.strokeRect(rx + 5, ry + 5, rw - 10, rh - 10);
-      a.strokeRect(rx + 10, ry + 10, rw - 20, rh - 20);
-    }
+    } else paintRug(a, rx, ry, rw, rh, o.x * 57 + o.y * 23);
     a.globalAlpha = 1;
   };
-  if (w > 150 && h > 150) {
+  if (kindOf(o) !== 'room' && w > 150 && h > 150) {
     const rw = 13 * randi(5, 7),
       rh = 13 * randi(4, 6);
     room(x + rand(42, w - rw - 42), y + rand(42, h - rh - 42), rw, rh);
@@ -1216,6 +1209,12 @@ function bakeMap() {
       a.restore();
     }
   }
+  // (the motel's rooms share their walls: each carpet from the middle of one to the middle of the next, once all their
+  // floors are down)
+  if (GROUND.on)
+    for (const o of houses)
+      if (kindOf(o) === 'room')
+        paintCarpet(a, (o.x + 0.5) * TILE, (o.y + 0.5) * TILE, (o.w - 1) * TILE, (o.h - 1) * TILE, o.x * 57 + o.y * 23);
   // sidewalks and asphalt
   for (let ty = 0; ty < MH; ty++)
     for (let tx = 0; tx < MW; tx++) {
@@ -2375,6 +2374,7 @@ function bakeMap() {
         bend: 0,
       });
     }
+  growWeeds();
   placeHatches(); // the manhole lids, in the asphalt (sewers.js)
   paintLayout(a, h, LAYOUT); // the place's own features, last: nothing painted over the river or the helipad
   // map normals from height field + painted detail

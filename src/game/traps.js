@@ -2,7 +2,7 @@
 // Traps: a belt of them beside your gun, for any night, not only the horde's. Pick one on the Q wheel (or switch with
 // the switch key) and the trap key uses it:
 //  · Land mine: thrown to the cursor. It arms a moment after it lands and blows when the dead step near it.
-//  · Gas drum: set down in front of you. Shoot it (or let a blast or a fire reach it) and it bursts into a wide pool
+//  · Fuel can: off your hip and set down in front of you. Shoot it (or let a blast or a fire reach it) and it bursts into a wide pool
 //    of burning fuel.
 //  · Noise maker: an old alarm clock, thrown. For ten seconds it pulls every zombie within earshot to it, and a horde
 //    from right across the map. Only the ones already on you stay on you; and your gunfire, a blast or a hit sends the
@@ -14,13 +14,15 @@ import { roofStop } from '../world/roofs.js';
 import { GK } from '../core/scale.js';
 import { GS } from '../core/gs.js';
 import { $ } from '../core/errors.js';
-import { TAU, clamp, d2, rand } from '../core/util.js';
+import { TAU, clamp, d2, lerp, rand } from '../core/util.js';
 import { cars } from '../world/map.js';
-import { query, blockPt } from '../world/nav.js';
+import { blockPt, carHalf, query } from '../world/nav.js';
 import { sfx } from '../audio/sfx.js';
 import { noise } from '../audio/audio.js';
 import { floatText, sparks } from '../render/effects.js';
 import { explode } from './combat.js';
+import { workHand } from './hands.js';
+import { carTop } from '../render/fig3d.js';
 import { S, cam } from './state.js';
 import { startFlare } from './gadgets.js';
 import { kn } from '../core/binds.js';
@@ -32,7 +34,7 @@ import { radarBox } from '../ui/hud.js';
 
 export const TRAP = {
   mine: { name: 'Land mine', short: 'Mine', desc: 'Thrown. Blows when they step near it.' },
-  drum: { name: 'Gas drum', short: 'Gas drum', desc: 'Set down. Shoot it for a wide pool of fire.' },
+  drum: { name: 'Fuel can', short: 'Fuel can', desc: 'Set down. Shoot it for a wide pool of fire.' },
   noise: { name: 'Noise maker', short: 'Noise maker', desc: 'Thrown. Pulls them to it for 10 s, a horde too.' },
   rig: { name: 'Car rig', short: 'Car rig', desc: 'Stand by a parked car. The next hit blows it big.' },
 };
@@ -40,7 +42,9 @@ export const TRAP_ORDER = ['mine', 'drum', 'noise', 'rig']; // what the wheel an
 export const TRAP_MAX = { mine: 3, drum: 3, noise: 3, rig: 2 };
 GS.lmines = [];
 GS.tthrows = [];
+GS.putting = null;
 export function resetTraps() {
+  GS.putting = null;
   GS.lmines = [];
   GS.tthrows = [];
 }
@@ -147,17 +151,91 @@ export function trapDown() {
   if (GS.state !== 'play' || !GS.P || GS.P.hp <= 0) return;
   useTrap();
 }
-function rigCar(c) {
-  c.rig = true;
-  c.hp = Math.min(c.hp, 1);
-  c.hasAlarm = false;
-  GS.RUN.traps.rig--;
+// what's set down by hand: a can of fuel off his hip and onto the road, a charge onto a car. His free hand goes to it
+// and brings it round (hands.js), and it's in that hand till it's down (it used to be there from nowhere, at once).
+// Anything that takes his hands before that, a shot, a roll, and it goes down where it is
+const PUT = { t: 0.55, grab: 0.36 };
+export const CAN = { k: 0.8, grip: 15.7 }; // (how big, and how high its handle is: pickups.mjs)
+// the nearest place on a car's body to him, in the car's own frame, a hand's breadth in from its edge
+function nearOn(c, P) {
+  const s = Math.sin(c.a),
+    o = Math.cos(c.a),
+    dx = P.x - c.x,
+    dy = P.y - c.y,
+    [hl, hw] = carHalf(c);
+  return [clamp(dx * o + dy * s, 8 - hl, hl - 8), clamp(dy * o - dx * s, 7 - hw, hw - 7)];
+}
+function put(kind, car = null) {
+  const P = GS.P;
+  GS.putting = { kind, t: 0, car, at: car && nearOn(car, P) };
+  GS.RUN.traps[kind]--;
   GS.RUN.kitLit = false;
-  sfx.ting();
-  floatText(c.x, c.y - 40, 'Rigged · one hit and it goes', '#ff8a6a', 14);
+  sfx.swap();
+}
+function putAt(g, P) {
+  // where it goes: ahead of him, a little to his free hand's side; or that place on the car
+  if (g.car) {
+    const c = g.car,
+      [u, v] = g.at;
+    return [
+      c.x + u * Math.cos(c.a) - v * Math.sin(c.a),
+      c.y + u * Math.sin(c.a) + v * Math.cos(c.a),
+      (carTop(c, u, v) || 14) + 2,
+    ];
+  }
+  const a = P.bodyA ?? P.aimA;
+  return [P.x + Math.cos(a) * 16 + Math.sin(a) * 4, P.y + Math.sin(a) * 16 - Math.cos(a) * 4, CAN.grip * CAN.k];
+}
+function tickPut(dt) {
+  const g = GS.putting,
+    P = GS.P;
+  if (!g) return;
+  g.t += dt;
+  const took =
+      P.dashT > 0 || P.vault || P.hp <= 0 || GS.time - (P.lastShotT ?? -9) < 0.05 || GS.time - (P.throwT ?? -9) < 0.05,
+    a = P.bodyA ?? P.aimA,
+    c = Math.cos(a),
+    s = Math.sin(a),
+    k = clamp((g.t / PUT.t - PUT.grab) / (1 - PUT.grab), 0, 1),
+    e = k * k * (3 - 2 * k),
+    T = putAt(g, P),
+    H = [P.x - c * 3 + s * 9, P.y - s * 3 - c * 9, 17], // (at his hip)
+    w = Math.sin(e * Math.PI) * 5; // (round wide of his knee)
+  workHand(
+    lerp(H[0], T[0], e) + s * w,
+    lerp(H[1], T[1], e) - c * w,
+    lerp(H[2], T[2], g.car ? Math.min(1, e * 2.2) : e) + (g.car ? w : 0)
+  ); // (up over the side of the car first)
+  g.held = k > 0;
+  if (g.t < PUT.t && !took) return;
+  GS.putting = null;
+  if (g.car) {
+    const q = g.car;
+    q.rig = true;
+    q.rigAt = g.at;
+    q.hp = Math.min(q.hp, 1);
+    q.hasAlarm = false;
+    sfx.ting();
+    return floatText(q.x, q.y - 40, 'Rigged · one hit and it goes', '#ff8a6a', 14);
+  }
+  const h = P._put,
+    near = h && g.held && Math.hypot(h[0] - T[0], h[1] - T[1]) < 26 && !blockPt(h[0], h[1]);
+  GS.barrels.push({
+    x: near ? h[0] : T[0],
+    y: near ? h[1] : T[1],
+    z: near ? Math.max(0, h[2] - CAN.grip * CAN.k) : 0,
+    yaw: a,
+    r: 12,
+    hp: 20,
+    dead: false,
+    gas: true,
+  });
+  noise(0.12, 0.06, 700, 220, 'lowpass'); // (a full can on the road)
+  floatText(P.x, P.y - 44, 'Fuel can down · shoot it when they come', '#e8c46a', 13);
 }
 function useTrap() {
   const P = GS.P;
+  if (GS.putting) return; // (his hand's full)
   let t = GS.RUN.trapSel;
   if (!(have()[t] > 0)) t = GS.RUN.trapSel = TRAP_ORDER.find(k => have()[k] > 0);
   if (!t) {
@@ -167,19 +245,17 @@ function useTrap() {
   if (t === 'rig') {
     const c = carNear();
     if (!c) return floatText(P.x, P.y - 44, 'Stand by a parked car to rig it', '#cfd6d9', 13);
-    rigCar(c);
+    put('rig', c);
     if (!(have().rig > 0)) GS.RUN.trapSel = TRAP_ORDER.find(k => have()[k] > 0) || t;
     return;
   } else if (t === 'mine') throwTo('mine', 330);
   else if (t === 'noise') throwTo('noise', 420);
   else if (t === 'drum') {
-    const a = P.aimA,
-      x = P.x + Math.cos(a) * 34 * GK,
-      y = P.y + Math.sin(a) * 34 * GK;
-    if (blockPt(x, y)) return floatText(P.x, P.y - 44, 'No room for the drum there', '#cfd6d9', 13);
-    GS.barrels.push({ x, y, r: 14, hp: 20, dead: false, gas: true });
-    noise(0.18, 0.06, 500, 160, 'lowpass'); // the clunk of a full drum set down
-    floatText(P.x, P.y - 44, 'Gas drum down · shoot it when they come', '#e8c46a', 13);
+    const [x, y] = putAt({}, P);
+    if (blockPt(x, y)) return floatText(P.x, P.y - 44, 'No room for the can there', '#cfd6d9', 13);
+    put('drum');
+    if (!(have()[t] > 0)) GS.RUN.trapSel = TRAP_ORDER.find(k => have()[k] > 0) || t;
+    return;
   }
   GS.RUN.traps[t]--;
   GS.RUN.kitLit = false;
@@ -187,6 +263,7 @@ function useTrap() {
 }
 export function tickTraps(dt) {
   if (!GS.P) return;
+  tickPut(dt);
   for (const g of GS.tthrows) {
     if (inHand(g, GS.P, dt)) continue;
     g.t += dt;
@@ -203,6 +280,7 @@ export function tickTraps(dt) {
     }
   }
   GS.tthrows = GS.tthrows.filter(g => !g.done);
+  for (const b of GS.barrels) if (b.z > 0) b.z = Math.max(0, b.z - (b.vz = (b.vz || 0) + 420 * dt) * dt);
   for (const m of GS.lmines) {
     m.arm -= dt;
     if (m.arm > 0 || m.done) continue;

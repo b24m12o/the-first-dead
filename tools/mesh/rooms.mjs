@@ -132,6 +132,29 @@ void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float m=model(p)+0.04, f=fbm(p.xy*
   [5.2, 5.2, 14.6],
   0.3
 );
+// a motel room's dresser, against the back wall: three drawers a side, one left pulled out, the set on top of it with its
+// tube dead, and the lamp
+const DRESSER = of(
+  HEAD +
+    `
+float box(vec3 p){ float d=sdBox(p,vec3(0.0,0.0,8.6),vec3(17.4,6.2,7.2),0.25); d=min(d,sdBox(p,vec3(0.0,0.1,16.3),vec3(18.2,6.8,0.6),0.2)); vec3 q=vec3(abs(p.x)-16.2,abs(p.y)-5.0,p.z); d=min(d,sdBox(q,vec3(0.0,0.0,0.9),vec3(0.9,0.9,1.0),0.1)); return d; }
+float fronts(vec3 p){ float x=abs(p.x)-8.6, z=p.z-(3.9+4.7*clamp(floor((p.z-1.5)/4.7),0.0,2.0)); float d=sdBox(vec3(x,p.y,z),vec3(0.0,6.3,0.0),vec3(7.9,0.45,2.0),0.15); return d; }
+float drawer(vec3 p){ vec3 q=p-vec3(8.6,8.0,8.6); return max(sdBox(q,vec3(0.0),vec3(7.9,4.6,2.0),0.15),-sdBox(q,vec3(0.0,-0.4,1.0),vec3(7.2,3.9,2.2),0.0)); }
+float pulls(vec3 p){ float x=abs(p.x)-8.6, z=p.z-(3.9+4.7*clamp(floor((p.z-1.5)/4.7),0.0,2.0)), y=(p.x>0.0&&p.z>6.2&&p.z<10.9)?12.9:7.0; return sdBox(vec3(x,p.y-y,z),vec3(0.0),vec3(1.7,0.4,0.35),0.1); }
+vec3 tv(vec3 p){ p-=vec3(-6.4,-0.4,16.9); p.xy=vec2(p.x*0.985-p.y*0.17,p.y*0.985+p.x*0.17); return p; }
+float set(vec3 p){ vec3 q=tv(p); float d=sdBox(q,vec3(0.0,0.6,6.0),vec3(8.6,4.2,5.6),0.7); d=min(d,sdBox(q,vec3(0.0,-3.6,5.6),vec3(6.2,2.6,4.2),1.2)); return max(d,-sdBox(q,vec3(-1.5,5.2,6.2),vec3(5.7,1.0,4.3),0.5)); }
+float tube(vec3 p){ vec3 q=tv(p); return max(length(q-vec3(-1.5,-9.0,6.2))-13.6,sdBox(q,vec3(-1.5,3.4,6.2),vec3(5.8,2.0,4.4),0.3)); }
+float ears(vec3 p){ vec3 q=tv(p); return min(sdCap(q,vec3(0.4,-0.6,11.4),vec3(7.4,-1.6,20.6),0.28,0.2),sdCap(q,vec3(-0.4,-0.6,11.4),vec3(-6.0,-2.4,19.4),0.28,0.2)); }
+float lampB(vec3 p){ float d=cylZ(p,vec2(11.2,-1.0),2.6,16.8,17.7,0.2); return min(d,sdEll(p,vec3(11.2,-1.0,20.4),vec3(1.9,1.9,3.2))); }
+float shade(vec3 p){ vec3 q=p-vec3(11.2,-1.0,27.2); q.x+=0.16*q.z; float r=4.9-0.32*q.z; return max(max(length(q.xy)-r,abs(q.z)-3.7),-(length(q.xy)-r+0.7)); }
+float model(vec3 p){ return max(min(min(min(box(p),fronts(p)),min(drawer(p),pulls(p))),min(min(set(p),tube(p)),min(ears(p),min(lampB(p),shade(p))))),-p.z); }
+void attrs(vec3 p){ gPart=0; gU=0.6; gReg=99; float m=model(p)+0.04, f=fbm(vec2(p.x*0.14,p.z*0.9)+p.y*0.3); gCol=mix(hx(0x7c5434),hx(0x5a3a24),f); if(fronts(p)<=m||drawer(p)<=m) gCol=mix(hx(0x8d623d),hx(0x6b482c),f); if(pulls(p)<=m) gCol=hx(0xa88a4e);
+  if(set(p)<=m){ gCol=mix(hx(0x4d4138),hx(0x352c26),f); vec3 q=tv(p); if(q.y>4.2&&q.x>5.2) gCol=fract(q.z*0.9)<0.4?hx(0x201c1a):hx(0x8a8478); } if(tube(p)<=m) gCol=hx(0x24302e); if(ears(p)<=m) gCol=hx(0xa8a9a6); if(lampB(p)<=m) gCol=mix(hx(0x5c7a74),hx(0x3e5651),f); if(shade(p)<=m) gCol=mix(hx(0xd2c39c),hx(0xa8946a),fbm(p.xz*0.4)); }
+`,
+  [-19.0, -8.2, -0.1],
+  [19.0, 14.0, 38.4],
+  0.4
+);
 // a door's leaf (src/world/leaf.js): hinged at x 0, two panels sunk in each face, brass at the far edge; its paint (a, over
 // the wood under it, b) gone at the edges and along the foot. w: how wide it is
 const leaf = (a, w = 38, b = '0x745538') => ({
@@ -170,6 +193,7 @@ export const ROOMS = {
   st_till: TILL,
   st_washer: WASHER,
   st_mbed: MBED,
+  st_dresser: DRESSER,
   st_table: TABLE,
   st_pew: PEW,
 };

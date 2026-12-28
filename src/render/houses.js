@@ -600,6 +600,11 @@ function aerial(P, x, y, z, h) {
   for (const [q, l] of [[0.98, 7], [0.86, 9], [0.74, 11]]) box(P, x, y, z + h * q, l, 0.4, 0.4, M.trim, m); // prettier-ignore
   box(P, x, y, z + 1, 2.4, 2.4, 1, M.trim, m);
 }
+// a sheet roof: which way its ribs run (1 up and down the picture, 2 across it); 0: not sheet
+export function ribsOf(o) {
+  const k = lookOf(o);
+  return k.roof !== 'tin' ? 0 : (k.along ? k.along === 'x' : o.w >= o.h) ? 1 : 2;
+}
 // a pitched roof over a rectangle: shingles, or sheet; its ridge along x or up y; hip: the ends slope as well
 function pitched(o, P, own, k) {
   // (only the Starlite's rooms share a ridge; anything else that touches another keeps its own roof whole)

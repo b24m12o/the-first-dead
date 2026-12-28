@@ -105,3 +105,50 @@ void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99;
   ONE: true,
   MRES: 0.45,
 };
+// the supply crate and the weapon case once they're open (src/world/opened.js): the very same shapes, cut where the lid
+// meets the box, with an inside: the crate's bare wood, packing paper and two cartons emptied into your pouches; the
+// case's grey foam, with the shape of the gun it held cut out of it. Shut, the two halves are the one it came down as
+const cut = (k, name, z, inside, stuff, paint, lid) => {
+  const M = PICKUPS['pk_' + name],
+    [lo, hi] = M.BOUNDS;
+  return {
+    ...M,
+    BOUNDS: lid ? [[lo[0], lo[1], z - 0.8], hi] : [lo, [hi[0], hi[1], z + (k === 7 ? 1.2 : 0.8)]],
+    MRES: 0.7,
+    GLSL: M.GLSL.replace(
+      /float model\(vec3 p\)\{[^\n]*\n[\s\S]*$/,
+      `float inn(vec3 p){ return ${inside}; }
+float stuff(vec3 p){ return ${stuff}; }
+float shell(vec3 p){ return max(max(map(p),${lid ? `${z.toFixed(2)}-p.z` : `p.z-${z.toFixed(2)}`}),-inn(p)); }
+float model(vec3 p){ return min(shell(p),stuff(p)); }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; vec2 e=vec2(0.1,-0.1);
+  vec3 n=normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx));
+  if(stuff(p)<0.12||inn(p)<0.2||abs(p.z-${z.toFixed(2)})<0.12){ ${paint} } else gCol=albB(p,n); }
+`
+    ),
+  };
+};
+const FOAM = 'gCol=hx(0x3c4044)*(0.86+0.24*fbm(p.xy*1.4));',
+  // (a rifle lying on its side: its barrel, its body and stock, the magazine and the grip)
+  GUN =
+    'min(min(sdBox(p,vec3(15.0,1.2,4.4),vec3(9.6,0.9,2.0),0.3),sdBox(p,vec3(-3.0,0.6,4.4),vec3(10.0,2.4,2.0),0.6)),min(min(sdBox(p,vec3(-18.0,-0.2,4.4),vec3(6.4,3.0,2.0),0.6),sdBox(p,vec3(0.6,-4.0,4.4),vec3(1.7,3.4,2.0),0.4)),sdBox(p,vec3(-9.0,-3.4,4.4),vec3(1.4,2.6,2.0),0.4)))';
+PICKUPS.pk_cratebox = cut(
+  7,
+  'crate',
+  9.7,
+  'sdBox(p,vec3(0.0,0.0,8.0),vec3(12.0,12.0,4.8),0.2)',
+  'max(min(max(sdBox(p,vec3(-5.6,2.6,5.2),vec3(4.6,6.4,2.6),0.1),-sdBox(p,vec3(-5.6,2.6,6.4),vec3(4.2,6.0,3.0),0.1)),max(sdBox(vec3(p.x*0.94+p.y*0.34,p.y*0.94-p.x*0.34,p.z),vec3(4.2,-5.0,4.9),vec3(5.6,3.6,2.0),0.1),-sdBox(vec3(p.x*0.94+p.y*0.34,p.y*0.94-p.x*0.34,p.z),vec3(4.2,-5.0,6.0),vec3(5.2,3.2,2.6),0.1))),0.0)',
+  'float s=stuff(p); gCol=s<0.12?hx(0xa8885a)*(0.8+0.3*fbm(p.xy*0.9)):p.z<3.6?hx(0xb9a67e)*(0.62+0.5*fbm(p.xy*0.8)):hx(0x8a7350)*(0.75+0.3*fbm(vec2(p.x*0.4+p.y*0.4,p.z*1.8)));',
+  false
+);
+PICKUPS.pk_cratelid = cut(
+  7,
+  'crate',
+  9.7,
+  '99.0',
+  '99.0',
+  'gCol=hx(0x9c8259)*(0.76+0.32*fbm(vec2(p.x*0.25,p.y*1.6))); if(abs(abs(p.x)-8.2)<1.4) gCol=hx(0x6f5a3c);',
+  true
+);
+PICKUPS.pk_wcasebox = cut(8, 'wcase', 4.0, `max(${GUN},1.6-p.z)`, '99.0', FOAM, false);
+PICKUPS.pk_wcaselid = cut(8, 'wcase', 4.0, 'sdBox(p,vec3(0.0,0.0,3.6),vec3(27.2,8.0,1.9),0.5)', '99.0', FOAM, true);

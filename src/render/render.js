@@ -457,6 +457,7 @@ export function render() {
   for (let ty = ty0; ty <= ty1; ty++)
     for (let tx = tx0; tx <= tx1; tx++)
       for (const g of grassCells[ty * MW + tx]) {
+        if (g.tall) continue; // (standing among the people: world/weeds.js)
         const dx = g.x - GS.P.x,
           dy = g.y - GS.P.y,
           dd = dx * dx + dy * dy;
@@ -474,7 +475,7 @@ export function render() {
             lean = wind * 1.2 + Math.cos(pa) * g.bend * 0.7 + (hit ? shockLean(g.x, g.y) * 1.5 : 0);
           if (fk) drawTuft(g, lean * 2, g.bend, 0.25, 0.12, 0.06, fk);
           else if (g.burnt) drawTuft(g, lean * 0.3, 0.9, 0.14, 0.12, 0.11);
-          else drawTuft(g, lean, g.bend, c, c, c * 0.97);
+          else drawTuft(g, lean, g.bend, c * 1.3, c * 1.2, c * 0.95); // (dry: straw, not green)
         } else if (g.burn > 0) {
           const fk = 0.7 + Math.sin(GS.time * 19 + g.ph * 7) * 0.3;
           quad(

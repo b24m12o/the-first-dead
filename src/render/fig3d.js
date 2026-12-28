@@ -303,7 +303,7 @@ void main(){
   else if(reg==59) c=vec3(0.3,0.13,0.085);
   else if(reg==45) c=vec3(0.3,0.17,0.09); // a gun's walnut
   else if(reg==55) c=vec3(0.36,0.34,0.1); // bile, through skin stretched thin
-  else if(reg>=97||reg==56){ c=vec3(float((aC>>11)&31u)/31.0,float((aC>>5)&63u)/63.0,float(aC&31u)/31.0); c*=c; } // its own colour (97, a door: tools/mesh/rooms.mjs; a thing to pick up: tools/mesh/pickups.mjs; 98, old stone: graves.mjs; 56, bone and horn: abomination.mjs)
+  else if(reg>=96||reg==56){ c=vec3(float((aC>>11)&31u)/31.0,float((aC>>5)&63u)/63.0,float(aC&31u)/31.0); c*=c; } // its own colour (96, a hole in a roof: tools/mesh/roofgap.mjs; 97, a door: tools/mesh/rooms.mjs; a thing to pick up: tools/mesh/pickups.mjs; 98, old stone: graves.mjs; 56, bone and horn: abomination.mjs)
   else if(reg==17) c=TI.w<-0.5?vec3(0.3,0.1,0.08):SK.rgb*vec3(1.08,0.96,0.7); // raw flesh (on a dog), or swollen, stretched and veined
   vC=c*TI.rgb; vS=shirt; vF=vec3(TI.w,X6.z,float(reg)+0.5); // (its shirt's pattern, its head's style, what this corner is)
   bool hd=aB.x==uHB&&aW.x>0.5; // on the head
@@ -632,10 +632,10 @@ void main(){
     if(abs(dt)>1e-9) n=normalize(abs(dt)*n-g); nz=max(n.z,0.0); }
   // (pale stone holds what light there is on its upright faces too: at night the graves are what you see first) (a door too: it stands in the light of your torch)
   float sh=(int(vF.z)==98||int(vF.z)==97?0.66+0.34*nz:0.4+0.6*pow(nz,1.2))*mix(1.0,vAO,0.8)*(pk?mix(0.8,1.0,smoothstep(0.0,5.0,vW.z)):mix(0.62,1.0,smoothstep(0.0,26.0,vW.z)));
-  vec3 em=vec3(0.5,0.64,0.82)*pow(1.0-clamp(dot(normalize(vN),vec3(0.0,0.41,0.912)),0.0,1.0),2.2)*rimK+vec3(pk?0.0:max(vK.y,0.0))+vE*vM.w+gE;
+  vec3 em=vec3(0.5,0.64,0.82)*pow(1.0-clamp(dot(normalize(vN),vec3(0.0,0.41,0.912)),0.0,1.0),2.2)*(int(vF.z)==96?0.0:rimK)+vec3(pk?0.0:max(vK.y,0.0))+vE*vM.w+gE;
   if(!pk&&vK.y<0.0){ // moonlight (moonLit): on what of it is turned to the moon, up and to the left as the shadows have it
     float ml=max(dot(n,vec3(-0.52,-0.42,0.744)),0.0), edge=smoothstep(0.1,0.9,dot(normalize(vN),vec3(-0.78,-0.62,0.0)));
-    em-=vK.y*vec3(0.62,0.78,1.0)*(ml*ml*(0.05+c*0.42)+edge*0.16); }
+    em-=vK.y*vec3(0.62,0.78,1.0)*(ml*ml*(0.05+c*0.42)+(int(vF.z)==96?0.0:edge*0.16)); }
   // ...and now and then a shine runs across it, corner to corner (vK.y: where the band is, in its own units), as light
   // catches a lid or a can: what tells you at a glance it's a thing you could take, not more of the street
   if(pk) em+=vec3(1.0,0.93,0.78)*0.75*exp(-pow((vO.x*0.8-vO.y*0.6-vK.y)/1.7,2.0))*(0.35+0.65*nz);
@@ -3967,6 +3967,7 @@ function heroArms(p, D, o, C) {
     null,
     far
   );
+  if (C.give) p._put = [wL[0] + af[0] * 1.5, wL[1] + af[1] * 1.5, wL[2] - 1]; // (his palm, for what he's setting down: game/traps.js)
   // (what's in his left hand, a magazine or a round, stays in it where the arm can't reach all the way)
   if (p._magAt && (p._magAt[0] || p._magAt[1] || p._magAt[2])) {
     for (let i = 0; i < 3; i++) p._magAt[i] += wL[i] - tL[i];
@@ -5467,6 +5468,7 @@ function posePick(k, D, o) {
     D[i] = D[i + 1] = D[i + 2] = 1; // (its own colours: no tint, no pattern)
     D[i + 3] = 0;
   }
+  if (k.dark) D[q + 20] = D[q + 21] = D[q + 22] = 1 - k.dark; // (burnt black, as far as it's got: weeds.js)
   for (let i = q + 24; i < q + 32; i++) D[i] = 0;
   D[q + 27] = -2; // (a thing to pick up, see FS)
   if (k.eye !== undefined) {
@@ -5553,10 +5555,11 @@ const TYRE_R = 6.6, // (a car tyre, the model drawn at 0.66: its radius and half
 // way fa, turned by roll about its own upright as it lies; z: what it's lying on (or how high it's fixed). False if it
 // can't: the picture draws
 const STREET_E = new Map();
-export function drawStreet3D(name, x, y, a = 0, s = 1, fall = 0, fa = 0, roll = 0, z = 0, k = 0) {
+// (e: its own record, where there are too many of them to look up; sz: its scale upward)
+export function drawStreet3D(name, x, y, a = 0, s = 1, fall = 0, fa = 0, roll = 0, z = 0, k = 0, e = null, sz = s) {
   if (!pick3dOn('st_' + name)) return false;
-  const id = name + (k || Math.round(x) + ',' + Math.round(y));
-  let e = STREET_E.get(id);
+  const id = e ? '' : name + (k || Math.round(x) + ',' + Math.round(y));
+  e ??= STREET_E.get(id);
   if (!e) {
     if (STREET_E.size > 900) STREET_E.clear(); // (a new town)
     STREET_E.set(id, (e = { id: 21000 + STREET_E.size, still: true })); // (still: always its full mesh, so it never changes as you walk up)
@@ -5565,7 +5568,7 @@ export function drawStreet3D(name, x, y, a = 0, s = 1, fall = 0, fa = 0, roll = 
   e.y = y;
   poolReset();
   const Rm = [...(fall > 0 ? mm(Rz(fa), mm(Ryb((fall * Math.PI) / 2), Rz(a - fa + roll * fall))) : Rz(a))];
-  return drawPick3D(e, 'st_' + name, Rm, x, y, z, s, s, GS.gA ?? 1, 9999);
+  return drawPick3D(e, 'st_' + name, Rm, x, y, z, s, sz, GS.gA ?? 1, 9999);
 }
 // where a point of it is, up its own height h: (what stands on the top of a post, falling with it)
 export const streetTop = (h, fall, fa) => {

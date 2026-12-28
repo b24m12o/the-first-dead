@@ -13,7 +13,7 @@ import { gl, program } from './gl.js';
 import { R } from './atlas.js';
 import { bset, flush, hole, makeTex, quad, setH } from './sprites.js';
 import { texFromCanvas } from '../world/nav.js';
-import { planBuildings, roofedAt, wallLine } from './houses.js';
+import { planBuildings, ribsOf, roofedAt, wallLine } from './houses.js';
 
 export const T = 0.45, // (the camera's tilt they're drawn for: a picture, not turned with the setting)
   THICK = 15, // a wall: 0.75 m
@@ -282,7 +282,7 @@ export const wall = (tx, ty) => ttype[ty * MW + tx] === 5;
 // a ruin that is still a house: its corners up and no more than a doorway or two out of its walls (game/doors.js hangs
 // doors in those)
 const STAND = new WeakMap();
-function standing(o) {
+function upright(o) {
   if (STAND.has(o)) return STAND.get(o);
   let gaps = 0,
     corner = true;
@@ -333,7 +333,7 @@ function tileOf(o, tx, ty, L) {
     r0 = hash(hk, 1),
     look = [r0, hash(hk, 2), hash(hk, 3), TOP],
     soot = hash(hk, 4) > 0.62 ? 0.3 + 0.45 * hash(hk, 5) : 0,
-    whole = standing(o),
+    whole = upright(o),
     i = ty * MW + tx;
   reseed(i * 7919 + hk * 104729);
   // how high it was left standing, along the wall (s: how far round), falling away toward a gap that was knocked through
@@ -513,7 +513,7 @@ export function buildMasonry() {
       const o = ruinAt(tx, ty);
       if (!o) continue;
       const edge = tx === o.x || ty === o.y || tx === o.x + o.w - 1 || ty === o.y + o.h - 1;
-      if (!edge || (!wall(tx, ty) && !standing(o))) continue;
+      if (!edge || (!wall(tx, ty) && !upright(o))) continue;
       const L = [],
         up = wall(tx, ty),
         [h, side] = up ? tileOf(o, tx, ty, L) : [frameOf(o, tx, ty, L) || 55, null];
@@ -530,6 +530,7 @@ export function buildMasonry() {
     if (roofs.length)
       renderAll(roofs, ROOFS, 2.7, 5.2e6, (p, r) => {
         r.rise = p.rise;
+        r.ribs = ribsOf(p.o);
         MAS.roof.set(p.o, r);
       });
     MAS.on = true;

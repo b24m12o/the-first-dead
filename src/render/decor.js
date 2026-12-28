@@ -551,6 +551,7 @@ const ST = {
   till: ['till', 0],
   washer: ['washer', 0],
   mbed: ['mbed', 0],
+  dresser: ['dresser', 0],
   table: ['table', 0],
   pew: ['pew', 0],
   gtent: ['gtent', 0],
@@ -922,6 +923,9 @@ function headBeams(c, r, g, b, alarm) {
 }
 // a roof that's built (houses.js): lifted off when you're under it, or right behind the house, or out in front of the
 // garage with its door up
+// a hole in it, at (x, y) of the picture: boards snapped off over the dark (tools/mesh/roofgap.mjs). n: 0 through shingles
+// or felt, 1 through sheet (a: square to its ribs), 2 burnt through
+const gap = (x, y, a, s, n) => drawStreet3D('gap' + n, x, y + 60 * TILT, a, s, 0, 0, 0, 60);
 function builtRoof(o) {
   const r = MAS.roof.get(o);
   if (!r) return false;
@@ -956,13 +960,15 @@ function builtRoof(o) {
   o.peek = (o.peek || 0) + ((eave ? 1 : 0) - (o.peek || 0)) * (GS.fadeK || 0.15);
   GS.gA = o.fade;
   drawRoof(o, 1.3);
-  if (o.holes) for (const h of o.holes) quad(R.rfhole, h.x, h.y - roofUp(r), h.r, h.s, h.s, 1, 1, 1, 1, 0, 0, 0, 0); // (where a boss went through it: world/roofs.js)
+  if (o.holes)
+    for (const h of o.holes) gap(h.x, h.y - roofUp(r), r.ribs ? (r.ribs - 1) * 1.571 : h.r, h.s, r.ribs ? 1 : 0); // (where a boss went through it: world/roofs.js)
   if (o.burning)
     for (const q of throughRoof(o)) {
       for (const k of [18, 27])
         quad(R.scorch, q.x, q.y - 4, q.rot, q.r / k, q.r / k / 1.2, 0.3, 0.28, 0.27, 1, 0, 0, 0, 0); // (the slates sooted round it)
-      quad(R.rfhole, q.x, q.y + 2, q.rot, q.r / 43, q.r / 47, 0.5, 0.42, 0.38, 1, 0, 0, 0, 0);
+      gap(q.x, q.y + 2, q.rot, q.r / 39, 2);
     }
+  if (o.holes || o.burning) figFlush(); // (what's burning in it goes over it)
   GS.gA = 1;
   return true;
 }

@@ -1,4 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { drawWeed, drawWeeds } from '../world/weeds.js';
+import { drawOpened } from '../world/opened.js';
+import { CAN } from '../game/traps.js';
 import { deedPicks } from '../game/deeds.js';
 import { spanProps } from '../game/drawbridge.js';
 import { poolProps } from '../game/pool.js';
@@ -13,7 +16,7 @@ import { doorFrames, doorSet, drawWall } from './masonry.js';
 import { youRing } from './render.js';
 import { gunPose, rideCiv } from '../game/evac-ride.js';
 import { GS } from '../core/gs.js';
-import { boardShake } from '../game/boards.js';
+import { drawPosts } from '../world/planks.js';
 import { TAU, angDiff, clamp, d2, lerp } from '../core/util.js';
 import { lineQ, quad, scaled, setH, viewH, viewW, scaleNow } from './sprites.js';
 import { BARREL, BOX, CRATE, GEAR, GEN, JERRY, MANHOLE, TILT, WCASE } from '../core/scale.js';
@@ -181,7 +184,24 @@ function drawBurnBarrel0(f) {
     0
   ); // (embers down in it, not a lamp)
 }
+// yours, a can of fuel (traps.js), in his hand on its way down and then where he set it
+const CAN_E = new WeakMap();
+export function drawFuelCan(b, x, y, z, yaw) {
+  let e = CAN_E.get(b);
+  if (!e) CAN_E.set(b, (e = { still: true }));
+  drawPick3D(e, 'jerry', pickTurn(yaw, 0, 0), x, y, z, CAN.k, CAN.k, 1, 99);
+}
+function drawPutting(P) {
+  const g = GS.putting,
+    h = P._put;
+  if (!g.held || !h) return;
+  const a = P.bodyA ?? P.aimA;
+  // (over the car he's leaning on: brought up toward the eye, it stays in the same place in the picture)
+  if (g.car) drawGear(g, 'charge', h[0], h[1] + 18 * TILT, (h[2] + 17) * TILT, g.car.a + 0.35);
+  else drawFuelCan(g, h[0], h[1], h[2] - CAN.grip * CAN.k, a);
+}
 function drawBarrel(b) {
+  if (b.gas) return drawFuelCan(b, b.x, b.y, b.z || 0, b.yaw || 0);
   return scaled(b.x, b.y, BARREL, drawBarrel0, b);
 }
 function drawBarrel0(b) {
@@ -200,34 +220,6 @@ function drawBarrel0(b) {
 function drawPillar(p) {
   if (drawStreet3D('post', p[0], p[1])) return;
   drawPole(p[0], p[1], 56, 6, 0.4);
-}
-// a gap in a ruined house's wall, boarded over: three planks across it, fewer as they're torn off, splinters when gone
-function drawBoards(b) {
-  const hz = b.side === 0 || b.side === 2,
-    rot = hz ? 0 : Math.PI / 2,
-    n = b.broken ? 0 : Math.ceil((3 * b.hp) / b.max),
-    sh = boardShake(b, 1.2);
-  setH(GS.SHMODE ? 26 : 0);
-  for (let i = 0; i < 3; i++) {
-    const off = (i - 1) * 11,
-      x = b.x + (hz ? sh : off),
-      y = b.y + (hz ? off - 8 : sh) - (hz ? 0 : 8),
-      t = 0.8 + 0.12 * ((i * 7) % 3),
-      tilt = ((i * 13) % 5) * 0.04 - 0.08;
-    if (i < n) quad(R.pixel, x, y, rot + tilt, 11.5, 2, 0.42 * t, 0.3 * t, 0.18 * t, 1, 0, 0, 0, 0);
-    else if (!GS.SHMODE) {
-      quad(R.pixel, x - (hz ? 12 : 0), y - (hz ? 0 : 12), rot + 0.5, 3, 1.6, 0.36, 0.26, 0.15, 1, 0, 0, 0, 0);
-      quad(R.pixel, x + (hz ? 13 : 0), y + (hz ? 0 : 13), rot - 0.4, 2.4, 1.6, 0.36, 0.26, 0.15, 1, 0, 0, 0, 0);
-    } // torn off: a stub of plank left on each side
-  }
-  if (n && !GS.SHMODE)
-    for (let i = 0; i < n; i++)
-      for (const s of [-1, 1]) {
-        const off = (i - 1) * 11,
-          x = b.x + (hz ? s * 15 : off),
-          y = b.y + (hz ? off - 8 : s * 15 - 8);
-        quad(R.pixel, x, y, 0, 0.5, 0.5, 0.15, 0.15, 0.16, 1, 0, 0, 0, 0);
-      } // nail heads
 }
 // a door (doors.js), its leaves on their hinges (world/leaf.js), and the chain through its handles
 const DOOR_H = 24; // how far up the picture it stands
@@ -389,6 +381,7 @@ export function drawCasters() {
       if (t === 5 || t === 1 || t === 9) push((ty + 1) * TILE - 0.5, drawBlock, i);
       else if (t === 8) push((ty + 0.5) * TILE - 2, drawGrave, i);
     }
+  if (!(GS.SHMODE > 1)) drawWeeds(push, tx0, tx1, ty0, ty1);
   const vis = (x, y, m = 130) =>
     x > GS.camX - m && x < GS.camX + viewW + m && y > GS.camY - m && y < GS.camY + viewH + m * 1.4;
   for (const c of cars) if (vis(c.x, c.y)) push(carKey(c), drawCar, c); // (one blown up: its burnt-out shell)
@@ -416,6 +409,7 @@ export function drawCasters() {
       ])
         push(r.y + oy, drawPillar, [r.x + ox, r.y + oy]);
   for (const c of GS.crates) push(c.y, drawCrate, c);
+  for (const o of GS.opened) if (vis(o.x, o.y, 60)) push(o.y, drawOpened, o);
   for (const k of GS.pickups) if (vis(k.x, k.y, 40) && pickup3D(k)) push(k.y, drawPick, k);
   for (const k of deedPicks()) if (vis(k.x, k.y, 40) && pickup3D(k)) push(k.y, drawPick, k);
   for (const k of GS.boonDrops || []) if (vis(k.x, k.y, 40) && pickup3D(k, true)) push(k.y, drawBoonPick, k);
@@ -487,12 +481,17 @@ export function drawCasters() {
     if (!GS.SHMODE && !GS.P.vault && [-12, 0, 12].some(d => solidPt(GS.P.x + d, GS.P.y - GS.P.r - 6)))
       push(atSill(GS.P) - 0.01, ringUp, GS.P);
     push(atSill(GS.P), drawRanger, GS.P);
+    if (GS.putting) push(atSill(GS.P) + 0.02, drawPutting, GS.P);
   } else if (GS.P && GS.P.ride === 'truck' && GS.truck && !GS.NOHERO) push(carKey(GS.truck) + 0.02, drawClimber, GS.P); // up on the truck, on its gun // aboard the chopper, you're up in its door; dead, you lie where you fell
   for (const s of rideCiv()) push(s.y, drawRanger, s);
   if (GS.obj && GS.obj.type === 'gen' && GS.obj.hp > 0) push(GS.obj.y, drawGen, null);
   if (GS.obj && GS.obj.type === 'siege') {
-    if (!GS.obj.done) for (const b of GS.obj.bars) if (vis(b.x, b.y)) push(b.y + 18, drawBoards, b); // at dawn the boards come down
     if (!GS.NOHERO || GS.SHMODE === 1) for (const s of GS.obj.civ) push(s.y, drawRanger, s);
+  }
+  for (const b of GS.planks) {
+    if (!vis(b.x, b.y, 90)) continue;
+    push(b.y + 18, drawPosts, b);
+    for (const { d } of b.pl) if (d) push(fellKey(d), drawFell, d);
   }
   for (const [i, y] of doorFrames()) if (vis(((i % MW) + 0.5) * TILE, y)) push(y - 0.6, drawWall, i);
   for (const b of GS.doors || []) {
@@ -516,7 +515,7 @@ export function drawCasters() {
   const stones = graves3D();
   if (GS.SHMODE) figHold(true); // (shadows: the order is no matter)
   for (const q of DQ) {
-    if (q.f !== drawEnemy && !(stones && q.f === drawGrave)) figFlush(); // a run of 3D figures (and the graves among them) goes down before whatever stands in front of them
+    if (q.f !== drawEnemy && q.f !== drawWeed && !(stones && q.f === drawGrave)) figFlush(); // a run of 3D figures (and the graves among them) goes down before whatever stands in front of them
     q.f(q.a);
   }
   figHold(false);
@@ -598,19 +597,17 @@ export function drawCasters() {
       if (!drawGear(f, 'clock', f.x + sh, f.y, 0, f.x * 0.7 + sh * 0.12, Math.sin(GS.time * 47) * 0.07))
         scaled(f.x, f.y, GEAR, quad, R.pixel, f.x + sh, f.y, 0, 2.6, 2.6, 0.75, 0.72, 0.62, 1, 0, 0, 0, 0);
     } // the alarm clock, rattling as it rings
-  for (const b of GS.barrels)
-    if (b.gas && !b.dead) {
-      setH(26 * BARREL);
-      quad(R.gasmark, b.x, b.y - 14 * BARREL, 0, 0.95 * BARREL, 0.82 * BARREL, 1, 1, 1, 1, 0.12, 0.1, 0.02, 0);
-    } // a hazard mark on your gas drums, so you know which to shoot
   for (const c of cars)
     if (c.rig && !c.dead) {
       setH(30);
-      const z = carTop(c, 0, 0) * TILT || 4;
-      if (!drawGear(c, 'charge', c.x, c.y, z, c.a + 0.35))
-        scaled(c.x, c.y, GEAR, quad, R.pipebomb, c.x, c.y - z, c.a + 0.3, 0.9, 0.9, 0.5, 0.55, 0.4, 1, 0, 0, 0, 0);
+      const [u, v] = c.rigAt || [0, 0],
+        x = c.x + u * Math.cos(c.a) - v * Math.sin(c.a),
+        y = c.y + u * Math.sin(c.a) + v * Math.cos(c.a),
+        z = carTop(c, u, v) * TILT || 4;
+      if (!drawGear(c, 'charge', x, y, z, c.a + 0.35))
+        scaled(x, y, GEAR, quad, R.pipebomb, x, y - z, c.a + 0.3, 0.9, 0.9, 0.5, 0.55, 0.4, 1, 0, 0, 0, 0);
       if (Math.sin(GS.time * 7) > 0.3)
-        scaled(c.x, c.y, GEAR, quad, R.glow, c.x + 1, c.y - z - 2, 0, 0.09, 0.09, 0, 0, 0, 1, 3, 0.2, 0.15, 0);
+        scaled(x, y, GEAR, quad, R.glow, x + 1, y - z - 2, 0, 0.09, 0.09, 0, 0, 0, 1, 3, 0.2, 0.15, 0);
     } // a charge taped to the roof, its light blinking
   for (const m of GS.mines) {
     setH(4);

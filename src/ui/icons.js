@@ -264,17 +264,17 @@ const G = {
   },
   drum: {
     shape: c => {
-      rr(c, 31, 2, 38, 37, 3); // a 55-gallon drum
-      rect(c, 29, 1, 42, 3);
-      rect(c, 29, 37, 42, 3);
-      rect(c, 58, 0, 6, 2); // bung
+      rr(c, 34, 8, 32, 31, 3.5); // a jerrycan
+      rect(c, 37, 2.5, 20, 2.6); // its handles
+      for (const x of [37, 45.5, 54]) rect(c, x, 3, 3, 6);
+      poly(c, 58, 8, 62, 1.5, 68, 4.5, 65, 10); // its spout
     },
     hole: c => {
-      poly(c, 50, 14, 57, 21, 55, 27, 50, 30, 45, 27, 43, 21, 47, 22); // a flame, cut through
+      poly(c, 50, 15, 56, 21.5, 54.5, 27, 50, 30, 45.5, 27, 44, 21.5, 47.4, 22.4); // a flame, cut through
     },
     cut: c => {
-      line(c, 31, 12, 69, 12);
-      line(c, 31, 31, 69, 31);
+      line(c, 38, 13, 38, 34);
+      line(c, 62, 13, 62, 34);
     },
   },
   rig: {

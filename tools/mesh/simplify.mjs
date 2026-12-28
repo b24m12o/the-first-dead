@@ -55,7 +55,7 @@ export function simplify(
         b = t[(k + 1) % 3];
       if (rim[a] && rim[b]) continue;
       let far = reg[a] !== reg[b];
-      if (!far && reg[a] >= 97) {
+      if (!far && reg[a] >= 96) {
         const p = rgb(a),
           q = rgb(b);
         far = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 0.2;
@@ -83,7 +83,7 @@ export function simplify(
     if (w) c += ((w[a] - w[b]) / bend) ** 2 * E2;
     const dn = 1 - (nrm[a * 3] * nrm[b * 3] + nrm[a * 3 + 1] * nrm[b * 3 + 1] + nrm[a * 3 + 2] * nrm[b * 3 + 2]);
     c += (plain ? 0 : dn * E2 * 5) + ((ao[a] - ao[b]) * err * 3) ** 2;
-    if (reg[a] >= 97 && !plain) {
+    if (reg[a] >= 96 && !plain) {
       const p = rgb(a),
         r = rgb(b);
       c += ((p[0] - r[0]) ** 2 + (p[1] - r[1]) ** 2 + (p[2] - r[2]) ** 2) * E2 * 45;

@@ -4,6 +4,7 @@
 // can climb in through it. Once you're inside they bar it behind you, and you hold the house from within till dawn:
 // shoot over the walls, and stand still beside a battered board to nail it back. Every zombie comes for the house; one
 // that breaks a board climbs through and goes for the survivors. Anyone left at dawn pays you, and one joins your backup.
+import { boardUp } from '../world/planks.js';
 import { GS } from '../core/gs.js';
 import { GK } from '../core/scale.js';
 import { d2, pick, rand } from '../core/util.js';
@@ -90,6 +91,7 @@ export function planSiege() {
     }
     (door || bars[0]).door = true;
   } // the door: the gap you can reach soonest
+  boardUp(bars);
   const spots = floor.slice().sort(() => Math.random() - 0.5),
     civ = [];
   for (let i = 0; i < Math.min(4, spots.length); i++) {

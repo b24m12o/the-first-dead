@@ -26,9 +26,14 @@ const THINGS = {
   lantern: { p: [[2.2, 0, -9], [-1.2, 2, -9], [-1.2, -2, -9], [1.6, 1.4, -2], [-1.6, -1.4, -2], [0, 0, 0]], ring: 'shatter' }, // prettier-ignore
   gkstone: { p: null, ring: 'thump' },
   tyre: { p: null, ring: 'thump' },
+  // what's left of a roof something went through (roofs.js)
+  st_joist: { p: null, ring: 'plankDown', wood: true, mu: 1.9 },
+  st_roofbit: { p: null, ring: 'plankDown', wood: true, mu: 2.1 },
 };
 const box = (a, b, c) => [a, -a].flatMap(x => [b, -b].flatMap(y => [c, -c].map(z => [x, y, z])));
 THINGS.gkstone.p = box(12, 8.4, 2);
+THINGS.st_joist.p = box(23, 1.7, 2.9);
+THINGS.st_roofbit.p = box(14, 12, 2.2);
 THINGS.tyre.p = Array.from({ length: 12 }, (_, i) => {
   const a = (Math.floor(i / 2) / 6) * Math.PI * 2;
   return [Math.cos(a) * 10, Math.sin(a) * 10, i % 2 ? 3.3 : -3.3];
@@ -57,7 +62,7 @@ export function letGo(n, R, o, s, v = [0, 0, 0], spin = [0, 0, 0]) {
   if (!T) return null;
   const d = hull(n, T, R, o, s, v, spin);
   GS.dropped.push(d);
-  if (GS.dropped.length > 40) GS.dropped.shift();
+  if (GS.dropped.length > 110) GS.dropped.shift();
   return d;
 }
 export function hull(n, T, R, o, s, v = [0, 0, 0], spin = [0, 0, 0]) {
@@ -203,7 +208,8 @@ export function droppedTick(dt) {
         if (!d.hits || thr('dropped', 120)) sfx[THINGS[d.n].ring](d.x, d.y);
         if (!d.hits) {
           dust(d.x, d.y, 4, 50, 1, 0.7);
-          if (d.n !== 'ivbag' && d.n !== 'tyre' && d.n !== 'gkstone') sparks(d.x, d.y, [1, 0.85, 0.5], 5, 140);
+          if (!d.T.wood && d.n !== 'ivbag' && d.n !== 'tyre' && d.n !== 'gkstone')
+            sparks(d.x, d.y, [1, 0.85, 0.5], 5, 140);
           if (d.n === 'lantern' && d.lit && GS.state === 'play') firePool(d.x, d.y, 24, 6); // (its oil burns out)
         }
         d.hits++;

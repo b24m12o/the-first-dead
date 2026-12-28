@@ -17,6 +17,7 @@ import { chips, floatText } from '../render/effects.js';
 import { showStreak } from '../ui/callouts.js';
 import { postsOf, tickBoards } from './boards.js';
 import { leafDown, leavesTick } from '../world/leaf.js';
+import { planksTick } from '../world/planks.js';
 
 export const DOOR = {
   hp: 45, // one walker is through in about four seconds, three in under two
@@ -197,6 +198,7 @@ export function tickDoors(dt) {
     else b.hitT = Math.max(0, (b.hitT || 0) - dt);
   }
   leavesTick(dt);
+  planksTick(dt);
   if (!shut.length) return;
   tickBoards(shut, dt, {
     heavy: true,

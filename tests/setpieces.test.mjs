@@ -48,7 +48,7 @@ export async function run(b) {
     await ev(`(() => { ${at('hospital', 'cemetery', 7, 15, 30, 33)} ${born('tx > 12 && tx < 47 && ty > 8 && ty < 22')}
     let boss = null;
     for (let i = 0; i < 60 * 14; i++) { ${fr} look(); if (GS.boss && !boss) boss = { bt: GS.boss.btype, x: GS.boss.x / TILE, y: GS.boss.y / TILE }; } return { n, hit, boss }; })()`);
-  check(ho.hit >= 10, `hospital: only ${ho.hit} came out of the wards`);
+  check(ho.hit >= 6 && ho.hit > ho.n * 0.3, `hospital: only ${ho.hit} of ${ho.n} came out of the wards`); // (a pack more or less is chance: 8 to 18 of 22 to 26)
   check(
     ho.boss && ho.boss.bt === 'pz' && Math.abs(ho.boss.x - 29.5) < 3 && Math.abs(ho.boss.y - 22.8) < 3,
     `hospital: Patient Zero came from ${JSON.stringify(ho.boss)}`

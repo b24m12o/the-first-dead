@@ -50,6 +50,7 @@ const SETS = {
   gas: [...shelves(0, 17, 28, 29, 30, 31, 32, 33), till(29, 19), ...shelves(1, 39, 42, 43, 47, 48)],
   motel: [
     ...Array.from({ length: 8 }, (_, i) => ['mbed', (i % 2 ? 11 : 9) + i * 4, 10, WEST, 1]), // (its head to the back wall)
+    ...Array.from({ length: 8 }, (_, i) => ['dresser', (i % 2 ? 9 : 11) + i * 4, 10, 0, 1, BACK]),
     till(43, 12),
     ['wseats', 45, 14, WEST, 1, -8],
   ],

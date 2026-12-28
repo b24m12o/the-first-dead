@@ -16,7 +16,8 @@ export async function run(b) {
   const { pg, errs, ev } = await openGame(b, { noFrames: true });
   for (let i = 0; i < 120 && !(await ev('fig3dOn() && !!FIG.models && !!FIG.models.hero')); i++)
     await pg.waitForTimeout(500);
-  const a = await ev(`(() => { const o = {}; ${setup(3)} o.wins = ws.length; o.n = crowd(14);
+  const a =
+    await ev(`(() => { const o = {}; ${setup(3)} o.wins = ws.length; o.n = crowd(34); // (more than can all be in by the door before they think of the windows)
     o.dark = [...WINAT.values()].filter(w => w.dark).length;
     run(5, hx, hy); o.early = GS.enemies.filter(e => e.idle && e.idle.in).length;
     let at = 0, sill = 0, bad = 0; const seen = new Set();

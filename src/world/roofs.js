@@ -9,6 +9,7 @@ import { GK } from '../core/scale.js';
 import { GS } from '../core/gs.js';
 import { R } from '../render/atlas.js';
 import { chips, decal, dust, part } from '../render/effects.js';
+import { letGo } from './dropped.js';
 import { sfx } from '../audio/sfx.js';
 
 // a wall proper (its own and a room's partitions): a crate or a table inside is thrown over like anything else
@@ -105,47 +106,24 @@ export function roofBreak(x, y, down) {
   }
   chips(x, y, Math.round(26 * k), PLASTER, 4, 420);
   chips(x, y, Math.round(14 * k), [0.42, 0.32, 0.22], 3, 380);
-  for (let i = Math.round(9 * k); i--; ) {
-    const a = rand(0, TAU),
-      beam = i % 3 < 2,
-      s = rand(90, 330);
-    part({
-      k: 3,
-      reg: beam ? R.rfbeam : R.rfslab,
-      stay: true,
-      x,
-      y,
-      z: down ? 60 : 30,
-      vz: rand(40, 190),
-      vx: Math.cos(a) * s,
-      vy: Math.sin(a) * s,
-      life: rand(0.9, 1.3),
-      max: 1.3,
-      size: rand(1.1, 1.7),
-      rot: rand(0, TAU),
-      vr: rand(-7, 7),
-      drag: 2.6,
-      c: [1, 1, 1],
-    });
+  // the roof itself, down round it: joists and lumps of boarding, thrown out from where it came through
+  for (let i = Math.round(15 * k); i--; ) {
+    const a = i * 2.4 + rand(-0.4, 0.4),
+      c = Math.cos(a),
+      s = Math.sin(a),
+      out = rand(8, 80),
+      t = rand(0, TAU);
+    letGo(
+      i % 5 < 3 ? 'st_joist' : 'st_roofbit',
+      [Math.cos(t), -Math.sin(t), 0, Math.sin(t), Math.cos(t), 0, 0, 0, 1],
+      [x + c * rand(6, 46), y + s * rand(6, 46), rand(48, 62)],
+      rand(0.8, 1.05),
+      [c * out, s * out, down ? rand(-70, 10) : rand(30, 110)],
+      [rand(-4, 4), rand(-4, 4), rand(-3, 3)]
+    );
   }
-  // what's under it: the floor white with plaster, boards across it
-  if (!again) {
-    decal(R.cloud, x, y, 1.2, [0.62, 0.6, 0.55, 0.6], [0, 0, 0], 400);
-    for (let i = 0; i < 15; i++) {
-      const a = (i / 15) * TAU + rand(-0.2, 0.2),
-        d = rand(45, 165) * GK;
-      const m = decal(
-        i % 2 ? R.rfbeam : R.rfslab,
-        x + Math.cos(a) * d,
-        y + Math.sin(a) * d,
-        rand(1.1, 1.8),
-        [1.35, 1.35, 1.35, 1],
-        [0, 0, 0],
-        400
-      );
-      m.rot = rand(0, TAU);
-    }
-  }
+  // what's under it: the floor white with plaster
+  if (!again) decal(R.cloud, x, y, 1.2, [0.62, 0.6, 0.55, 0.6], [0, 0, 0], 400);
   GS.roofBroke = GS.time;
   return true;
 }

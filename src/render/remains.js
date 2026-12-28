@@ -149,7 +149,9 @@ function flatten(e) {
     for (let ty = ty0; ty <= ty1; ty++)
       for (let tx = tx0; tx <= tx1; tx++) {
         const c = grassCells[ty * MW + tx];
-        if (c && c.length) grassCells[ty * MW + tx] = c.filter(g => d2(g.x, g.y - 6, x, y) > r * r);
+        if (!c || !c.length) continue;
+        for (const g of c) if (g.tall && !g.flat && d2(g.x, g.y, x, y) < (r * 0.7) ** 2) g.flat = { a: fa }; // (a tall one lies down under it)
+        grassCells[ty * MW + tx] = c.filter(g => g.tall || d2(g.x, g.y - 6, x, y) > r * r);
       }
   }
 }

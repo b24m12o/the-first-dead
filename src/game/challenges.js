@@ -63,7 +63,7 @@ export const CHAL = [
     'Arsonist',
     'fire',
     g => `Burn ${fmt(g)} zombies`,
-    'Incendiary rounds, gas drums, flares, burning cars and fuel pumps all count.',
+    'Incendiary rounds, fuel cans, flares, burning cars and fuel pumps all count.',
     [
       ['fire100', 100, 120],
       ['fire500', 500, 100],
@@ -106,7 +106,7 @@ export const CHAL = [
     'Traps',
     'Minefield',
     'trapKills',
-    g => `Kill ${fmt(g)} zombies in the blast of a land mine, gas drum or rigged car you set`,
+    g => `Kill ${fmt(g)} zombies in the blast of a land mine, fuel can or rigged car you set`,
     "The dawn kit brings traps; set the one you hold with F. Claymores and the fire after a blast don't count.",
     [
       ['trap50', 50, 100, 'Road flare ability'],
@@ -385,7 +385,7 @@ export const LOADOUTS = {
   demo: {
     name: 'Demolition',
     traps: { drum: 2, rig: 1 },
-    desc: 'Start with 2 gas drums and a car rig.',
+    desc: 'Start with 2 fuel cans and a car rig.',
     req: 'cars50',
   },
   buddy: { name: 'Buddy System', buddy: true, desc: 'Start with one survivor in your backup.', req: 'rescue5' },

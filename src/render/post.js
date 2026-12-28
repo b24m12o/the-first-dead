@@ -80,6 +80,28 @@ float ph(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5453); }
 float pn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(ph(i),ph(i+vec2(1.0,0.0)),f.x),mix(ph(i+vec2(0.0,1.0)),ph(i+vec2(1.0,1.0)),f.x),f.y); }
 float pf(vec2 p){ return pn(p)*0.5+pn(p*2.1+7.3)*0.28+pn(p*4.3+1.7)*0.15+pn(p*9.1)*0.07; }
 in vec2 vUv; out vec4 o;
+// The scene, its edges smoothed. Every figure, car and blade of grass is drawn with hard edges, a pixel in or out: they
+// ran in steps, and crawled as things moved. Where the light jumps from one pixel to the next, this finds which way the
+// edge runs and where its step begins and ends, and leans the pixel over into its neighbour by as much of it as the
+// edge would really have covered (Lottes' FXAA). Everywhere else, the pixel is as it was: the grain of the asphalt stays
+float lm(vec3 c){ return sqrt(dot(min(c,vec3(1.0)),vec3(0.299,0.587,0.114))); }
+float lt(vec2 p){ return lm(textureLod(uScene,p,0.0).rgb); }
+vec3 smoothed(vec2 uv){
+  vec3 m=textureLod(uScene,uv,0.0).rgb; vec2 t=uTexel;
+  float M=lm(m), N=lt(uv+vec2(0.0,t.y)), S=lt(uv-vec2(0.0,t.y)), E=lt(uv+vec2(t.x,0.0)), W=lt(uv-vec2(t.x,0.0));
+  float hi=max(M,max(max(N,S),max(E,W))), lo=min(M,min(min(N,S),min(E,W))), rg=hi-lo;
+  if(rg<max(0.055,hi*0.16)) return m;
+  float NE=lt(uv+t), SW=lt(uv-t), NW=lt(uv+vec2(-t.x,t.y)), SE=lt(uv+vec2(t.x,-t.y));
+  float eh=abs(NW+SW-2.0*W)+2.0*abs(N+S-2.0*M)+abs(NE+SE-2.0*E), ev=abs(NW+NE-2.0*N)+2.0*abs(W+E-2.0*M)+abs(SW+SE-2.0*S);
+  bool hz=eh>=ev; float a=hz?S:W, b=hz?N:E, ga=abs(a-M), gb=abs(b-M), sl=hz?t.y:t.x; bool up=gb>=ga;
+  float g=0.25*max(ga,gb), av=0.5*((up?b:a)+M); if(!up) sl=-sl;
+  vec2 c=uv+(hz?vec2(0.0,sl*0.5):vec2(sl*0.5,0.0)), d=hz?vec2(t.x,0.0):vec2(0.0,t.y), p1=c-d, p2=c+d;
+  float e1=lt(p1)-av, e2=lt(p2)-av; bool r1=abs(e1)>=g, r2=abs(e2)>=g;
+  for(int i=0;i<7&&!(r1&&r2);i++){ float q=i<3?1.0:i<5?2.0:4.0; if(!r1){ p1-=d*q; e1=lt(p1)-av; r1=abs(e1)>=g; } if(!r2){ p2+=d*q; e2=lt(p2)-av; r2=abs(e2)>=g; } }
+  float d1=hz?uv.x-p1.x:uv.y-p1.y, d2=hz?p2.x-uv.x:p2.y-uv.y; bool n1=d1<d2;
+  float o=(((n1?e1:e2)<0.0)!=(M-av<0.0))?0.5-min(d1,d2)/(d1+d2):0.0;
+  float sb=clamp(abs((2.0*(N+S+E+W)+NE+NW+SE+SW)/12.0-M)/rg,0.0,1.0); sb=sb*sb*(3.0-2.0*sb); o=max(o,sb*sb*0.6); // (a lone pixel, a blade's tip)
+  return textureLod(uScene,uv+(hz?vec2(0.0,sl*o):vec2(sl*o,0.0)),0.0).rgb; }
 vec3 tm(vec3 c){ const float k=0.74; vec3 over=max(c-k,0.0); return min(c,vec3(k))+(1.0-k)*(1.0-exp(-over/(1.0-k))); }
 void main(){
   vec2 uv=vUv;
@@ -87,7 +109,7 @@ void main(){
   for(int i=0;i<6;i++){ if(i>=uHazeN) break; vec4 h=uHaze[i]; vec2 d=vUv-h.xy; d.x*=uAspect; d.y=d.y*0.55; float f=exp(-dot(d,d)/(h.z*h.z))*h.w; uv.x+=sin(vUv.y*260.0-uTime*9.0+h.x*40.0)*0.0008*f; uv.y+=sin(vUv.x*180.0+uTime*6.0)*0.00055*f; }
   vec2 cd=vUv-0.5;
   // A restrained unsharp mask restores fine edges after the soft shadow/light and bloom passes.
-  vec3 raw=texture(uScene,uv).rgb;
+  vec3 raw=smoothed(uv);
   vec3 detail=vec3(0.0);
   if(uSharpen>0.001){ vec3 blur4=(texture(uScene,uv+vec2(uTexel.x,0.0)).rgb+texture(uScene,uv-vec2(uTexel.x,0.0)).rgb+texture(uScene,uv+vec2(0.0,uTexel.y)).rgb+texture(uScene,uv-vec2(0.0,uTexel.y)).rgb)*0.25; detail=clamp(raw-blur4,vec3(-0.18),vec3(0.18)); }
   vec3 c=raw; if(uDaze>0.0){ // a blow, a scream: your eyes lose the edges for a moment, and what's round you stays sharp

@@ -895,7 +895,7 @@ export function update(dt) {
     } // well off the screen, a zombie thinks every other frame (for twice as long): nobody sees it, and a horde is half off-screen
     separate(GS.enemies, dt);
   }
-  for (const b of GS.barrels) {
+  for (const b of GS.opened.length ? [...GS.barrels, ...GS.opened] : GS.barrels) {
     if (b.dead) continue;
     for (let oi = -1; oi < GS.enemies.length; oi++) {
       const o = oi < 0 ? p : GS.enemies[oi];

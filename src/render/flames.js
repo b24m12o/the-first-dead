@@ -605,7 +605,7 @@ export function drawFlames() {
     tongue(
       g.x,
       g.y + 1,
-      0.42 * sc,
+      (g.tall ? 0.58 : 0.42) * sc,
       Math.sin(GS.time * (4 + g.fs * 2) + g.ph) * 0.15 + g.fl * 0.6 + WINDX * 0.012,
       (g.ph * 0.37) % 1,
       0.95,

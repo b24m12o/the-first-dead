@@ -1,6 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { pouchDrop } from './pockets.js';
-import { BOX, CRATE, GK } from '../core/scale.js';
+import { BOX, CRATE, GK, WCASE } from '../core/scale.js';
+import { lidUp, openedTick } from '../world/opened.js';
 import { boonDrop, gearK } from './boons.js';
 import { nickHurt } from './closecall.js';
 import { remainsFull } from '../render/remains.js';
@@ -802,7 +803,7 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
   statMax('bestChain', GS.combo);
   if (src === 'bolt' && GS.P && GS.P.gun) bump(GUNS[GS.P.gun].fam);
   if (src === 'fire') bump('fire');
-  if (GS.trapBlast) bump('trapKills'); // killed in the blast of a mine, a gas drum or a rigged car you set
+  if (GS.trapBlast) bump('trapKills'); // killed in the blast of a mine, a fuel can or a rigged car you set
   if (e.type === 'queen') {
     bump('bosses');
     MUS.win = true;
@@ -1566,6 +1567,8 @@ export function dropCrate(gun, alt, kits, note, alt2, title) {
     return cr;
   }
 }
+const OPEN_AT = 29, // px: you beside it, not on top of it
+  OPENS = 0.42; // s, from your hand on its lid to seeing what's in it
 export function updateCrates(dt) {
   for (const c of GS.crates) {
     c.t += dt;
@@ -1700,7 +1703,7 @@ export function updateCrates(dt) {
       !GS.P.ride &&
       !c.vz &&
       c.z === 0 &&
-      d2(c.x, c.y, GS.P.x, GS.P.y) < (40 * GK) ** 2 &&
+      d2(c.x, c.y, GS.P.x, GS.P.y) < OPEN_AT ** 2 &&
       c.kit
     ) {
       c.open = true;
@@ -1714,15 +1717,14 @@ export function updateCrates(dt) {
             }
           } else if (GS.state === 'levelup' || GS.state === 'pause') GS.later.push({ t: 0.1, fn: go });
         };
-      GS.later.push({ t: 0.15, fn: go });
-      dust(c.x, c.y, 6, 80, 0.9, 0.8);
-      chips(c.x, c.y, 10, [0.45, 0.5, 0.3], 3, 260);
+      GS.later.push({ t: OPENS, fn: go });
+      dust(c.x, c.y, 2, 40, 0.6, 0.4);
     } else if (
       GS.state === 'play' &&
       !GS.P.ride &&
       !c.vz &&
       c.z === 0 &&
-      d2(c.x, c.y, GS.P.x, GS.P.y) < (40 * GK) ** 2 &&
+      d2(c.x, c.y, GS.P.x, GS.P.y) < OPEN_AT ** 2 &&
       c.gun
     ) {
       c.open = true;
@@ -1741,25 +1743,17 @@ export function updateCrates(dt) {
               .slice(0, 1)
               .forEach(giveGun);
         };
-        GS.later.push({ t: 0.15, fn: go }); // a level-up card on the same tick waits its turn: the case is never lost
+        GS.later.push({ t: OPENS, fn: go }); // a level-up card on the same tick waits its turn: the case is never lost
       } else {
         giveGun(c.alt && GS.P.owned.includes(c.gun) ? c.alt : c.gun);
         if (c.lgun) GS.RUN.lgun = null; // the loadout's gun, in your hands at last
       }
-      dust(c.x, c.y, 6, 80, 0.9, 0.8);
-      chips(c.x, c.y, 10, [0.45, 0.5, 0.3], 3, 260);
-    } else if (
-      GS.state === 'play' &&
-      !GS.P.ride &&
-      !c.vz &&
-      c.z === 0 &&
-      d2(c.x, c.y, GS.P.x, GS.P.y) < (40 * GK) ** 2
-    ) {
+      dust(c.x, c.y, 2, 40, 0.6, 0.4);
+    } else if (GS.state === 'play' && !GS.P.ride && !c.vz && c.z === 0 && d2(c.x, c.y, GS.P.x, GS.P.y) < OPEN_AT ** 2) {
       c.open = true;
       for (const t of new Set(GS.P.owned.map(g => GUNS[g].ammo).filter(Boolean)))
         GS.pickups.push({ k: 'ammo', at: t, v: 1.35, x: c.x, y: c.y, vx: rand(-140, 140), vy: rand(-140, 140), t: 0 }); // a box for every kind of round you carry: about what the crate used to add invisibly
-      dust(c.x, c.y, 6, 80, 0.9, 0.8);
-      chips(c.x, c.y, 10, [0.85, 0.7, 0.45], 3, 260);
+      dust(c.x, c.y, 2, 40, 0.6, 0.4);
       if (c.trapKit) {
         GS.RUN.kitDue = null;
         giveTraps(c.trapKit);
@@ -1790,7 +1784,7 @@ export function updateCrates(dt) {
         if (GS.state === 'play') offerUpgrades(c.bossPicks ? 'boss' : 'crate');
         else if (GS.state === 'levelup' || GS.state === 'pause') GS.later.push({ t: 0.1, fn: go });
       };
-      GS.later.push({ t: 0.15, fn: go });
+      GS.later.push({ t: OPENS, fn: go });
     } /* the ammo spills out where you can see it, and the free pick waits behind any card already on screen instead of vanishing */
   }
   for (const c of GS.crates) {
@@ -1831,7 +1825,9 @@ export function updateCrates(dt) {
         });
     }
   }
+  for (const c of GS.crates) if (c.open) lidUp(c, (c.gun ? WCASE : CRATE) * (c.gun || c.kit ? 1.08 : 1.22));
   GS.crates = GS.crates.filter(c => !c.open);
+  openedTick(dt);
   for (const h of GS.chutesDown) {
     h.t += dt;
     // it lies there till you're well away from it: cloth doesn't melt into the road (it did, after ten seconds)
@@ -1846,8 +1842,8 @@ export function blowBarrel(b) {
   if (b.dead) return;
   b.dead = true;
   tip('barrel');
-  GS.trapBlast = !!b.gas; // the gas drums are yours: you set them
-  explode(b.x, b.y, b.gas ? 120 : 105, (70 + GS.wave * 6) * (b.gas ? 1.2 : 1), true, b.gas ? 0 : 0.5); // your gas drum is a trap: the full blast
+  GS.trapBlast = !!b.gas; // the fuel cans are yours: you set them
+  explode(b.x, b.y, b.gas ? 120 : 105, (70 + GS.wave * 6) * (b.gas ? 1.2 : 1), true, b.gas ? 0 : 0.5); // your fuel can is a trap: the full blast
   GS.trapBlast = false;
   if (b.gas) {
     firePool(b.x, b.y, 115, 11);
@@ -1856,5 +1852,5 @@ export function blowBarrel(b) {
         d = rand(70, 120);
       GS.later.push({ t: 0.08 + i * 0.05, fn: () => firePool(b.x + Math.cos(a) * d, b.y + Math.sin(a) * d, 55, 9) });
     }
-  } // a gas drum: the fuel goes everywhere, burning
+  } // a can: the fuel goes everywhere, burning
 }

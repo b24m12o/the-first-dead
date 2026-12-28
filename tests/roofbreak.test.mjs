@@ -27,7 +27,7 @@ export async function run(b) {
     // a line about the place, waiting to be said as it comes up
     GS.radioQ = [{ t: RADIO.place.bell || RADIO.place.oxy, who: 'Reyes', pri: 2, at: GS.time, ph: 'night', place: 'oxy' }]; GS.radioT = -1; GS.radioCur = null; $('hint').classList.remove('show'); GS.RUN.told = { oxy: 1 };
     radioTick(0.1); out.said = !!GS.radioCur; out.owed = !GS.RUN.told.oxy; out.now = tellPlace('oxy', RADIO.place.oxy);
-    out.shed = leap(...spot); out.holes = (shop.holes || []).length; out.boards = GS.decals.filter(d => d.reg === R.rfbeam).length;
+    out.shed = leap(...spot); out.holes = (shop.holes || []).length; out.boards = GS.dropped.filter(d => d.n === 'st_joist').length;
     out.under = shop.holes && Math.hypot(shop.holes[0].x - spot[0], shop.holes[0].y - spot[1]);
     leap(...street); out.again = shop.holes.length; out.all = houses.reduce((n, h) => n + (h.holes || []).length, 0);
     out.street = [Math.abs(e.x - street[0]) < 60, !roofOver(e.x, e.y)];

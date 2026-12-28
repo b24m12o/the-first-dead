@@ -761,50 +761,6 @@ export function paintSurvivors() {
     0.5,
     1
   );
-  // the placard on a gas drum: a flame in a yellow diamond, scuffed
-  region(
-    'gasmark',
-    16,
-    16,
-    g => {
-      g.save();
-      g.rotate(Math.PI / 4);
-      g.fillStyle = '#16130c';
-      g.fillRect(-5.2, -5.2, 10.4, 10.4);
-      g.fillStyle = '#c99a1e';
-      g.fillRect(-4.5, -4.5, 9, 9);
-      g.restore();
-      g.fillStyle = '#17130d';
-      g.beginPath();
-      g.moveTo(0.3, -4.3);
-      g.bezierCurveTo(0.6, -2.2, 2.9, -1.2, 2.6, 1.2);
-      g.bezierCurveTo(2.4, 3, 1, 3.6, 0, 3.6);
-      g.bezierCurveTo(-1.4, 3.6, -2.7, 2.7, -2.6, 0.9);
-      g.bezierCurveTo(-2.5, -0.5, -1.6, -0.9, -1.4, -2);
-      g.bezierCurveTo(-0.8, -1.4, -0.5, -1, -0.5, -0.4);
-      g.bezierCurveTo(0.4, -1.4, 0.6, -2.8, 0.3, -4.3);
-      g.fill();
-      g.fillStyle = '#c99a1e';
-      g.beginPath();
-      g.ellipse(0.1, 2.1, 0.8, 1.2, 0, 0, TAU);
-      g.fill();
-      g.globalAlpha = 0.45;
-      g.fillStyle = '#5c2417';
-      for (const [x, y, r] of [
-        [-3.4, 1.6, 0.9],
-        [2.2, -3.4, 0.7],
-        [3.9, 0.9, 0.8],
-        [-1.2, 4.9, 0.7],
-      ]) {
-        g.beginPath();
-        g.arc(x, y, r, 0, TAU);
-        g.fill();
-      }
-    },
-    0.3,
-    0.4,
-    1
-  );
   region('rotor', 128, 128, (g, e, w, h) => g.drawImage(rotorDisc(256), -w / 2, -h / 2, w, h), 0, 0.5, 1);
   region(
     'carburn',

@@ -960,6 +960,24 @@ export const sfx = {
     noise(0.16, 0.12, 2400, 900, 'bandpass', 0.02, b);
     for (let i = 0; i < 3; i++) noise(0.03, 0.06, 1800 + i * 500, 800, 'bandpass', 0.06 + i * 0.05, b);
   },
+  // a crate's lid, its catches let go and up it comes on its hinges
+  crateOpen(x, y) {
+    const b = spat(x, y);
+    for (const t of [0, 0.045]) noise(0.018, 0.16, 3800, 1800, 'bandpass', t, b);
+    tone(210, 0.05, 'square', 0.025, 0.7, 0, 0, b);
+    noise(0.22, 0.05, 900, 1700, 'bandpass', 0.07, b);
+    tone(340, 0.2, 'sawtooth', 0.012, 1.5, 0.08, 0, b);
+  },
+  // a plank on a floor: a crack, and its ring
+  plankDown(x, y, k = 1) {
+    if (!thr('plank', 70)) return;
+    const b = spat(x, y),
+      f = 0.9 + Math.random() * 0.25;
+    noise(0.025, 0.22 * k, 2600 * f, 700, 'bandpass', 0, b);
+    tone(330 * f, 0.07, 'triangle', 0.12 * k, 0.75, 0, 0, b);
+    tone(520 * f, 0.05, 'sine', 0.07 * k, 0.8, 0.004, 0, b);
+    noise(0.09, 0.1 * k, 420, 120, 'lowpass', 0.005, b);
+  },
   // a whole door, flat on the floor
   doorFlat(x, y, k = 1) {
     if (!thr('dflat', 120)) return;
