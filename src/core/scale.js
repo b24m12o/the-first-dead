@@ -27,7 +27,8 @@ export const BOX = 0.5;
 export const CRATE = 0.66,
   WCASE = 0.52,
   GEN = 0.6,
-  JERRY = 0.5;
+  JERRY = 0.5,
+  CAN_K = 0.64; // (a can of the truck's fuel in 3D, on the ground, in his hands, on his back: ten litres, a foot high)
 export const PROP_K = {
   hydrant: 0.55,
   trash: 0.67,

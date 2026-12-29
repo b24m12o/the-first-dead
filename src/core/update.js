@@ -283,14 +283,12 @@ export function update(dt) {
   const [mx, my] = moveInput();
   if (p.dashT > 0) {
     p.dashT -= dt;
-    const hop = p.dashHop; // (backing off: a hop, not a roll. It throws up dust where it comes down)
-    if (hop && p.dashT <= 0) dust(p.x, p.y, 5, 55, 0.7, 0.6);
-    if (!hop && !p.vault && Math.random() < dt * 40)
+    if (!p.vault && Math.random() < dt * 40)
       dust(p.x - Math.cos(p.dashA) * 10 * GK, p.y - Math.sin(p.dashA) * 10 * GK, 1, 30, 0.7, 0.6);
     if (p.dashT <= 0) {
       p.vault = null;
-      p.vx *= hop ? DASH.hop.plant : 0.4;
-      p.vy *= hop ? DASH.hop.plant : 0.4;
+      p.vx *= p.dashBack ? DASH.behind.keep : 0.4;
+      p.vy *= p.dashBack ? DASH.behind.keep : 0.4;
     }
   } else {
     const dz2 =
@@ -374,7 +372,8 @@ export function update(dt) {
   // your aim through, gets shot)
   if ((AIMON.e && d2(cwx, cwy, p.x, p.y) > 1) || d2(cwx, cwy, p.x, p.y) > (40 * GK) ** 2)
     target = Math.atan2(cwy - p.y, cwx - p.x);
-  firing = mouse.down && !throwing(p) && !p.pour && !p.busy; // (a full throw has the body: the gun waits for it, a third of a second; so does a can of fuel being poured, and the climb into the truck)
+  if (p.tumble > 0) p.tumble -= dt;
+  firing = mouse.down && !throwing(p) && !(p.tumble > 0) && !p.pour && !p.busy; // (a full throw has the body: the gun waits for it, a third of a second; so does a can of fuel being poured, the climb into the truck, and a roll: head over heels the gun points anywhere)
   if (WHEEL.open) {
     target = p.aimA;
     firing = false;
