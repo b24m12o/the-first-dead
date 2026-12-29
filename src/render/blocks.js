@@ -92,9 +92,10 @@ export function prepBlocks() {
           windows.push({ x: (tx + 0.5) * TILE, y: (ty + 1.6) * TILE, cool: !!o.style && o.shop !== 'diner', i });
         }
       } else if (ruin) {
-        // (a ruin's: a lantern still going behind a window or two, on the side you see from the street; the rest of
+        // (a ruin's: a lantern still going behind a window or two, on the side you see from the street, but never in the burnt-out
+        // fire station; the rest of
         // what's in its walls is built: masonry.js)
-        if (ruin === 's' && r < 0.16) {
+        if (ruin === 's' && r < 0.16 && !houseAt(tx, ty).open) {
           WVAR[i] = 1;
           windows.push({ x: (tx + 0.5) * TILE, y: (ty + 1.6) * TILE, i });
         }

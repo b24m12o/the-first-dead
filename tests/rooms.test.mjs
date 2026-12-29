@@ -23,8 +23,8 @@ export async function run(b) {
         for (const h of houses) {
           if (!ROOM.props.some(p => p.x > h.x * TILE && p.x < (h.x + h.w) * TILE && p.y > h.y * TILE && p.y < (h.y + h.h) * TILE)) continue;
           // (a square nobody could get to was filled in as rubble: map.js)
-          for (let y = h.y + 1; y < h.y + h.h - 1; y++) for (let x = h.x + 1; x < h.x + h.w - 1; x++) if (full(x, y) && ttype[y * MW + x] === 2) q.shut.push([x, y]);
-          if (h.style === 'chapel' || (id === 'quarry' && h.x === 34)) continue; // (ruins: a hole in their walls is not a doorway)
+          if (!h.open) for (let y = h.y + 1; y < h.y + h.h - 1; y++) for (let x = h.x + 1; x < h.x + h.w - 1; x++) if (full(x, y) && ttype[y * MW + x] === 2) q.shut.push([x, y]);
+          if (h.style === 'chapel' || h.open || (id === 'quarry' && h.x === 34)) continue; // (ruins: a hole in their walls is not a doorway)
           for (let x = h.x + 1; x < h.x + h.w - 1; x++) { if (!full(x, h.y) && full(x, h.y + 1)) q.shut.push(['door', x, h.y]); if (!full(x, h.y + h.h - 1) && full(x, h.y + h.h - 2)) q.shut.push(['door', x, h.y + h.h - 1]); }
           for (let y = h.y + 1; y < h.y + h.h - 1; y++) { if (!full(h.x, y) && full(h.x + 1, y)) q.shut.push(['door', h.x, y]); if (!full(h.x + h.w - 1, y) && full(h.x + h.w - 2, y)) q.shut.push(['door', h.x + h.w - 1, y]); }
           if (h.shop === 'diner') for (let x = h.x + 1; x < h.x + h.w - 1; x++) if (full(x, h.y + h.h - 2)) q.shut.push(['window', x]);

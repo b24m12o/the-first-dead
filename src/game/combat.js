@@ -277,6 +277,7 @@ export function breakShield(e, kx, ky) {
 // a walker's feet go from under it (a pile of bodies, a body thrown into it): down on its face, then up again
 export function tripOver(e, a = Math.atan2(e.vy, e.vx)) {
   if (e.crawl || e.half || e.down > 0 || !(e.hp > 0) || !HUMAN[e.type] || e.type === 'beetle') return false;
+  e.rolled = 0;
   e.dT = DOWN_T * rand(0.95, 1.25);
   e.down = e.dT;
   e.fallA = lyAngle(e.x, e.y, a + rand(-0.3, 0.3), 100);
@@ -675,6 +676,7 @@ export function shoveEnemy(e, kx, ky) {
   if (!boss && !brute && !front && !armd && HUMAN[e.type] && !e.crawl && !e.half && !(e.down > 0)) {
     e.dT = DOWN_T * rand(0.9, 1.15);
     e.down = e.dT;
+    e.rolled = 0; // (into whoever's behind it: enemy-ai.js knockOn)
     e.fallA = lyAngle(e.x, e.y, Math.atan2(uy, ux) + rand(-0.4, 0.4), 100);
     e.sup = supOK(e) && Math.random() < 0.75;
     e.splay = rand(0.2, 1);

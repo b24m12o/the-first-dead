@@ -19,6 +19,37 @@ const f = v => (Number.isInteger(v) ? v.toFixed(1) : String(v));
 
 // the shared body: lower body, glasshouse, wheels, mirrors, seams. C: the body's numbers (see SALOON); X: GLSL for
 // what else it carries (a truck's box or tank: float extra(vec3 p), and int extraReg(vec3 p, vec3 n) or -1)
+// a car burnt out: the glass gone, so its screens and its windows are holes with the pillars standing between them, and
+// in through them the cabin, gutted: the hoop of the steering wheel, the dash's steel, the frames of the seats and their
+// springs
+const GUTTED = `
+float cabin(vec3 p){
+  float H=ROOF-BELT, z=p.z-BELT, ay=abs(p.y), wb=W-GW0, wr=W-GW1, rf=roofZ(p);
+  float ff=((p.x-XF0)*H+z*(XF0-XF1))/sqrt(H*H+(XF0-XF1)*(XF0-XF1));
+  float fr=((XR0-p.x)*H+z*(XR1-XR0))/sqrt(H*H+(XR1-XR0)*(XR1-XR0));
+  float fs=((ay-wb)*H+z*(wb-wr))/sqrt(H*H+(wb-wr)*(wb-wr));
+  float d=max(max(max(ff,fr),fs)+1.7,max(p.z-rf+1.6,CLR+3.4-p.z)); // the inside of it, down to the floor
+  d=max(d,min(XR0+7.0-p.x,BELT+0.6-p.z)); // (the shelf at its back left whole)
+  float lo=BELT+0.3-p.z, up=p.z-rf+1.7;
+  d=min(d,max(max(abs(ff)-2.4,fs+2.3),max(lo,up))); // the windscreen
+  d=min(d,max(max(abs(fr)-2.4,fs+2.3),max(lo,up))); // the back glass
+  d=min(d,max(max(abs(fs)-2.4,max(ff,fr)+2.4),max(max(lo,up-0.2),1.0-abs(p.x-XB)))); // the doors' windows, the pillar between them
+  return d; }
+bool inCabin(vec3 p){ float H=ROOF-BELT, z=p.z-BELT;
+  float ff=((p.x-XF0)*H+z*(XF0-XF1))/sqrt(H*H+(XF0-XF1)*(XF0-XF1)), fr=((XR0-p.x)*H+z*(XR1-XR0))/sqrt(H*H+(XR1-XR0)*(XR1-XR0));
+  float fs=((abs(p.y)-W+GW0)*H+z*(GW1-GW0))/sqrt(H*H+(GW1-GW0)*(GW1-GW0));
+  return max(max(ff,fr),fs)<-1.3&&p.z<roofZ(p)-1.2&&p.z>CLR+2.6&&(p.x>XR0+7.0||p.z>BELT+1.2); }
+float seat(vec3 p, vec3 c, float hw){ // its back leaning, a frame with springs across it, and the pan
+  p-=c; p.x+=p.z*0.28; vec2 q=abs(p.yz-vec2(0.0,5.2))-vec2(hw,5.2);
+  float fr=max(max(q.x,q.y),-max(q.x+0.95,q.y+0.95)), sp=max(max(q.x,q.y),abs(fract(p.z*0.42)-0.5)/0.42-0.42);
+  return min(max(min(fr,sp),abs(p.x)-0.5),sbx(p,vec3(4.2,0.0,-0.4),vec3(3.6,hw,0.55),0.3)); }
+float innards(vec3 p){ float d=1e3;
+  for(int s=-1;s<=1;s+=2) d=min(d,seat(p,vec3(-3.6,float(s)*6.4,CLR+6.0),4.0));
+  d=min(d,seat(p,vec3(-16.4,0.0,CLR+7.0),10.8));
+  d=min(d,sbx(p,vec3(XF0-3.4,0.0,BELT-1.6),vec3(1.5,W-3.4,1.5),0.6)); // the dash
+  vec3 q=p-vec3(XF0-7.6,-6.4,BELT-0.4); q.xz=vec2(q.x*0.85+q.z*0.52,q.z*0.85-q.x*0.52);
+  d=min(d,length(vec2(length(q.xy)-3.0,q.z))-0.42); d=min(d,max(length(q.xy)-3.0,max(min(abs(q.y),abs(q.x))-0.34,abs(q.z)-0.3))); // the wheel's hoop
+  return d; }`;
 function vehicle(C, X = {}) {
   const consts = Object.entries(C)
     .map(([k, v]) => `const float ${k}=${f(v)};`)
@@ -67,8 +98,10 @@ float rim(vec3 p, float cx){ float cy=W-TY-1.0, r=length(vec2(p.x-cx,p.z-WR));
 float tyres(vec3 p){ float t=1e3; ${C.BURNT ? axles.replaceAll('tyre(', 'rim(') : axles} return t; }
 ${X.glsl || 'float extra(vec3 p){ return 1e3; } int extraReg(vec3 p, vec3 n){ return -1; }'}
 ${X.doors || ''}
+${C.BURNT ? GUTTED : ''}
 float shell(vec3 p){
   float d=smin(body(p),green(p),1.3);
+  ${C.BURNT ? 'd=smax(d,-cabin(p),0.25);' : ''}
   ${X.doors ? 'd=smax(d,-doorHole(p),0.3); // the doorways the cab doors close into' : ''}
   ${C.BED ? 'd=smax(d,-sbx(p,vec3((XO-L+1.8+XR0-1.4)*0.5,0.0,BELT+3.0),vec3((XR0-1.4-(XO-L+1.8))*0.5,W-3.1,BELT+3.0-CLR-5.2),0.8),0.4); // the open bed, its walls left standing' : ''}
   ${C.BURNT ? 'd-=(vn(p.xy*0.11+3.0)-0.5)*0.7+(vn(p.xy*0.23+9.0)-0.5)*0.25; // the panels gently bowed and dished by the heat' : ''}
@@ -76,6 +109,7 @@ float shell(vec3 p){
 float model(vec3 p){
   p.z+=SINK;
   float d=shell(p);
+  ${C.BURNT ? 'd=min(d,innards(p));' : ''}
   ${C.BURNT ? '' : 'for(int s=-1;s<=1;s+=2) d=min(d,sbx(p,vec3(XF0-2.4,float(s)*(W-0.2),BELT+1.7),vec3(1.5,1.6,1.05),0.6)); // the mirrors'}
   ${C.POL ? 'd=min(d,sbx(p,vec3((XF1+XR1)*0.5+1.0,0.0,ROOF+0.7),vec3(2.0,9.6,0.95),0.6)); // the light bar' : ''}
   d=min(d,tyres(p)); d=min(d,extra(p));
@@ -100,7 +134,7 @@ void attrs(vec3 p){ gPart=0; gU=0.5; vec2 e=vec2(0.05,0.0);
   ${C.POL ? 'if(sbx(p,vec3((XF1+XR1)*0.5+1.0,0.0,ROOF+0.7),vec3(2.0,9.6,0.95),0.6)<0.3) r=abs(p.y)<1.6?32:p.y>0.0?35:44;' : ''}
   if(tyres(p)<0.3){ r=33; float cy=W-TY-1.0; for(int i=0;i<${C.AX.length};i++){ float cx=float[${C.AX.length}](${C.AX.map(f).join(',')})[i]; if(length(vec2(p.x-cx,p.z-WR))<WR-2.1&&ay>cy+0.6) r=38; } } // the rims
   int xr=extraReg(p,n); if(xr>=0&&extra(p)<shell(p)&&extra(p)<0.4) r=xr;
-  ${C.BURNT ? 'r=r==33?40:r==31?32:40;' : ''}
+  ${C.BURNT ? 'r=inCabin(p)||innards(p)<0.4?58:40; // (what was inside it: bare, blackened steel)' : ''}
   ${X.doors ? 'if(doors(p)<0.5&&doors(p)<shell(p)){ gPart=p.y<0.0?1:2; r=doorReg(p,n); } // a door, on its own bone (left 1, right 2)' : ''}
   gReg=r; }
 `;

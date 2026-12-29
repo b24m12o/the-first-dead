@@ -503,7 +503,7 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
       if(R==31){ c=vec3(0.012,0.011,0.01)+0.03*smoothstep(0.55,0.75,v3(p*0.35+w)); sp=0.05; rk=0.02; return; }
       vec3 q=vec3(p.x*0.8+p.y*0.6,p.y*0.8-p.x*0.6,p.z)+(vec3(v3(p*0.21+w),v3(p*0.21+w+9.0),0.0)-0.5)*7.0; // (turned off the grain of the noise, and its edges run: it was camouflage, in squares)
       float a=v3(q*0.085+w)*0.5+v3(q*0.27+w)*0.27+v3(q*0.8+w)*0.15+v3(q*2.1+w)*0.08, n4=v3(p*1.7+w), up=smoothstep(0.3,0.9,normalize(vN).z);
-      c=mix(vec3(0.05,0.044,0.04),vec3(0.2,0.105,0.06),smoothstep(0.3,0.5,a)); c=mix(c,vec3(0.29,0.165,0.095),smoothstep(0.48,0.6,a)*(0.6+0.4*n4)); c=mix(c,vec3(0.34,0.31,0.28),smoothstep(0.57,0.72,a)*up); // soot, rust, and ash where it burned hottest
+      c=mix(vec3(0.07,0.062,0.057),vec3(0.27,0.135,0.075),smoothstep(0.3,0.46,a)); c=mix(c,vec3(0.4,0.215,0.12),smoothstep(0.45,0.58,a)*(0.6+0.4*n4)); c=mix(c,vec3(0.52,0.485,0.45),smoothstep(0.52,0.66,a)*up*(0.65+0.35*n4)); c=mix(c,c*1.5+0.05,edge*0.7); // its edges, rubbed bright: // soot, rust, and ash where it burned hottest
       c=mix(c,vec3(0.035,0.031,0.029),clamp(seam*0.75+gv*0.7+smoothstep(13.0,4.0,p.z)*0.55+(1.0-up)*0.25,0.0,0.92)); if(R==32) c*=0.5;
       c*=0.8+0.4*n4; h=(n4-0.5)*0.14*fd(1.7,px)+(v3(p*0.2+w)-0.5)*0.9-gv*0.25; sp=0.07; rk=0.1; return; }
     if(R==31) c=inCar(gl,seed,px,c); else if(R==32&&R0!=32) c=vec3(0.03)*(1.0-0.75*gv); else if(R==34) c=vec3(0.5,0.52,0.52); else if(R==35) c=vec3(0.3,0.03,0.026); else if(R==41) c=vec3(0.62,0.62,0.56); else if(R==38&&R0!=38) c=vec3(0.3,0.31,0.32); else if(R==30&&R0!=30) c=vSk; }
@@ -2583,7 +2583,7 @@ function poseBeast(e, D, o) {
     fade = dead ? clamp(((e.keep || 0.55) - e.dying) / 1.5, 0, 1) : 1,
     fls = e.flash > 0 && !dead ? 0.1 * Math.min(1, e.flash / 0.05) : 0,
     hide = [0.4, 0.3, 0.205];
-  D.set([e.x, eyeY(e) + 40, fade, fls], q);
+  D.set([e.x, eyeY(e) + 40, fade, fls || moonLit(e)], q);
   D.set([hide[0], hide[1], hide[2], 1], q + 4);
   D.set([hide[0], hide[1], hide[2], -1], q + 8);
   D.set([hide[0], hide[1], hide[2], 1.1], q + 12);
@@ -2857,7 +2857,7 @@ function poseMany(e, D, o) {
     fade = dead ? clamp(((e.keep || 0.55) - e.dying) / 1.5, 0, 1) : 1,
     fls = e.flash > 0 && !dead ? 0.1 * Math.min(1, e.flash / 0.05) : 0,
     sk = [0.6, 0.62, 0.52];
-  D.set([e.x, eyeY(e) + 40, fade, fls], q);
+  D.set([e.x, eyeY(e) + 40, fade, fls || moonLit(e) * 0.75], q);
   D.set([sk[0], sk[1], sk[2], 1], q + 4);
   D.set([sk[0], sk[1], sk[2], -1], q + 8);
   D.set([sk[0], sk[1], sk[2], 1.1], q + 12);
@@ -2900,7 +2900,7 @@ function poseAbom(e, D, o) {
     fls = e.flash > 0 && !dead ? 0.1 * Math.min(1, e.flash / 0.05) : 0,
     q = o + NB * 12,
     ey = dead ? 0 : e.ph === 2 ? 1.1 : 0.62;
-  D.set([e.x, eyeY(e) + 40, fade, fls], q);
+  D.set([e.x, eyeY(e) + 40, fade, fls || moonLit(e) * 0.75], q);
   D.set([0.6, 0.53, 0.475, 1], q + 4);
   D.set([0.6, 0.53, 0.475, -1], q + 8);
   D.set([0.6, 0.53, 0.475, 1.1], q + 12);
@@ -2963,7 +2963,7 @@ function poseEgg(e, D, o) {
   const q = o + NB * 12,
     fade = dead ? clamp(((e.keep || 0.55) - e.dying) / 1.5, 0, 1) : 1,
     fls = e.flash > 0 && !dead ? 0.1 * Math.min(1, e.flash / 0.05) : 0;
-  D.set([e.x, eyeY(e) + 40, fade, fls], q);
+  D.set([e.x, eyeY(e) + 40, fade, fls || moonLit(e)], q);
   D.set([0.6 - 0.1 * gone, 0.47 - 0.06 * gone, 0.42 - 0.12 * gone, 0], q + 4); // pale and fleshy (empty, darker)
   D.set([0.6, 0.55, 0.35, -1], q + 8);
   D.set([0.6, 0.55, 0.35, 1.1], q + 12);
@@ -5445,8 +5445,8 @@ export const vehOf = c =>
     ? c.open
       ? 'v_ambopen'
       : 'v_amb' // (burnt or not: its shape is its own)
-    : c.engine && FIG.models.v_engine
-      ? 'v_engine' // Engine 4 (boss-flow.js), burnt or not: its shape is its own
+    : (c.engine || c.pumper) && FIG.models.v_engine
+      ? 'v_engine' // Engine 4 (boss-flow.js) and the station's, burnt or not: its shape is its own
       : c.burnt || c.fire > 0.5
         ? c.truck
           ? c.tanker

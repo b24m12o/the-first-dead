@@ -119,6 +119,8 @@ const SEP = 40 * GK,
   // on you: held only at the shoulders, a horde came across the map as one ball of arms, standing through each other
   ROOM = 1.38, // how far apart they like to be, in touching distances (no more: the 3 × 3 cells see no further)
   ROOM_K = 9, // how quickly they make it, a second
+  ROOM_ON = 1.25, // and what they keep even at you: a body's width and an elbow
+  WAIT_R = 110 * GK, // how near you one with somebody straight in front of it stops shoving and waits its turn
   ROOM_IN = 60 * GK, // and how near you they've stopped caring, up to ROOM_OUT
   ROOM_OUT = 260 * GK,
   SEP_R = 20 * GK; // walkers up to this size use the 3 × 3 cells round them; anything bigger searches further
@@ -150,7 +152,10 @@ function separate(L, dt) {
     const a = L[i];
     if (a.dead || a.st === 'jump') continue;
     const near = Math.sqrt(d2(a.x, a.y, px, py)),
-      room = a.st === 'move' && !a.fly ? 1 + (ROOM - 1) * clamp((near - ROOM_IN) / (ROOM_OUT - ROOM_IN), 0, 1) : 1;
+      room =
+        a.st === 'move' && !a.fly
+          ? ROOM_ON + (ROOM - ROOM_ON) * clamp((near - ROOM_IN) / (ROOM_OUT - ROOM_IN), 0, 1)
+          : 1;
     const reach = a.r + (a.r > SEP_R ? rMax : Math.min(rMax, SEP_R)),
       n = Math.ceil(reach / SEP),
       cx = clamp(Math.floor(a.x / SEP), 0, sepW - 1),
@@ -168,8 +173,19 @@ function separate(L, dt) {
           const rr = a.r + b.r,
             dx = a.x - b.x,
             dy = a.y - b.y,
-            dd = dx * dx + dy * dy;
+            // (up and down the screen a body stands over the one behind it: a little more room that way)
+            dd = dx * dx + dy * dy * (aBig || b.r > SEP_R ? 1 : 0.72);
           if (dd >= rr * rr * room * room || dd <= 0.01) continue;
+          if (near < WAIT_R && !aBig && b.r <= SEP_R) {
+            // (which of the two is behind the other, and is the other in its way? They all shoved, and two dozen of
+            // them stood in the space of eight, arms through heads, with you somewhere under it)
+            const ax = a.x - px,
+              ay = a.y - py,
+              s = ax * dx + ay * dy,
+              dl = Math.sqrt(dd) * (near + 0.01);
+            if (s > 0.55 * dl) a.waitT = GS.time;
+            else if (s < -0.55 * dl) b.waitT = GS.time;
+          }
           const wb = sepW8(b),
             tot = wa + wb;
           if (!tot) continue;

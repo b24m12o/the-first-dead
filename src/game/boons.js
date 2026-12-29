@@ -73,7 +73,6 @@ export function boonDrop(e) {
   if (id === 'drum' && P.temp) return; // one at a time
   GS.boonT = GS.time;
   (GS.boonDrops = GS.boonDrops || []).push({ id, x: e.x, y: e.y, t: 0, rt: 0 });
-  floatText(e.x, e.y - 36, BOONS[id].name, BOONS[id].col, 15);
 }
 function take(id) {
   const P = GS.P,

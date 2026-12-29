@@ -45,7 +45,14 @@ export function drawUI() {
   const toS = (x, y) => [(x - GS.camX) * ZOOM, (y - GS.camY) * ZOOM];
   ui.textAlign = 'center';
   ui.lineJoin = 'round';
-  const placed = [];
+  const placed = [],
+    said = GS.P && GS.P.say;
+  if (said && GS.time >= said.t && GS.time < said.end) {
+    // (what you're saying, over your head: markers.js. The numbers of the hits you take come up round it)
+    const [x, y] = toS(GS.P.x, GS.P.y),
+      h = 17 * TS();
+    placed.push([x, y - 88 * GK * ZOOM - h * 0.05, said.txt.length * 7.4 * TS() + 12, h + 6]);
+  }
   for (const t of GS.state === 'play' || WHEEL.open ? GS.texts : []) {
     let [x, y] = toS(t.x, t.y);
     const fs = t.size * Math.max(0.85, ZOOM * GK);

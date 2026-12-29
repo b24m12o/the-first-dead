@@ -151,8 +151,8 @@ export function buildCarMap() {
     c.tanker = false;
   });
   {
-    let tr = cars.filter(c => c.truck && !c.burnt && !c.amb);
-    if (!tr.length) tr = cars.filter(c => !c.burnt && !c.police && !c.amb && !c.deer && !c.kerb); // no truck in this district: a fuel van, then
+    let tr = cars.filter(c => c.truck && !c.burnt && !c.amb && !c.pumper);
+    if (!tr.length) tr = cars.filter(c => !c.burnt && !c.police && !c.amb && !c.pumper && !c.deer && !c.kerb); // no truck in this district: a fuel van, then
     if (tr.length) {
       const t = tr[Math.floor(Math.random() * tr.length)];
       t.tanker = true;

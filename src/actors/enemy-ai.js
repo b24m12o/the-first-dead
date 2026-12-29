@@ -13,9 +13,10 @@ import { saveMeta } from '../core/settings.js';
 import { viewH, viewW } from '../render/sprites.js';
 import { R } from '../render/atlas.js';
 import { LAYOUT, MH, MW, TILE, WH, WW, cars, ttype } from '../world/map.js';
-import { GIANT_STOP, collide, fenceAt, flow, flowBig, gblk, los, steer, walkLine } from '../world/nav.js';
+import { GIANT_STOP, collide, fenceAt, flow, flowBig, gblk, los, query, steer, walkLine } from '../world/nav.js';
 import { updateLegs } from './legs.js';
 import { sfx } from '../audio/sfx.js';
+import { thr } from '../audio/audio.js';
 import { cam } from '../game/state.js';
 import { THROWN, nickBy } from '../game/closecall.js';
 import { showStreak } from '../ui/callouts.js';
@@ -41,7 +42,7 @@ import { updateQueen } from './queen.js';
 import { BILE, BLOOD } from '../render/draw-enemies.js';
 import { downAt, downEl, lyMove, lyState, lyThud } from '../render/draw-bodies.js';
 import { sillTick } from './sill.js';
-import { breakTile, corpseMass, ragKick } from '../world/physics.js';
+import { KNOCK, breakTile, corpseMass, ragKick } from '../world/physics.js';
 import { burnTick, carAt, damageCar } from '../world/fire.js';
 import { sacSlack } from '../world/dropped.js';
 import { poundCar, screamAt } from '../game/noise.js';
@@ -493,6 +494,7 @@ export function updateEnemy(e, dt, p) {
     e.a += angDiff(e.a, Math.atan2(dy, dx)) * Math.min(1, dt * 6);
     if ((e.unw.t -= dt) <= 0 || d < 14 * GK) e.unw = null;
   } // wedged in a building: it shoulders its way back out to open street, then the fight goes on
+  if (e.down > 0 && e.kx * e.kx + e.ky * e.ky > KNOCK.v * KNOCK.v && (e.rolled || 0) < KNOCK.max) knockOn(e);
   e.x += (e.vx + e.kx) * dt;
   e.y += (e.vy + e.ky) * dt;
   const kd = Math.pow(0.015, dt);
@@ -711,6 +713,27 @@ export function updateEnemy(e, dt, p) {
   }
 }
 
+// thrown off its feet into the ones behind it, it takes them down with it (as a body does: world/physics.js). A shove
+// into a crowd put one on its back, and it went through the rest of them like smoke
+function knockOn(e) {
+  query(e.x, e.y, KNOCK.reach, o => {
+    if (o === e || (e.rolled || 0) >= KNOCK.max || o.dead || o.emerge < 1 || o.down > 0) return;
+    const dx = o.x - e.x,
+      dy = o.y - e.y;
+    if (dx * e.kx + dy * e.ky <= 0 || dx * dx + dy * dy > (e.r + o.r + 3) ** 2) return; // (whoever it's flying at)
+    if (!tripOver(o, Math.atan2(e.ky, e.kx))) return;
+    e.rolled = (e.rolled || 0) + 1;
+    o.rolled = KNOCK.max; // (and there it ends)
+    o.kx = (o.kx || 0) + e.kx * 0.5;
+    o.ky = (o.ky || 0) + e.ky * 0.5;
+    o.aw = Math.max(o.aw || 0, 4);
+    e.kx *= 0.65;
+    e.ky *= 0.65;
+    GS.bowled = (GS.bowled || 0) + 1;
+    if (thr('bowl', 90)) sfx.thump(o.x, o.y);
+  });
+}
+
 // one of the ordinary dead on its feet, or a brute: by you, it stays by you
 export const stays = e =>
   (e.type === 'skitter' || e.type === 'beetle') && !e.shield && !e.hr && !e.crawl && !(e.down > 0);
@@ -718,7 +741,19 @@ export const stays = e =>
 // you and not its chest in yours (they stood inside you, all of them, with their arms out behind your back)
 const ARM = 5.5;
 const LOOP = 95; // how far off a dog circles between two bites
-export const reach = (e, p) => e.r + p.r + (lowDead(e) ? HANDS_ON : stays(e) || e.type === 'hound' ? ARM : 0); // (a dog's muzzle, not its shoulders)
+// (one just south of you stands up over you on the screen, seen from up here: a step more room there, or its back is all
+// you see of yourself)
+const SOUTH = 6.5;
+export const reach = (e, p) => {
+  const s = stays(e),
+    dy = e.y - p.y;
+  return (
+    e.r +
+    p.r +
+    (lowDead(e) ? HANDS_ON : s || e.type === 'hound' ? ARM : 0) + // (a dog's muzzle, not its shoulders)
+    (s && dy > 0 ? (SOUTH * dy) / Math.hypot(e.x - p.x, dy) : 0)
+  );
+};
 // one that crawls, on what's left of it: it stops with its hands on your boots (they crawled on in under your feet)
 export const lowDead = e => (e.type === 'mini' || e.crawl) && !e.lurk && !e.pin && !(e.down > 0);
 const HANDS_ON = 16;
@@ -758,7 +793,11 @@ function offBoss(e, o, dt) {
 }
 // how much of its pace it comes on at, dist from you: none at arm's reach, nor for a moment once its blow has landed
 // (your chance to get clear)
-const comeOn = (e, dist, rr) => (GS.time - e.landT < 0.4 ? 0 : clamp((dist - rr * 0.92) / (rr * 0.4), 0, 1));
+// (and one with somebody in front of it doesn't shove through: core/update.js separate)
+const WAITING = 0.12;
+const waits = e => GS.time - e.waitT < 0.1;
+const comeOn = (e, dist, rr) =>
+  GS.time - e.landT < 0.4 ? 0 : clamp((dist - rr * 0.92) / (rr * 0.4), 0, 1) * (waits(e) ? WAITING : 1);
 // the elite runner's swipe landed: it turns and goes, away from you and off to the side your light isn't on
 function hrOut(e, p) {
   const ax = Math.cos(p.aimA || 0),
@@ -1050,7 +1089,7 @@ function moveKind(e, dt, p, pd2, allAw, sees, lure, aware, ot, fd, ux, uy, dist,
           tvy = (ux * s + uy * c) * e.sp * lurch * halt;
           near = by;
           // (not at a body it's going to feed on, or a window: it threw itself clean over it, came back, and did it again)
-          if (em && !fd && e.los && dist < (e.run ? 120 : 64) * GK && dist > rr * 1.05 && e.stT <= 0) {
+          if (em && !fd && e.los && dist < (e.run ? 120 : 64) * GK && dist > rr * 1.05 && e.stT <= 0 && !waits(e)) {
             e.st = 'crouch';
             e.stT = e.run ? 0.28 : 0.3;
           } /* runners get a readable beat before the lunge too */

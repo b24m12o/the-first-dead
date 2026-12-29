@@ -6,6 +6,7 @@
 import { GS } from '../core/gs.js';
 import { GK } from '../core/scale.js';
 import { TAU, angDiff, d2, damp, rand } from '../core/util.js';
+import { SPAN } from './layouts.js';
 import { MH, MW, ROAD, TILE, grid, ttype } from './map.js';
 
 export const HATCHES = [];
@@ -14,6 +15,7 @@ export function placeHatches() {
   HATCHES.length = 0;
   if (!ROAD) return;
   const ok = (x, y) => {
+    if (SPAN.on && x >= SPAN.x0 - 1 && x <= SPAN.x1 + 1) return false; // (no sewer under a bridge)
     for (let j = -1; j <= 1; j++)
       for (let i = -1; i <= 1; i++) if (ROAD[(y + j) * MW + x + i] !== 1 || grid[(y + j) * MW + x + i]) return false;
     for (let j = -4; j <= 4; j++)

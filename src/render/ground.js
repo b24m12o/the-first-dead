@@ -116,7 +116,7 @@ void main(){
   vec4 nb=texture(uNrm,uv); vec2 n=nb.rg*2.0-1.0; float sp=nb.b;
   { vec3 rc; vec2 rn; if(river(w,rc,rn)){ float l=length(rn); if(l>0.8) rn*=0.8/l; o0=vec4(rc,1.0); o1=vec4(0.0,0.0,0.0,1.0); o2=vec4(rn*0.5+0.5,0.72,1.0); return; } }
   { vec3 rc, re; vec2 rn; if(pool(w,rc,rn,re)){ float l=length(rn); if(l>0.8) rn*=0.8/l; o0=vec4(rc,1.0); o1=vec4(re,1.0); o2=vec4(rn*0.5+0.5,0.78,1.0); return; } }
-  int k=id(w); bool hard=k>=1&&k<=3;
+  int k=id(w); bool hard=(k>=1&&k<=3)||k==7; // (7: the bridge that lifts. Left out, it was the river bank to what comes below, and lay under its mud and stones)
   float n1=vn(w*0.06), n2=vn(w*0.21+7.0), n3=vn(w*0.9+3.0);
   // Where grass meets a road or a lot there is no ruled line: the edge wanders, the corners are broken off, and the
   // last hand of asphalt is crumbled and lies a little higher than the dirt. (uId's green: how much grass, blue: ground

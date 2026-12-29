@@ -387,6 +387,7 @@ function car(k, tx, ty, o = {}) {
     tanker: !!o.tanker,
     police: !!o.police,
     amb: !!o.amb,
+    pumper: !!o.pumper, // (a fire engine, parked: not the Chief's own, boss-flow.js)
     kerb: !!o.kerb,
   });
   return true;
@@ -611,6 +612,7 @@ export function truckPark(k, keep) {
   paint(8, 37, 50, 56, 3);
   paint(25, 34, 32, 36, 3); // the way in off the road
   room(k, 41, 38, 9, 7, { style: 'store', shop: 'garage', doors: [[2, 3, 3]] }); // the workshop
+  car(k, 46, 41, { vert: true, flip: true, burnt: false, jit: 0.04 }); // (in for its engine: furnish.js)
   for (const [x, y] of PARK.cold) tall(x, y, x, y + 5);
   for (const [x, y] of PARK.logs) tall(x, y, x, y + 5);
   // the back row: a trailer still on its tractor, one dropped on its legs, and two tractors with nothing behind them
@@ -852,8 +854,8 @@ export const LAYOUTS = {
     for (let i = 0; i < 6; i++) if (Math.random() < 0.45) car(k, 10 + i * 6, 21, { vert: true });
     paint(29, 35, 43, 36, 3); // the fire station apron
     room(k, 30, 37, 13, 9, { style: 'store', p: 0.82, open: true, doors: [[0, 3, 7]] }); // burnt out: its roof fell in on the engines
-    car(k, 33, 39, { vert: true, truck: true, col: '#9a2a22', burnt: true });
-    car(k, 38, 39, { vert: true, truck: true, col: '#a8322a', burnt: false });
+    car(k, 33, 39, { vert: true, flip: true, truck: true, pumper: true, col: '#9a2a22', burnt: true, jit: 0.02 }); // its engines, nosed up to the doors
+    car(k, 38, 39, { vert: true, flip: true, truck: true, pumper: true, col: '#a8322a', burnt: false, jit: -0.03 });
     fire(k, 35, 43);
     fire(k, 40, 44);
     k.bigRuin();
@@ -1326,7 +1328,18 @@ export function paintLayout(a, h, L) {
     a.fillStyle = 'rgba(176,140,42,0.8)';
     for (const d of [-4.6, 1.8]) a.fillRect(sx, my + d, sw, 2.8);
     a.fillStyle = 'rgba(184,180,166,0.75)';
-    for (const d of [-68, 65]) for (let x = sx + 12; x < sx + sw - 20; x += 60) a.fillRect(x, my + d, 26, 3);
+    for (const d of [-61.5, 58.5]) for (let x = sx + 12; x < sx + sw - 20; x += 60) a.fillRect(x, my + d, 26, 3); // (in line with the road's)
+    for (let i = 0; i < 46; i++) {
+      // rust, where the water stands on it, and what the lorries have worn bright
+      const x = sx + 14 + rand(0, sw - 28),
+        y = sy + 40 + rand(0, sh - 80),
+        r = rand(8, 30),
+        g = a.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, i % 4 ? 'rgba(96,52,26,0.42)' : 'rgba(128,132,130,0.26)');
+      g.addColorStop(1, i % 4 ? 'rgba(96,52,26,0)' : 'rgba(128,132,130,0)');
+      a.fillStyle = g;
+      a.fillRect(x - r, y - r, r * 2, r * 2);
+    }
     for (const x of [sx, SPAN.cx - 11, SPAN.cx + 1, sx + sw - 10]) {
       a.save();
       a.beginPath();

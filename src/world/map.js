@@ -967,8 +967,8 @@ export function asphaltTile() {
 // a shop's, a ward's or a classroom's: vinyl tiles in two colours, worn through where people walked, water got in and the
 // ceiling came down; a garage's or a shed's, bare concrete with oil on it
 function storeFloor(a, o, x, y, w, h) {
-  const k = kindOf(o),
-    bare = k === 'garage' || k === 'shed',
+  const k = o.open && LAYOUT === 'motel' ? 'station' : kindOf(o), // (the fire station's engine hall)
+    bare = k === 'garage' || k === 'shed' || k === 'station',
     [c0, c1] = {
       clinic: [[126, 134, 124], [104, 120, 112]],
       hospital: [[124, 128, 126], [102, 114, 120]],
@@ -1043,6 +1043,32 @@ function storeFloor(a, o, x, y, w, h) {
       [1, `rgba(${d},0)`],
     ]);
     a.fillRect(px - r, py - r, r * 2, r * 2);
+  }
+  if (k === 'station') {
+    // the two bays, each lined out in yellow for its engine, worn through where the wheels went; the drain across the
+    // front of them; and what the fire left: the floor black where the roof came down burning
+    for (const bx of [3.5, 8.5])
+      for (const s of [-1, 1])
+        for (let j = 0; j < h - 60; j += 5) {
+          if (Math.random() < 0.16) continue;
+          a.fillStyle = `rgba(196,158,52,${rand(0.3, 0.72).toFixed(2)})`;
+          a.fillRect(x + (bx + s * 0.95) * TILE - 2.5, y + 30 + j, 5, 5);
+        }
+    a.fillStyle = 'rgba(24,24,24,0.8)';
+    a.fillRect(x + 42, y + 46, w - 84, 9);
+    a.fillStyle = 'rgba(140,138,130,0.5)';
+    for (let i = x + 44; i < x + w - 44; i += 5) a.fillRect(i, y + 47, 2, 7);
+    for (let i = 0; i < 9; i++) {
+      const px = x + rand(30, w - 30),
+        py = y + rand(h * 0.25, h),
+        r = rand(30, 90);
+      a.fillStyle = rgrad(a, px, py, r, [
+        [0, 'rgba(8,7,7,0.46)'],
+        [0.6, 'rgba(10,9,8,0.22)'],
+        [1, 'rgba(10,9,8,0)'],
+      ]);
+      a.fillRect(px - r, py - r, r * 2, r * 2);
+    }
   }
   // papers, broken ceiling tile, splinters
   for (let i = Math.round((w * h) / 2600); i--; ) {

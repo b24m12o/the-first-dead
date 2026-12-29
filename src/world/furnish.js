@@ -14,6 +14,7 @@ const NORTH = Math.PI, // (a front faces south as it's modelled)
 // (v: 0 groceries, 1 tools; every other one with different things left on it)
 const shelves = (v, y, ...xs) => xs.map((x, i) => ['shelf' + (v + (i % 2) * 2), x, y, 0, 1, BACK]);
 const till = (x, y, a = 0) => ['till', x, y, a, 2];
+const files = (y, ...xs) => xs.map(x => ['files', x, y, 0, 1, BACK]);
 const tables = (...at) => at.map(([x, y]) => ['table', x, y, 0, 1]);
 const SETS = {
   main: [
@@ -38,6 +39,7 @@ const SETS = {
     till(54, 23),
   ],
   clinic: [
+    ...files(9, 23, 24, 31, 32),
     ['wdesk', 24, 11, 0, 2],
     ['wdesk', 30, 11, 0, 2],
     // the classrooms, and the benches down the side of the gym
@@ -47,21 +49,43 @@ const SETS = {
     ['pew', 50, 38, WEST, 2],
     ['pew', 50, 41, WEST, 2],
   ],
-  gas: [...shelves(0, 17, 28, 29, 30, 31, 32, 33), till(29, 19), ...shelves(1, 39, 42, 43, 47, 48)],
+  gas: [
+    ...shelves(0, 17, 28, 29, 30, 31, 32, 33),
+    till(29, 19),
+    // the workshop: the car he never finished (layouts.js), its engine out
+    ...shelves(1, 39, 42, 43),
+    ['chest', 44, 39, 0, 1, BACK],
+    ['wbench', 47, 39, 0, 2, BACK],
+    ['hoist', 43, 41, 0, 1],
+  ],
   motel: [
     ...Array.from({ length: 8 }, (_, i) => ['mbed', (i % 2 ? 11 : 9) + i * 4, 10, WEST, 1]), // (its head to the back wall)
     ...Array.from({ length: 8 }, (_, i) => ['dresser', (i % 2 ? 9 : 11) + i * 4, 10, 0, 1, BACK]),
     till(43, 12),
+    ['vend', 41, 10, 0, 1, BACK],
     ['wseats', 45, 14, WEST, 1, -8],
+    // the fire station's tools, down its east wall
+    ['chest', 41, 39, WEST, 1, BACK],
+    ['shelf1', 41, 41, WEST, 1, BACK],
+    ['shelf3', 41, 42, WEST, 1, BACK],
   ],
-  quarry: [...shelves(1, 11, 14, 15, 16), ['table', 11, 13, 0, 1], ...shelves(1, 11, 35, 36, 37, 42, 43, 44)],
+  quarry: [
+    ...files(11, 11, 12),
+    ...shelves(1, 11, 14, 15, 16),
+    ['table', 11, 13, 0, 1],
+    // the equipment shed
+    ...shelves(1, 11, 35, 36, 37, 43, 44),
+    ['wbench', 39, 11, 0, 2, BACK],
+    ['chest', 41, 11, 0, 1, BACK],
+    ['hoist', 43, 14, 0, 1],
+  ],
   bridge: [...shelves(0, 19, 43, 44, 45, 46), till(45, 21)],
   hill: [38, 40].flatMap(y => [
     ['pew', 39, y, NORTH, 2],
     ['pew', 43, y, NORTH, 2],
   ]),
   // the annex: where County ate
-  hospital: [till(42, 39), ...tables([36, 40], [36, 42], [39, 42], [42, 42], [44, 42])],
+  hospital: [['vend', 44, 38, 0, 1, BACK], till(42, 39), ...tables([36, 40], [36, 42], [39, 42], [42, 42], [44, 42])],
 };
 // the loose ones, that anybody can knock about (world/chairs.js): [c a chair, b a blue one, s a stool, x, y in squares,
 // which way it's turned, 1 if it's over already]
@@ -100,6 +124,7 @@ export function furnish(k, id) {
     const side = a === WEST,
       sq = Array.from({ length: n }, (_, i) => (side ? [x, y + i] : [x + i, y]));
     if (sq.some(([tx, ty]) => !k.free(tx, ty))) continue; // (a wall that fell, or something of tonight's is there)
+    if (side && back === BACK && sq.some(([tx, ty]) => k.free(tx + 1, ty))) continue; // (no wall left behind it: that's a way in)
     for (const [tx, ty] of sq) k.set(tx, ty, 11);
     ROOM.props.push({
       kind,

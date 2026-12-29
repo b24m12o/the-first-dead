@@ -20,10 +20,11 @@ export async function run(b) {
     go(0.2, night);
     const mk = (x, y) => { const e = makeEnemy('skitter', x, y); e.mine = true; e.emerge = 1; e.hp = 1; GS.enemies.push(e); killEnemy(e, 1); return e; };
     const wet = mk(mid, y), bank = mk(r * TILE + 60, y + 90);
-    go(1, night); out.float = [GS.corpses.includes(wet), wet.wade > 0, wet.y > y, !!wet.noBake]; out.red = GS.riverRed.length;
+    go(1, night); const y1 = wet.y; go(0.8, night); out.float = [GS.corpses.includes(wet), wet.wade > 0, wet.y > y1, !!wet.noBake]; // (from where its fall left it)
+    out.red = GS.riverRed.length;
     decal(R.splat0, mid, y, 0.4, [0.4, 0.03, 0.03, 1], [0, 0, 0]); go(0.1, night);
     out.marks = GS.decals.filter(d => inRiver(d.x, d.y, 4)).length;
-    go(4.2, night); out.gone = !GS.corpses.includes(wet); out.bank = GS.corpses.includes(bank) && !bank.wade;
+    go(3.4, night); out.gone = !GS.corpses.includes(wet); out.bank = GS.corpses.includes(bank) && !bank.wade;
     go(8, night); out.clear = GS.riverRed.length;
     // the morning
     out.night = NIGHT.day; GS.enemies.length = 0; GS.ev = null; let n = 0;

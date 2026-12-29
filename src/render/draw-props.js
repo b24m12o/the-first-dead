@@ -524,13 +524,14 @@ export function drawCasters() {
     // gun, ring and all, so you show through them too, and your ring over them, faintly
     const front = e =>
       !e.dead && !(e.emerge < 1) && e.y > P.y && e.y - P.y < 26 && Math.abs(e.x - P.x) < (e.r || 6) + 12;
-    const mob = GS.enemies.some(front) || GS.buddies.some(front);
+    const thick = GS.enemies.reduce((n, e) => n + (front(e) ? 1 : 0), 0), // (how many of them stand over you)
+      mob = thick > 0 || GS.buddies.some(front);
     // and whatever's solid just south of you (a trailer, a van, a wall): it stands up over you on the screen, and a man
     // behind a high trailer was gone altogether
     const wall = !P.ride && !P.vault && [10, 24, 38].some(d => solidPt(P.x, P.y + d));
     if (GS.enemies.some(over) || GS.corpses.some(over) || mob || wall) {
-      if (mob || wall) youRing(P, 0.5); // (under your own figure: it ran across your head and your gun)
-      GS.xray = 0.5;
+      if (mob || wall) youRing(P, thick > 2 ? 0.8 : 0.5); // (under your own figure: it ran across your head and your gun)
+      GS.xray = thick > 2 ? 0.8 : 0.5;
       drawOver(drawRanger, P);
       GS.xray = 0;
       GS.gA = 1;

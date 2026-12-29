@@ -176,7 +176,99 @@ void attrs(vec3 p){ gPart=0; gU=0.6; gReg=97; float m=model(p)+0.04, X=p.x-${(1 
   ),
   ERR: 0.22,
 });
+// the workshop's bench: a vice at one end, what he was mending at the other, a shelf of tins under it
+const BENCH = {
+  ...of(
+    HEAD +
+      `
+float wood(vec3 p){ float d=sdBox(p,vec3(0.0,0.0,17.6),vec3(37.6,7.4,1.0),0.2); d=min(d,sdBox(p,vec3(0.0,-7.0,21.4),vec3(37.6,0.6,3.0),0.1)); vec3 q=vec3(abs(p.x)-35.4,abs(p.y)-5.6,p.z); d=min(d,sdBox(q,vec3(0.0,0.0,8.4),vec3(1.4,1.4,8.4),0.1)); return min(d,sdBox(p,vec3(0.0,0.0,5.0),vec3(35.0,6.2,0.6),0.1)); }
+float vice(vec3 p){ vec3 q=p-vec3(-26.0,3.4,18.6); float d=sdBox(q,vec3(0.0,-1.0,1.4),vec3(2.2,3.0,1.4),0.3); d=min(d,sdBox(q,vec3(0.0,0.6,4.2),vec3(3.2,0.9,1.8),0.2)); d=min(d,sdBox(q,vec3(0.0,4.4,4.2),vec3(3.2,0.9,1.8),0.2)); d=min(d,sdCap(q,vec3(0.0,-2.0,3.0),vec3(0.0,8.6,3.0),0.8,0.8)); return min(d,sdCap(q,vec3(-3.2,8.4,3.6),vec3(3.2,8.4,2.4),0.4,0.4)); }
+float part_(vec3 p){ vec3 q=p-vec3(-4.0,0.4,18.8); q.xy=vec2(q.x*0.9+q.y*0.43,q.y*0.9-q.x*0.43); float d=sdBox(q,vec3(0.0,0.0,2.8),vec3(6.6,3.6,2.8),0.5); for(int i=0;i<4;i++) d=max(d,-cylZ(q,vec2(-4.8+3.2*float(i),0.0),1.15,3.4,8.0,0.0)); d=min(d,cylZ(q,vec2(9.8,1.6),2.1,0.0,1.3,0.2)); return min(d,sdCap(q,vec3(8.0,-4.4,0.6),vec3(15.0,-5.0,0.6),0.55,0.55)); }
+float box_(vec3 p){ vec3 q=p-vec3(22.0,-0.8,18.6); q.xy=vec2(q.x*0.98-q.y*0.2,q.y*0.98+q.x*0.2); float d=sdBox(q,vec3(0.0,0.0,2.6),vec3(7.4,3.4,2.5),0.3); d=max(d,-sdBox(q,vec3(0.0,0.0,4.4),vec3(6.8,2.8,2.6),0.1)); d=min(d,sdCap(q,vec3(-7.0,0.0,7.0),vec3(7.0,0.0,7.0),0.5,0.5)); d=min(d,sdCap(q,vec3(-5.0,1.0,4.4),vec3(4.6,-1.4,5.0),0.7,0.45)); return min(d,sdBox(vec3(abs(q.x),q.y,q.z),vec3(7.1,0.0,5.6),vec3(0.3,0.8,1.8),0.1)); }
+float tins(vec3 p){ float d=99.0; for(int i=0;i<6;i++){ float x=-29.0+float(i)*10.6+3.0*sin(float(i)*4.1); d=min(d,cylZ(p,vec2(x,1.2*cos(float(i)*3.0)),2.4+0.7*sin(float(i)*2.3),5.6,10.6+1.4*sin(float(i)*5.0),0.2)); } return d; }
+float model(vec3 p){ return max(min(min(wood(p),vice(p)),min(part_(p),min(box_(p),tins(p)))),-p.z); }
+void attrs(vec3 p){ gPart=0; gU=0.55; gReg=99; float m=model(p)+0.04, f=fbm(vec2(p.x*0.12,p.y*0.8)+p.z*0.2); gCol=mix(hx(0x8a6c48),hx(0x5c4630),f); gCol=mix(gCol,hx(0x231d18),0.7*smoothstep(0.55,0.7,fbm(p.xy*0.13+4.0))); if(p.z<16.0) gCol*=0.75;
+  if(vice(p)<=m) gCol=mix(hx(0x3e5a6b),hx(0x2c3f4a),f); if(part_(p)<=m) gCol=mix(hx(0x9b9a92),hx(0x5b5a55),fbm(p.xy*0.5)); if(box_(p)<=m) gCol=mix(hx(0xa23a28),hx(0x6f2a1e),f); if(tins(p)<=m){ float h=fract(sin(floor((p.x+34.0)/10.6)*17.3)*43.7); gCol=(h<0.3?hx(0x5d7a68):h<0.6?hx(0xb09a5c):hx(0x7d8587))*(0.7+0.4*f); } }
+`,
+    [-38.4, -8.2, -0.1],
+    [38.4, 12.8, 26.8],
+    0.46
+  ),
+  ERR: 0.22,
+};
+// a mechanic's chest on its castors, one drawer left out, a rag on top
+const CHEST = {
+  ...of(
+    HEAD +
+      `
+float body(vec3 p){ float d=sdBox(p,vec3(0.0,0.0,14.8),vec3(12.6,6.6,11.8),0.4); for(int i=0;i<5;i++){ float z=6.2+4.4*float(i); d=max(d,-sdBox(p,vec3(0.0,6.9,z+2.0),vec3(11.8,0.5,0.22),0.0)); } return d; }
+float drawer(vec3 p){ float d=sdBox(p,vec3(0.0,9.6,17.2),vec3(11.4,5.0,1.5),0.1); d=max(d,-sdBox(p,vec3(0.0,9.4,18.2),vec3(10.8,4.4,1.6),0.0)); d=min(d,sdCap(p,vec3(-7.0,8.0,16.9),vec3(-1.0,11.0,16.9),0.5,0.5)); return min(d,sdCap(p,vec3(2.0,11.8,16.9),vec3(8.4,8.0,16.9),0.6,0.4)); }
+float steel(vec3 p){ float d=99.0; for(int i=0;i<5;i++) if(i!=2) d=min(d,sdBox(p,vec3(0.0,7.0,7.6+4.4*float(i)),vec3(9.6,0.5,0.4),0.1)); d=min(d,sdBox(p,vec3(0.0,14.9,17.8),vec3(9.6,0.5,0.4),0.1)); vec3 q=vec3(abs(p.x)-10.4,abs(p.y)-4.6,p.z-1.5); return min(d,max(length(q.yz)-1.5,abs(q.x)-0.7)); }
+float rag(vec3 p){ return sdEll(p,vec3(-4.6,-1.0,26.8),vec3(5.4,3.8,1.0))+1.3*(fbm(p.xy*0.5)-0.45); }
+float model(vec3 p){ return max(min(min(body(p),drawer(p)),min(steel(p),rag(p))),-p.z); }
+void attrs(vec3 p){ gPart=0; gU=0.4; gReg=99; float m=model(p)+0.04, f=fbm(p.xz*0.3+p.y*0.3); gCol=mix(hx(0xb23222),hx(0x86261b),f); gCol*=1.0-0.35*smoothstep(0.55,0.75,fbm(p.xz*0.5+p.y*0.4+7.0)); if(p.y>7.2&&p.z>16.4&&p.y<14.2&&abs(p.x)<11.0) gCol=mix(hx(0x8f9290),hx(0x55585a),f); if(steel(p)<=m) gCol=p.z<3.2?hx(0x26272a):mix(hx(0xb9bcba),hx(0x858887),f); if(rag(p)<=m) gCol=mix(hx(0x9a8f7a),hx(0x4b4238),fbm(p.xy*0.4+3.0)); }
+`,
+    [-13.2, -7.4, -0.1],
+    [13.2, 16.0, 28.6],
+    0.42
+  ),
+  ERR: 0.22,
+};
+// an engine lift with an engine still hanging from it
+const HOIST = of(
+  HEAD +
+    `
+float arm(vec3 p){ vec3 q=vec3(p.x,abs(p.y),p.z); float d=sdCap(q,vec3(-15.0,5.0,2.2),vec3(15.0,9.0,2.2),1.2,1.2); d=min(d,sdBox(p,vec3(-14.0,0.0,2.2),vec3(1.4,6.4,1.2),0.2)); d=min(d,sdBox(p,vec3(-13.4,0.0,20.0),vec3(1.7,1.7,18.0),0.2)); d=min(d,sdCap(p,vec3(-13.4,0.0,37.0),vec3(9.0,0.0,41.0),1.7,1.4)); d=min(d,sdCap(p,vec3(-11.4,0.0,20.0),vec3(-2.6,0.0,38.4),1.3,1.0)); vec3 w=vec3(abs(p.x)-14.8,abs(p.y)-(p.x>0.0?9.0:5.6),p.z-1.1); return min(d,max(length(w.xz)-1.2,abs(w.y)-0.7)); }
+float chain(vec3 p){ vec3 q=vec3(p.x-9.0,p.y,p.z); float d=sdCap(q,vec3(0.0,0.0,40.0),vec3(0.0,0.0,31.0),0.5,0.5); d=min(d,sdCap(q,vec3(0.0,0.0,31.0),vec3(-5.0,0.0,25.0),0.45,0.45)); return min(d,sdCap(q,vec3(0.0,0.0,31.0),vec3(5.0,0.0,25.0),0.45,0.45)); }
+float eng(vec3 p){ vec3 q=p-vec3(9.0,0.0,18.0); float d=sdBox(q,vec3(0.0,0.0,0.4),vec3(7.6,3.8,4.6),0.6); vec3 v=vec3(q.x,abs(q.y),q.z); v.yz=vec2(v.y*0.8+v.z*0.6,v.z*0.8-v.y*0.6); d=min(d,sdBox(v,vec3(0.0,5.8,1.6),vec3(7.0,2.0,2.0),0.4)); d=min(d,sdBox(q,vec3(0.0,0.0,-6.0),vec3(6.4,3.0,2.0),0.6)); vec3 r=q-vec3(8.6,0.0,-1.4); d=min(d,max(length(r.yz)-3.0,abs(r.x)-0.7)); for(int i=0;i<3;i++) d=min(d,sdCap(q,vec3(-4.4+4.4*float(i),0.0,5.6),vec3(-4.4+4.4*float(i),6.0,2.6),0.9,0.9)); return min(d,cylZ(q,vec2(-1.0,0.0),2.6,5.4,7.4,0.3)); }
+float model(vec3 p){ return max(min(arm(p),min(chain(p),eng(p))),-p.z); }
+void attrs(vec3 p){ gPart=0; gU=0.45; gReg=99; float m=model(p)+0.04, f=fbm(p.xz*0.3+p.y*0.3); gCol=mix(hx(0xc39a2a),hx(0x8f6d1f),f); gCol=mix(gCol,hx(0x3a2a20),0.6*smoothstep(0.58,0.72,fbm(p.xz*0.4+p.y*0.3+3.0))); if(p.z<2.4&&abs(p.x)>13.0) gCol=hx(0x28282a); if(chain(p)<=m) gCol=hx(0x6d6b64); if(eng(p)<=m){ gCol=mix(hx(0x74746e),hx(0x3f3d39),fbm(p.xy*0.4+p.z*0.3)); if(p.z>23.2&&length(p.xy-vec2(8.0,0.0))<3.0) gCol=hx(0x2c2f33); gCol=mix(gCol,hx(0x4c2e1d),0.5*smoothstep(0.55,0.7,fbm(p.xy*0.3+9.0))); } }
+`,
+  [-17.4, -11.2, -0.1],
+  [19.4, 11.2, 43.4],
+  0.44
+);
+// three filing cabinets side by side, gone through in a hurry
+const FILES = of(
+  HEAD +
+    `
+float unit(float x){ return floor((x+18.6)/12.4); }
+float body(vec3 p){ float u=clamp(unit(p.x),0.0,2.0), x=p.x+12.4-12.4*u; vec3 q=vec3(x,p.y,p.z); float h=u==1.0?20.6:27.4, d=sdBox(q,vec3(0.0,0.0,h*0.5),vec3(6.05,7.0,h*0.5),0.25); for(int i=0;i<4;i++) d=max(d,-sdBox(q,vec3(0.0,7.1,1.0+6.7*float(i)),vec3(5.7,0.4,0.2),0.0)); return d; }
+float drawers(vec3 p){ float d=sdBox(p,vec3(-12.4,11.0,24.0),vec3(5.4,5.2,2.8),0.15); d=max(d,-sdBox(p,vec3(-12.4,10.8,25.4),vec3(4.9,4.7,2.8),0.0)); float e=sdBox(p,vec3(12.4,9.2,10.6),vec3(5.4,3.0,2.8),0.15); e=max(e,-sdBox(p,vec3(12.4,9.0,12.0),vec3(4.9,2.5,2.8),0.0)); return min(d,e); }
+float paper(vec3 p){ float d=99.0; for(int i=0;i<6;i++){ float y=7.4+1.35*float(i); d=min(d,sdBox(p,vec3(-12.4,y,24.4+0.5*sin(float(i)*3.0)),vec3(4.5,0.3,2.2),0.0)); } d=min(d,sdBox(p,vec3(12.4,9.4,11.0),vec3(4.4,1.6,1.6),0.1)); vec3 q=p-vec3(0.6,0.4,21.0); q.xy=vec2(q.x*0.95+q.y*0.3,q.y*0.95-q.x*0.3); d=min(d,sdBox(q,vec3(0.0,0.0,0.7),vec3(3.4,4.4,0.7),0.05)); q=p-vec3(12.0,-1.0,27.6); return min(d,sdBox(q,vec3(0.0,0.0,1.6),vec3(4.2,3.0,1.6),0.1)); }
+float pulls(vec3 p){ float u=clamp(unit(p.x),0.0,2.0), x=p.x+12.4-12.4*u, d=99.0; for(int i=0;i<4;i++){ float z=4.8+6.7*float(i); if(u==1.0&&i==3) continue; if((u==0.0&&i==3)||(u==2.0&&i==1)) continue; d=min(d,sdBox(vec3(x,p.y,p.z),vec3(0.0,7.3,z),vec3(1.8,0.5,0.5),0.1)); } d=min(d,sdBox(p,vec3(-12.4,16.5,24.6),vec3(1.8,0.5,0.5),0.1)); return min(d,sdBox(p,vec3(12.4,12.5,11.2),vec3(1.8,0.5,0.5),0.1)); }
+float model(vec3 p){ return max(min(min(body(p),drawers(p)),min(paper(p),pulls(p))),-p.z); }
+void attrs(vec3 p){ gPart=0; gU=0.45; gReg=99; float m=model(p)+0.04, f=fbm(p.xz*0.3+p.y*0.3), u=clamp(unit(p.x),0.0,2.0); gCol=u==1.0?mix(hx(0x8d8a78),hx(0x6b6858),f):mix(hx(0x6f7d74),hx(0x55625b),f); gCol=mix(gCol,hx(0x5d3a25),0.5*smoothstep(0.64,0.74,fbm(p.xz*0.4+p.y*0.3+5.0))); if(pulls(p)<=m) gCol=hx(0xb4b4ac); if(paper(p)<=m) gCol=(p.z>26.8&&p.x>6.0?mix(hx(0x9a7a50),hx(0x7a5e3c),f):mix(hx(0xd8d2be),hx(0xb0a88f),fbm(p.xy*0.9)))*0.95; }
+`,
+  [-19.0, -7.4, -0.1],
+  [19.0, 17.4, 31.2],
+  0.42
+);
+// a snack machine: its glass gone, what was left in it on the floor
+const VEND = {
+  ...of(
+    HEAD +
+      `
+float H(vec2 c){ return fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5453); }
+float body(vec3 p){ float d=sdBox(p,vec3(0.0,0.0,19.4),vec3(11.8,8.0,19.2),0.4); d=max(d,-sdBox(p,vec3(-2.4,6.0,23.6),vec3(8.0,6.0,12.4),0.2)); d=max(d,-sdBox(p,vec3(-2.4,8.0,5.4),vec3(7.0,2.0,2.2),0.1)); return min(d,sdBox(p,vec3(9.4,8.2,24.0),vec3(1.7,0.4,5.0),0.1)); }
+float racks(vec3 p){ float d=99.0; for(int i=0;i<4;i++) d=min(d,sdBox(p,vec3(-2.4,3.0,13.2+5.8*float(i)),vec3(8.0,4.4,0.25),0.0)); return d; }
+float snacks(vec3 p){ float d=99.0, c=floor((p.x+10.4)/4.0), l=floor((p.z-13.2)/5.8); if(l<0.0||l>3.0) return 2.0; for(int i=-1;i<2;i++){ float k=c+float(i); if(k<0.0||k>3.0||H(vec2(k,l+2.0))<0.45) continue; vec3 q=p-vec3(-8.4+4.0*k,4.4,13.6+5.8*l+1.9); d=min(d,sdBox(q,vec3(0.0),vec3(1.4,1.6,1.8),0.3)); } return d; }
+float bits(vec3 p){ float d=99.0; for(int i=0;i<5;i++){ float k=float(i); vec3 q=p-vec3(-8.0+4.2*k,11.5+3.4*sin(k*2.7),0.6); float a=k*1.7; q.xy=vec2(q.x*cos(a)+q.y*sin(a),q.y*cos(a)-q.x*sin(a)); d=min(d,sdBox(q,vec3(0.0),vec3(1.8,1.2,0.6),0.2)); } return d; }
+float model(vec3 p){ return max(min(min(body(p),racks(p)),min(snacks(p),bits(p))),-p.z); }
+void attrs(vec3 p){ gPart=0; gU=0.4; gReg=99; float m=model(p)+0.04, f=fbm(p.xz*0.3+p.y*0.2); gCol=mix(hx(0x2f5f86),hx(0x244863),f); if(p.z>36.2&&p.y>5.0) gCol=mix(hx(0xc9c4b0),hx(0xa29c88),f); if(p.y<7.0&&p.z>11.4&&p.z<35.6&&abs(p.x+2.4)<8.1) gCol=hx(0x2a2d30); if(p.x>7.6&&p.y>8.0&&p.z>18.0&&p.z<30.0) gCol=hx(0x777b7c); if(racks(p)<=m) gCol=hx(0x8e9290); if(snacks(p)<=m||bits(p)<=m){ float h=H(vec2(floor(p.x/4.0),floor(p.z/5.8)+floor(p.y/5.0))); gCol=h<0.3?hx(0xb8452e):h<0.55?hx(0xc9a03c):h<0.8?hx(0x4f8a5a):hx(0xcac4b2); } gCol*=1.0-0.3*smoothstep(0.5,0.75,fbm(p.xz*0.2+p.y*0.1+8.0)); gCol*=0.8+0.2*smoothstep(0.0,6.0,p.z); }
+`,
+    [-12.6, -8.6, -0.1],
+    [12.6, 16.6, 39.2],
+    0.42
+  ),
+  ERR: 0.22,
+};
 export const ROOMS = {
+  st_wbench: BENCH,
+  st_chest: CHEST,
+  st_hoist: HOIST,
+  st_files: FILES,
+  st_vend: VEND,
   st_door0: leaf('0xc2b797'),
   st_door1: leaf('0x8fab93'),
   st_door2: leaf('0x8aa3bf'),

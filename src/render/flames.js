@@ -7,7 +7,7 @@ import { ballsNow } from './fireball.js';
 import { blazesNow } from './blaze3d.js';
 import { GS } from '../core/gs.js';
 import { clamp } from '../core/util.js';
-import { BARREL } from '../core/scale.js';
+import { BARREL, GK } from '../core/scale.js';
 import { WINDX } from '../world/physics.js';
 import { cars, fires, houses } from '../world/map.js';
 import { fromAbove } from '../world/roofs.js';
@@ -387,6 +387,14 @@ function drums(all) {
 }
 // a car alight: it starts under the hood, gets into the cabin, and then all of it's burning; a wreck burns on, lower, until
 // there's nothing left in it. t: how long it's been burning
+// how much of a fire is seen: less while you, or a boss, are in it or behind it. (Roadkill stood a whole breath in the wreck
+// it had just blown up, and there was no telling which way it was about to come out)
+function thinFor(o, r, h) {
+  const in_ = e =>
+    e && !e.dead && !e.ride && Math.abs(e.x - o.x) < r + 6 && e.y < o.y + r * 0.8 && e.y > o.y - r * 0.8 - h * 0.6;
+  o.thru = (o.thru ?? 1) + ((in_(GS.boss) || in_(GS.P) ? 0.45 : 1) - (o.thru ?? 1)) * (GS.fadeK || 0.15);
+  return o.thru;
+}
 function onCar(all, c, K, t, k) {
   const s = clamp(t / 2.2, 0, 1),
     u = (24 - 22 * s) * K;
@@ -400,6 +408,7 @@ function onCar(all, c, K, t, k) {
     h: (30 + 22 * s) * K,
     f: 1.25,
     k: k * clamp(t * 1.6, 0, 1),
+    al: thinFor(c, 40 * K, 50 * K),
   });
 }
 // the patches it runs into, the three nearest: worked out again only when one more is lit
@@ -456,7 +465,8 @@ function grassAlight(all) {
       });
   }
 }
-const ALIGHT = new Map();
+const ALIGHT = new Map(),
+  BIG_R = 20 * GK; // from this size up
 let fireReady = false;
 function drawBlazes() {
   const all = [];
@@ -480,7 +490,7 @@ function drawBlazes() {
       b: fp.r * 0.74,
       h: 26 + fp.r * 0.75,
       k: poolLit(fp),
-      al: fromAbove(fp.x, fp.y),
+      al: fromAbove(fp.x, fp.y) * thinFor(fp, fp.r, 26 + fp.r * 0.75),
       car: fp.wreck ? { x: fp.wreck.x, y: fp.wreck.y, a: fp.wreck.a, K: fp.wreck.truck ? 1.5 : 1 } : null,
       near: poolsBeside(fp).map(o => ({ x: o.x, y: o.y, r: o.r, k: poolLit(o) })),
     });
@@ -492,31 +502,39 @@ function drawBlazes() {
   }
   for (const e of GS.enemies) {
     if (!(e.burnV > 0) || e.dead) continue;
-    const R0 = Math.max(e.r, 8),
-      q = ALIGHT.get(e) || ALIGHT.set(e, {}).get(e);
-    q.at = GS.time;
-    Object.assign(q, {
-      x: e.x,
-      y: e.y + 1,
-      z: (e.z || 0) + 8 + R0 * 0.9,
-      a: R0 * 1.1,
-      b: R0 * 0.95,
-      h: 26 + R0 * 1.9,
-      f: 2,
-      k: e.burnV * clamp(e.burn / 0.5, 0, 1),
-      al: 0.92 * fromAbove(e.x, e.y),
-      vx: clamp((e.vx || 0) / 26, -7, 7),
-      vy: clamp((e.vy || 0) / 26, -7, 7),
-      small: true,
+    const big = e.r > BIG_R,
+      boss = e.type === 'queen', // (you have to see what it's about to do)
+      L = ALIGHT.get(e) || ALIGHT.set(e, big ? [{}, {}, {}] : [{}]).get(e);
+    L.at = GS.time;
+    L.forEach((q, i) => {
+      const R0 = big ? e.r * ((boss ? 0.42 : 0.72) - 0.06 * i) : Math.max(e.r, 8),
+        a = (e.a || 0) + [2.6, 0.7, -1.9][i],
+        d = big ? e.r * (boss ? 0.8 : 0.62) : 0;
+      Object.assign(q, {
+        x: e.x + Math.cos(a) * d,
+        y: e.y + 1 + Math.sin(a) * d * 0.8,
+        z: (e.z || 0) + (big ? 6 + e.r * 0.8 : 8 + R0 * 0.9),
+        a: R0 * 1.1,
+        b: R0 * 0.95,
+        h: big ? 16 + R0 * 1.7 : 24 + R0 * 1.5,
+        f: 2,
+        k: e.burnV * clamp(e.burn / 0.5, 0, 1),
+        al: (big ? 0.85 : 0.8) * fromAbove(e.x, e.y),
+        vx: clamp((e.vx || 0) / 26, -7, 7),
+        vy: clamp((e.vy || 0) / 26, -7, 7),
+        small: true,
+      });
+      all.push(q);
     });
-    all.push(q);
-  } // (whoever has caught fire: clothes well alight)
+  } // (whoever has caught fire: clothes well alight. A giant burns in patches, on its shoulders and its back: in one sheet
+  // of flame as wide as it was, there was no seeing what it was about to do)
   grassAlight(all);
-  for (const [e, q] of ALIGHT) {
+  for (const [e, L] of ALIGHT) {
     // (and once it's down they burn on for a moment, and go out)
-    const t = GS.time - q.at;
+    const t = GS.time - L.at;
     if (t < 0 || t > 1.4 || (!e.dead && t > 0)) ALIGHT.delete(e);
-    else if (t > 0) all.push({ ...q, h: q.h * (1 - 0.35 * t), k: q.k * (1 - t / 1.4), vx: 0, vy: 0 });
+    else if (t > 0)
+      for (const q of L) all.push({ ...q, h: q.h * (1 - 0.35 * t), k: q.k * (1 - t / 1.4), vx: 0, vy: 0 });
   }
   const now = [ballsNow(), blazesNow(all)].filter(Boolean);
   if (!fireReady) {
