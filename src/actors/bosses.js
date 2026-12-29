@@ -19,6 +19,7 @@ import {
   bleed,
   chips,
   decal,
+  dent,
   distort,
   dust,
   flashLight,
@@ -282,7 +283,7 @@ export function graveCrack(e, ga, ph, summon) {
   for (let d = 50 * GK; d <= L; d += 22 * GK) {
     const x = e.x + c * d + rand(-6, 6),
       y = e.y + s2 * d + rand(-6, 6);
-    decal(R.hole, x, y, rand(0.7, 1.1), [1, 1, 1, 0.85], [0, 0, 0], 25);
+    dent(x, y, rand(0.7, 1.1), 0.85, 25);
     dust(x, y, 2, 40, 1, 0.8);
     chips(x, y, 2, [0.42, 0.34, 0.24], 4, 180);
   }
@@ -321,7 +322,7 @@ export function graveCrack(e, ga, ph, summon) {
           z.aw = 9;
         }
         GS.freshGraves.push({ x: gx, y: gy, used: false });
-        decal(R.hole, gx, gy, 0.9, [0.55, 0.42, 0.3, 0.9], [0, 0, 0], 120);
+        dent(gx, gy, 0.9, 0.9, 120);
         dust(gx, gy, 5, 60, 1, 0.8);
         n++;
       }
@@ -917,7 +918,7 @@ export function bossRoadkill(dist, dt, e, lead, ph, spMul) {
         ring(e.x, e.y, 18, 195, 0.4, [1.5, 1.3, 1.0], 1.2);
         dust(e.x, e.y, 18, 200, 1.8, 1.4);
         chips(e.x, e.y, 14, null, 4, 380);
-        decal(R.hole, e.x, e.y, 2.6, [1, 1, 1, 0.9], [0, 0, 0], 40);
+        dent(e.x, e.y, 2.6, 0.9, 40);
         if (GS.state === 'play' && d2(e.x, e.y, GS.P.x, GS.P.y) < (R0 + GS.P.r * 0.3) ** 2) {
           const a = Math.atan2(GS.P.y - e.y, GS.P.x - e.x);
           hurtPlayer(e.dmg, e.x, e.y);
@@ -1106,7 +1107,7 @@ export function bossGrave(dist, dt, e, lead, ph) {
                   z.emerge = 0;
                   z.aw = 9;
                 }
-                decal(R.hole, g.x, g.y, 0.9, [0.55, 0.42, 0.3, 0.9], [0, 0, 0], 120);
+                dent(g.x, g.y, 0.9, 0.9, 120);
                 dust(g.x, g.y, 6, 60, 1, 0.8);
                 chips(g.x, g.y, 6, [0.42, 0.34, 0.24], 4, 200);
                 sfx.dig(g.x, g.y);
@@ -1213,7 +1214,7 @@ export function bossGrave(dist, dt, e, lead, ph) {
           chips(gx, gy, 10, [0.62, 0.6, 0.56], 4, 220);
           dust(gx, gy, 8, 70, 1.2, 1);
           sfx.crunch(gx, gy);
-          decal(R.hole, gx, gy + 6, 1.1, [1, 1, 1, 0.85], [0, 0, 0], 60);
+          dent(gx, gy + 6, 1.1, 0.85, 60);
           const dur = 0.9,
             [tx, ty] = lead(dur * 0.85, 30 * GK);
           GS.mortars.push({ x0: e.x, y0: e.y - 40 * GK, tx, ty, t: 0, dur, x: e.x, y: e.y, z: 0, slab: true, gk });

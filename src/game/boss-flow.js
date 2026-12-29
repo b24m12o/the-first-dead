@@ -9,7 +9,6 @@ import { GS } from '../core/gs.js';
 import { $ } from '../core/errors.js';
 import { TAU, angDiff, clamp, d2, rand, randi } from '../core/util.js';
 import { saveMeta } from '../core/settings.js';
-import { R } from '../render/atlas.js';
 import { LAYOUT, MH, MW, TILE, WH, WW, cars, houses, lamps, roofs, trees, ttype } from '../world/map.js';
 import { flow, blockPt, los, reachPt } from '../world/nav.js';
 import { roofStop } from '../world/roofs.js';
@@ -20,19 +19,7 @@ import { S, cam, dropAmmo } from './state.js';
 import { showStreak } from '../ui/callouts.js';
 import { makeEnemy } from '../actors/enemies.js';
 import { banner, lastNight, spawnPoint } from './waves.js';
-import {
-  bleed,
-  chips,
-  decal,
-  dust,
-  flashLight,
-  floatText,
-  part,
-  pool,
-  ring,
-  shake,
-  sparks,
-} from '../render/effects.js';
+import { bleed, chips, dent, dust, flashLight, floatText, part, pool, ring, shake, sparks } from '../render/effects.js';
 import { dropCrate } from './combat.js';
 import { bossDeathSfx } from '../actors/bosses.js';
 import { BILE, BLOOD } from '../render/draw-enemies.js';
@@ -480,7 +467,7 @@ export function bossArrive(x, y, walk) {
     chips(x, y, 6, null, 4, 140);
     sfx.dig(x, y);
     ring(x, y, 6, 40, 0.4, [0.6, 0.5, 0.4], 0.5);
-    decal(R.hole, x, y, 3, [1, 1, 1, 0.9], [0, 0, 0], 14);
+    dent(x, y, 3, 0.9, 14);
   }
   {
     const bb = $('bossBox').firstElementChild;
@@ -962,7 +949,7 @@ const ENTRANCE = {
       last = 0;
     const fx = {
       crack: k => {
-        decal(R.hole, x + rand(-6, 6), y + rand(-6, 6), 0.8 + 2.6 * k, [1, 1, 1, 0.35 + 0.45 * k], [0, 0, 0], 120);
+        dent(x + rand(-6, 6), y + rand(-6, 6), 0.8 + 2.6 * k, 0.35 + 0.45 * k, 120);
         dust(x + rand(-40, 40), y + rand(-40, 40), 1 + ((k * 4) | 0), 40 + 40 * k, 1, 1, [0.28, 0.27, 0.25]);
         chips(x, y, 2 + ((k * 6) | 0), null, 4, 80 + 120 * k);
         shake(0.04 + 0.2 * k);
@@ -976,7 +963,7 @@ const ENTRANCE = {
           e.a = e.face = yaw;
           if (GS.state === 'cine') CINE.boss = e;
         }
-        decal(R.hole, x, y, 3.6, [1, 1, 1, 0.95], [0, 0, 0], 200);
+        dent(x, y, 3.6, 0.95, 200);
         for (let i = 0; i < 16; i++) {
           const a = rand(0, TAU),
             sp = rand(90, 280);
@@ -1004,14 +991,14 @@ const ENTRANCE = {
       stab: p => {
         chips(p[0], p[1], 10, null, 4, 200);
         sparks(p[0], p[1], [1, 0.85, 0.5], 8, 220);
-        decal(R.hole, p[0], p[1], 0.7, [1, 1, 1, 0.8], [0, 0, 0], 120);
+        dent(p[0], p[1], 0.7, 0.8, 120);
         sfx.crunch(p[0], p[1]);
         shake(0.3);
       },
       grip: p => {
         chips(p[0], p[1], 7, null, 4, 150);
         dust(p[0], p[1], 3, 40, 0.9, 0.9, [0.3, 0.28, 0.26]);
-        decal(R.hole, p[0], p[1], 0.5, [1, 1, 1, 0.6], [0, 0, 0], 120);
+        dent(p[0], p[1], 0.5, 0.6, 120);
         sfx.crunch(p[0], p[1]);
         shake(0.14);
       },
@@ -1093,7 +1080,7 @@ const ENTRANCE = {
           shake(0.04 + 0.22 * f);
           dust(x + rand(-24, 24), y + rand(-24, 24), 1 + (k >> 1), 36 + 34 * f, 0.8, 0.9, [0.3, 0.28, 0.26]);
           chips(x, y, 1 + k, null, 4, 60 + 30 * k);
-          decal(R.hole, x + rand(-6, 6), y + rand(-6, 6), 0.5 + 0.5 * f, [1, 1, 1, 0.22 * f], [0, 0, 0], 14);
+          dent(x + rand(-6, 6), y + rand(-6, 6), 0.5 + 0.5 * f, 0.22 * f, 14);
           if (!(k % 2)) sfx.rumble(x, y);
         },
       ]);
@@ -1110,12 +1097,12 @@ const ENTRANCE = {
             clawOut(e, 0.3, (gx, gy) => {
               chips(gx, gy, 6, null, 4, 140);
               dust(gx, gy, 3, 40, 0.9, 0.9, [0.3, 0.28, 0.26]);
-              decal(R.hole, gx, gy, 0.6, [1, 1, 1, 0.6], [0, 0, 0], 60);
+              dent(gx, gy, 0.6, 0.6, 60);
               sfx.crunch(gx, gy);
               shake(0.12);
             }); // a leg at a time over the rim, each one digging into the asphalt
         } // it comes up out of the dark of the hole, under the dust, into the light
-        decal(R.hole, x, y, 3.4, [1, 1, 1, 0.95], [0, 0, 0], 90); // the crater stays
+        dent(x, y, 3.4, 0.95, 90); // the crater stays
         for (let i = 0; i < 14; i++) {
           const a = rand(0, TAU),
             s = rand(90, 260);

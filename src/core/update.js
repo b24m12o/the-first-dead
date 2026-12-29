@@ -56,7 +56,19 @@ import { siegeK } from '../game/siege.js';
 import { bossNight, crowdK, sinceBoss, spawnPoint, spawnRing } from '../game/waves.js';
 import { warnGrit } from '../render/warns.js';
 import { tickRoadFlares } from '../render/roadflares.js';
-import { bleed, chips, decal, dust, flashLight, floatText, glowBurst, part, pool, ring } from '../render/effects.js';
+import {
+  bleed,
+  chips,
+  decal,
+  dent,
+  dust,
+  flashLight,
+  floatText,
+  glowBurst,
+  part,
+  pool,
+  ring,
+} from '../render/effects.js';
 import { bossOf, explode, hurtPlayer, makeLurker, makeShield, updateCrates } from '../game/combat.js';
 import { mouse, moveInput } from './input.js';
 import { PK } from '../ui/hangar.js';
@@ -838,7 +850,7 @@ export function update(dt) {
         chips(sx, sy, 6, null, 4, 140);
         sfx.dig(sx, sy);
         ring(sx, sy, 6, 40, 0.4, [0.6, 0.5, 0.4], 0.5);
-        decal(R.hole, sx, sy, t === 'queen' ? 3 : t === 'beetle' ? 1.5 : 1, [1, 1, 1, 0.9], [0, 0, 0], 14);
+        dent(sx, sy, t === 'queen' ? 3 : t === 'beetle' ? 1.5 : 1, 0.9, 14);
       }
     }
   } else if (

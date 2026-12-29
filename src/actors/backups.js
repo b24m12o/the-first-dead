@@ -5,7 +5,6 @@ import { TAU, angDiff, clamp, d2, damp, lerp, pick, rand } from '../core/util.js
 import { TS } from '../core/settings.js';
 import { ui } from '../render/gl.js';
 import { viewH, viewW } from '../render/sprites.js';
-import { R } from '../render/atlas.js';
 import { MH, MW, TILE, WH, WW, isWall } from '../world/map.js';
 import { N8, collide, flow, los, query, blockPt } from '../world/nav.js';
 import { budKey, playR, playS, thr, tone } from '../audio/audio.js';
@@ -309,7 +308,7 @@ export function buddyShoot(s, dt, slow) {
         rot: s.aim,
         life: 0.06,
         max: 0.06,
-        reg: R.mf_rifle,
+        kind: 'rifle',
         fs: 0.8,
       });
       playS('rifle_m', 0.2, 1.05, 0, 0.2);
@@ -338,7 +337,7 @@ export function buddyShoot(s, dt, slow) {
         rot: s.aim,
         life: 0.06,
         max: 0.06,
-        reg: R.mf_shotgun,
+        kind: 'shotgun',
         fs: 0.8,
       });
       playS('shotgun_m', 0.2, 1.05, 0, 0.2);
@@ -376,7 +375,7 @@ export function buddyShoot(s, dt, slow) {
         rot: s.aim,
         life: 0.05,
         max: 0.05,
-        reg: R.mf_pistol,
+        kind: 'pistol',
         fs: 0.8,
       });
       playS('pistol_m', 0.22, 1.05, 0, 0.2);

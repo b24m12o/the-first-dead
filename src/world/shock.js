@@ -44,7 +44,7 @@ export function surfaceAt(x, y) {
   const tx = Math.floor(x / TILE),
     ty = Math.floor(y / TILE),
     r = ROAD[ty * MW + tx];
-  if (r === 1) return 'a';
+  if (r === 1 || r === 3) return 'a'; // (3: a car park, a forecourt. Taken for grass: blood lay on it in blades, a grenade dug up earth)
   if (r === 2) return 'c';
   if (r) return 'd';
   return houses.some(h => tx >= h.x && tx < h.x + h.w && ty >= h.y && ty < h.y + h.h) ? 'c' : 'd';

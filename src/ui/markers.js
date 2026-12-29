@@ -393,8 +393,20 @@ function layInd() {
     taken.push(icon(at.x, at.y));
     if (at.b) taken.push(at.b);
     seen.add(key);
-    // (it glides to its place; from far off, it's just there)
-    const g = was && Math.hypot(was.x - at.x, was.y - at.y) < 260 ? was : { x: at.x, y: at.y };
+    // (it glides to its place; from far off, or if a panel has come up where it was, it's just there)
+    const over =
+        was &&
+        [icon(at.x, at.y), at.b || icon(at.x, at.y)].some(b =>
+          panels.some(
+            q =>
+              !apart(
+                b.map((v, i) => v + (i % 2 ? was.y - at.y : was.x - at.x)),
+                q,
+                0
+              )
+          )
+        ),
+      g = was && !over && Math.hypot(was.x - at.x, was.y - at.y) < 260 ? was : { x: at.x, y: at.y };
     o.x = g.x + (at.x - g.x) * ease;
     o.y = g.y + (at.y - g.y) * ease;
     IND_WAS.set(key, { x: o.x, y: o.y, off: at.off });

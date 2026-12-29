@@ -216,7 +216,7 @@ export function startWave() {
     why = '';
   if (qb) {
     const bt = bossType();
-    banner(last ? `Night ${GS.wave} · the last night` : `Night ${GS.wave}`, BOSS_PRE[bt], true);
+    banner(last ? 'The last night' : `Night ${GS.wave}`, BOSS_PRE[bt], true);
     if (bt === 'grave') digPits(); // the sexton's open graves, dug for the morning (actors/grave-pits.js)
     bossEntrance(bt);
   } else

@@ -19,7 +19,6 @@ import { pullField, pullTo } from './gadgets.js';
 import { ZOOM, addLight, viewH, viewW } from '../render/sprites.js';
 import { CLING, RIG_NOSE, rigNose } from './truck-dims.js';
 import { atCab, cabHold, cabSpeedK, cabStart, tickCab } from './cab.js';
-import { R } from '../render/atlas.js';
 import { noise, playS, thr, tone } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
 import { showStreak } from '../ui/callouts.js';
@@ -2146,7 +2145,7 @@ function mountedGun(r, P, dt) {
     rot: P.aimA,
     life: 0.05,
     max: 0.05,
-    reg: R.mf_rifle,
+    kind: 'rifle',
     fs: 1,
   });
   truckGunShot(GS.truck, P);

@@ -21,17 +21,25 @@ export function makeTex(w, h, hdr) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   return t;
 }
-export function makeRT(w, h, texs) {
+export function makeRT(w, h, texs, depth = false) {
   const fb = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
   texs.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
   gl.drawBuffers(texs.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
-  return { fb, w, h, texs };
+  let rb = null;
+  if (depth) {
+    rb = gl.createRenderbuffer(); // (for the 3D figures among themselves: fig3d.js)
+    gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+  }
+  return { fb, w, h, texs, rb };
 }
 function freeRT(rt) {
   if (!rt) return;
   gl.deleteFramebuffer(rt.fb);
   rt.texs.forEach(t => gl.deleteTexture(t));
+  if (rt.rb) gl.deleteRenderbuffer(rt.rb);
 }
 
 export let VW, VH, RW, RH, ZOOM, viewW, viewH;
@@ -78,7 +86,7 @@ export function resize() {
   }
   resize.key = gk; // nothing would change: keep the render targets instead of rebuilding them all
   [rtScene, rtShadow, rtFlash, rtLampSh, rtLight, rtComp, rtMist, rtHalf, ...bloomRTs].forEach(freeRT);
-  rtScene = makeRT(RW, RH, [makeTex(RW, RH, false), makeTex(RW, RH, true), makeTex(RW, RH, false)]);
+  rtScene = makeRT(RW, RH, [makeTex(RW, RH, false), makeTex(RW, RH, true), makeTex(RW, RH, false)], true);
   const hw = Math.max(2, RW >> 1),
     hh = Math.max(2, RH >> 1);
   rtShadow = makeRT(hw, hh, [makeTex(hw, hh, false)]);

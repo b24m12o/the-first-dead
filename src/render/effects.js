@@ -53,27 +53,33 @@ export function glowBurst(x, y, col, n, sp, life, size) {
     });
   }
 }
-export function sparks(x, y, col, n, sp, dir = null, spread = Math.PI) {
+// hot bits of metal: thrown up and out, down again, off the street once and out, white, then orange, then a dull red as
+// they cool. h: how high up they come off what was hit (the picture of it; without it, x and y are where they're seen)
+export function sparks(x, y, col, n, sp, dir = null, spread = Math.PI, h) {
   for (let i = 0; i < n; i++) {
     const a = dir === null ? rand(0, TAU) : dir + rand(-spread, spread),
-      s = rand(sp * 0.3, sp);
+      s = rand(sp * 0.4, sp * 1.9),
+      life = rand(0.14, 0.42);
     part({
       k: 1,
       x,
       y,
+      z: h === undefined ? 0 : h / GK,
+      floor: h === undefined ? -200 : 0,
+      vz: rand(-20, 170),
       vx: Math.cos(a) * s,
-      vy: Math.sin(a) * s,
-      life: rand(0.15, 0.35),
-      max: 0.35,
-      size: rand(0.6, 1.1),
+      vy: Math.sin(a) * s * 0.8,
+      life,
+      max: life,
+      size: rand(0.7, 1.25),
       c: col,
-      drag: 4,
+      drag: 3.6,
     });
   }
 }
 // a round going into one: a puff of fine dark spray at the wound (x, y on the screen's picture, not the street), out
 // the far side the way the round went, gone in a fifth of a second
-export const MIST = { n: 3, life: 0.2, size: 0.34, dark: 0.55 };
+export const MIST = { n: 4, life: 0.2, size: 0.26, dark: 0.55 };
 export function mist(x, y, dx, dy, col, k = 1) {
   if (!opt.gore) return;
   const dl = Math.hypot(dx, dy) || 1,
@@ -90,7 +96,8 @@ export function mist(x, y, dx, dy, col, k = 1) {
       max: MIST.life,
       size: rand(0.8, 1.2) * MIST.size * k,
       grow: rand(1, 1.6),
-      rot: rand(0, TAU),
+      rot: Math.atan2(dy, dx) + rand(-0.35, 0.35), // (drawn out the way the round went: it was a round soft ball)
+      long: rand(1.7, 2.6),
       vr: 0,
       drag: 5,
       c,
@@ -119,7 +126,7 @@ export function dust(x, y, n, sp = 40, size = 1, life = 1, c = null) {
     });
   }
 }
-export function chips(x, y, n, col, kind = 3, sp = 240) {
+export function chips(x, y, n, col, kind = 3, sp = 240, h = 0) {
   for (let i = 0; i < n; i++) {
     const a = rand(0, TAU),
       s = rand(60, sp);
@@ -127,7 +134,7 @@ export function chips(x, y, n, col, kind = 3, sp = 240) {
       k: kind,
       x,
       y,
-      z: 0,
+      z: h / GK,
       vz: rand(80, 220),
       vx: Math.cos(a) * s,
       vy: Math.sin(a) * s,
@@ -197,6 +204,11 @@ export function decal(reg, x, y, scale, tint, emit, life = 30) {
   }
   GS.decals.push(d);
   return d;
+}
+// the ground dug in, knocked in or burst up by something heavy (a boss's fist, one come up out of the earth): broken as
+// whatever it is there breaks, the road in slabs, a pavement, earth in clods, as a blast's crater is (shock.js)
+export function dent(x, y, scale, al, life) {
+  return decal(R['crater_' + surfaceAt(x, y)], x, y, scale * 0.7, [1, 1, 1, al], [0, 0, 0], life);
 }
 export function flashLight(x, y, r, col, life) {
   GS.dlights.push({ x, y, r: r * GK, col, life, max: life });

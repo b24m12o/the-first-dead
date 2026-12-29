@@ -5545,6 +5545,13 @@ export function drawPick3D(k, n, R, x, y, z, s, sz, al, sw, ctr = null) {
   if (k.id === undefined) k.id = 11000 + Math.floor(Math.random() * 9999);
   k.pk3d = pkName(n);
   const Q = k._pk || (k._pk = { R: null, at: [0, 0, 0], s: 1, sz: 1, al: 1, sw: 99, seed: Math.random() });
+  // (as it was posed for a shadow earlier in this frame, it's as good for the picture: nothing more to send the card)
+  const q = Q.at,
+    P0 = Q.R;
+  let same = k._f3 === frame && P0 && Q.n === n && q[0] === x && q[1] === y && q[2] === z && Q.s === s && Q.sz === sz;
+  same = same && Q.al === al && Q.sw === sw && (Q.c === ctr || (Q.c && ctr && Q.c.every((v, i) => v === ctr[i])));
+  if (same && P0 !== R) for (let i = 0; i < 9 && same; i++) same = P0[i] === R[i];
+  Q.n = n;
   Q.R = R;
   Q.at[0] = x;
   Q.at[1] = y;
@@ -5554,7 +5561,7 @@ export function drawPick3D(k, n, R, x, y, z, s, sz, al, sw, ctr = null) {
   Q.al = al;
   Q.sw = sw;
   Q.c = ctr; // (turned about this point of it, not its own origin: a magazine, made in its gun's place)
-  if (k._f3 === frame) k._f3 = -1; // (moved since it was posed this frame: a shadow pass, then the picture's own)
+  if (!same && k._f3 === frame) k._f3 = -1; // (moved since it was posed this frame)
   return drawFig3D(k);
 }
 // Roadkill's STOP sign out of its hands, as the one it holds (model stopsign): thrown, it flies flat and spinning
@@ -7202,6 +7209,31 @@ function giantTow(e, W) {
     yaw = e._ax ? e._ax.yaw : e.a || 0,
     t = GS.time;
   let S = e._tow;
+  // the ground gives way to it only at the hole he went down by (grave-pits.js, delve): there it's drawn in after him, on
+  // its chain, and it comes up out of the one he comes up by
+  if (e.dv && !(e._towH && e._towH.dv === e.dv)) e._towH = { dv: e.dv, x: e.x, y: e.y, in: false };
+  if (e._towH && !e.dv && S && S.p.every((p, i) => !i || p[2] > 0.5)) e._towH = null; // (out again: the ground's whole)
+  const H = e._towH,
+    low = p => (H ? 1.2 - 7 * Math.max(0, 22 - Math.hypot(p[0] - H.x, p[1] - H.y)) : 1.2);
+  if (H && e.dv && e.under && S) {
+    if (!H.in && S.p.every((p, i) => !i || p[2] < -10)) H.in = true;
+    if (H.in) {
+      // (down there with him: straight below, for when he's up)
+      H.x = e.x;
+      H.y = e.y;
+      for (let i = 0; i < S.p.length; i++)
+        for (const q of [S.p[i], S.q[i]]) {
+          q[0] = H.x - Math.cos(yaw) * i;
+          q[1] = H.y - Math.sin(yaw) * i;
+          q[2] = A[2] - i * W.seg;
+        }
+      S.t = t;
+      return;
+    }
+    A[0] = H.x;
+    A[1] = H.y;
+    A[2] = Math.min(A[2], -90);
+  }
   if (!S || Math.hypot(S.p[0][0] - A[0], S.p[0][1] - A[1]) > 90 || t < S.t || t - S.t > 0.5) {
     S = e._tow = { t, p: [], q: [], E: [] };
     for (let i = 0; i <= n + 1; i++) {
@@ -7250,7 +7282,7 @@ function giantTow(e, W) {
           P[i + 1][k] -= v * c * w1;
         }
       }
-      for (let i = 1; i < P.length; i++) if (P[i][2] < 1.2) P[i][2] = 1.2;
+      for (let i = 1; i < P.length; i++) P[i][2] = Math.max(P[i][2], low(P[i]));
       // (dead, he comes down beside it, not through it: it's shouldered off to the side)
       if (e.dying > 0.1 && W.len)
         for (let i = 2; i < P.length; i++) {
@@ -7270,7 +7302,7 @@ function giantTow(e, W) {
         }
       if (W.len) {
         P[n][2] = Math.min(P[n][2], 2.6); // (too heavy to lift: its foot comes off the ground a hand's breadth)
-        P[n + 1][2] = 1.2;
+        P[n + 1][2] = Math.min(P[n + 1][2], Math.max(1.2, low(P[n + 1])));
       }
     }
   } else {
@@ -7301,7 +7333,7 @@ function giantTow(e, W) {
       [X[0], Y[0], Z[0], X[1], Y[1], Z[1], X[2], Y[2], Z[2]],
       o[0],
       o[1],
-      last && W.len ? 0.4 : o[2],
+      last && W.len ? Math.min(0.4, o[2] - 0.8) : o[2],
       k,
       k,
       al,
@@ -7500,7 +7532,8 @@ function offscreen(W, go) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, keep.fb);
   gl.deleteFramebuffer(fb);
   tx.forEach(q => gl.deleteTexture(q));
-  delete depths[W + 'x' + W];
+  if (depths[W]) gl.deleteRenderbuffer(depths[W].rb);
+  delete depths[W];
   gl.viewport(...keep.vp);
   if (keep.sci) gl.enable(gl.SCISSOR_TEST);
   if (!keep.bl) gl.disable(gl.BLEND);
@@ -7571,8 +7604,10 @@ export function figHold(on) {
   held = on;
   if (!on) figFlush();
 }
+export const figClear = () => void (CLR = true);
 let CLR = false; // a car: its depth (and the next figures') afresh, since each figure's depth is its own (see VS)
-const depths = {}; // depth buffers by size (the screen's, the remains pass's), and the frame each was last cleared in
+const depths = {}, // depth buffers by size (the remains pass's, a picture's), and the frame each was last cleared in
+  STREETD = { f: -1 };
 const mode = () => (GS.SHMODE === 3 || GS.SHMODE === 4 ? 2 : GS.SHMODE === 2 ? 3 : GS.SHMODE ? 1 : 0);
 // down on the street: dead, knocked down, crawling, or what's left of one
 const onGround = e => e.rest || e.dying !== undefined || e.dead || e.down > 0 || e.crawl || e.half;
@@ -7801,19 +7836,19 @@ export function figFlush() {
   }
   gl.bufferSubData(gl.ARRAY_BUFFER, rbAt * 4, rows, 0, n);
   if (!m) {
-    // depth, for the bodies among themselves: a depth buffer on the scene's own target while they draw
-    const vp = gl.getParameter(gl.VIEWPORT),
-      w = CSZ || vp[2],
-      h = CSZ || vp[3],
-      key = w + 'x' + h;
-    let d = depths[key];
-    if (!d) {
-      d = depths[key] = { rb: gl.createRenderbuffer(), f: -1 };
-      gl.bindRenderbuffer(gl.RENDERBUFFER, d.rb);
-      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
-      for (const k2 in depths) if (k2 !== key && !CSZ && k2 !== 'keep') delete depths[k2]; // the screen changed size
+    // depth, for the bodies among themselves. The street's own target has one of its own that stays with it (sprites.js);
+    // it was put on and taken off again round every few figures, thirty times a frame, and each time the card had to
+    // stop and start over
+    let d = STREETD;
+    if (CSZ) {
+      d = depths[CSZ];
+      if (!d) {
+        d = depths[CSZ] = { rb: gl.createRenderbuffer(), f: -1 };
+        gl.bindRenderbuffer(gl.RENDERBUFFER, d.rb);
+        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, CSZ, CSZ);
+      }
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d.rb);
     }
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d.rb);
     if (d.f !== frame || CSZ || CLR) {
       CLR = false;
       const sc = gl.isEnabled(gl.SCISSOR_TEST);
@@ -7882,7 +7917,7 @@ export function figFlush() {
   if (!m) {
     FIG.drawn += qn;
     gl.disable(gl.DEPTH_TEST);
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null);
+    if (CSZ) gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null);
   }
   gl.bindVertexArray(null);
   gl.activeTexture(gl.TEXTURE0);

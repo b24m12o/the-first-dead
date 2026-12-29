@@ -13,7 +13,6 @@ import { newRun } from '../game/run.js';
 import { hideCallouts } from './callouts.js';
 import { makeEnemy } from '../actors/enemies.js';
 import { HUMAN, flashLight } from '../render/effects.js';
-import { R } from '../render/atlas.js';
 import { GK } from '../core/scale.js';
 import { AC, noiseBuf, playR, sfxBus } from '../audio/audio.js';
 import { radioVoice } from '../audio/radio.js';
@@ -231,7 +230,7 @@ function standTick(dt) {
         rot: P.aimA,
         life: 0.05,
         max: 0.05,
-        reg: R.mf_rifle,
+        kind: 'rifle',
         fs: rand(0.9, 1.1),
       });
       flashLight(M.x, M.y, 260, [1, 0.78, 0.5], 0.07);

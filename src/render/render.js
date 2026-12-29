@@ -1,10 +1,12 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { solidPt } from '../world/nav.js';
 import { drawBile } from './bile3d.js';
 import { spread } from './canopy.js';
 import { deedPicks } from '../game/deeds.js';
 import { canopyK } from '../game/moments.js';
 import { BARREL, BOSS, CRATE, GK, PEOPLE, TILT, WCASE, figK } from '../core/scale.js';
 import { drawFlames, drawPuff } from './flames.js';
+import { drawMuzzles } from './muzzle3d.js';
 import { boonBlink } from '../game/boons.js';
 import { GS } from '../core/gs.js';
 import { TAU, angDiff, clamp, d2, lerp } from '../core/util.js';
@@ -153,8 +155,17 @@ function drawSmoke(low, up = false) {
         drawPuff(q, t * 1.1, sc, sc, tc[0] * pale, tc[1] * pale, tc[2] * pale, al);
         continue;
       }
+      if (!q.c || q.al) {
+        // dust, and a gun's smoke: it comes up out of nothing and spreads as it thins, the road showing through it (it was
+        // all there at once, white, and lay on the road in your torch like spilt paint)
+        const k = Math.min(1, t * 7 + 0.12) * Math.min(1, (q.life / q.max) * 1.4) * (q.al || 0.4),
+          big = q.size * (0.5 + (1 - (1 - t) * (1 - t)) * (0.35 + q.grow * 1.35)),
+          [r, g, b] = q.c || [0.8, 0.76, 0.7];
+        drawPuff(q, 0.3 + t * 0.9, big, big, r, g, b, k);
+        continue;
+      }
       const em = (q.em || 0) * a; // spores glow faintly sick, so you can see the cloud in the dark and keep out of it
-      drawPuff(q, t, sc, sc, tc[0], tc[1], tc[2], q.c ? a * 0.9 : a, em, em, em * 0.45);
+      drawPuff(q, t, sc * (q.long || 1), sc, tc[0], tc[1], tc[2], q.c ? a * 0.9 : a, em, em, em * 0.45);
     }
 }
 export const FLASH = { k: 1.35 };
@@ -316,7 +327,7 @@ export function render() {
   gl.bindFramebuffer(gl.FRAMEBUFFER, rtScene.fb);
   gl.viewport(0, 0, RW, RH);
   gl.clearColor(0, 0, 0, 0);
-  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   GS.curProg = P_SPRITE;
   gl.useProgram(P_SPRITE.p);
   gl.uniform4f(P_SPRITE.u.uCam, GS.camX, GS.camY, viewW, viewH);
@@ -795,6 +806,7 @@ export function render() {
   } // airborne: above the roofs (canopies too) and the tree crowns
   drawChutes(); // canopies are the highest thing in the sky: above lamps and roofs
   drawFlames();
+  drawMuzzles(GS.flashes);
   flush();
   // additive glow pass
   bset(GS.texAtlA, GS.texAtlE, GS.texAtlN, true);
@@ -896,6 +908,7 @@ export function render() {
       continue;
     }
     if (b.mz && d2(b.x, b.y, b.sx, b.sy) < b.mz * b.mz) continue; // the round is only seen once it has left the barrel
+    if (b.passK && b.passK[0] === 'c' && solidPt(b.x, b.y)) continue; // (going through a car: not seen till it's out the far side)
     const a = Math.atan2(b.vy, b.vx),
       sc = (b.small ? 0.65 : b.pellet ? 0.55 : b.heavy ? 1.6 : 1) * GK, // a round's streak, at life size (core/scale.js)
       gc = S.evo.gold && !b.small ? [2.8, 2.2, 0.8] : b.pellet ? [2.4, 1.6, 0.7] : [2.8, 1.7, 0.6];
@@ -1064,46 +1077,29 @@ export function render() {
         0
       );
     } else if (q.k === 1) {
+      // a hair-thin streak, as long as it goes in a frame and a half, thinner and redder as it cools
       const f = q.life / q.max,
-        sp = Math.hypot(q.vx, q.vy);
+        y = q.y - (q.z || 0) * TILT,
+        vy = q.vy - (q.vz || 0) * TILT,
+        L = clamp(Math.hypot(q.vx, vy) * 0.045, 1.6, 13),
+        k = (f > 0.25 ? 1 : f * 4) * fromAbove(q.x, q.y) * 5.5;
       quad(
-        R.spark,
+        R.tracer,
         q.x,
-        q.y,
-        Math.atan2(q.vy, q.vx),
-        Math.min(2, sp / 180) * q.size,
-        q.size,
+        y,
+        Math.atan2(vy, q.vx),
+        L / 48,
+        ((0.5 + 0.5 * f) * q.size) / (10 * GK),
         0,
         0,
         0,
-        Math.min(1, f * 2) * fromAbove(q.x, q.y),
-        q.c[0] * 2.6,
-        q.c[1] * 2.6,
-        q.c[2] * 2.6,
+        1,
+        q.c[0] * k * (0.45 + 0.55 * f),
+        q.c[1] * k * (0.1 + 0.75 * f),
+        q.c[2] * k * f * f * 0.9,
         0
       );
     }
-  }
-  for (const f of GS.flashes) {
-    if (f.reg)
-      quad(f.reg, f.x, f.y - (f.h || 0) * TILT, f.rot, f.fs * GK, f.fs * GK, 0, 0, 0, f.life / f.max, 3.6, 2.3, 0.9, 0);
-    else
-      quad(
-        R.muzzle,
-        f.x,
-        f.y,
-        f.rot,
-        (f.big ? 1.7 : 1.1) * GK,
-        (f.big ? 1.5 : 1.1) * GK,
-        0,
-        0,
-        0,
-        f.life / f.max,
-        3.4,
-        2.1,
-        0.8,
-        0
-      );
   }
   for (const r of GS.rings) {
     const t = 1 - r.life / r.max,
@@ -1282,6 +1278,7 @@ export function render() {
       addLight(c.x + 20 * CRATE, c.y + 12 * CRATE, 230, 1.15 * fk, 0.26 * fk, 0.16 * fk);
     }
   const visNeed = !!(GS.P && GS.state !== 'menu' && GS.state !== 'over');
+  gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); // (nothing after this asks how deep anything lay)
   if (visNeed) buildVisGPU(GS.P.x, GS.P.y); // what you can see from where you stand: walls stop the beam and your sight
   gl.bindFramebuffer(gl.FRAMEBUFFER, rtLight.fb);
   gl.viewport(0, 0, rtLight.w, rtLight.h);

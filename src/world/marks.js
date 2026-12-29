@@ -25,7 +25,9 @@ export function spray(a, sc, x, y, txt, rot, col, size) {
   a.textBaseline = 'middle';
   a.fillStyle = col;
   a.shadowColor = col;
-  const w = a.measureText(txt).width;
+  // (a gap between words is wider than the font's own: the letters wander, and it read as one word)
+  const gap = size * 0.2,
+    w = a.measureText(txt).width + gap * (txt.split(' ').length - 1);
   let x0 = -w / 2;
   for (const ch of txt) {
     const cw = a.measureText(ch).width,
@@ -43,7 +45,7 @@ export function spray(a, sc, x, y, txt, rot, col, size) {
     a.globalAlpha = 0.24;
     a.fillText(ch, rand(-1.2, 1.2), rand(-1.2, 1.2));
     a.restore();
-    x0 += cw * rand(0.98, 1.06);
+    x0 += cw * rand(0.98, 1.06) + (ch === ' ' ? gap : 0);
   }
   for (let i = 0; i < w * 0.7; i++) {
     a.globalAlpha = rand(0.12, 0.38);

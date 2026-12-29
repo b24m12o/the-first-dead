@@ -177,7 +177,7 @@ export function gunFire(p, firing, cwx, cwy, dt) {
     hits: [],
     kb: 2.4,
   });
-  GS.flashes.push({ x: mx, y: my, h: HMG.h, rot: K.a, life: 0.05, max: 0.05, reg: R.mf_big, fs: rand(1.05, 1.4) });
+  GS.flashes.push({ x: mx, y: my, h: HMG.h, rot: K.a, life: 0.05, max: 0.05, kind: 'big', fs: rand(1.05, 1.4) });
   flashLight(mx, my, 300, [1.7, 1.05, 0.48], 0.065);
   shake(0.05);
   camKick(K.a, 'shotgun');

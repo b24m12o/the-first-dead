@@ -644,6 +644,7 @@ body:has(#hud:not([hidden])) #saveWarn {
   box-sizing: border-box;
   white-space: normal;
   text-align: center;
+  text-wrap: balance;
   left: 20px;
   right: 20px;
   transform: none;
@@ -831,6 +832,7 @@ button:focus-visible {
     opacity 0.3s,
     transform 0.3s;
   padding-inline: 16px;
+  text-wrap: balance;
   text-shadow:
     0 4px 0 rgba(20, 24, 29, 0.55),
     0 0 30px rgba(20, 24, 29, 0.4);

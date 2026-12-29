@@ -9,10 +9,10 @@ import { GK, PEOPLE, PROP_K } from '../core/scale.js';
 import { occDirty } from '../render/lampocc.js';
 import { GS } from '../core/gs.js';
 import { TAU, angDiff, d2, rand, randi } from '../core/util.js';
-import { gl } from '../render/gl.js';
 import { viewH, viewW } from '../render/sprites.js';
 import { R } from '../render/atlas.js';
-import { MH, MW, NM, TILE, WW, cars, fires, grassCells, grid, lamps, mapA, texMapA, texMapN, ttype } from './map.js';
+import { MH, MW, TILE, cars, fires, grassCells, grid, lamps, ttype } from './map.js';
+import { mendGround } from '../render/remains.js';
 import { collide, query, solidPt } from './nav.js';
 import { playS, thr } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
@@ -484,99 +484,32 @@ export function breakTile(i, quiet = false, dx = 0, dy = 0) {
     shake(0.15);
   }
 }
-GS.mipDirty = false;
-GS.mipT = 0;
-// a fence's foot, painted along the ground in a dark line with its posts: the ground beside it drawn over it, strip by
-// strip (a square of one flat colour, as for a wall, showed as a brown patch in the grass)
-function clearFoot(tx, ty) {
-  try {
-    const k = mapA.width / WW,
-      c = mapA.getContext('2d'),
-      i = ty * MW + tx,
-      along = fenceAlong(i),
-      x0 = Math.round(tx * TILE * k),
-      y0 = Math.round(ty * TILE * k),
-      n = Math.round(TILE * k),
-      w = Math.round(9 * k),
-      m = Math.round((n - w) / 2);
-    c.save();
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    if (along) c.drawImage(mapA, x0, y0 + m + w, n, w, x0, y0 + m, n, w);
-    else c.drawImage(mapA, x0 + m + w, y0, w, n, x0 + m, y0, w, n);
-    const img = c.getImageData(x0, y0, n, n);
-    c.restore();
-    gl.bindTexture(gl.TEXTURE_2D, texMapA);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, y0, gl.RGBA, gl.UNSIGNED_BYTE, img);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    GS.mipDirty = true;
-  } catch (err) {
-    /* cosmetic only */
-  }
-}
+// what stood here is gone, and the ground still shows its foot: the ground beside it goes over that (render/remains.js).
+// A fence's is a dark line with its posts, a strip through the middle of the tile; a wall's is the whole of it
 function repaintGround(tx, ty, t) {
   occDirty(); // a wall gone: lamp light gets through where it stood (lampocc.js)
-  if (t === 9) return clearFoot(tx, ty); // (a fence)
+  const x = tx * TILE,
+    y = ty * TILE;
+  if (t === 9) {
+    const m = (TILE - 9) / 2;
+    if (fenceAlong(ty * MW + tx)) mendGround(x, y + m, TILE, 9, 0, 9);
+    else mendGround(x + m, y, 9, TILE, 9, 0);
+    return;
+  }
   if (GROUND.on && isRuin(tx, ty)) return; // (a ruin's floor runs on under its walls: masonry.js)
-  // the baked ground still showed the wall's footprint: paint it over with the surrounding ground and refresh the minimap
-  try {
-    const kA = mapA.width / WW,
-      x0 = Math.floor(tx * TILE * kA) - 1,
-      y0 = Math.floor(ty * TILE * kA) - 1,
-      w = Math.ceil(TILE * kA) + 2,
-      c = mapA.getContext('2d'); // the colour map is bigger than the world (MAPS): work in its own pixels
-    c.save();
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    let src = null;
-    for (const [ox, oy] of [
-      [0, 1],
-      [0, -1],
-      [1, 0],
-      [-1, 0],
-    ]) {
-      const i = (ty + oy) * MW + tx + ox;
-      if (!grid[i]) {
-        src = [x0 + ox * w + w / 2, y0 + oy * w + w / 2];
-        break;
-      }
-    }
-    const px = src ? c.getImageData(Math.round(src[0]), Math.round(src[1]), 1, 1).data : [78, 72, 60, 255];
-    c.fillStyle = `rgb(${px[0]},${px[1]},${px[2]})`;
-    c.fillRect(x0, y0, w, w);
-    for (let i = 0; i < 40 * kA; i++) {
-      c.fillStyle = `rgba(${Math.random() < 0.5 ? '20,16,12' : '120,104,86'},${rand(0.15, 0.4)})`;
-      c.fillRect(x0 + rand(0, w), y0 + rand(0, w), rand(0.6, 2) * kA, rand(0.6, 2) * kA);
-    }
-    c.fillStyle = 'rgba(0,0,0,0.18)';
-    c.fillRect(x0 + 1, y0 + 1, w - 2, w - 2);
-    const img = c.getImageData(x0, y0, w, w);
-    c.restore();
-    gl.bindTexture(gl.TEXTURE_2D, texMapA);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, y0, gl.RGBA, gl.UNSIGNED_BYTE, img);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    GS.mipDirty = true; // mipmaps are rebuilt at most twice a second, not per broken tile
-    const kN = NM / WW,
-      nx0 = Math.floor(tx * TILE * kN) - 1,
-      ny0 = Math.floor(ty * TILE * kN) - 1,
-      nw = Math.ceil(TILE * kN) + 2;
-    const flat = new Uint8Array(nw * nw * 4);
-    for (let i = 0; i < nw * nw; i++) {
-      flat[i * 4] = 128;
-      flat[i * 4 + 1] = 128;
-      flat[i * 4 + 2] = 0;
-      flat[i * 4 + 3] = 255;
-    }
-    gl.bindTexture(gl.TEXTURE_2D, texMapN);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, nx0, ny0, nw, nw, gl.RGBA, gl.UNSIGNED_BYTE, flat);
-    if (radarBg) {
-      const r = radarBg.getContext('2d');
-      r.clearRect(tx, ty, 1, 1);
-      r.fillStyle = 'rgba(70,70,58,0.6)';
-      r.fillRect(tx, ty, 1, 1);
-    }
-  } catch (err) {
-    /* cosmetic only */
+  const at = [0, 1, 0, -1, 1, 0, -1, 0, 1, 1, -1, 1, 1, -1, -1, -1];
+  for (let k = 0; k < 16; k += 2) {
+    const ox = at[k],
+      oy = at[k + 1];
+    if (tx + ox < 0 || ty + oy < 0 || tx + ox >= MW || ty + oy >= MH || grid[(ty + oy) * MW + tx + ox]) continue;
+    mendGround(x - 1, y - 1, TILE + 2, TILE + 2, ox * (TILE + 2), oy * (TILE + 2));
+    break;
+  }
+  if (radarBg) {
+    const r = radarBg.getContext('2d');
+    r.clearRect(tx, ty, 1, 1);
+    r.fillStyle = 'rgba(70,70,58,0.6)';
+    r.fillRect(tx, ty, 1, 1);
   }
 }
 export function blastWorld(x, y, R0, dmg) {

@@ -118,6 +118,7 @@ export function warnGrit(dt) {
         rot: rand(0, TAU),
         vr: rand(-9, 9),
         c: [0.5, 0.45, 0.4],
+        drag: 1.5,
       });
       if (Math.random() < 0.18) dust(x + Math.cos(a) * w.r, y + Math.sin(a) * w.r, 1, 14, 0.8, 0.7);
     }

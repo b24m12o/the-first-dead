@@ -211,21 +211,43 @@ export function comesOff(e, which, x, y, reg, tc, col, sp, dx, dy, sz = 1) {
 }
 // how it lies now, for this frame (fig3d.js poseFig0)
 export function posePiece(p, D, o, NB) {
-  const M = by(by(frameOf(p.yaw, p.pitch), about(p.roll)), p.back);
-  let low = 1e9;
-  for (const q of p.pts) low = Math.min(low, mul(M, q)[2]);
-  const z = Math.max(p.z, (p.floor || 0) + p.thick - low); // (never into the street)
-  D.set(p.row, o);
-  for (let b = 0; b < p.nb; b++) {
-    const k = b * 12,
-      R = p.row;
-    for (let j = 0; j < 4; j++) {
-      const v = mul(M, [R[k + j], R[k + 4 + j], R[k + 8 + j]]);
-      D[o + k + j] = v[0] + (j === 3 ? p.x : 0);
-      D[o + k + 4 + j] = v[1] + (j === 3 ? p.y : 0);
-      D[o + k + 8 + j] = v[2] + (j === 3 ? z : 0);
+  // (one that has come to rest is worked out once, and copied after that: a street full of them was worked out anew,
+  // every bone, every frame)
+  const w = (p.was ??= { lay: new Float32Array(p.nb * 12) });
+  if (
+    w.x !== p.x ||
+    w.y !== p.y ||
+    w.z !== p.z ||
+    w.yaw !== p.yaw ||
+    w.pitch !== p.pitch ||
+    w.roll !== p.roll ||
+    w.floor !== p.floor
+  ) {
+    const M = by(by(frameOf(p.yaw, p.pitch), about(p.roll)), p.back),
+      R = p.row,
+      L = w.lay;
+    let low = 1e9;
+    for (const q of p.pts) low = Math.min(low, mul(M, q)[2]);
+    const z = Math.max(p.z, (p.floor || 0) + p.thick - low); // (never into the street)
+    for (let b = 0; b < p.nb; b++) {
+      const k = b * 12;
+      for (let j = 0; j < 4; j++) {
+        const v = mul(M, [R[k + j], R[k + 4 + j], R[k + 8 + j]]);
+        L[k + j] = v[0] + (j === 3 ? p.x : 0);
+        L[k + 4 + j] = v[1] + (j === 3 ? p.y : 0);
+        L[k + 8 + j] = v[2] + (j === 3 ? z : 0);
+      }
     }
+    w.x = p.x;
+    w.y = p.y;
+    w.z = p.z;
+    w.yaw = p.yaw;
+    w.pitch = p.pitch;
+    w.roll = p.roll;
+    w.floor = p.floor;
   }
+  D.set(p.row, o);
+  D.set(w.lay, o);
   const q = o + NB * 12;
   D[q] = p.x;
   D[q + 1] = p.y;

@@ -68,22 +68,6 @@ export function paintBasics() {
     0
   );
   region(
-    'spark',
-    24,
-    4,
-    (a, e) => {
-      e.fillStyle = grad(e, -12, 0, 12, 0, [
-        [0, 'rgba(255,255,255,0)'],
-        [1, '#fff'],
-      ]);
-      rr(e, -12, -2, 24, 4, 2);
-      e.fill();
-    },
-    0,
-    1,
-    0
-  );
-  region(
     'ring',
     128,
     128,
@@ -133,33 +117,6 @@ export function paintBasics() {
     1,
     0
   );
-  region(
-    'muzzle',
-    40,
-    28,
-    (a, e) => {
-      radial(e, -6, 0, 13, [
-        [0, '#fff'],
-        [1, 'rgba(255,255,255,0)'],
-      ]);
-      e.fillStyle = 'rgba(255,255,255,0.9)';
-      e.beginPath();
-      e.moveTo(-10, -5);
-      e.lineTo(20, 0);
-      e.lineTo(-10, 5);
-      e.fill();
-      e.beginPath();
-      e.moveTo(-6, -3);
-      e.lineTo(5, -12);
-      e.lineTo(-1, 0);
-      e.lineTo(5, 12);
-      e.lineTo(-6, 3);
-      e.fill();
-    },
-    0,
-    1,
-    0
-  );
   paintPuffs();
   region(
     'cloud',
@@ -175,29 +132,6 @@ export function paintBasics() {
     0,
     1,
     0
-  );
-  region(
-    'hole',
-    56,
-    56,
-    a => {
-      radial(a, 0, 0, 27, [
-        [0, 'rgba(40,28,18,0.95)'],
-        [0.45, 'rgba(70,50,30,0.8)'],
-        [0.75, 'rgba(120,92,60,0.5)'],
-        [1, 'rgba(120,92,60,0)'],
-      ]);
-      for (let i = 0; i < 14; i++) {
-        const g = rand(0, TAU),
-          d = rand(14, 24);
-        a.fillStyle = 'rgba(110,84,56,0.8)';
-        circ(a, Math.cos(g) * d, Math.sin(g) * d, rand(1.5, 3.5));
-        a.fill();
-      }
-    },
-    0.05,
-    0.8,
-    1.5
   );
   // blood on the ground: what's flung from a wound, and what runs out of a body that lies still (world/stains.js)
   for (let k = 0; k < 4; k++) {

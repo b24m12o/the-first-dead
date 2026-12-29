@@ -8,6 +8,7 @@ import { GS } from '../core/gs.js';
 import { TILT } from '../core/scale.js';
 import { TAU, clamp, lerp } from '../core/util.js';
 import { gl, program } from './gl.js';
+import { figClear } from './fig3d.js';
 import { flush, lineQ, viewH, viewW } from './sprites.js';
 import { R } from './atlas.js';
 
@@ -264,7 +265,6 @@ let P0 = null,
   VBO = null,
   NBO = null,
   NI = 0;
-const DEPTH = {};
 const VS = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aU;
 uniform vec4 uCam; uniform float uTilt;
@@ -301,6 +301,8 @@ void main(){
   float a=uA*smoothstep(0.0,max(fwidth(vU.y)*1.5,1e-4),1.0-vU.y); // (its hem runs out softly)
   o0=vec4(c*1.25*sh*a,a); o1=vec4(em*a,a); o2=vec4((n.xy*0.5+0.5)*a,0.06*a,a);
 }`;
+// built while the game loads: the first drop of the night held the picture up while the card made it ready
+export const clothPrep = () => ready();
 function ready() {
   if (P0) return true;
   if (bad || !gl) return false;
@@ -369,19 +371,6 @@ function drawCloth(k, alpha) {
   gl.bindVertexArray(VAO);
   send(VBO, k.P);
   send(NBO, k.n);
-  const vp = gl.getParameter(gl.VIEWPORT),
-    key = vp[2] + 'x' + vp[3];
-  let rb = DEPTH[key];
-  if (!rb) {
-    for (const o in DEPTH) {
-      gl.deleteRenderbuffer(DEPTH[o]);
-      delete DEPTH[o];
-    }
-    rb = DEPTH[key] = gl.createRenderbuffer();
-    gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
-    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, vp[2], vp[3]);
-  }
-  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
   gl.depthMask(true);
   gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
@@ -389,7 +378,7 @@ function drawCloth(k, alpha) {
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.drawElements(gl.TRIANGLES, NI, gl.UNSIGNED_SHORT, 0);
   gl.disable(gl.DEPTH_TEST);
-  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null);
+  figClear(); // (its depth is its own)
   gl.bindVertexArray(null);
   gl.useProgram(GS.curProg.p);
 }

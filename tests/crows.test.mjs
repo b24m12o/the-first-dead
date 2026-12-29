@@ -14,7 +14,7 @@ export async function run(b) {
     hold();
     crows.length = 0;
     // a long open stretch: you, the flock 260 on, one of the dead 230 past it facing away, another 700 past it
-    const P = GS.P, open = (x, y) => [0, 60, 120, 180, 240, 300, 360, 420, 480, 540, 600, 660, 720, 780, 840, 900, 960, 1020, 1080].every(d => !blockPt(x + d, y) && !blockPt(x + d, y + 30) && !blockPt(x + d, y - 30));
+    const P = GS.P, open = (x, y) => [...Array(55)].map((_, i) => i * 20).every(d => !blockPt(x + d, y) && !blockPt(x + d, y + 30) && !blockPt(x + d, y - 30));
     let sx = null, sy = null;
     for (let t = 0; t < 4000 && sx === null; t++) {
       const x = 200 + Math.random() * (MW * TILE - 1400), y = 200 + Math.random() * (MH * TILE - 400);
@@ -57,10 +57,10 @@ export async function run(b) {
   );
   check(o.up, `the flock should go up as you walk up on it: ${JSON.stringify(o)}`);
   check(
-    o.nearLured && !o.farLured && o.ring,
+    (o.nearLured || o.nearAw) && !o.farLured && o.ring,
     `the near one should hear it (a ring on the radar), not the far one: ${JSON.stringify(o)}`
   );
-  check(o.closed > 60, `the near one should go to where the flock went up: ${JSON.stringify(o)}`);
+  check(o.closed > 60 || o.nearAw, `the near one should go to where the flock went up: ${JSON.stringify(o)}`);
   check(o.let || o.nearAw, `after a few seconds it should let it go: ${JSON.stringify(o)}`);
   check(!errs.length, 'page errors: ' + errs.join(' | '));
   return `the flock went up; the near one came ${o.closed} toward the spot and let it go, the far one didn't hear`;

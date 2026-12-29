@@ -11,12 +11,12 @@
 // quick turner under there, and he can't see: lead him across an open grave and he breaks out into it, stuck (delve).
 import { GS } from '../core/gs.js';
 import { GK } from '../core/scale.js';
-import { angDiff, clamp, rand } from '../core/util.js';
+import { TAU, angDiff, clamp, rand } from '../core/util.js';
 import { MH, MW, ROAD, TILE, grid, ttype } from '../world/map.js';
 import { reachPt } from '../world/nav.js';
 import { sfx } from '../audio/sfx.js';
 import { showStreak } from '../ui/callouts.js';
-import { chips, decal, dust, floatText, shake } from '../render/effects.js';
+import { chips, decal, dent, dust, floatText, shake } from '../render/effects.js';
 import { radarTile } from '../ui/radar.js';
 import { viewH, viewW } from '../render/sprites.js';
 import { bossWarn, interruptBoss } from './bosses.js';
@@ -225,10 +225,11 @@ export function delveStart(e, dist, dt, ph) {
     k: 0,
     n: 0,
     sly: DELVE.sly[ph],
-    heave: [], // (the turf up over him: render/draw-props.js)
     up: null,
   };
   e.busyT = 9;
+  e.mound = (e.mound || []).filter(h => heaveK(e, h) > 0.01);
+  e.moundD ??= 0;
   e.tvx = e.tvy = e.vx = e.vy = e.kx = e.ky = 0;
   sfx.dig(e.x, e.y);
   sfx.grunt(e.x, e.y, true);
@@ -238,8 +239,35 @@ export function delveStart(e, dist, dt, ph) {
   }
   return true;
 }
-// the turf sunk again behind him: the furrow he leaves
-const furrow = h => decal(R.hole, h.x, h.y, rand(0.3, 0.42), [0.5, 0.4, 0.28, 0.8], [0, 0, 0], 60);
+// the ground breaking up over him as he goes, a stretch of it at a time (drawn: render/draw-props.js): up at once, then
+// down again behind him, onto the furrow of loose earth it leaves, which was under it from the start
+const HEAVE = { step: 11, up: 0.13, stand: 42, sink: 80, settle: 0.8 };
+function breakUp(e, D) {
+  const x = D.x + rand(-2.5, 2.5),
+    y = D.y + rand(-2.5, 2.5),
+    stony = ROAD[Math.floor(y / TILE) * MW + Math.floor(x / TILE)] > 0;
+  e.mound.push({
+    x,
+    y,
+    a: rand(0, TAU),
+    s: rand(0.88, 1.14),
+    t: GS.time,
+    d: e.moundD,
+    m: 'heave' + ((stony ? 2 : 0) + (++D.n % 2)),
+  });
+  if (e.mound.length > 24) e.mound.shift();
+  const f = decal(R['furrow' + (D.n % 2)], x, y, rand(1.05, 1.25), [1, 1, 1, 0.95], [0, 0, 0], 70);
+  f.rot = D.a + rand(-0.2, 0.2) + (D.n % 4 > 1 ? Math.PI : 0);
+}
+// how high a stretch of it stands now, 0 to 1
+export function heaveK(e, h) {
+  const up = clamp((GS.time - h.t) / HEAVE.up, 0, 1),
+    back = clamp((e.moundD - h.d - HEAVE.stand) / HEAVE.sink, 0, 1),
+    set = h.go === undefined ? 0 : clamp((GS.time - h.go) / HEAVE.settle, 0, 1);
+  return up * (2 - up) * (1 - back * back * (3 - 2 * back)) * (1 - set * set * (3 - 2 * set));
+}
+// he's out of it: what still stands sinks where it is
+const heaveDown = e => (e.mound || []).forEach(h => (h.go ??= GS.time));
 // where the ground cracks: a little on along your way, or the nearest to it he can come up through
 function crackAt(D) {
   const P = GS.P,
@@ -264,6 +292,27 @@ export function tickDelve(e, dt, ph) {
   e.unw = null;
   e.under = D.t > DELVE.down * 0.7 && !(D.up && D.t > D.up - 0.12);
   if (D.t < DELVE.down) {
+    // the hole he goes down by, and the ground dragged open from it to where his coffin lay
+    if (!D.dug && D.t > DELVE.down * 0.45) {
+      D.dug = true;
+      dent(e.x, e.y, 1.5, 0.95, 120);
+      const T = e._tow && e._tow.p,
+        c = T && T[T.length - 1],
+        d = c ? Math.hypot(c[0] - e.x, c[1] - e.y) : 0;
+      for (let k = 14; k < d; k += 12) {
+        const f = decal(
+          R['furrow' + (k % 2)],
+          e.x + ((c[0] - e.x) * k) / d,
+          e.y + ((c[1] - e.y) * k) / d,
+          rand(1, 1.2),
+          [1, 1, 1, 0.95],
+          [0, 0, 0],
+          70
+        );
+        f.rot = Math.atan2(c[1] - e.y, c[0] - e.x);
+        dust(f.x, f.y, 2, 30, 0.8, 0.7, EARTH);
+      }
+    }
     e.z = DELVE.deep * (D.t / DELVE.down) ** 2;
     if (Math.random() < dt * 40) dust(e.x + rand(-18, 18), e.y + rand(-6, 14), 1, 60, 1.1, 0.9, EARTH);
     if (Math.random() < dt * 14) chips(e.x, e.y, 2, [0.36, 0.28, 0.2], 4, 240);
@@ -282,12 +331,12 @@ export function tickDelve(e, dt, ph) {
     e.z = DELVE.deep;
     // the turf over him
     D.k += sp * dt;
-    while (D.k > 9) {
-      D.k -= 9;
+    e.moundD += sp * dt;
+    while (D.k > HEAVE.step) {
+      D.k -= HEAVE.step;
       const x = D.x + rand(-5, 5),
         y = D.y + rand(-5, 5);
-      D.heave.push({ x: D.x, y: D.y, a: D.a, s: ++D.n });
-      if (D.heave.length > 9) furrow(D.heave.shift());
+      breakUp(e, D);
       if (D.n % 3 === 0) dust(x, y, 1, 30, 0.7, 0.7, EARTH);
       chips(x, y, 1, EARTH, 3, 130);
     }
@@ -295,7 +344,7 @@ export function tickDelve(e, dt, ph) {
     // he can't see under there: an open grave across his way, and he breaks out into it
     const pit = (GS.pits || []).find(p => !p.filled && edgeD(p, D.x, D.y) < 3);
     if (pit) {
-      D.heave.forEach(furrow);
+      heaveDown(e);
       e.dv = null;
       e.under = false;
       e.dvN = 0;
@@ -326,8 +375,8 @@ export function tickDelve(e, dt, ph) {
     e.face = Math.atan2(P.y - e.y, P.x - e.x);
     if (u > 0.35 && !D.hit) {
       D.hit = true;
-      D.heave.splice(0).forEach(furrow);
-      decal(R.hole, D.x, D.y, 1.7, [0.55, 0.42, 0.3, 0.95], [0, 0, 0], 120);
+      heaveDown(e);
+      dent(D.x, D.y, 1.7, 0.95, 120);
       dust(D.x, D.y, 16, 130, 1.5, 1.1, EARTH);
       chips(D.x, D.y, 18, [0.36, 0.28, 0.2], 5, 380);
       sfx.thump(D.x, D.y);

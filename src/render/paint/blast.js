@@ -204,6 +204,48 @@ export function paintBlast() {
     1,
     1.3
   );
+  // the loose earth left where the Gravekeeper went along under the ground (actors/grave-pits.js), laid end over end along
+  // his way: its middle dark and damp, crumbled out thinner to its sides
+  for (const k of [0, 1])
+    region(
+      'furrow' + k,
+      74,
+      60,
+      a => {
+        for (let i = 0; i < 26; i++) {
+          const x = rr(-20, 20),
+            y = rr(-9, 9) * (1 - Math.abs(x) / 40);
+          a.save();
+          a.translate(x, y);
+          soft(a, rr(9, 15), [
+            [0, 'rgba(38,29,20,0.34)'],
+            [0.6, 'rgba(46,37,26,0.2)'],
+            [1, 'rgba(52,43,31,0)'],
+          ]);
+          a.restore();
+        }
+        for (let i = 0; i < 230; i++) {
+          const x = rr(-34, 34),
+            y = (rnd() < 0.5 ? -1 : 1) * 27 * Math.pow(rnd(), 1.25) * (1 - 0.35 * (Math.abs(x) / 34) ** 2),
+            z = rr(0.4, 1) + (rnd() < 0.2 ? rr(0.6, 2.1) : 0) * (1.15 - Math.abs(y) / 30),
+            v = rr(0.5, 1.2),
+            t = rr(0, T2),
+            p = [0, 1.2, 2.4, 3.9, 5.1].map(o => [t + o + rr(-0.25, 0.25), z * rr(0.7, 1.25)]);
+          for (const [o, c] of [
+            [0.5, 'rgba(8,7,5,0.45)'],
+            [0, `rgb(${(78 * v) | 0},${(64 * v) | 0},${(47 * v) | 0})`],
+          ])
+            poly(
+              a,
+              p.map(([q, w]) => [x + o + Math.cos(q) * w, y + o + Math.sin(q) * w]),
+              c
+            );
+        }
+      },
+      0.08,
+      1,
+      1.3
+    );
   region(
     'glassfall',
     46,

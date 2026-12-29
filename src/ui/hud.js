@@ -440,9 +440,11 @@ export function updateHud() {
       hc.cOn = on;
       el.classList.toggle('on', on);
       hc.cN = -1;
+      HUDF.t = 0; // (it takes room beside the score at once: an arrow's name lay over it for a moment)
     }
     if (on) {
       if (hc.cN !== c) {
+        if (String(c).length !== String(hc.cN).length) HUDF.t = 0;
         hc.cN = c;
         const mult = 1 + Math.min(4, Math.floor(c / 10) * 0.5);
         el.innerHTML = `<b>${c}</b><span>in a row</span><em class="${mult > 1 ? 'up' : ''}">score ×${mult.toFixed(1)}</em><i></i>`;

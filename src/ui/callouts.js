@@ -51,6 +51,20 @@ function seatHigh(el, r, z) {
   }
   el.style.bottom = Math.round((innerHeight - top - 14 - r.height) / z) + 'px';
 }
+// the panel as wide as its words: broken over two lines it stayed as wide as it could be, most of it empty
+function snug(el, z) {
+  const q = document.createRange();
+  q.selectNodeContents(el);
+  let l = 1e9,
+    r = -1e9;
+  for (const b of q.getClientRects()) {
+    l = Math.min(l, b.left);
+    r = Math.max(r, b.right);
+  }
+  const st = getComputedStyle(el),
+    want = Math.ceil((r - l) / z + parseFloat(st.paddingLeft) + parseFloat(st.paddingRight)) + 2;
+  if (r > l && want < el.getBoundingClientRect().width / z - 6) el.style.maxWidth = want + 'px';
+}
 let seatN = 0;
 export function seat(id) {
   const el = $(id);
@@ -69,6 +83,10 @@ export function seat(id) {
       el.style.maxWidth = Math.floor(room / z) + 'px';
       r = el.getBoundingClientRect();
     }
+  }
+  if (id !== 'radio') {
+    snug(el, z);
+    r = el.getBoundingClientRect();
   }
   const inWay = LINES.filter(q => q !== id && lineOn(q)).map(q => $(q).getBoundingClientRect());
   if (g.width) inWay.push(g);

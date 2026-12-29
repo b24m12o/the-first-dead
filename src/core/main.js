@@ -1,5 +1,6 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { fig3dOn } from '../render/fig3d.js';
+import { clothPrep } from '../render/canopy.js';
 import { picAhead } from '../ui/gunpics.js';
 import { cinePad } from '../game/cine.js';
 import { savedRun } from '../game/save.js';
@@ -13,13 +14,13 @@ import { gl, glc } from '../render/gl.js';
 import { BAKE, bakePrep } from '../render/bake.js';
 import { assetsPrep } from './assets.js';
 import { blazePrep } from '../render/blaze3d.js';
+import { muzzlePrep } from '../render/muzzle3d.js';
 import { fireballPrep } from '../render/fireball.js';
 import { groundPrep } from '../render/ground.js';
 import { resize, zoomK } from '../render/sprites.js';
 import { tickDown } from '../game/lastbreath.js';
 import { atlA, atlE, atlN, genNormals } from '../render/atlas.js';
 import { paintAtlas } from '../render/atlas-paint.js';
-import { texMapA } from '../world/map.js';
 import { texFromCanvas } from '../world/nav.js';
 import { setMuted } from '../audio/music.js';
 import { AC, initAudio, wakeAudio } from '../audio/audio.js';
@@ -147,12 +148,6 @@ function frame(now) {
   last = now;
   const dt = Math.min(0.05, raw);
   if (raw > 0 && raw < 1) FPSV += (1 / raw - FPSV) * 0.05;
-  if (GS.mipDirty && now - GS.mipT > 500) {
-    GS.mipDirty = false;
-    GS.mipT = now;
-    gl.bindTexture(gl.TEXTURE_2D, texMapA);
-    gl.generateMipmap(gl.TEXTURE_2D);
-  }
   {
     const ds = WHEEL.open ? 'wheel' : GS.state;
     if (document.body.dataset.st !== ds) document.body.dataset.st = ds;
@@ -239,6 +234,8 @@ async function boot() {
     await bakePrep();
     fireballPrep();
     blazePrep();
+    muzzlePrep();
+    clothPrep();
     await groundPrep();
   } catch (err) {
     BAKE.ok = false;

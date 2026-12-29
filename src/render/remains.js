@@ -237,6 +237,45 @@ function pass(tex, size, level, att, box, draw, shade) {
   gl.copyTexSubImage2D(gl.TEXTURE_2D, level, x0, y0, 0, 0, w, h);
 }
 
+// a piece of the ground laid over another: the w by h at x, y takes what's ox, oy away from it, blood and all, without
+// leaving the card. (It was read back from the painted map and sent up again, and the whole map's smaller sizes were made
+// anew after it: the picture hung for a tenth of a second whenever a fence broke, and the blood round it was gone)
+let mendFB = null,
+  mendT = null;
+const MEND = 128;
+export function mendGround(x, y, w, h, ox, oy) {
+  if (!texMapA) return;
+  if (!mendFB) {
+    mendFB = gl.createFramebuffer();
+    mendT = makeTex(MEND, MEND, false);
+  }
+  const from = (tex, lv) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, lv);
+  flush();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, mendFB);
+  for (const [tex, size, lv] of [
+    [texMapA, mapA.width, 0],
+    [texMapA, mapA.width >> 1, 1],
+    [texMapA, mapA.width >> 2, 2],
+    [texMapN, NM, 0],
+  ]) {
+    const k = size / WW,
+      dx = Math.max(0, Math.round(x * k)),
+      dy = Math.max(0, Math.round(y * k)),
+      dw = Math.min(MEND, size - dx, Math.max(1, Math.round(w * k))),
+      dh = Math.min(MEND, size - dy, Math.max(1, Math.round(h * k))),
+      sx = Math.min(size - dw, Math.max(0, Math.round((x + ox) * k))),
+      sy = Math.min(size - dh, Math.max(0, Math.round((y + oy) * k)));
+    from(tex, lv);
+    gl.bindTexture(gl.TEXTURE_2D, mendT);
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, sx, sy, dw, dh);
+    from(mendT, 0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, lv, dx, dy, 0, 0, dw, dh);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  GS.bTexA = GS.bTexE = GS.bTexN = null;
+}
+
 // once a frame, before anything else is drawn
 export function bakeRemains() {
   GS.bakeT = GS.time;

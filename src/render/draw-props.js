@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { heaveK } from '../actors/grave-pits.js';
 import { drawWeed, drawWeeds } from '../world/weeds.js';
 import { drawOpened } from '../world/opened.js';
 import { CAN } from '../game/traps.js';
@@ -21,6 +22,7 @@ import { TAU, angDiff, clamp, d2, lerp } from '../core/util.js';
 import { lineQ, quad, scaled, setH, viewH, viewW, scaleNow } from './sprites.js';
 import { BARREL, BOX, CRATE, GEAR, GEN, JERRY, MANHOLE, TILT, WCASE } from '../core/scale.js';
 import { R } from './atlas.js';
+import { drawMuzzles } from './muzzle3d.js';
 import { MH, MW, TILE, cars, crystals, fires, lamps, roofs, trees, ttype } from '../world/map.js';
 import { drumLit } from '../world/fire.js';
 import { drawRanger, lampHot, thrownAt } from './draw-player.js';
@@ -442,14 +444,7 @@ export function drawCasters() {
   for (const r of rats) if (vis(r.x, r.y, 20)) push(r.y, drawRat, r);
   for (const s of sheets) if (vis(s.x, s.y, 30)) push(s.y - 6, drawSheet, s); // (lying flat: under whoever walks over it)
   if (GS.pits) for (const p of GS.pits) if (vis(p.x, p.y, 70)) push(p.y - 30, drawSpoil, p);
-  {
-    const D = delving();
-    if (D)
-      D.heave.forEach((h, i) => {
-        h.k = (i + 1) / D.heave.length;
-        if (vis(h.x, h.y, 40)) push(h.y - 6, drawHeave, h);
-      });
-  }
+  for (const h of heaves()) if (vis(h.x, h.y, 40)) push(h.y - 6 - (1 - heaveK(GS.boss, h)) * 4, drawHeave, h);
   for (const c of crows) if (vis(c.x, c.y - c.z * 0.5, 60)) push(c.y + (c.z > 30 ? 60 + c.z : 0), drawCrow, c);
   {
     let L = GS.enemies.filter(e => (!e.fly || e.hid) && vis(e.x, e.y));
@@ -906,22 +901,18 @@ export function heliCrew(e) {
     G = gunPose(e);
   setH(e.z + 65);
   if (r.flashT > 0)
-    quad(
-      R.muzzle,
-      G.fx + Math.cos(G.a) * 6 * S,
-      G.fy + Math.sin(G.a) * 6 * S,
-      G.a,
-      0.75 * S,
-      0.75 * S,
-      1,
-      0.85,
-      0.5,
-      1,
-      3.4,
-      2.5,
-      1.2,
-      0
-    );
+    drawMuzzles([
+      {
+        x: G.fx + Math.cos(G.a) * 6 * S,
+        y: G.fy + Math.sin(G.a) * 6 * S,
+        rot: G.a,
+        kind: 'big',
+        fs: 1.1 * S,
+        life: r.flashT,
+        max: 0.05,
+        al: 1,
+      },
+    ]);
   for (const k of r.cases) {
     const q = k.t / 0.7,
       x = lerp(k.x0, k.x, q),
@@ -991,33 +982,28 @@ export function drawFlatPits() {
     quad(R.pixel, p.x, p.y + 4, 0, 7.4, 16.4, 0.03, 0.026, 0.022, 1, 0, 0, 0, 0);
   }
 }
-// the Gravekeeper under his hill (actors/grave-pits.js): the turf heaved up over him, broken open along the top, sinking
+// the Gravekeeper under his hill (actors/grave-pits.js): the ground broken open over him, in plates and clods, sinking
 // again behind
-// (flat under it: the ground broken and in its shade)
+const NOHEAVE = [];
+const heaves = () => (GS.boss && GS.boss.mound && GS.boss.mound.length ? GS.boss.mound : NOHEAVE);
+// (flat under it: its own shade)
 function drawFlatHeave() {
-  const D = delving();
-  if (!D) return;
-  const n = D.heave.length;
-  D.heave.forEach((h, i) => {
-    const k = 0.4 + (0.6 * (i + 1)) / n;
-    quad(R.blob, h.x, h.y + 2, 0, 1.5 * k, 1.25 * k, 0, 0, 0, 0.5 * k, 0, 0, 0, 0);
-  });
+  for (const h of heaves()) {
+    const k = heaveK(GS.boss, h);
+    if (k > 0.02) quad(R.blob, h.x, h.y + 2, 0, 1.15, 0.95, 0, 0, 0, 0.32 * k, 0, 0, 0, 0);
+  }
 }
-const delving = () => (GS.boss && !GS.boss.dead && GS.boss.dv && GS.boss.dv.heave.length ? GS.boss.dv : null);
-// (a stretch of it: earth and cut turf, as beside an open grave, along his way; k: how high it still stands, 0 to 1)
+// (a stretch of it: up out of the ground by k, and down into it, never squashed flat: its own shape throughout)
 function drawHeave(h) {
-  if (!pick3dOn('spoil')) return;
-  const k = h.k,
-    j = Math.sin(h.s * 12.9), // (no two stretches of it alike)
-    a = h.a + j * 0.6,
-    c = Math.cos(a),
-    s = Math.sin(a),
-    w = (0.5 + 0.45 * k) * (1 + 0.3 * Math.sin(h.s * 7.7)),
-    l = 0.46 + 0.12 * j,
-    x = h.x - Math.sin(h.a) * j * 5,
-    y = h.y + Math.cos(h.a) * j * 5,
-    R9 = [s * w, c * l, 0, -c * w, s * l, 0, 0, 0, 1];
-  drawPick3D(h.E || (h.E = {}), 'spoil', R9, x, y, 0, 1, (0.25 + 0.85 * k) * (1 - 0.2 * j), 1, 99);
+  const k = heaveK(GS.boss, h);
+  if (k < 0.01 || !pick3dOn(h.m)) return;
+  if (!h.R) {
+    const c = Math.cos(h.a),
+      s = Math.sin(h.a);
+    h.R = [c, -s, 0, s, c, 0, 0, 0, 1];
+    h.E = {};
+  }
+  drawPick3D(h.E, h.m, h.R, h.x, h.y, -10.5 * h.s * (1 - k), h.s, h.s, 1, 99);
 }
 // the spoil heaped along an open grave's east side (pickups.js: spoil)
 function drawSpoil(p) {

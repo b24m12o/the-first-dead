@@ -294,7 +294,15 @@ export function updateObjective(dt) {
           small: true,
         });
         s.recoil = 4;
-        GS.flashes.push({ x: s.x + c * 36, y: s.y + sn * 36, rot: s.aimA, life: 0.05, max: 0.05 });
+        GS.flashes.push({
+          x: s.x + c * 36 * GK,
+          y: s.y + sn * 36 * GK,
+          h: 32,
+          rot: s.aimA,
+          life: 0.05,
+          max: 0.05,
+          kind: 'pistol',
+        });
         playS('pistol_m', 0.28, 1.05, 0, 0.2);
       }
     } else if (spd > 30) s.aimA += angDiff(s.aimA, s.moveA) * damp(6, dt);

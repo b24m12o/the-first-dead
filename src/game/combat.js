@@ -1,6 +1,6 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { pouchDrop } from './pockets.js';
-import { BOX, CRATE, GK, WCASE } from '../core/scale.js';
+import { BOX, CRATE, GK, TILT, WCASE } from '../core/scale.js';
 import { lidUp, openedTick } from '../world/opened.js';
 import { boonDrop, gearK } from './boons.js';
 import { nickHurt } from './closecall.js';
@@ -25,6 +25,7 @@ import { S, ammoNeed, dropAmmo, giveGun, hasAmmo } from './state.js';
 import { offerGuns, offerKits, offerUpgrades } from './upgrades.js';
 import { KITS } from './kits.js';
 import { showStreak } from '../ui/callouts.js';
+import { roundLift } from '../actors/player-weapons.js';
 import { ET, TRAIT, makeEnemy } from '../actors/enemies.js';
 import {
   HUMAN,
@@ -1333,16 +1334,21 @@ export function impact(x, y, b) {
   // and what it sounds like where it went in: sheet steel, a wooden post, brick (it was silent, a car the gun's own
   // dry click)
   sfx.impact(x, y, t === 6 || t === 9 || t === 4 || rap ? 'metal' : t === 3 ? 'wood' : 'wall');
+  // it shows where the round struck, as high up as it went in (it all came up off the pavement in front)
+  const lift = roundLift(b, x, y),
+    H = clamp(-lift[1] / TILT, 2, 40),
+    X = x + b.vx * 0.01 + lift[0],
+    Y = y + b.vy * 0.01;
   if (t === 6) {
-    sparks(x, y, [1, 0.85, 0.5], 7, 320, back, 0.9);
+    sparks(X, Y, [1, 0.85, 0.5], 9, 320, back, 0.9, H * 0.7);
     hitCar(tx, ty, b.dmg, x, y);
-  } else if (t === 9 || t === 4 || rap) sparks(x, y, [1, 0.9, 0.6], 6, 300, back, 0.9);
+  } else if (t === 9 || t === 4 || rap) sparks(X, Y, [1, 0.9, 0.6], 8, 300, back, 0.9, H * 0.7);
   else if (t === 3) {
-    chips(x, y, 2, [0.4, 0.3, 0.2], 3, 160);
+    chips(X, Y, 3, [0.4, 0.3, 0.2], 3, 160, H * 0.7);
   } else {
-    dust(x, y, 2, 30, 0.45, 0.5);
-    chips(x, y, 2, null, 4, 180);
-    sparks(x, y, [1, 0.8, 0.6], 2, 160, back, 0.7);
+    dust(X, Y - H * TILT, 2, 40, 0.5, 0.6);
+    chips(X, Y, 3, null, 4, 180, H);
+    sparks(X, Y, [1, 0.8, 0.6], 3, 200, back, 0.7, H);
   }
 }
 // core: for the blasts the world throws at you (cars, the tanker, barrels), the share of R0 that is the fireball you

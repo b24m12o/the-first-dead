@@ -221,6 +221,52 @@ float model(vec3 p){ float d=len_(p,vec3(-14.5,0.0,0.7),vec3(1.5,19.5,1.7)); d=m
   [17.6, 23.6, 5],
   0.5
 );
+// the ground broken open over the Gravekeeper as he goes along under it (src/actors/grave-pits.js): a low heap of raw
+// earth with the top of the ground on it in plates, cracked apart, each tipped its own way, the plates smaller and lower
+// to the edge, where it's only clods. seed: no two alike; top: what the ground was (turf, or a gravel path's stones)
+const HEAVE = (seed, top) =>
+  of(
+    LIB +
+      `
+const float SD=${seed.toFixed(1)};
+const float CS=9.0;
+vec2 gCell; float gGap;
+void plates(vec2 q){ q+=1.6*vec2(vn(q*0.35+SD),vn(q*0.35+SD+9.0)); q=q/CS+SD; vec2 b=floor(q); float d1=9.0, d2=9.0; vec2 m=vec2(0.0);
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 c=b+vec2(float(i),float(j)); vec2 o=c+vec2(h21(c+SD),h21(c+SD+31.0)); float d=length(q-o); if(d<d1){ d2=d1; d1=d; m=o; } else if(d<d2) d2=d; }
+  gCell=m; gGap=(d2-d1)*CS; }
+float mound(vec2 q){ float r=length(q/vec2(18.0,15.5))+0.42*(vn(q*0.15+SD)-0.5); return max(0.0,1.0-r*r); }
+float plate(vec2 q){ /* how high its top stands here: under nought, there's none, only the earth */
+  vec2 c=(gCell-SD)*CS; float m=mound(c), a=h21(gCell+3.0), t=h21(gCell*1.7+5.0)*6.2832;
+  if(a>0.34||m<0.2+0.4*a) return -1.0;
+  vec2 away=c/max(length(c),1.0), w=mix(away,vec2(cos(t),sin(t)),0.45);
+  return 6.2*m+1.6+2.0*a-(0.12+0.5*h21(gCell+8.0))*dot(q-c,w); }
+float model(vec3 p){ plates(p.xy);
+  float m=mound(p.xy), f0=smoothstep(0.0,0.3,m);
+  float soil=p.z-5.4*m-4.2*(fbm(p.xy*0.2+SD)-0.5)*f0-1.5*(vn(p.xy*0.62+SD)-0.5)*f0-1.0*(vn(p.xy*1.35)-0.5)+0.6*(1.0-smoothstep(0.0,0.1,m));
+  float h=plate(p.xy), d=soil*0.6;
+  if(h>0.0) d=min(d,max(max((p.z-h-0.5*(vn(p.xy*0.8+SD)-0.5))*0.75,(h-2.6-p.z)*0.75),0.9+0.9*(vn(p.xy*0.7+p.z*0.5)-0.5)-gGap*0.5));
+  for(int i=0;i<9;i++){ float a=(float(i)+h21(vec2(float(i),SD)))*0.698, r=12.5+5.0*h21(vec2(float(i),SD+2.0)), w=0.7+1.2*h21(vec2(float(i),SD+4.0));
+    vec3 q=p-vec3(cos(a)*r,sin(a)*r*0.9,w*0.5); q.xy=mat2(cos(a*5.0),-sin(a*5.0),sin(a*5.0),cos(a*5.0))*q.xy; d=min(d,sdBox(q,vec3(0.0),vec3(w,w*0.75,w*0.65)*0.7,0.3*w)-0.3*(vn(p.xy*1.6)-0.5)); }
+  /* clods of it, lying on the heap as they rolled */
+  for(int k=0;k<2;k++){ float cs=k==0?5.6:3.4; vec2 q=p.xy/cs+SD*(1.0+float(k)), b=floor(q), o=b+0.3+0.4*vec2(h21(b+1.0),h21(b+2.0)); vec2 c=(o-SD*(1.0+float(k)))*cs; float mc=mound(c), r=h21(b+4.0);
+    if(r<0.55&&mc>0.02){ float w=cs*(0.13+0.2*h21(b+6.0)); vec3 u=vec3(p.xy-c,p.z-5.4*mc-0.35*w-0.3); float t=r*20.0; u.xy=mat2(cos(t),-sin(t),sin(t),cos(t))*u.xy; u.xz=mat2(0.9,-0.43,0.43,0.9)*u.xz;
+      d=min(d,(sdBox(u,vec3(0.0),vec3(w,w*0.78,w*0.7)*0.72,0.28*w)-0.5*w*(vn(p.xy*0.9+p.z)-0.5))*0.8); } }
+  return max(d,-p.z-0.5); }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; vec2 e=vec2(0.12,-0.12);
+  vec3 n=normalize(e.xyy*model(p+e.xyy)+e.yyx*model(p+e.yyx)+e.yxy*model(p+e.yxy)+e.xxx*model(p+e.xxx));
+  float f=fbm(p.xy*0.5+p.z*0.4+SD), g=vn(p.xy*2.1+p.z*1.3); plates(p.xy); float h=plate(p.xy);
+  gCol=mix(hx(0xb49a7c),hx(0x7d6750),f)*(0.8+0.4*g); gCol=mix(gCol,hx(0x7c7060),step(0.9,h21(floor(p.xy*0.9)+floor(p.z*0.9)*7.0))*0.6);
+  if(h>0.0&&p.z>h-0.7&&n.z>0.45){ ${top} }
+  gCol*=0.88+0.12*smoothstep(0.0,2.0,p.z); }
+`,
+    [-20, -19, -0.5],
+    [20, 19, 13],
+    0.85
+  );
+const TURF =
+    'gCol=mix(hx(0x465029),hx(0x646a3a),fbm(p.xy*0.7+SD))*(0.72+0.5*g); gCol=mix(gCol,hx(0x7a6c40),0.4*step(0.72,vn(p.xy*1.7+4.0)));',
+  STONES =
+    'float s=vn(p.xy*1.25+SD*3.0), q=h21(floor(p.xy*0.8+SD)); gCol=mix(hx(0x9c907c),hx(0xc4b9a4),q)*(0.62+0.55*smoothstep(0.25,0.7,s)); gCol=mix(gCol,hx(0x5a4a36),0.35*f);';
 // (each has a lighter mesh for its shadows; both let go of what's too fine to see from up there)
 export const GRAVES = Object.fromEntries(
   [SHOULDERED, CROSS, COUPLE, CRACKED, OBELISK, RINGED, MARKER, SNAPPED, KERB].map((M, k) => [
@@ -228,3 +274,5 @@ export const GRAVES = Object.fromEntries(
     { ...M, ONE: false, ERR: 0.22 },
   ])
 );
+for (const [k, top] of [TURF, STONES].entries())
+  for (const n of [0, 1]) GRAVES['heave' + (k * 2 + n)] = HEAVE(3.7 + n * 8.3, top);

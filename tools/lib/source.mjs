@@ -45,6 +45,8 @@ export async function bundle({ entry = 'src/index.js', lean = false, minify = fa
     minify,
     minifySyntax: fingerprint || minify,
     minifyWhitespace: fingerprint || minify,
+    // (not for the fingerprint: that is of the shapes as they are written)
+    ...(fingerprint ? {} : { define: { 'Math.hypot': 'hyp' }, inject: [join(ROOT, 'src/core/hypot.js')] }),
     plugins: lean ? [leanPlugin] : [],
     logOverride: { 'direct-eval': 'silent' },
   });

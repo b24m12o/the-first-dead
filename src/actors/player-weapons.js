@@ -268,7 +268,7 @@ import {
   bleed,
   bloodOf,
   chips,
-  decal,
+  dent,
   dust,
   flashLight,
   floatText,
@@ -542,7 +542,7 @@ function firePlayer0(cwx, cwy, p, target) {
               rot: GS.P.aimA,
               life: 0.04,
               max: 0.04,
-              reg: R.mf_pistol,
+              kind: 'pistol',
               fs: 0.7,
             });
             playS(
@@ -577,13 +577,7 @@ function firePlayer0(cwx, cwy, p, target) {
       rot: p.aimA + rand(-0.08, 0.08),
       life: 0.05,
       max: 0.05,
-      reg: G.pellets
-        ? R.mf_shotgun
-        : g === 'hunter' || g === 'lmg'
-          ? R.mf_big
-          : g === 'pistol'
-            ? R.mf_pistol
-            : R.mf_rifle,
+      kind: G.pellets ? 'shotgun' : g === 'hunter' || g === 'lmg' ? 'big' : g === 'pistol' ? 'pistol' : 'rifle',
       fs: rand(0.85, 1.15),
     });
     for (let i = 0; i < (G.pellets || g === 'hunter' ? 2 : 1); i++)
@@ -598,7 +592,8 @@ function firePlayer0(cwx, cwy, p, target) {
         size: rand(0.28, 0.48),
         grow: 1.8,
         drag: 2.5,
-        c: [0.36, 0.36, 0.37],
+        c: [0.62, 0.62, 0.63],
+        al: 0.3,
         rot: rand(0, TAU),
         vr: rand(-1, 1),
         wind: 1,
@@ -972,7 +967,7 @@ export function updateMortar(m, dt, p) {
     chips(m.tx, m.ty, 16, [0.62, 0.6, 0.56], 4, 320);
     dust(m.tx, m.ty, 10, 90, 1.4, 1);
     stoneDown(m);
-    decal(R.hole, m.tx, m.ty, 1.3, [1, 1, 1, 0.8], [0, 0, 0], 40);
+    dent(m.tx, m.ty, 1.3, 0.8, 40);
     shake(0.25);
     if (d2(m.tx, m.ty, p.x, p.y) < (60 * GK + p.r * 0.3) ** 2)
       hurtPlayer(20 * (1 + 0.04 * GS.wave), m.tx, m.ty, GS.boss && !GS.boss.dead ? bossOf(GS.boss) : 'the dead');
@@ -1052,7 +1047,7 @@ export function updateMortar(m, dt, p) {
     dust(m.tx, m.ty, 10, 90, 1.4, 1);
     chips(m.tx, m.ty, 14, [0.55, 0.55, 0.52], 4, 300);
     ring(m.tx, m.ty, 8, 70, 0.3, [1, 0.95, 0.85], 0.6);
-    decal(R.hole, m.tx, m.ty, 1.4, [1, 1, 1, 0.9], [0, 0, 0], 20);
+    dent(m.tx, m.ty, 1.4, 0.9, 20);
     shake(0.2);
     if (d2(m.tx, m.ty, p.x, p.y) < (62 * GK + p.r * 0.3) ** 2)
       hurtPlayer(18 * (1 + 0.04 * GS.wave), m.tx, m.ty, GS.boss && !GS.boss.dead ? bossOf(GS.boss) : 'the dead');

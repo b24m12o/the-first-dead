@@ -8,7 +8,6 @@ import { TAU, angDiff, clamp, d2, rand } from '../core/util.js';
 import { GUNS, HEROES, HERO_TRAIT } from './arsenal.js';
 import { ZOOM } from '../render/sprites.js';
 import { THROW_AT, thrown } from '../render/draw-player.js';
-import { R } from '../render/atlas.js';
 import { los, query } from '../world/nav.js';
 import { noise, playS, spat, thr } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
@@ -269,7 +268,7 @@ function fanShot(a0) {
     rot: a,
     life: 0.05,
     max: 0.05,
-    reg: R.mf_pistol,
+    kind: 'pistol',
     fs: 1,
   });
   playS('pistol', 0.5, rand(0.95, 1.1), 0, 0.15);

@@ -18,7 +18,20 @@ import { playS, thr } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
 import { S } from '../game/state.js';
 import { showStreak } from '../ui/callouts.js';
-import { HUMAN, bleed, chips, decal, distort, dust, flashLight, part, ring, shake, sparks } from '../render/effects.js';
+import {
+  bleed,
+  chips,
+  decal,
+  dent,
+  distort,
+  dust,
+  flashLight,
+  HUMAN,
+  part,
+  ring,
+  shake,
+  sparks,
+} from '../render/effects.js';
 import { blowBarrel, bossOf, cover, crushCrystals, hitCrystal, hurtEnemy, hurtPlayer } from '../game/combat.js';
 import { interruptBoss } from './bosses.js';
 import { BILE } from '../render/draw-enemies.js';
@@ -363,7 +376,7 @@ export function bossSlam(e, harm = true) {
     });
   }
   chips(e.x, e.y, 22, null, 4, 460);
-  decal(R.hole, e.x, e.y, 3.6, [1, 1, 1, 0.95], [0, 0, 0], 40);
+  dent(e.x, e.y, 3.6, 0.95, 40);
   if (!harm) return;
   nickLand(e, R0);
   if (GS.state === 'play' && d2(e.x, e.y, GS.P.x, GS.P.y) < (R0 + GS.P.r * 0.3) ** 2)
