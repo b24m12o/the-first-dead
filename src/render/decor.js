@@ -4,7 +4,7 @@ import { edgeLights, horseLamps } from '../world/edge.js';
 import { GROUND, drawTree } from './ground.js';
 import { GS } from '../core/gs.js';
 import { TAU, angDiff, clamp, d2, pick, rand, randi } from '../core/util.js';
-import { SUNV, addLight, lineQ, quad, scaleNow, scaled, setH, viewH, viewW } from './sprites.js';
+import { SUNV, addLight, lineQ, quad, scaleNow, scaled, setH, viewH, viewW, onRoof } from './sprites.js';
 import { PROP_K, TILT } from '../core/scale.js';
 import { R } from './atlas.js';
 import { MAS, drawRoof, roofUp } from './masonry.js';
@@ -155,8 +155,16 @@ function lampArm3D(L, q) {
     L.fa || 0,
     side * 1.45 - (L.a - (L.fa || 0)),
     Math.max(tz, 2.2),
-    'L' + L.bx + ',' + L.by
+    0,
+    (L.E3 ??= { still: true })
   );
+}
+// how much of its head shows: thin while somebody stands behind it (it hung over your head and shoulders, white)
+const standsUnder = (L, y, o) => Math.abs(o.x - L.hx) < 24 && o.y > y - 12 && o.y < y + 44;
+function lampClear(L, y) {
+  const b = (GS.P && standsUnder(L, y, GS.P)) || GS.enemies.some(e => !e.dead && standsUnder(L, y, e));
+  L.clear = (L.clear ?? 1) + ((b ? 0.2 : 1) - (L.clear ?? 1)) * (GS.fadeK || 0.15);
+  return L.clear > 0.99 ? 1 : L.clear;
 }
 const lamp3D = L => !L.lantern && pick3dOn('st_lamp');
 // (Hollow Hill's lamps: post and lantern in one)
@@ -224,10 +232,16 @@ export function streetLampHead(L, lh, k) {
     Math.min(L.hy, L.by) - lh > GS.camY + viewH + 40
   )
     return;
-  if (lamp3D(L) && lampArm3D(L, 0)) {
+  if (lamp3D(L)) {
+    // (its light goes down: the top of the housing is as dark as the night, but for what comes back off the street)
+    (L.E3 ??= { still: true }).dark = L.broken ? 0 : 0.62 * k;
+    GS.gA = lampClear(L, L.hy - lh);
+    lampArm3D(L, 0);
     figFlush();
-    if (k > 0.02 && !L.broken) {
-      // lit: the lens under the head, a bar of light along its near edge
+    // lit: the lens under the head, a bar of light along its near edge (its arm running across the screen; up or down it,
+    // the housing hides it)
+    const edge = Math.max(0, Math.abs(Math.cos(L.a)) * 1.5 - 0.5);
+    if (k * edge > 0.02 && !L.broken) {
       const c = Math.cos(L.a),
         s = Math.sin(L.a);
       lineQ(
@@ -239,14 +253,15 @@ export function streetLampHead(L, lh, k) {
         0.9,
         0.8,
         0.6,
-        k,
-        2.4 * k,
-        2 * k,
-        1.3 * k,
+        k * edge,
+        2.4 * k * edge,
+        2 * k * edge,
+        1.3 * k * edge,
         0,
         R.pixel
       );
     }
+    GS.gA = 1;
     return;
   }
   const dx = L.hx - L.bx,
@@ -300,13 +315,15 @@ export function genDecor() {
     const x = (tx + 0.5) * TILE + rand(-14, 14),
       y = (ty + 0.5) * TILE + rand(-14, 14);
     if (inPool(x, y, 30)) continue;
-    if (GS.puddles.some(q => Math.hypot(q.x - x, q.y - y) < 60)) continue;
+    if (houses.some(h => tx >= h.x && tx < h.x + h.w && ty >= h.y && ty < h.y + h.h)) continue; // (dry in there)
+    const s = Math.random() < 0.25 ? rand(1.4, 2.2) : rand(0.5, 1.1); // (one in four has run together from several)
+    if (GS.puddles.some(q => Math.hypot(q.x - x, q.y - y) < 30 + 25 * (q.s + s))) continue;
     GS.puddles.push({
       x,
       y,
       v: k++ % 4,
       a: rand(-0.4, 0.4) + (Math.random() < 0.5 ? 0 : Math.PI / 2),
-      s: rand(0.55, 1.25),
+      s,
       mud: !ROAD[i],
     });
   }
@@ -959,7 +976,9 @@ function builtRoof(o) {
     P.y < y0 + o.h * TILE + 4;
   o.peek = (o.peek || 0) + ((eave ? 1 : 0) - (o.peek || 0)) * (GS.fadeK || 0.15);
   GS.gA = o.fade;
+  onRoof(!o.burning);
   drawRoof(o, 1.3);
+  onRoof(false);
   if (o.holes)
     for (const h of o.holes) gap(h.x, h.y - roofUp(r), r.ribs ? (r.ribs - 1) * 1.571 : h.r, h.s, r.ribs ? 1 : 0); // (where a boss went through it: world/roofs.js)
   if (o.burning)

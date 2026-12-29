@@ -1,16 +1,17 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // Tall dry weeds (tools/mesh/weeds.mjs): grown up along fences and at the feet of walls, and in stands out on the lots
 // where nobody has cut anything for months. They stand knee to waist high, move in the wind, part for whoever goes
-// through them and close again behind, lie flat under a body, and burn. They're kept with the rest of the grass
-// (map.js grassCells, with tall: true), so whatever burns, singes or blows that away does it to them
+// through them and close again behind, lie flat under a body, and burn. They're kept tile by tile
+// (map.js grassCells), so whatever burns, singes or blows that away does it to them
 import { GS } from '../core/gs.js';
 import { TAU, clamp, d2, rand, randi } from '../core/util.js';
 import { MH, MW, ROAD, TILE, grassCells, houses, ttype } from './map.js';
+import { SPAN, riverAt } from './layouts.js';
 import { query } from './nav.js';
 import { shockLean, shocking } from './shock.js';
 import { drawStreet3D, pick3dOn } from '../render/fig3d.js';
 
-const MOST_WEEDS = 1300,
+const MOST_WEEDS = 4500,
   // how near its middle someone has to be to push it over, px; how far over it goes, of a quarter turn
   WEED_R = 15,
   LEANS = 0.62;
@@ -28,16 +29,15 @@ const earth = (tx, ty) =>
 export function growWeeds() {
   if (!pick3dOn('st_weed0')) return;
   let n = 0;
-  const put = (x, y, s, foot) => {
+  const put = (x, y, s, foot, short) => {
     const tx = Math.floor(x / TILE),
       ty = Math.floor(y / TILE);
     if (n >= MOST_WEEDS || !(earth(tx, ty) || (foot && kindAt(tx, ty) === 9))) return;
     n++;
     grassCells[ty * MW + tx].push({
-      tall: true,
       x,
       y,
-      v: randi(0, 3),
+      v: randi(0, 3) + (short ? 4 : 0),
       s,
       a: rand(0, TAU),
       ph: rand(0, TAU),
@@ -47,6 +47,23 @@ export function growWeeds() {
       bend: 0,
     });
   };
+  // rushes along the river, in stands at the top of its banks and down the mud
+  if (SPAN.on)
+    for (let y = 3; y < MH - 3; y += 0.4)
+      for (const side of [0, 1]) {
+        if (Math.sin(y * 0.9 + side * 2) + Math.sin(y * 0.37 + side) < 0.35 || (y > SPAN.y0 - 1 && y < SPAN.y1 + 1))
+          continue;
+        const e = riverAt(y)[side] * TILE,
+          out = side ? 1 : -1;
+        for (let k = randi(1, 3); k > 0; k--)
+          put(
+            e + out * (9 + Math.random() ** 1.5 * 40),
+            (y + rand(-0.3, 0.3)) * TILE,
+            rand(0.75, 1.2),
+            false,
+            Math.random() < 0.25
+          );
+      }
   for (let ty = 1; ty < MH - 1; ty++)
     for (let tx = 1; tx < MW - 1; tx++) {
       if (!earth(tx, ty)) continue;
@@ -71,6 +88,15 @@ export function growWeeds() {
         }
       } else if (run > 1.45)
         for (let k = randi(1, 3); k > 0; k--) put(X + rand(-19, 19), Y + rand(-19, 19), rand(0.62, 1));
+      // and the grass, what's left of it: in patches, thick in the middle and thinning out, with bare earth between
+      const thick = Math.sin(X * 0.0061 + Math.sin(Y * 0.0043) * 2.1) * Math.cos(Y * 0.0057 - X * 0.0021);
+      if (Math.random() < 0.15 + thick * 0.12)
+        for (let k = randi(4, 9), x = X + rand(-20, 20), y = Y + rand(-20, 20); k > 0; k--) {
+          const a = rand(0, TAU),
+            r = Math.random() ** 1.3 * 44;
+          put(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8, rand(0.85, 1.2) * (1 - r / 110), false, true);
+        }
+      else if (Math.random() < 0.1) put(X + rand(-19, 19), Y + rand(-19, 19), rand(0.6, 0.9), false, true);
     }
 }
 // those in view: pushed about by whoever is among them
@@ -80,7 +106,7 @@ export function drawWeeds(push, x0, x1, y0, y1) {
       // (half a row at a time, not each at its own depth, so that a stand of them goes in one draw. People among them
       // are sorted by the depth buffer; what's painted, a fence or a grave, stands between one half row and the next)
       for (const g of grassCells[ty * MW + tx])
-        if (g.tall) push(g.y > (ty + 0.5) * TILE ? (ty + 1) * TILE - 0.4 : (ty + 0.5) * TILE - 2.5, drawWeed, g);
+        push(g.y > (ty + 0.5) * TILE ? (ty + 1) * TILE - 0.4 : (ty + 0.5) * TILE - 2.5, drawWeed, g);
 }
 function stir(g) {
   const dt = clamp(GS.time - (g.at ?? GS.time), 0, 0.1);

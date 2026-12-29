@@ -134,7 +134,7 @@ export function bodyAO(e, al) {
     );
   } else ao(e.x, e.y, e.r * 1.7, e.fallA ?? 0, 1.5);
 }
-// the grass a body lies on is flat under it: tufts are drawn over the ground, so they would stand up through a painted body
+// the grass a body lies on lies down under it
 function flatten(e) {
   const fa = e.fallA ?? e.a ?? 0,
     L = e.type === 'beetle' ? 34 : 18,
@@ -149,9 +149,7 @@ function flatten(e) {
     for (let ty = ty0; ty <= ty1; ty++)
       for (let tx = tx0; tx <= tx1; tx++) {
         const c = grassCells[ty * MW + tx];
-        if (!c || !c.length) continue;
-        for (const g of c) if (g.tall && !g.flat && d2(g.x, g.y, x, y) < (r * 0.7) ** 2) g.flat = { a: fa }; // (a tall one lies down under it)
-        grassCells[ty * MW + tx] = c.filter(g => g.tall || d2(g.x, g.y - 6, x, y) > r * r);
+        for (const g of c || []) if (!g.flat && d2(g.x, g.y, x, y) < (r * 0.7) ** 2) g.flat = { a: fa };
       }
   }
 }

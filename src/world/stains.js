@@ -26,15 +26,29 @@ function noise(x, y, s) {
 }
 let pix;
 
+// a dip in the road: how far in from the water's edge (1 across it, about; less than nothing outside) a spot is: a few slow
+// waves round it, and here and there a smaller one it has run into
+export function hollowAt(seed) {
+  const r = dice(seed, 7),
+    wave = [2, 3, 4, 5].map(f => [f, r(0, TAU), r(0.05, 0.3) / f]),
+    more = Array.from({ length: 2 }, () => [r(0, TAU), r(0.6, 1.05), r(0.25, 0.5)]);
+  return (x, y) => {
+    const g = Math.atan2(y, x);
+    let f = 0.8 + wave.reduce((q, [k, p, a]) => q + a * Math.sin(g * k + p), 0) - Math.hypot(x, y);
+    for (const [p, dd, rr] of more) {
+      const e = rr - Math.hypot(x - Math.cos(p) * dd, y - Math.sin(p) * dd),
+        t = clamp(0.5 + (f - e) / 0.5, 0, 1);
+      f = e + (f - e) * t + 0.125 * 4 * t * (1 - t) * 0.5; // (run together, no corner where they meet)
+    }
+    return f;
+  };
+}
 // Standing water. w, h: its half width and height; sc: pixels to a unit. put(water, deep, damp) gives a pixel's colour
 // (0 to 255, and alpha), from how much of it is water, how far in from the edge it is, and how damp the ground is round it
 function water(w, h, sc, seed, put) {
   const W = Math.ceil(w * 4 * sc),
     H = Math.ceil(h * 4 * sc),
-    r = dice(seed, 7),
-    // a dip in the road: a few slow waves round it, and here and there a smaller one it has run into
-    wave = [2, 3, 4, 5].map(f => [f, r(0, TAU), r(0.05, 0.3) / f]),
-    more = Array.from({ length: 2 }, () => [r(0, TAU), r(0.6, 1.05), r(0.25, 0.5)]);
+    at = hollowAt(seed);
   pix = pix || document.createElement('canvas');
   pix.width = W;
   pix.height = H;
@@ -44,14 +58,8 @@ function water(w, h, sc, seed, put) {
   for (let j = 0; j < H; j++)
     for (let i = 0; i < W; i++) {
       const x = ((i + 0.5) / W - 0.5) * 4,
-        y = ((j + 0.5) / H - 0.5) * 4, // (1: its edge, about)
-        g = Math.atan2(y, x);
-      let f = 0.8 + wave.reduce((q, [k, p, a]) => q + a * Math.sin(g * k + p), 0) - Math.hypot(x, y);
-      for (const [p, dd, rr] of more) {
-        const e = rr - Math.hypot(x - Math.cos(p) * dd, y - Math.sin(p) * dd),
-          t = clamp(0.5 + (f - e) / 0.5, 0, 1);
-        f = e + (f - e) * t + 0.125 * 4 * t * (1 - t) * 0.5; // (run together, no corner where they meet)
-      }
+        y = ((j + 0.5) / H - 0.5) * 4; // (1: its edge, about)
+      let f = at(x, y);
       // it creeps along the grain of the road
       const px = (i / sc) * 0.16,
         py = (j / sc) * 0.16;

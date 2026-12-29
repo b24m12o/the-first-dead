@@ -81,6 +81,13 @@ export function roofShed(x, y, dt) {
   }
   if (Math.random() < dt * 3.5) sfx.joist(x, y);
 }
+// how much of what's at x, y on the ground can be seen from above: nothing under a roof, but by its holes, and all of it
+// once the roof has faded off whoever is in there (a fire on a shop's floor burned on top of its roof)
+export function fromAbove(x, y) {
+  const o = roofOver(x, y);
+  if (!o || !o.fade || o.burning) return 1;
+  return o.holes && o.holes.some(h => Math.hypot(h.x - x, h.y - y) < 40) ? 1 : 1 - Math.min(1, o.fade);
+}
 const PLASTER = [0.62, 0.59, 0.54],
   GAPE = 62; // half as wide as the hole it leaves
 // and through: a hole in it for the rest of the night, its beams and boards down on the floor. Down: it came in by it

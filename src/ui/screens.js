@@ -54,6 +54,14 @@ export function setPause(p) {
     if (!document.hidden) wakeAudio();
   }
 } // the whole mix freezes with the game, so a paused tab doesn't stutter music in the background
+// how it ended, for the title (it said Eaten to someone a petrol station had fallen on)
+const ENDS = [
+  [/explosion|mine|oxygen/, 'Blown up'],
+  [/^fire$/, 'Burned'],
+  [/log|rock|crate|magnet|tyre/, 'Crushed'],
+  [/sign|current/, 'Electrocuted'],
+];
+const endedBy = () => (ENDS.find(([k]) => k.test((GS.P && GS.P.lastBy) || '')) || [0, 'Eaten'])[1];
 export function gameOver() {
   // eaten: the night is lost, not the run. The save from this night's dawn stays: Retry picks the run up there (your
   // guns, ammo, supplies and people as they were at that dawn); New game starts over (and replaces it)
@@ -135,7 +143,7 @@ export function gameOver() {
   } // Horde Mode keeps its own records
   $('overTitle').textContent = GS.RUN.hm
     ? `Overrun by horde ${GS.wave}`
-    : `Eaten on night ${GS.wave} of ${FINAL_NIGHT}`; // the title already says the night
+    : `${endedBy()} on night ${GS.wave} of ${FINAL_NIGHT}`; // the title already says the night
   $('oScore').textContent = GS.score.toLocaleString();
   $('oWaveL').textContent = 'Scrap';
   $('oWave').textContent = `+${earned}`;

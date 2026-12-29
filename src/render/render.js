@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { drawBile } from './bile3d.js';
 import { spread } from './canopy.js';
 import { deedPicks } from '../game/deeds.js';
 import { canopyK } from '../game/moments.js';
@@ -44,29 +45,13 @@ import {
   scaleAbout,
   scaled,
   SUNV,
+  onRoof,
   setH,
   viewH,
   viewW,
 } from './sprites.js';
 import { R } from './atlas.js';
-import {
-  MAPREG,
-  MH,
-  MW,
-  TILE,
-  WH,
-  WW,
-  cars,
-  crystals,
-  fires,
-  grassCells,
-  lamps,
-  roofs,
-  texMapA,
-  texMapE,
-  texMapN,
-  trees,
-} from '../world/map.js';
+import { MAPREG, WH, WW, cars, crystals, fires, lamps, roofs, texMapA, texMapE, texMapN, trees } from '../world/map.js';
 import { S, cam } from '../game/state.js';
 import { pieceAO } from './pieces.js';
 import { box3dOn, boxLamp } from '../world/powerbox.js';
@@ -106,11 +91,11 @@ import { drawWarns } from './warns.js';
 import { drawRiverRed } from '../world/river.js';
 import { drawRoadFlares, flareLights } from './roadflares.js';
 import { drumLit, fireBeds } from '../world/fire.js';
-import { shockLean, shocking } from '../world/shock.js';
+import { fromAbove } from '../world/roofs.js';
 import { drawPuddles } from '../world/weather.js';
 import { WXV, drawFog } from '../world/weather.js';
 import { drawObjectiveGlow, objectiveLights } from '../ui/markers.js';
-import { GROUND, drawGround, drawRubble, drawTree, drawTuft, thingsOn } from './ground.js';
+import { GROUND, drawGround, drawRubble, drawTree } from './ground.js';
 import { journeyLights } from '../game/journey.js';
 import { gunLamp } from '../game/guardpost.js';
 import { chiefOut } from '../game/hose.js';
@@ -447,74 +432,7 @@ export function render() {
       quad(R.drop, x, y, 0, s * 3.9, s * 3.5, 0.35, 0.32, 0.1, 0.75 * k, 0.02, 0.02, 0, 0);
     }
   }
-  const G3 = GROUND.on;
-  if (G3) thingsOn();
-  const hit = shocking(); // (a blast's front going over the grass: shock.js)
-  const tx0 = Math.max(0, Math.floor(GS.camX / TILE) - 1),
-    tx1 = Math.min(MW - 1, Math.floor((GS.camX + viewW) / TILE) + 1),
-    ty0 = Math.max(0, Math.floor(GS.camY / TILE) - 1),
-    ty1 = Math.min(MH - 1, Math.floor((GS.camY + viewH) / TILE) + 1);
-  for (let ty = ty0; ty <= ty1; ty++)
-    for (let tx = tx0; tx <= tx1; tx++)
-      for (const g of grassCells[ty * MW + tx]) {
-        if (g.tall) continue; // (standing among the people: world/weeds.js)
-        const dx = g.x - GS.P.x,
-          dy = g.y - GS.P.y,
-          dd = dx * dx + dy * dy;
-        let push = 0,
-          pa = 0;
-        if (dd < 46 * 46) {
-          push = (1 - Math.sqrt(dd) / 46) * 0.9;
-          pa = Math.atan2(dy, dx);
-        }
-        g.bend += (push - g.bend) * 0.2;
-        const wind = Math.sin(GS.time * 1.7 + g.x * 0.012 + g.y * 0.008) * 0.14 + Math.sin(GS.time * 3.1 + g.ph) * 0.04;
-        if (G3) {
-          const c = g.c,
-            fk = g.burn > 0 ? 0.7 + Math.sin(GS.time * 19 + g.ph * 7) * 0.3 : 0,
-            lean = wind * 1.2 + Math.cos(pa) * g.bend * 0.7 + (hit ? shockLean(g.x, g.y) * 1.5 : 0);
-          if (fk) drawTuft(g, lean * 2, g.bend, 0.25, 0.12, 0.06, fk);
-          else if (g.burnt) drawTuft(g, lean * 0.3, 0.9, 0.14, 0.12, 0.11);
-          else drawTuft(g, lean, g.bend, c * 1.3, c * 1.2, c * 0.95); // (dry: straw, not green)
-        } else if (g.burn > 0) {
-          const fk = 0.7 + Math.sin(GS.time * 19 + g.ph * 7) * 0.3;
-          quad(
-            R['grass' + g.v],
-            g.x,
-            g.y,
-            g.r + wind * 3,
-            g.s * 0.9,
-            g.s * 0.9,
-            0.25,
-            0.12,
-            0.06,
-            1,
-            1.8 * fk,
-            0.7 * fk,
-            0.15 * fk,
-            0
-          );
-        } else if (g.burnt)
-          quad(R['grass' + g.v], g.x, g.y, g.r, g.s * 0.7, g.s * 0.55, 0.12, 0.11, 0.1, 0.9, 0, 0, 0, 0);
-        else
-          quad(
-            R['grass' + g.v],
-            g.x + Math.cos(pa) * g.bend * 4,
-            g.y + Math.sin(pa) * g.bend * 4,
-            g.r + wind,
-            g.s * (1 - g.bend * 0.25),
-            g.s,
-            1,
-            1,
-            1,
-            1,
-            0,
-            0,
-            0,
-            0
-          );
-      }
-  if (G3) {
+  if (GROUND.on) {
     drawRubble(false);
     bset(GS.texAtlA, GS.texAtlE, GS.texAtlN, false);
   }
@@ -659,8 +577,19 @@ export function render() {
       scaled(sa.x, sa.y, BOSS, quad, R.rk_sign, sa.x, sa.y, sa.a, 1.05, 1.05, hk, hk, hk, 1, 0.2, 0.2, 0.2, 0);
     }
   } // the STOP sign stuck in the road, waiting for it to come back (being pulled out: in its fists, fig3d.js)
+  let bile = false,
+    hosed = null; // (the gout before this one, in what's hosed: bile3d.js)
   for (const b of GS.ebullets) {
     const pu = 1 + Math.sin(GS.time * 18 + b.x) * 0.08;
+    if (b.k === 'acid') {
+      const last = b.hose ? hosed : null;
+      if (b.hose) hosed = b;
+      drawBile(b, last);
+      bile = true;
+      continue;
+    }
+    if (bile) figFlush();
+    bile = false;
     if (b.k === 'tire') {
       if (drawTyre3D(b)) {
         figFlush();
@@ -763,53 +692,7 @@ export function render() {
         2,
         0
       );
-    else if (b.k === 'acid' && b.hose) {
-      // one gout of the stream it hoses: they run together, thick here and thin there, wet along the top
-      const a = Math.atan2(b.vy, b.vx),
-        w = 0.8 + 0.3 * Math.sin(b.dmg * 7 + b.life * 9);
-      quad(R.blob, b.x, b.y, a, 0.8, 0.34 * w, 0, 0, 0, 0.8, 0, 0, 0, 0);
-      quad(R.drop, b.x, b.y, a + 0.12 * Math.sin(b.life * 31), 3.1, 1.05 * w, 0.5, 0.46, 0.1, 1, 0, 0, 0, 0);
-      quad(R.glow, b.x, b.y, a, 0.22, 0.09 * w, 0, 0, 0, 0, 0.17, 0.16, 0.02, 0);
-    } else if (b.k === 'acid') {
-      // a gob of it, stretched along the way it flies and never the same shape twice, strings and drops coming off
-      // behind (it was a round yellow sweet, spinning)
-      const a = Math.atan2(b.vy, b.vx),
-        z = b.r / 7.5,
-        wob = Math.sin(b.life * 23 + b.x * 0.05),
-        out = clamp((GS.time - (b.t0 ??= GS.time)) / 0.12, 0, 1), // (its tail draws out as it goes)
-        c = Math.cos(a),
-        s = Math.sin(a);
-      // (thrown: how far up it is, and its shadow under it)
-      const t = b.fly ? clamp(1 - b.life / b.fly, 0, 1) : 0,
-        up = b.fly ? 34 * (1 - t) + Math.sin(t * Math.PI) * (6 + b.fly * 16) : 5,
-        y = b.y - (b.fly ? up : 0);
-      quad(R.blob, b.x, b.y + (b.fly ? 0 : 5), a, z * 0.62, z * 0.36, 0, 0, 0, 0.55 * (1 - up / 90), 0, 0, 0, 0);
-      const gob = (d, o, l, w, k, al = 0.92) =>
-        quad(
-          R.drop,
-          b.x - c * d * z - s * o * z,
-          y - s * d * z + c * o * z,
-          a + wob * 0.16,
-          l * z,
-          w * z,
-          BILE[0] * k,
-          BILE[1] * k,
-          BILE[2] * k,
-          al,
-          0.02 * k,
-          0.02 * k,
-          0,
-          0
-        );
-      gob((20 + wob * 3) * out, 3.2 * wob, 1.1, 0.55, 0.9); // drops coming off behind it,
-      gob((29 + wob * 4) * out, -2.6 * wob, 0.7, 0.4, 0.85);
-      gob(11 * out, 0.8 * wob, 0.8 + 2.4 * out, 0.8, 0.9); // the string it draws out,
-      gob(5 * out, -0.8 * wob, 1.9, 1.2, 0.85);
-      gob(0, 0, 2.2 + 0.4 * wob, 1.5 - 0.3 * wob, 0.8); // and the gob itself, thinner and lighter within
-      gob(1.5, 1.6 * wob, 1.3, 1.25 + 0.2 * wob, 0.95);
-      gob(0.5, -0.6, 1.5 + 0.2 * wob, 0.9, 1.2, 0.5);
-      quad(R.drop, b.x + c * 2 * z, y - 2.4 * z, a, 0.42 * z, 0.26 * z, 0.95, 0.93, 0.7, 0.8, 0.1, 0.1, 0.06, 0);
-    } else if (b.k === 'rock')
+    else if (b.k === 'rock')
       quad(
         R.rockchip,
         b.x,
@@ -828,6 +711,7 @@ export function render() {
       );
     else quad(R.spore, b.x, b.y, GS.time * 3, (b.r / 7.5) * pu, (b.r / 7.5) * pu, 1, 1, 1, 1, 2, 2, 2, 0);
   }
+  if (bile) figFlush();
   for (const t of trees) {
     const cx = t.x,
       cy = t.y - 40 * t.s,
@@ -895,7 +779,9 @@ export function render() {
       Math.abs(GS.P.y - r.y + 40) < R[r.reg].h * 0.5 * r.s + 30;
     r.fade += ((under ? 0.2 : 1) - r.fade) * GS.fadeK;
     GS.gA = r.fade;
+    onRoof(true);
     const built = drawRoof(r, 1.3 - 0.65 * canopyK()); // (houses.js; its own lights hang under it, and light the forecourt, not its top)
+    onRoof(false);
     GS.gA = 1;
     if (!built)
       quad(R[r.reg], r.x, r.y - 56, 0, r.s, r.s, 1, 1, 1, r.fade, 1.6 * r.fade, 1.6 * r.fade, 1.6 * r.fade, 0);
@@ -1122,7 +1008,7 @@ export function render() {
       }
     }
   for (const b of GS.ebullets)
-    if (b.k !== 'tire' && b.k !== 'sign' && b.k !== 'rock')
+    if (b.k !== 'acid' && b.k !== 'tire' && b.k !== 'sign' && b.k !== 'rock')
       quad(R.glow, b.x, b.y, 0, 0.32, 0.32, 0, 0, 0, 1, b.c[0] * 0.18, b.c[1] * 0.18, b.c[2] * 0.18, 0);
   for (const g of GS.bangs)
     if (g.t >= g.dur && Math.sin(GS.time * 50) > 0) quad(R.glow, g.x, g.y, 0, 0.08, 0.08, 0, 0, 0, 1, 2.6, 2.1, 1.3, 0); // (its fuse)
@@ -1136,7 +1022,7 @@ export function render() {
       const f = q.life / q.max,
         h = clamp((f - 0.45) / 0.55, 0, 1),
         sc = q.size * (0.5 + (1 - f) * 1.5);
-      if (h > 0) quad(R.glow, q.x, q.y, 0, sc * 0.8, sc * 0.8, 0, 0, 0, h * 0.05, 1.3, 0.45, 0.08, 0);
+      if (h > 0) quad(R.glow, q.x, q.y, 0, sc * 0.8, sc * 0.8, 0, 0, 0, h * 0.05 * (q.seen ?? 1), 1.3, 0.45, 0.08, 0);
     } // what a fireball throws round itself (the ball: flames.js)
   fireBeds();
   for (const g of GS.grassFire)
@@ -1147,7 +1033,7 @@ export function render() {
     }
   for (const q of GS.parts) {
     if (q.k === 0) {
-      const f = q.life / q.max;
+      const f = (q.life / q.max) * fromAbove(q.x, q.y);
       quad(
         R.glow,
         q.x,
@@ -1177,7 +1063,7 @@ export function render() {
         0,
         0,
         0,
-        Math.min(1, f * 2),
+        Math.min(1, f * 2) * fromAbove(q.x, q.y),
         q.c[0] * 2.6,
         q.c[1] * 2.6,
         q.c[2] * 2.6,

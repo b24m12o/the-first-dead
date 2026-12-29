@@ -654,9 +654,11 @@ export function bossAbom(dist, dt, e, lead, ph) {
               // the street that way
               const up = (24 + tailUp(6) / 2) * 2 * figK(e) * (e.sc || 1) * TILT,
                 [sx, sy] = [mx0 + Math.cos(a) * 12 * GK, my0 + Math.sin(a) * 12 * GK - up],
-                v = rand(400, 460) * GK,
+                v = (430 + 22 * Math.sin(e.hoseN * 0.55)) * GK, // (it wavers as a hose does; at random, each gout its own way, the stream was a zigzag)
                 aim = Math.max(hd, 260 * GK),
-                aa = Math.atan2(e.y + Math.sin(a) * aim - sy, e.x + Math.cos(a) * aim - sx) + rand(-0.04, 0.04);
+                aa =
+                  Math.atan2(e.y + Math.sin(a) * aim - sy, e.x + Math.cos(a) * aim - sx) +
+                  0.03 * Math.sin(e.hoseN * 0.8 + 1);
               GS.ebullets.push({
                 k: 'acid',
                 x: sx,

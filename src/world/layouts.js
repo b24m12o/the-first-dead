@@ -1244,14 +1244,6 @@ export function paintLayout(a, h, L) {
           line(R0);
         };
       a.lineCap = a.lineJoin = 'round';
-      a.strokeStyle = 'rgba(46,40,30,0.5)';
-      a.lineWidth = 36;
-      banks();
-      a.stroke();
-      a.strokeStyle = 'rgba(64,54,38,0.9)';
-      a.lineWidth = 20;
-      banks();
-      a.stroke(); // a muddy bank either side
       shape();
       const mid = riverAt((ya + yb) / 2),
         g = a.createLinearGradient((mid[0] - 1) * TILE, 0, (mid[1] + 1) * TILE, 0);

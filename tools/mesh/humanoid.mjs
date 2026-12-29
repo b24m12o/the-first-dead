@@ -346,9 +346,14 @@ float best; // the nearest part so far, for attrs
 void near(float d, int part, int reg, float u){ if(d<best){ best=d; gPart=part; gReg=reg; gU=clamp(u,0.0,1.0); } }
 float along(vec3 p, vec3 a, vec3 b){ vec3 ba=b-a; return dot(p-a,ba)/dot(ba,ba); }
 // cloth: soft folds and a little sag
-float folds(vec3 p, float k){ return (sin(p.z*1.9+sin(p.y*0.9)*1.8)*0.5+sin(p.y*1.3-p.z*1.0)*0.35)*0.14*k+(fbm(p.yz*0.65+p.x*0.3)-0.5)*0.22*k; }
+float folds(vec3 p, float k){ if(BUMPS>0.9) k*=0.4; return (sin(p.z*1.9+sin(p.y*0.9)*1.8)*0.5+sin(p.y*1.3-p.z*1.0)*0.35)*0.14*k+(fbm(p.yz*0.65+p.x*0.3)-0.5)*0.22*k; }
 // boils and swellings, where the build has them
-float boils(vec3 p){ return BUMPS>0.0?-smoothstep(0.55,0.85,vn(p.xy*0.42+p.z*0.31+vec2(3.1,1.7)))*BUMPS*1.6-smoothstep(0.6,0.9,vn(p.yz*0.7+p.x*0.2))*BUMPS*0.6:0.0; }
+float hb(vec3 c, float k){ return fract(sin(dot(c,vec3(12.9898,78.233,37.719))+k)*43758.5453); }
+// boils: round, tight, in clusters, each a dome of its own (they were creases in noise, and he looked made of crumpled foil)
+float boils(vec3 p){ if(BUMPS<=0.0) return 0.0; float o=0.0;
+  for(int l=0;l<2;l++){ float S=l==0?5.2:2.7; vec3 u=p/S+float(l)*7.3, c=floor(u-0.5);
+    for(int k=0;k<8;k++){ vec3 g=c+vec3(k&1,(k>>1)&1,k>>2); if(hb(g,1.0)>(l==0?0.20:0.30)) continue; vec3 d=u-g-0.25-0.5*vec3(hb(g,3.0),hb(g,5.0),hb(g,9.0)); float r=0.42+0.3*hb(g,11.0), z=1.0-dot(d,d)/(r*r); if(z>0.0) o=max(o,z*z*(3.0-2.0*z)*S*0.22*r/0.6); } }
+  return -o*BUMPS; }
 // the trunk: chest, belly, hips (made at the ordinary build, then widened and deepened to this one's)
 float trunk(vec3 p0, out float dChest, out float dBelly, out float dHips){
   vec3 p=vec3(p0.x/TD,p0.y/TW,p0.z-ZU); float k=min(TD,TW);
@@ -360,14 +365,18 @@ float trunk(vec3 p0, out float dChest, out float dBelly, out float dHips){
   ch=smax(ch,-sdCap(q,vec3(3.0,0.0,44.0),vec3(3.6,0.0,39.5),0.7,0.45),1.0); // the breastbone hollow
   ch+=folds(p,1.0)*0.8-sin(q.z*3.0)*0.08*smoothstep(2.6,3.8,q.x)*step(35.5,q.z); // ribs through the cloth
   float be=sdEll(q,vec3(-0.3,0.0,34.2),vec3(2.8,4.5,3.8)); be=smax(be,-(2.8-q.x+(q.z-34.2)*(q.z-34.2)*0.07),1.4*(1.0-min(1.0,BELLY))); // the belly, sunken
-  if(BELLY>0.0) be=smin(be,sdEll(q,vec3(0.8+BELLY*1.3,0.0,33.6-BELLY*1.5),vec3(2.8+BELLY*2.8,4.2+BELLY*2.0,3.8+BELLY*2.7)),2.6); // swollen, sagging
+  if(BELLY>2.0){ // the bloater's: rolls of it, one hung over the next, the lowest down over his belt; a navel turned out by what's in it
+    be=smin(be,sdEll(q,vec3(2.0,0.0,36.4),vec3(6.4,6.9,4.4)),1.2); be=smin(be,sdEll(q,vec3(3.9,0.0,30.6),vec3(8.7,8.4,6.6)),1.5); be=smin(be,sdEll(q,vec3(4.3,0.0,24.9),vec3(6.9,7.7,4.4)),1.3);
+    float nv=length((q-vec3(12.2,0.0,29.6))*vec3(1.0,1.0,1.3)); be=smax(be,-(nv-1.25),0.7); be=smin(be,sdSph(q,vec3(11.5,0.0,29.6),0.75),0.3); }
+  else if(BELLY>0.0) be=smin(be,sdEll(q,vec3(0.8+BELLY*1.3,0.0,33.6-BELLY*1.5),vec3(2.8+BELLY*2.8,4.2+BELLY*2.0,3.8+BELLY*2.7)),2.6); // swollen, sagging
   be+=folds(p,1.0);
   float hp=sdEll(q,vec3(-0.3,0.0,29.6),vec3(3.3,5.4,3.3));
   hp=smin(hp,sdEll(q,vec3(-1.5,2.6,28.1),vec3(2.3,2.5,2.8)),1.1); // the seat
   hp=smin(hp,sdCap(q,vec3(0.2,0.0,31.9),vec3(0.1,5.0,31.7),0.6,0.6),0.6); // the belt
   if(HULK>0.0){ ch=smin(ch,sdEll(q,vec3(-2.2,0.0,44.6),vec3(3.0,5.6,2.6)*(1.0+HULK*0.25)),2.4); // the hump of muscle over its shoulders, burying its neck
     ch=smin(ch,sdEll(q,vec3(1.6,2.6,41.2),vec3(2.4,3.0,2.6)),1.6); } // a slab of chest
-  dChest=ch*k+boils(p0); dBelly=be*k+boils(p0); dHips=hp*k;
+  if(BELLY>2.0){ ch=smin(ch,sdEll(q,vec3(2.3,3.1,39.4),vec3(3.0,3.2,2.9)),0.9)-0.35; } // (his chest sags on it; the shirt split up the front and tight as a drum on the rest)
+  dChest=ch*k+boils(p0)*(BUMPS>0.9?0.35:1.0); dBelly=be*k+boils(p0); dHips=hp*k;
   return smin(smin(dChest,dBelly,1.9*k),dHips,1.6*k);
 }
 float head(vec3 p, out float dNeck, out float dSkull){

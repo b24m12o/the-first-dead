@@ -10,7 +10,7 @@
 import { treeLean } from '../world/trample.js';
 import { GS } from '../core/gs.js';
 import { NIGHT } from './draw-player.js';
-import { rand, randi } from '../core/util.js';
+import { clamp, rand, randi } from '../core/util.js';
 import { PACK, picture } from '../core/assets.js';
 import { DLOOK } from '../core/profile.js';
 import { FS_VS } from './bake.js';
@@ -21,12 +21,12 @@ import { PIT, POOL, SPAN, onSpanT, riverPh } from '../world/layouts.js';
 import { spanOpen } from '../game/drawbridge.js';
 import { poolState } from '../game/pool.js';
 import { texFromCanvas } from '../world/nav.js';
+import { hollowAt } from '../world/stains.js';
 import { shockLean, shocking } from '../world/shock.js';
 
 export const GROUND = {
   on: false,
   K: { grass: 0.72, asphalt: 0.78, concrete: 0.75, gravel: 0.66, dirt: 0.75 }, // how much of each surface's colour shows
-  tufts: 8,
 };
 const SIZE = 256, // units of street a surface covers before it comes round again
   N = 1024;
@@ -35,14 +35,15 @@ let P = null, // the program
   texT = null, // the things that lie on it, their normals, and nothing glowing
   texTN = null,
   tex0 = null,
-  texId = null; // which surface each tile is
+  texId = null, // which surface each tile is
+  texDip = null; // how deep the rain stands (dipsNow)
 export const TH = {}; // name -> its place in the sheet
 let RUB = [];
 
 const FS = () => `#version 300 es
 precision highp float; precision highp sampler2DArray;
 uniform sampler2D uAlb; uniform sampler2D uEmi; uniform sampler2D uNrm; uniform sampler2DArray uM; uniform sampler2D uId;
-uniform vec4 uCam; uniform vec2 uW; uniform vec3 uGr; uniform vec2 uDry; uniform float uK[5]; uniform float uHi; uniform float uRW; uniform vec4 uRiv; uniform vec4 uSpn; uniform vec4 uPol; uniform vec4 uPoS; uniform vec2 uPoW; uniform vec4 uSk;
+uniform vec4 uCam; uniform vec2 uW; uniform vec3 uGr; uniform vec2 uDry; uniform float uK[5]; uniform float uHi; uniform float uRW; uniform vec4 uRiv; uniform vec4 uSpn; uniform vec4 uPol; uniform vec4 uPoS; uniform vec2 uPoW; uniform vec4 uSk; uniform sampler2D uDip; uniform vec2 uPud;
 in vec2 vUv; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
 float hs(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y); }
@@ -66,10 +67,13 @@ S surf(int k, vec2 w, float lod, float pat){
 const mat2 RT=mat2(0.94,0.34,-0.34,0.94);
 vec2 eddy(vec2 w, float t){ vec2 p=w*0.017-vec2(0.0,t*0.16); return w+vec2(vn(p+5.0)-0.5,vn(p+31.0)-0.5)*20.0; }
 float swl(vec2 q, float t){ return vn(q*vec2(0.045,0.040)-vec2(0.0,t*0.62)+7.0)*0.40+vn((RT*(q-vec2(0.0,t*13.0)))*vec2(0.075,0.140)+3.0)*0.28+vn(((q-vec2(t*1.5,t*9.0))*RT)*vec2(0.170,0.290))*0.20+vn((RT*(q-vec2(0.0,t*7.0)))*vec2(0.42,0.60)+19.0)*0.12; }
-bool river(vec2 w, out vec3 c, out vec2 n){
-  if(uRiv.x<0.5) return false; float ph=uRiv.y, t=uRiv.z, ty=w.y/${TILE}.0;
+// how far in from its banks (less than nothing: up on the bank), the edge wandering in and out as mud does; which way the
+// water lies from there
+float shore(vec2 w, out float to){ float ph=uRiv.y, ty=w.y/${TILE}.0;
   float l=(25.0+sin(ty*0.21+ph)*1.4+sin(ty*0.53+ph*2.0)*0.45)*${TILE}.0, r=(34.5+sin(ty*0.17+ph+2.0)*1.3+sin(ty*0.61+ph*3.0)*0.4)*${TILE}.0;
-  float in0=min(w.x-l,r-w.x); if(in0<0.0) return false;
+  to=w.x-l<r-w.x?1.0:-1.0; return min(w.x-l,r-w.x)+(vn(w*0.034+3.0)-0.5)*15.0+(vn(w*0.13+11.0)-0.5)*6.0; }
+bool river(vec2 w, out vec3 c, out vec2 n){
+  if(uRiv.x<0.5) return false; float t=uRiv.z, to, in0=shore(w,to); in0+=1.6*sin(t*0.8+w.y*0.05)*vn(w*0.02+t*0.1); if(in0<0.0) return false; // (it laps a little)
   bool gap=w.x>uSpn.x&&w.x<uSpn.z&&w.y>uSpn.y-7.0&&w.y<uSpn.w+7.0; float dy=max(uSpn.y-7.0-w.y,w.y-uSpn.w-7.0); // (how far from the bridge)
   if(dy<0.0&&!(gap&&uRiv.w>0.5)) return false;
   vec2 q=eddy(w,t); float a=swl(q,t), lane=smoothstep(0.30,0.72,vn(vec2(q.x*0.030,q.y*0.0055-t*0.10)+17.0)); lane=mix(0.30,1.0,max(lane,smoothstep(60.0,10.0,in0))); // (rougher along its banks)
@@ -77,7 +81,8 @@ bool river(vec2 w, out vec3 c, out vec2 n){
   c=mix(vec3(0.125,0.120,0.088),vec3(0.040,0.062,0.070),smoothstep(0.0,95.0,in0+18.0*(a-0.5))); c*=0.75+0.5*a;
   c+=vec3(0.115,0.150,0.180)*smoothstep(-0.20,0.40,dot(n,vec2(-0.45,-0.90)))*(0.35+0.65*smoothstep(10.0,80.0,in0)); // the sky in it, on the side of each ripple that faces it
   float st=vn(vec2(q.x*0.10,q.y*0.010-t*0.30)+11.0), fo=smoothstep(0.70,0.92,st)*smoothstep(0.42,0.72,vn(vec2(q.x*0.34,q.y*0.13-t*1.7)))*0.13;
-  float e=smoothstep(11.0+7.0*a,1.0,in0); fo=max(fo,e*(0.18+0.30*smoothstep(0.45,0.75,vn(vec2(w.x*0.3,w.y*0.3-t*1.4)))));
+  float sh=smoothstep(26.0,0.0,in0+8.0*(a-0.5)); c=mix(c,vec3(0.135,0.112,0.076)*(0.75+0.5*vn(w*0.4)),sh*0.75); n*=1.0-0.6*sh; // over the mud it's shallow, and lies stiller
+  float e=smoothstep(3.6+3.0*a,0.6,in0)+0.7*smoothstep(2.2,0.4,abs(in0-9.0-7.0*a-2.0*sin(t*0.7+w.y*0.03))); fo=max(fo,e*0.42*smoothstep(0.40,0.72,vn(vec2(w.x*0.22,w.y*0.16-t*0.9)))); // foam, caught in scraps along the edge
   if(dy>0.0&&w.y>uSpn.w){ float pr=min(abs(w.x-uSpn.x+8.0),abs(w.x-uSpn.z-8.0)); fo=max(fo,smoothstep(16.0+dy*0.10,4.0,pr)*smoothstep(130.0,10.0,dy)*(0.10+0.4*vn(vec2(w.x*0.4,w.y*0.12-t*2.2)))); } // the wakes of its piers
   c=mix(c,vec3(0.36,0.39,0.37),fo);
   c*=dy>0.0?mix(w.y<uSpn.y?0.72:0.38,1.0,smoothstep(0.0,34.0,dy)):1.0; // the bridge's shadow
@@ -128,7 +133,7 @@ void main(){
     if(r>0.0 && (id(w+vec2(r,0))==0||id(w-vec2(r,0))==0||id(w+vec2(0,r))==0||id(w-vec2(0,r))==0)){ k=0; p=mix(uGr*(0.78+0.3*n1),p,mix(1.0,0.25,raw)); }
   }
   float pat=smoothstep(0.42,0.58,vn(w*0.011+20.0)+(n2-0.5)*0.25);
-  S s; float str, bump;
+  S s; float str, bump; vec2 ring=vec2(0.0);
   if(k==0){
     float d=vn(w*0.0045)*0.55+vn(w*0.017+9.0)*0.33+n1*0.12; d=smoothstep(uDry.x,uDry.y,d); // 1: bare dirt
     S a=surf(0,w,lod,pat);
@@ -144,13 +149,34 @@ void main(){
   else if(k==3){ s=surf(3,w,lod,pat); str=uK[3]; bump=2.6; }
   else if(k==7){ s=surf(2,w,lod,pat); str=0.35; bump=0.4; float f=1.0-smoothstep(0.35,0.9,pw/2.2); vec2 q=abs(fract(w/vec2(9.0,4.5))-0.5); float bar=max(smoothstep(0.36,0.46,q.x),smoothstep(0.30,0.42,q.y)); p*=mix(1.0,mix(0.62,1.28,bar),f*raw); } // the steel that lifts, its grating
   else { s=surf(2,w,lod,pat); str=k==5?0.5:0.0; bump=k==5?0.9:0.0; }
+  // water standing in the low places (dipsNow), some of it always there and the rest filling while it rains: first between
+  // the stones, then over them, and the edge creeps out as it rises; wet ground round it, and brown water where it stands on earth
+  if(k<5){ vec2 dq=texture(uDip,uv).rg*1.5-0.7; float dp=max(uPud.x>0.02?dq.r-(1.0-uPud.x)*0.72:-1.0,dq.g-0.05*(1.0-uPud.x));
+    if(dp>-0.65){ float f=dp+(n2-0.5)*0.22+(n3-0.5)*0.09-(s.h-0.45)*(k==0?0.34:k==3?0.30:0.16), dm=smoothstep(-0.42,0.02,f)*raw, wa=smoothstep(-0.015,0.075,f)*raw, de=smoothstep(0.02,0.62,f);
+      p*=1.0-0.34*dm*(1.0-wa); sp=mix(sp,0.50,dm*(1.0-wa)*0.8); // (damp)
+      p=mix(p,mix(p,mix(vec3(0.055,0.066,0.078),vec3(0.150,0.118,0.078),k==3?1.0:smoothstep(0.1,0.9,texture(uId,uv).g)),0.25+0.60*de),wa); sp=mix(sp,0.70+0.22*smoothstep(0.03,0.22,f),wa);
+      if(uPud.y>0.0&&wa>0.3) for(int j=0;j<3;j++){ // drops landing in it, each opening a ring
+        vec2 q=w/13.0+vec2(0.37,0.61)*float(j), c=floor(q); float t=uSk.w*1.9+hs(c+float(j)*5.0)*9.0, r0=floor(t), a=t-r0; vec2 o=vec2(hs(c+r0*1.7),hs(c.yx+r0*2.3))*0.5+0.25, d=q-c-o; float l=length(d)*13.0, x=l-a*5.0;
+        if(hs(c+r0*0.31+7.0)<uPud.y*0.8) ring+=d/max(length(d),0.01)*sin(clamp(x*2.2,-3.14,3.14))*(1.0-a)*smoothstep(0.05,0.3,a)*0.26*wa; } } }
   float wet=smoothstep(0.55,0.70,sp); str*=1.0-0.6*wet; bump*=(1.0-0.85*wet)*raw; // under water it's only seen through
   p*=mix(vec3(1.0),s.c/0.45,str*raw);
   if(crumb>0.0){ float c=crumb*smoothstep(0.35,0.75,vn(w*0.55+17.0)*0.6+(1.0-s.h)*0.55); p=mix(p,mix(uGr,vec3(0.20,0.18,0.15),0.5)*(0.7+0.6*s.h),c*0.75*raw); } // its edge gone to crumbs and dirt
   p*=1.0-0.5*smoothstep(0.55,0.90,sp)*raw; n*=1.0-0.7*wet; // standing water: dark, and flat
   { vec2 q=min(w,uW-w); float e=min(q.x,q.y); p*=mix(1.0,0.10+0.16*n1,1.0-smoothstep(6.0,70.0,e+n2*22.0)); } // past the barriers at the edge, the dark
+  if(uRiv.x>0.5&&!hard){ // down to the river: the turf breaks off at a lip, and under it mud slopes to the water, wetter the lower it lies
+    float to, o=-shore(w,to), wd=30.0+34.0*(vn(w*0.016+50.0)-0.35)+(n2-0.5)*15.0+(n3-0.5)*2.5;
+    if(o<wd){ float k1=clamp(o/wd,0.0,1.0), on=smoothstep(0.0,3.5+5.0*n2,wd-o)*raw; S b=surf(4,w*1.25+37.0,lod,pat);
+      float wt=smoothstep(0.62,0.05,k1+(n1-0.5)*0.35), run=vn(vec2(w.y*0.062+0.9*vn(w*0.03+9.0),w.x*0.021)+60.0)*0.65+vn(w*0.045+70.0)*0.35; // (gullies where the rain runs down it)
+      vec3 md=mix(vec3(0.345,0.285,0.205),vec3(0.175,0.142,0.098),wt)*(0.62+0.85*b.h)*(0.82+0.36*run);
+      vec2 g=w/7.5, gi=floor(g); float st=0.0; vec2 sn=vec2(0.0);
+      for(int j=-1;j<2;j++) for(int i=-1;i<2;i++){ vec2 c=gi+vec2(i,j); float h=hs(c+3.0); if(h>0.24-0.16*k1) continue; vec2 q=(g-c-vec2(hs(c+7.0),hs(c+19.0)))*(1.0+h*vec2(2.0,3.4)); float rr=0.24+1.1*h, z=1.0-dot(q,q)/(rr*rr); if(z>st){ st=z; sn=q/rr; } }
+      float ro=smoothstep(0.0,0.25,st); md=mix(md,vec3(0.40,0.385,0.355)*(0.55+0.5*b.h)*(1.0-0.45*wt),ro); // stones in it
+      float lp=smoothstep(12.0,2.0,wd-o)*smoothstep(0.35,0.62,vn(w*0.022+90.0)+0.15*n2); md*=1.0-0.50*lp*(1.0-ro); // under the lip
+      p=mix(p,md,on); sp=mix(sp,mix(0.06,0.50,wt*(1.0-0.4*ro)),on);
+      n=mix(n,vec2(to*(0.16+0.40*lp),0.0)-b.g*1.1+vec2(0.0,vn(w*vec2(0.021,0.062)+80.0)-vn(w*vec2(0.021,0.062)+vec2(80.0,80.2)))*0.9*(1.0-lp)+sn*ro*0.75,on); s.g*=1.0-on; }
+    else { float u=smoothstep(wd+13.0,wd,o)*raw; p*=1.0-0.20*u; n.x+=to*0.16*u; } }
   float fine=clamp(1.6-pw*1.1,0.0,1.0); // (drawn small, its relief is only sparkle)
-  n-=s.g*bump*(0.35+0.65*fine); n+=lip*raw; float l=length(n); if(l>0.95) n*=0.95/l;
+  n-=s.g*bump*(0.35+0.65*fine); n+=lip*raw+ring; float l=length(n); if(l>0.95) n*=0.95/l;
   vec3 em=texture(uEmi,uv).rgb*1.2;
   if(wet>0.0){ // what stands in the road mirrors the night: clouds going over, darker where it's deep, and a breath of wind on it
     float dp=smoothstep(0.55,0.86,sp), cl=vn(w*0.021+uSk.w*vec2(0.10,0.05))*0.65+vn(w*0.05-uSk.w*vec2(0.07,0.12)+5.0)*0.35;
@@ -264,11 +290,76 @@ export function groundMap() {
   for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
   for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
 }
+// where water stands: GS.puddles, which the rain fills, and STANDING_WATER, which are there on any night (map.js: under the lamps, along
+// the roads). How far in from its edge every spot is, a dot to four units, red for the one and green for the other: read by the
+// shader, and by whoever walks through it (wetAt)
+export const STANDING_WATER = { list: [] };
+let dipsOf = null,
+  dipsN = -1,
+  stillOf = null,
+  dipPx = null,
+  dipNew = false;
+let DIP_W = 0,
+  DIP_H = 0;
+const DIP_PX = 4;
+function layDip(px, ch, x0, y0, rx, ry, a) {
+  const at = hollowAt(Math.round(x0 * 3 + y0 * 17)),
+    c = Math.cos(a),
+    n = Math.sin(a),
+    R = Math.ceil((Math.max(rx, ry) * 2.3) / DIP_PX),
+    cx = Math.round(x0 / DIP_PX),
+    cy = Math.round(y0 / DIP_PX);
+  for (let j = Math.max(0, cy - R); j <= Math.min(DIP_H - 1, cy + R); j++)
+    for (let i = Math.max(0, cx - R); i <= Math.min(DIP_W - 1, cx + R); i++) {
+      const x = (i + 0.5) * DIP_PX - x0,
+        y = (j + 0.5) * DIP_PX - y0,
+        v = Math.round(clamp((at((x * c + y * n) / rx, (y * c - x * n) / ry) + 0.7) / 1.5, 0, 1) * 255),
+        q = (j * DIP_W + i) * 2 + ch;
+      if (v > px[q]) px[q] = v;
+    }
+}
+function dipsNow() {
+  const list = GS.puddles || [];
+  if (dipsOf === list && dipsN === list.length && stillOf === STANDING_WATER.list) return;
+  dipsOf = list;
+  dipsN = list.length;
+  stillOf = STANDING_WATER.list;
+  DIP_W = (MW * TILE) / DIP_PX;
+  DIP_H = (MH * TILE) / DIP_PX;
+  dipPx = new Uint8Array(DIP_W * DIP_H * 2);
+  for (const q of list) layDip(dipPx, 0, q.x, q.y, 17 * q.s, 10.5 * q.s, q.a);
+  for (const q of STANDING_WATER.list) layDip(dipPx, 1, q.x, q.y, q.rx, q.ry, 0);
+  dipNew = true;
+}
+function dipTexture() {
+  dipsNow();
+  if (!dipNew) return;
+  dipNew = false;
+  texDip = texDip || gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texDip);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, DIP_W, DIP_H, 0, gl.RG, gl.UNSIGNED_BYTE, dipPx);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+  for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+}
+// is there water over the ground here, deep enough to splash in
+export function wetAt(x, y) {
+  dipsNow();
+  const i = Math.floor(x / DIP_PX),
+    j = Math.floor(y / DIP_PX);
+  if (i < 0 || j < 0 || i >= DIP_W || j >= DIP_H) return false;
+  const q = (j * DIP_W + i) * 2,
+    f = v => (v / 255) * 1.5 - 0.7,
+    pud = GS.pud || 0;
+  return (pud > 0.02 && f(dipPx[q]) - (1 - pud) * 0.72 > 0.08) || f(dipPx[q + 1]) > 0.12;
+}
 const DRY = { town: [0.5, 0.66], highway: [0.34, 0.56], cemetery: [0.56, 0.72] }; // where the grass gives way to dirt, less and less of it
 // the whole of the ground in view, in one go, into the scene's three pictures
 export function drawGround() {
   if (!GROUND.on || !texMapA) return false;
   flush();
+  dipTexture();
   const U = P.u,
     D = (GS.RUN && GS.RUN.district) || 'town',
     g = DLOOK[D].ground,
@@ -282,6 +373,7 @@ export function drawGround() {
     [texMapN, gl.TEXTURE_2D, U.uNrm],
     [texM, gl.TEXTURE_2D_ARRAY, U.uM],
     [texId, gl.TEXTURE_2D, U.uId],
+    [texDip, gl.TEXTURE_2D, U.uDip],
   ].forEach(([t, k, u], i) => {
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(k, t);
@@ -299,6 +391,7 @@ export function drawGround() {
   gl.uniform4f(U.uPoS, POOL.on ? 1 : 0, GS.time % 4096, ...poolState());
   gl.uniform2f(U.uPoW, POOL.sign[0], POOL.sign[1] + 84);
   gl.uniform4f(U.uSk, ...NIGHT.sky, GS.time % 4096);
+  gl.uniform2f(U.uPud, GS.puddles ? GS.pud || 0 : 0, GS.ev === 'storm' ? 1 : 0);
   gl.uniform1f(U.uHi, gfxPreset().cav ? 1 : 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.enable(gl.BLEND);
@@ -318,28 +411,6 @@ export function drawRubble(shadow) {
     quad(o.r, o.x, o.y, 0, o.s * o.f, o.s, o.t, o.t, o.t, shadow ? 0.8 : 1, 0, 0, 0, 0);
   }
   if (shadow) setH(0);
-}
-// one clump of dead grass, bent about its root (its picture is drawn standing: it isn't turned)
-export function drawTuft(g, lean, bend, r, gg, b, e = 0) {
-  const T = TH['tuft' + g.v],
-    s = g.s,
-    up = 7 * s * (1 - bend * 0.3);
-  quad(
-    T,
-    g.x + Math.sin(lean) * up,
-    g.y - Math.cos(lean) * up,
-    lean,
-    s * g.f,
-    s * (1 - bend * 0.3),
-    r,
-    gg,
-    b,
-    1,
-    1.8 * e,
-    0.7 * e,
-    0.15 * e,
-    0
-  );
 }
 // a dead tree (world/map.js trees): the foot of its bole, standing among the people; the rest of it over their heads,
 // let through (t.fade) where anyone is under it; and its shadow, seen from straight above

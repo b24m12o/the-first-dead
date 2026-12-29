@@ -212,38 +212,6 @@ export function paintProps() {
   region('canopy0', 220, 220, deadTree('#4a3c30'), 0.05, 0.3, 1.6);
   region('canopy1', 220, 220, deadTree('#3e3830'), 0.05, 0.3, 1.6);
   region('canopy2', 220, 220, deadTree('#52463a'), 0.05, 0.3, 1.6);
-  for (let k = 0; k < 4; k++)
-    region(
-      'grass' + k,
-      26,
-      26,
-      a => {
-        const cols = ['#5e5e3a', '#6a6444', '#545838', '#726a48'];
-        for (let i = 0; i < 10; i++) {
-          const g = -Math.PI / 2 + rand(-1.3, 1.3),
-            L = rand(6, 11),
-            bx = rand(-3, 3),
-            by = rand(4, 8);
-          a.strokeStyle = 'rgba(30,28,16,0.22)';
-          a.lineWidth = 1.7;
-          a.beginPath();
-          a.moveTo(bx, by);
-          a.quadraticCurveTo(
-            bx + Math.cos(g) * L * 0.5 + rand(-2, 2),
-            by + Math.sin(g) * L * 0.5,
-            bx + Math.cos(g) * L,
-            by + Math.sin(g) * L
-          );
-          a.stroke();
-          a.strokeStyle = pick(cols);
-          a.lineWidth = 1.3;
-          a.stroke();
-        }
-      },
-      0.1,
-      0.25,
-      1.4
-    );
   region(
     'acid',
     24,

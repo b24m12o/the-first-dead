@@ -151,6 +151,13 @@ export function setH(h) {
   SHY = SUNV[1] * h;
   SHH = h;
 }
+// what's drawn from here on is a roof: the picture's alpha is left empty where it lies, and the lights down on the
+// ground leave it alone (gl.js LIGHT_FS). Your torch, let in at a shop's door, shone its shape on top of the shop
+let roofing = false;
+export function onRoof(on) {
+  flush();
+  roofing = on;
+}
 export function bset(a, e, n, add) {
   if (a !== GS.bTexA || e !== GS.bTexE || n !== GS.bTexN || add !== bAdd) {
     flush();
@@ -185,6 +192,7 @@ export function flush() {
   if (GS.curProg === P_SPRITE) {
     gl.uniform1f(P_SPRITE.u.uAdd, bAdd ? 1 : 0);
     if (bAdd) gl.blendFunc(gl.ONE, gl.ONE);
+    else if (roofing) gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
     else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
   gl.drawElements(gl.TRIANGLES, GS.qn * 6, gl.UNSIGNED_SHORT, vAt * 12);

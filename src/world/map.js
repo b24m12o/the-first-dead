@@ -3,7 +3,7 @@ import { growWeeds } from './weeds.js';
 import { buildMasonry, isRuin } from '../render/masonry.js';
 import { kindOf } from '../render/houses.js';
 import { buildEdge } from './edge.js';
-import { GROUND, groundMap } from '../render/ground.js';
+import { GROUND, STANDING_WATER, groundMap } from '../render/ground.js';
 import { GS } from '../core/gs.js';
 import { paintMarks, paintSchool } from './marks.js';
 import { dryBlood, paintDrag, paintPuddle, paintSkid, paintTyre, curve } from './stains.js';
@@ -2320,7 +2320,8 @@ function bakeMap() {
         }
       }
     }
-  // rain puddles: dark, glassy, and they catch every light
+  // puddles that stand on any night: dark, glassy, and they catch every light (render/ground.js draws them, on its surfaces)
+  STANDING_WATER.list = [];
   const LP = lamps.filter(L => !L.broken && Math.random() < 0.7);
   for (let i = 0; i < (D === 'cemetery' ? 45 : 75) + LP.length; i++) {
     const nl = i < LP.length ? LP[i] : null,
@@ -2335,45 +2336,13 @@ function bakeMap() {
       base = rand(8, rd === 2 ? 16 : 30);
     // (longer along the road than across it; a small one on a pavement)
     const along = ROAD[ty * MW + tx - 1] && ROAD[ty * MW + tx + 1];
-    paintPuddle(a, h, x, y, base * (along ? 1.5 : 0.95), base * (along ? 0.85 : 1.3), MAPS);
+    const rx = base * (along ? 1.5 : 0.95),
+      ry = base * (along ? 0.85 : 1.3);
+    if (GROUND.on) STANDING_WATER.list.push({ x, y, rx, ry });
+    else paintPuddle(a, h, x, y, rx, ry, MAPS);
   }
-  // dry weeds on the lots
+  // the grass and the weeds on the lots (weeds.js)
   grassCells = Array.from({ length: MW * MH }, () => []);
-  const gst = GROUND.on ? 24 : 38; // (the modelled clumps are smaller, and more of them)
-  for (let gy = 0; gy < WH; gy += gst)
-    for (let gx = 0; gx < WW; gx += gst) {
-      const x = gx + rand(0, gst * 1.2),
-        y = gy + rand(0, gst * 1.2),
-        tx = Math.floor(x / TILE),
-        ty = Math.floor(y / TILE);
-      if (
-        isWall(tx, ty) ||
-        ROAD[ty * MW + tx] ||
-        Math.random() <
-          0.12 +
-            0.7 * (0.5 + 0.5 * Math.sin(x * 0.0061 + Math.sin(y * 0.0043) * 2.1) * Math.cos(y * 0.0057 - x * 0.0021)) ||
-        houses.some(o => tx >= o.x && tx < o.x + o.w && ty >= o.y && ty < o.y + o.h)
-      )
-        continue;
-      let near = false;
-      for (let j = -1; j <= 1; j++)
-        for (let i = -1; i <= 1; i++) {
-          const t = ttype[(ty + j) * MW + tx + i];
-          if (t && t !== 1 && Math.hypot((tx + i + 0.5) * TILE - x, (ty + j + 0.5) * TILE - y) < 34) near = true;
-        }
-      if (near) continue;
-      grassCells[ty * MW + tx].push({
-        x,
-        y,
-        v: randi(0, GROUND.on ? GROUND.tufts - 1 : 3),
-        s: GROUND.on ? rand(0.42, 0.92) : rand(0.7, 1.05),
-        c: rand(0.95, 1.4),
-        f: Math.random() < 0.5 ? -1 : 1,
-        r: rand(0, TAU),
-        ph: rand(0, TAU),
-        bend: 0,
-      });
-    }
   growWeeds();
   placeHatches(); // the manhole lids, in the asphalt (sewers.js)
   paintLayout(a, h, LAYOUT); // the place's own features, last: nothing painted over the river or the helipad

@@ -99,9 +99,10 @@ export function init() {
       float b0=texelFetch(uOcc,ivec2(i0&255,row),0).r, b1=texelFetch(uOcc,ivec2((i0+1)&255,row),0).r;
       if(min(b0,b1)<0.999){ float dw=mix(b0,b1,f)*400.0; att*=1.0-0.93*smoothstep(dw+36.0,dw+52.0,dl)*(1.0-smoothstep(dw*1.62+40.0,dw*1.62+70.0,dl)); } }
     if(att<0.002) discard;
-    vec4 nb=texture(uNrm,gl_FragCoord.xy/uRes); vec2 n2=nb.a>0.004?(nb.rg/nb.a)*2.0-1.0:vec2(0.0);
+    vec4 nb=texture(uNrm,gl_FragCoord.xy/uRes); vec2 n2=nb.rg*2.0-1.0; n2/=max(1.0,length(n2)); if(L0.w<=0.5||L1.w>0.0) att*=0.08+0.92*nb.a; // (nb.a: nothing where a roof is, up above whatever burns or shines down on the ground: sprites.js onRoof)
+   
     vec3 N=vec3(n2,sqrt(max(0.0,1.0-dot(n2,n2)))); vec3 Ld=normalize(vec3(L0.xy-vW,70.0));
-    float sp0=nb.a>0.004?clamp(nb.b/nb.a,0.0,1.0):0.0; float sp=max(sp0,uWet*0.52*step(0.004,nb.a)); float lum=max(L1.r,max(L1.g,L1.b)); // roughness-aware response: painted cloth stays soft, metal catches a sharper point highlight
+    float sp0=clamp(nb.b,0.0,1.0); float sp=max(sp0,uWet*0.52); float lum=max(L1.r,max(L1.g,L1.b)); // roughness-aware response: painted cloth stays soft, metal catches a sharper point highlight
     vec3 Hh=normalize(Ld+vec3(0.0,0.0,1.0)); float gloss=mix(13.0,74.0,sp0); float wl=L1.w>0.0?0.25:L0.w>0.5?1.0:0.0; float spc=pow(max(dot(N,Hh),0.0),gloss)*att*(sp0*0.55+uWet*0.24*wl);
     if(L1.w<=0.0 && L0.w>0.5){ vec2 dv=(vW-L0.xy)/L0.z; vec2 q=vec2(dv.x*4.0,(dv.y-0.24)*1.05); float rp=0.84+0.16*sin(vW.y*0.21+vW.x*0.05); float reflected=pow(clamp(1.0-length(q),0.0,1.0),1.75); spc+=reflected*sp*uWet*0.55*rp; float pud=smoothstep(0.34,0.7,sp0); if(pud>0.0){ // in standing water you see the lamp itself: its head, bright and small, and a short glow run out from it toward you, shivering a little (it was a wide pale patch cut into stripes, like a hand)
         float yy=dv.y-0.26, x=dv.x+(sin(vW.y*0.34+sin(vW.x*0.11)*1.7)*0.006+sin(vW.y*0.83+vW.x*0.05)*0.003)*(0.4+abs(yy)*7.0);

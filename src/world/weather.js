@@ -11,6 +11,7 @@ import { TILE, cars, houses } from './map.js';
 import { roofOver, seenInto } from './roofs.js';
 import { POOL, inPool } from './layouts.js';
 import { TILT } from '../core/scale.js';
+import { GROUND, wetAt } from '../render/ground.js';
 import { sfx } from '../audio/sfx.js';
 import { placeLook } from './places.js';
 import { NIGHT } from '../render/draw-player.js';
@@ -153,6 +154,7 @@ function rainOnCars(dt) {
 // your people's always, the dead's when they're near you)
 export const inPuddle = (x, y) => {
   if (inPool(x, y)) return true; // (the motel's pool)
+  if (GROUND.on) return wetAt(x, y);
   if (!(GS.pud > 0.25)) return false;
   for (const q of GS.puddles || []) {
     const s = q.s * (0.55 + 0.45 * GS.pud),
@@ -266,22 +268,23 @@ export function drawPuddles() {
     if (q.x < x0 || q.x > x1 || q.y < y0 || q.y > y1) continue;
     const k = GS.pud * (q.mud ? 0.85 : 1),
       s = q.s * (0.55 + 0.45 * GS.pud); // they spread as they fill
-    quad(
-      R['puddle' + q.v],
-      q.x,
-      q.y,
-      q.a,
-      s,
-      s,
-      q.mud ? 0.9 : 1,
-      q.mud ? 0.82 : 1,
-      q.mud ? 0.7 : 1,
-      0.88 * k,
-      0,
-      0,
-      0,
-      0
-    );
+    if (!GROUND.on)
+      quad(
+        R['puddle' + q.v],
+        q.x,
+        q.y,
+        q.a,
+        s,
+        s,
+        q.mud ? 0.9 : 1,
+        q.mud ? 0.82 : 1,
+        q.mud ? 0.7 : 1,
+        0.88 * k,
+        0,
+        0,
+        0,
+        0
+      );
     if (rain && Math.random() < 0.5 * q.s) {
       const r = rand(0, 1),
         t = rand(0, TAU);

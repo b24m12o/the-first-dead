@@ -8,6 +8,7 @@ import { clamp } from '../core/util.js';
 import { BARREL, TILT } from '../core/scale.js';
 import { WINDX } from '../world/physics.js';
 import { TILE, cars, fires, houses } from '../world/map.js';
+import { fromAbove } from '../world/roofs.js';
 import { drumLit, throughRoof } from '../world/fire.js';
 import { R, region } from './atlas.js';
 import { quad, viewH, viewW } from './sprites.js';
@@ -502,7 +503,10 @@ function drawBlazes() {
         });
       crowded(fp);
     }
+    const seen = fromAbove(fp.x, fp.y);
+    if (seen < 0.03) continue;
     for (const q of fp.tg) {
+      q.al = seen;
       q.k = clamp(up * 1.8 - q.d * 0.8, 0, 1) * clamp(left * 1.7 - (0.25 + 0.45 * q.ph), 0, 1);
       q.at = GS.time;
       if (q.k > 0.02 && !(q.by && q.by.k > 0.2 && q.at - q.by.at < 0.2)) all.push(q);
@@ -534,7 +538,7 @@ function drawBlazes() {
         q.s * g * (0.94 + 0.12 * Math.sin(t * 6 + q.ph * 50)),
         q.lean + gust * 0.7 + WINDX * 0.005,
         q.ph,
-        0.92 * Math.min(1, q.k * 1.8),
+        0.92 * Math.min(1, q.k * 1.8) * (q.al ?? 1),
         0.8
       );
       continue;
@@ -545,7 +549,7 @@ function drawBlazes() {
       q.s * (0.35 + 0.65 * q.k) * (0.92 + 0.14 * Math.sin(t * 7 + q.ph * 50)),
       q.lean + gust + WINDX * 0.006,
       q.ph,
-      0.88 * Math.min(1, q.k * 1.8),
+      0.88 * Math.min(1, q.k * 1.8) * (q.al ?? 1),
       0.8
     );
   }
@@ -553,7 +557,7 @@ function drawBlazes() {
 // everything that burns, over the street and whoever's in it, under the glow
 export function drawFlames() {
   for (const q of GS.parts)
-    if (q.k === 13) {
+    if (q.k === 13 && (q.seen = fromAbove(q.x, q.y)) > 0.03) {
       // a billow of the fireball: a puff lit from inside, white-yellow through orange to dull red, its hollows going out
       // first, then cooling into the soot it's made of, so the fire turns into its own smoke instead of blinking out
       // (each cools at its own rate: some still white in the middle while the one over it is soot already. All at one
@@ -574,7 +578,7 @@ export function drawFlames() {
         so,
         so * 0.94,
         so * 0.88,
-        Math.min(1, t * 14) * Math.min(1, f * 2.4) * (0.24 + 0.71 * Math.min(1, h * 2.2)), // (gone cold it's thin: you see what's in it)
+        Math.min(1, t * 14) * Math.min(1, f * 2.4) * (0.24 + 0.71 * Math.min(1, h * 2.2)) * q.seen, // (gone cold it's thin: you see what's in it)
         hot[0],
         hot[1],
         hot[2]
@@ -582,7 +586,7 @@ export function drawFlames() {
     }
   drawBlazes();
   for (const q of GS.parts)
-    if (q.k === 10) {
+    if (q.k === 10 && (q.seen = fromAbove(q.x, q.y)) > 0.03) {
       const f = q.life / q.max,
         lean = (Math.atan2(q.vy, q.vx + WINDX * 0.6) + Math.PI / 2) * 0.55;
       q.ph ??= Math.random();
@@ -592,7 +596,7 @@ export function drawFlames() {
         q.size * (1.25 + (1 - f) * 0.75),
         lean,
         q.ph,
-        Math.min(1, f * 2.4) * Math.min(1, (1 - f) * 7 + 0.15),
+        Math.min(1, f * 2.4) * Math.min(1, (1 - f) * 7 + 0.15) * q.seen,
         0.75 + 0.3 * f
       );
     }
@@ -605,7 +609,7 @@ export function drawFlames() {
     tongue(
       g.x,
       g.y + 1,
-      (g.tall ? 0.58 : 0.42) * sc,
+      (g.v < 4 ? 0.58 : 0.42) * sc,
       Math.sin(GS.time * (4 + g.fs * 2) + g.ph) * 0.15 + g.fl * 0.6 + WINDX * 0.012,
       (g.ph * 0.37) % 1,
       0.95,

@@ -304,7 +304,7 @@ void main(){
   else if(reg==45) c=vec3(0.3,0.17,0.09); // a gun's walnut
   else if(reg==55) c=vec3(0.36,0.34,0.1); // bile, through skin stretched thin
   else if(reg>=96||reg==56){ c=vec3(float((aC>>11)&31u)/31.0,float((aC>>5)&63u)/63.0,float(aC&31u)/31.0); c*=c; } // its own colour (96, a hole in a roof: tools/mesh/roofgap.mjs; 97, a door: tools/mesh/rooms.mjs; a thing to pick up: tools/mesh/pickups.mjs; 98, old stone: graves.mjs; 56, bone and horn: abomination.mjs)
-  else if(reg==17) c=TI.w<-0.5?vec3(0.3,0.1,0.08):SK.rgb*vec3(1.08,0.96,0.7); // raw flesh (on a dog), or swollen, stretched and veined
+  else if(reg==17) c=TI.w<-0.5?vec3(0.3,0.1,0.08):SK.rgb*vec3(1.05,0.97,0.90); // raw flesh (on a dog), or swollen, stretched and veined
   vC=c*TI.rgb; vS=shirt; vF=vec3(TI.w,X6.z,float(reg)+0.5); // (its shirt's pattern, its head's style, what this corner is)
   bool hd=aB.x==uHB&&aW.x>0.5; // on the head
   float gloss=reg==31?1.0:reg==30||reg==36||reg==39?0.55:reg==38||reg==41||reg>=57&&reg<=59?0.35:reg==99?0.3:0.0; // a car's paint and glass catch the sky
@@ -314,7 +314,9 @@ void main(){
   }
 }`;
 const NOISE = `
-float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+// (a cell's number, worked out in whole numbers: in fractions the two sides of a cell could come to different ones on some
+// cards, and a bloodstain ended in a ruled line across a back)
+float h21(vec2 p){ uvec2 q=uvec2(ivec2(p))*uvec2(1597334677u,3812015801u); uint n=(q.x^q.y)*1597334677u; n^=n>>15; return float(n>>8)/16777215.0; }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
 float fbm(vec2 p){ float s=0.0, a=0.5; for(int i=0;i<3;i++){ s+=a*vn(p); p=p*2.03+vec2(17.1,9.2); a*=0.5; } return s*1.15; }`;
 const DRESS = `
@@ -377,7 +379,8 @@ vec3 dress(vec3 c, vec3 o, int v, float sm, float pm, float seed){
     s=mix(s,mix(tc,tc*1.5,step(0.5,fract((o.y+z)*0.7))),tie); s=mix(s,s*vec3(0.84,0.82,0.7),tor*step(4.4,ay)*step(abs(z-40.6),1.8));
     s=mix(s,s*1.12,fr*step(44.6,z)*step(ay,2.6)); }
   else if(v==16){ // an undershirt: the arms bare to the shoulder, a scooped neck
-    s=mix(s,vSk*0.86,tor*step(4.6,ay)*step(41.0,z)); s=mix(s,vSk*0.86,fr*step(43.6,z)*step(ay,2.6)); }
+    float ho=1.0-length(vec2((ay-8.3)/3.9,(z-44.5)/8.0)), nk=1.0-length(vec2(ay/2.9,(z-46.6)/mix(2.4,4.6,fr))), sk=max(smoothstep(0.0,0.03,ho),smoothstep(0.0,0.04,nk)), hem=max(smoothstep(-0.09,-0.05,ho),smoothstep(-0.12,-0.07,nk)); // (cut round the arm and the neck: it was cut square, and his bare shoulder was a dark box on it)
+    s*=0.86+0.22*vn(o.yz*vec2(1.1,0.35)+seed); s=mix(s,s*vec3(0.74,0.66,0.50),smoothstep(0.52,0.75,fbm(o.yz*0.4+seed))*0.8); s=mix(s,s*0.72,hem*(1.0-sk)); s=mix(s,vSk*0.86,sk); }
   else if(v==17){ // a cardigan, knitted, open on a pale shirt, buttons down its edge
     s*=0.9+0.12*sin(z*6.0); float op=fr*step(ay,1.5)*tor; s=mix(s,vec3(0.72,0.7,0.62),op);
     s=mix(s,vec3(0.12,0.1,0.08),fr*step(abs(o.y+1.85),0.3)*step(fract(z/2.3),0.22)*tor*step(z,44.0)); }
@@ -433,7 +436,7 @@ vec3 dress(vec3 c, vec3 o, int v, float sm, float pm, float seed){
 // crawls at the size the game is played at, and a figure far off costs next to nothing more
 const MATTER = `
 uniform vec4 uCa; uniform vec4 uCb; uniform vec4 uCc; uniform vec4 uCd; // a car's proportions (CARS)
-float h31(vec3 q){ q=fract(q*vec3(0.1031,0.1030,0.0973)); q+=dot(q,q.yxz+33.33); return fract((q.x+q.y)*q.z); }
+float h31(vec3 p){ uvec3 q=uvec3(ivec3(p))*uvec3(1597334677u,3812015801u,2798796415u); uint n=(q.x^q.y^q.z)*1597334677u; n^=n>>15; return float(n>>8)/16777215.0; }
 float v3(vec3 q){ vec3 i=floor(q), f=fract(q); f=f*f*(3.0-2.0*f);
   return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
 float rdg(vec3 q){ return 1.0-abs(2.0*v3(q)-1.0); }
@@ -514,17 +517,26 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
     if(uLive==0&&uKit==0){ // the dead's are torn, and what they were torn on shows through
       vec3 tp=vec3(p.x*0.16,p.y*0.16,p.z*0.1)+w*2.3+vec3(v3(p*0.4+w))*0.35; float tn=v3(tp)*0.8+v3(p*0.9+w)*0.2, t=smoothstep(0.7,0.715,tn), fr=smoothstep(0.655,0.7,tn)*(1.0-t);
       c=mix(c,c*0.45,fr*0.8); h=mix(h,v3(p*0.9+w)*0.5-0.2,t);
-      if(t>0.0){ vec3 fl=mix(vSk*0.72,vec3(0.34,0.05,0.04),smoothstep(0.735,0.77,tn)); fl*=0.7+0.5*v3(p*0.9); c=mix(c,fl,t); sp=mix(sp,0.45,t*smoothstep(0.735,0.77,tn)); } }
+      if(t>0.0){ float g1=v3(p*0.9), g2=v3(p*vec3(2.2,2.2,0.9)+w), in1=smoothstep(0.735,0.80,tn+(g2-0.5)*0.05), in2=smoothstep(0.79,0.87,tn+(g1-0.5)*0.05); vec3 fl=mix(vSk*vec3(0.60,0.50,0.50),vec3(0.23,0.040,0.032),in1); fl=mix(fl,vec3(0.085,0.014,0.013),in2*0.85); fl*=0.6+0.65*g1; fl+=vec3(0.14,0.035,0.028)*smoothstep(0.62,0.85,g2)*in1*(1.0-in2); // (skin bruised round it, raw flesh, and the middle of it gone dark: it was one flat bright red with a pale line round it)
+        c=mix(c,fl,t); h=mix(h,h-0.35*in1+g2*0.12*in1,t); sp=mix(sp,0.5,t*in1); } }
     c=mix(c,vec3(0.17,0.022,0.018),bl*0.9); sp=mix(sp,0.42,bl); return; }
   if(skin){ // skin
     float m1=v3(p*0.45+w), m2=v3(p*1.5+w);
     if(uLive==1){ c*=0.86+0.2*m1+0.08*m2; h=(m2-0.5)*0.08*fd(1.5,px); sp=0.24; rk=0.2; if(R!=12) c=mix(c,c*vec3(1.05,0.8,0.74),smoothstep(0.5,0.8,m1)*0.3); return; }
+    if(R==17&&vF.x>-0.5){ // a gut stretched to splitting: clammy and pale where it's tightest, the blood sunk to the bottom of it, purple; stretch marks up its sides, veins under it, boils come to a head
+      vec3 nn=normalize(vN); float lo=smoothstep(0.25,-0.65,nn.z+(m1-0.5)*0.7), up=1.0-lo;
+      c*=0.86+0.22*m1+0.08*m2; c=mix(c,c*vec3(0.62,0.44,0.50),lo*0.8); c=mix(c,c*vec3(0.80,0.90,0.70),smoothstep(0.45,0.7,v3(p*0.17+w*2.0))*0.7);
+      float an=atan(p.y,p.x-2.0), sm=rdg(vec3(an*7.0+v3(p*0.3+w)*1.6,p.z*0.13,w.x)); sm=smoothstep(0.80,0.95,sm)*smoothstep(0.35,0.6,v3(vec3(an*2.0,p.z*0.2,w.y)))*fd(0.8,px); c=mix(c,c*vec3(0.84,0.52,0.52),sm*0.7); h=-sm*0.10;
+      float v1=rdg(p*0.17+vec3(m1*0.9,m2*0.25,0.0)+w), ve=smoothstep(0.90,0.985,v1)*fd(0.7,px)*smoothstep(0.42,0.62,v3(p*0.14+w*3.0)); c=mix(c,c*vec3(0.62,0.62,0.78),ve*0.6); h+=ve*0.05;
+      vec3 bg=floor(p*0.34+w), bf=fract(p*0.34+w)-0.5; float bk=v3(bg*7.31+0.5), bd=length(bf-0.22*vec3(fract(bk*91.0)-0.5,fract(bk*47.0)-0.5,fract(bk*23.0)-0.5)); float on=step(0.66,bk), hd=smoothstep(0.17,0.09,bd)*on, rg=smoothstep(0.36,0.14,bd)*on; // (a red ring, and the head of it yellow)
+      c=mix(c,c*vec3(1.0,0.50,0.44),rg*0.75); c=mix(c,vec3(0.66,0.60,0.34),hd*0.85); h+=rg*0.35+hd*0.25;
+      h+=(m2-0.5)*0.07*fd(1.2,px); sp=0.44+0.2*hd; rk=0.2; float sw=v3(p*0.3+w*4.0); c=mix(c,vec3(0.2,0.022,0.018),bl*0.92); sp=mix(sp,0.6,bl)+0.1*smoothstep(0.5,0.8,sw); return; }
     c=mix(c,c*vec3(0.78,0.86,0.74),smoothstep(0.4,0.75,m1)); // livid and grey-green in patches
     c*=0.9+0.42*m2*m1+0.18*m1;
     float ve=smoothstep(0.86,0.97,rdg(p*0.36+vec3(m1*1.3)+w))*fd(0.8,px); if(R!=12){ c=mix(c,c*vec3(0.52,0.42,0.6),ve*0.7); h+=ve*0.16; } // veins gone dark
     h+=(m2-0.5)*0.22*fd(1.2,px)+(rdg(p*0.4+w)-0.5)*0.18; sp=0.3; rk=0.2;
     float wn=v3(p*0.22+w*1.9)*0.74+v3(p*1.1+w)*0.26, wd=smoothstep(0.69,0.735,wn); // open wounds: a pale, puckered lip, wet red in the middle
-    if(R!=12&&R!=13){ c=mix(c,vSk*0.95,smoothstep(0.64,0.68,wn)*(1.0-wd)*0.5); c=mix(c,mix(vec3(0.42,0.055,0.045),vec3(0.13,0.015,0.015),smoothstep(0.74,0.82,wn)),wd); h-=wd*0.55; sp=mix(sp,0.62,wd); }
+    if(R!=12&&R!=13){ c=mix(c,vSk*vec3(0.62,0.44,0.46),smoothstep(0.62,0.70,wn)*(1.0-wd)*0.7); c=mix(c,mix(vec3(0.27,0.042,0.034),vec3(0.085,0.013,0.013),smoothstep(0.74,0.82,wn))*(0.75+0.5*m2),wd); h-=wd*0.55; sp=mix(sp,0.62,wd); }
     c=mix(c,vec3(0.2,0.022,0.018),bl*0.92); sp=mix(sp,0.6,bl); return; }
   if(R==55){ // a blister of bile: skin stretched thin over it, the veins in it dark, wet
     float m1=v3(p*0.4+w), ve=smoothstep(0.8,0.95,rdg(p*0.42+vec3(m1*1.5)+w)); c*=0.55+0.75*m1; c=mix(c,vSk*0.6,0.35*smoothstep(0.45,0.7,v3(p*0.25+w*2.0))); c=mix(c,vec3(0.16,0.05,0.05),ve*0.6*fd(0.7,px)); h=ve*0.18+(m1-0.5)*0.3; sp=0.85; rk=0.3; return; }
@@ -602,9 +614,9 @@ void main(){
   if(vS>0.01||(pat==5&&vM.x>0.5)){ vec3 o=vO; float m=0.0;
     if(pat==1){ float a=step(fract(o.y*0.21),0.34), b=step(fract(o.z*0.21+0.1),0.34); m=a*0.55+b*0.45-a*b*0.25; c=mix(c,c*0.45,m*vS); c=mix(c,c*1.25+0.05,step(fract(o.y*0.21+0.5),0.06)*vS*0.6); }
     else if(pat==2){ m=step(fract(o.z*0.3),0.42); c=mix(c,c*0.55,m*vS); }
-    else if(pat==3){ float open=step(3.0,o.x)*step(abs(o.y),2.6+max(0.0,30.0-o.z)*0.12)*step(24.0,o.z); c=mix(c,mix(c*0.42,vec3(0.62,0.6,0.55),open),vS); } // a dark jacket hanging open on a pale shirt
+    else if(pat==3){ vec3 q=vec3(o.x/uB.x,abs(o.y)/uB.y,o.z-uB.z); float open=smoothstep(0.9,1.3,q.x)*smoothstep(0.12,0.0,q.y-1.5-max(0.0,38.0-q.z)*0.13-0.25*v3(o*0.3))*smoothstep(45.0,44.6,q.z); c=mix(c,mix(c*0.42,vec3(0.62,0.6,0.55),open),vS); } // a dark jacket hanging open on a pale shirt
     else if(pat==5){ float a=v3(o*vec3(0.34,0.34,0.24)+3.0), b=v3(o*vec3(0.5,0.5,0.34)+17.0); c=mix(c,c*vec3(0.5,0.52,0.5),smoothstep(0.54,0.58,a)); c=mix(c,c*vec3(1.5,1.36,1.12)+0.02,smoothstep(0.6,0.64,b)); } // camouflage
-    else if(pat==4){ float vest=step(abs(o.y),9.0)*step(26.0,o.z)*step(abs(o.y),7.0+step(0.0,-o.x)*3.0); c=mix(c,mix(c,vec3(0.7,0.68,0.6),vest),vS); } // a vest's pale body, the arms its sleeves
+    else if(pat==4){ vec3 q=vec3(o.x/uB.x,abs(o.y)/uB.y,o.z-uB.z); float ho=1.0-length(vec2((q.y-8.6)/3.7,(q.z-44.5)/8.5)), vest=smoothstep(0.03,0.0,ho)*step(q.y,8.6); c=mix(c,mix(c,vec3(0.7,0.68,0.6)*(0.86+0.2*v3(o*0.35)),vest)*(1.0-0.3*smoothstep(0.08,0.02,abs(ho+0.03))),vS); } // a waistcoat's pale body, cut round the arm, the shirt's sleeves
   }
   if(pat>=10&&uKit==0) c=dress(c,vec3(vO.x/uB.x,vO.y/uB.y,vO.z-uB.z),pat-10,vS,vM.x,seed); // a uniform, a jacket, a dress: who it was
   // its head: a beard, stubble, a bandana over the scalp
@@ -1735,6 +1747,7 @@ function poseZombie(e, D, o) {
       ];
     });
   }
+  const grips = live && !ground && !hulking && !climb && em >= 1 ? gripYou(e, yaw, H) : null;
   for (const sd of [1, -1]) {
     const h2 = hd2[sd > 0 ? 1 : 0],
       ub = sd > 0 ? 4 : 6,
@@ -1782,6 +1795,7 @@ function poseZombie(e, D, o) {
       const g0 = hands[sd > 0 ? 0 : 1];
       hand = [0, 1, 2].map(i => lerp(g0[i], hand[i], uprightK));
     }
+    if (grips) hand = lerp3(hand, grips.at[sd > 0 ? 0 : 1], grips.g);
     if (climb) hand = climbHold(e, sd, false, k[0]) || hand;
     if (CL) hand = CL[sd > 0 ? 0 : 1];
     // (down on the street its elbows go out and up, not through it)
@@ -1851,7 +1865,7 @@ function poseZombie(e, D, o) {
       : kd === 'climb'
         ? [0.86, 0.85, 0.79] // pale, bloodless
         : kd === 'spore'
-          ? [0.8, 0.74, 0.4] // yellowing
+          ? [0.66, 0.65, 0.47] // yellowing
           : kd === 'drag'
             ? [0.34, 0.35, 0.34] // near black
             : kd === 'blind'
@@ -1859,7 +1873,7 @@ function poseZombie(e, D, o) {
               : kd === 'moth'
                 ? [0.98, 1.04, 1.16] // milk-white all over: a light touching it is what sets it off
                 : spit
-                  ? [0.62, 0.6, 0.38] // jaundiced with what it carries
+                  ? [0.6, 0.6, 0.44] // jaundiced with what it carries
                   : name === 'grave'
                     ? [0.62, 0.62, 0.57] // grey, bloodless: a long time out in the cold
                     : name === 'pz'
@@ -1867,13 +1881,13 @@ function poseZombie(e, D, o) {
                       : brute
                         ? [0.56, 0.6, 0.5] // grey-green, swollen with muscle
                         : hop
-                          ? [0.7, 0.68, 0.48] // sickly, stretched tight
+                          ? [0.6, 0.59, 0.53] // sickly, stretched tight
                           : SKINS[e.sk || 0] || SKINS[0],
     shc = (
       own
         ? own.sh.map(x => x / 0.72)
         : spit
-          ? [0.6, 0.66, 0.24] // its shirt soaked in its own bile: the colour of what it spits at you
+          ? [0.56, 0.58, 0.31] // its shirt soaked in its own bile: the colour of what it spits at you
           : name === 'screamer'
             ? [0.36, 0.33, 0.38]
             : brute
@@ -6069,6 +6083,43 @@ function kneelPose(e, D, o, MM) {
 // when it stands, swiping as recorded when it lunges; its own pose back for a stagger or a scream (a hit knocks it
 // back over all of this: flinch.js)
 const ZUP = ['zwalk', 'zwalk2', 'drunk', 'shamble', 'zwalk2', 'hurt', 'zwalk', 'shamble', 'zwalk'];
+// its hands on you: when it has hold of you, round your shoulders, tugging; as its swipe comes in, one up there and
+// one at your chest. How much of the way they're there, and where (left, right). They went by on either side of you and
+// closed on the air
+const YOU_HIP = 23; // (how high your hips are: the measure of where on you)
+function gripYou(e, yaw, Hl) {
+  const P = GS.P;
+  if (!P || P.ride || P.dead) return null;
+  const dx = P.x - e.x,
+    dy = P.y - e.y,
+    far = Math.hypot(dx, dy) || 1,
+    holds = P.held === e,
+    id = e.id || 0,
+    u = clamp(1 - e.lunge / SWIPE, 0, 1),
+    g = Math.max(
+      eased(e, 'hold', holds ? 1 : 0, 9),
+      e.lunge > 0 && far < 1.9 * Hl && Math.abs(angDiff(yaw, Math.atan2(dy, dx))) < 0.8
+        ? 0.92 * lyS(0.16, 0.42, u) * (1 - lyS(0.66, 1, u))
+        : 0
+    );
+  if (!(g > 0.02) || far > 2.8 * Hl) return null;
+  const ux = dx / far,
+    uy = dy / far,
+    tug = holds ? 0.05 * Math.sin(GS.time * 9 + id) : 0;
+  return {
+    g,
+    at: [1, -1].map(sd => {
+      const low = !holds && hsh(id, 26) < 0.5 === sd < 0 ? 1 : 0,
+        out = (0.27 - 0.15 * low) * sd * YOU_HIP,
+        back = ((holds ? (sd < 0 ? -0.3 : -0.16) : 0.1) + 0.06 * low + tug) * YOU_HIP; // (holding you, its arms go round your back)
+      return [
+        P.x - ux * back - uy * out,
+        P.y - uy * back + ux * out,
+        (P.z || 0) + (1.42 - 0.3 * low + tug * 0.6) * YOU_HIP,
+      ];
+    }),
+  };
+}
 // (how far the arms of each are brought in: fkLegs)
 const FLAIL = {
   get(Z) {
@@ -6238,6 +6289,18 @@ function fkLegs(e, D, o, MM) {
           tg = lerp3(handAt(ZROW, 0, ub + 2), own[i], w * 0.9),
           [Rf, wr] = limb(ZROW, 0, ub, ub + 1, R[3], J[ub], tg, mv(Ry, [-0.2, sd * 0.7, -0.7]), k, [R[ub], R[ub + 1]]);
         bone(ZROW, 0, ub + 2, mul3(slerpR(Rf, R[ub + 2], 0.35), k), wr, r[ub + 2]);
+      }
+    // and when it has you, or as its swipe comes in on you, its hands on you
+    const gy = gripYou(e, yaw, Hl);
+    if (gy)
+      for (const [i, ub] of [
+        [0, 7],
+        [1, 11],
+      ]) {
+        const tg = lerp3(handAt(ZROW, 0, ub + 2), gy.at[i], gy.g),
+          pl = mv(Ry, [-0.2, i ? -0.8 : 0.8, -0.6]),
+          [Rf, wr] = limb(ZROW, 0, ub, ub + 1, R[3], J[ub], tg, pl, k, [R[ub], R[ub + 1]]);
+        bone(ZROW, 0, ub + 2, mul3(slerpR(R[ub + 2], Rf, 0.7 * gy.g), k), wr, r[ub + 2]);
       }
     if (zk > 0.995) for (let i = 0; i < 14 * 12; i++) D[o + i] = ZROW[i];
     else blendPose(D, o, ZROW, 0, zk, D, o, MM, 14);

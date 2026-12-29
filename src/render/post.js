@@ -7,13 +7,13 @@ float wh(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5453); }
 float wn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(wh(i),wh(i+vec2(1.0,0.0)),f.x),mix(wh(i+vec2(0.0,1.0)),wh(i+vec2(1.0,1.0)),f.x),f.y); }
 // indoors (world/buildings.js): the moon and the sky's fill don't reach under a roof; lamps, fires and your flashlight do
 in vec2 vUv; out vec4 o;
-vec3 unpackN(vec4 q){ vec2 xy=q.a>0.004?(q.rg/q.a)*2.0-1.0:vec2(0.0); return vec3(xy,sqrt(max(0.0,1.0-dot(xy,xy)))); }
+vec3 unpackN(vec4 q){ vec2 xy=q.rg*2.0-1.0; xy/=max(1.0,length(xy)); return vec3(xy,sqrt(max(0.0,1.0-dot(xy,xy)))); }
 void main(){
   vec3 a=texture(uAlb,vUv).rgb; vec3 e=texture(uEmi,vUv).rgb; vec3 l=texture(uLight,vUv).rgb;
   // a soft knee on the lights where several pile up (a burning car, a fire on the ground and the flashlight): past what
   // a street lamp gives, more comes on slowly, so the people in it keep their shape instead of washing out to beige
   { float lm=max(l.r,max(l.g,l.b)); if(lm>1.1) l*=(1.1+(lm-1.1)*0.35)/lm; }
-  vec4 nb=texture(uNrm,vUv); vec3 N=unpackN(nb); float sp=nb.a>0.004?clamp(nb.b/nb.a,0.0,1.0):0.0;
+  vec4 nb=texture(uNrm,vUv); vec3 N=unpackN(nb); float sp=clamp(nb.b,0.0,1.0);
   float cavity=0.0;
   if(uCav>0.5){ vec2 px=1.0/vec2(textureSize(uNrm,0));
   vec3 nL=unpackN(texture(uNrm,vUv-vec2(px.x,0.0))), nR=unpackN(texture(uNrm,vUv+vec2(px.x,0.0)));

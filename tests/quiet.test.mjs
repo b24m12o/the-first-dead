@@ -21,7 +21,8 @@ export async function run(b) {
     // open ground: nothing in the way for a long way round
     let spot = null;
     const LOOK = [[150, -40], [150, 40], [260, 0], [60, 170], [330, 0], [120, 0], [200, 0], [70, 0], [-66, 0]]; // every place the test stands something
-    for (let t = 0; t < 30000 && !spot; t++) {
+    for (let t = 0; t < 150000 && !spot; t++) {
+      if (t && t % 15000 === 0) generateMap(); // (one town in seven has no such place in it: on to the next)
       const x = 500 + Math.random() * (WW - 1000), y = 500 + Math.random() * (WH - 1000);
       let ok = true;
       for (let dx = -80; dx <= 360 && ok; dx += 20) for (let dy = -60; dy <= 200 && ok; dy += 20) if (blockPt(x + dx, y + dy)) ok = false;

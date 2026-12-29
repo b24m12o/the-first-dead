@@ -20,6 +20,7 @@ import { startAlarm } from '../game/noise.js';
 import { bump } from '../game/challenges.js';
 import { poolDouse } from '../game/pool.js';
 import { inPool } from './layouts.js';
+import { fromAbove } from './roofs.js';
 import { bark, nearestUp } from '../audio/barks.js';
 export let carAt = new Int16Array(1);
 GS.firePools = [];
@@ -62,7 +63,7 @@ export function fireBeds() {
         const d = (u - 0.5) * 60;
         bed(c.x + Math.cos(c.a) * d, c.y + Math.sin(c.a) * d - 8, 15 * k, 1);
       }
-  for (const fp of GS.firePools) bed(fp.x, fp.y, fp.r * 0.9, Math.min(1, fp.life / 1.5));
+  for (const fp of GS.firePools) bed(fp.x, fp.y, fp.r * 0.9, Math.min(1, fp.life / 1.5), fromAbove(fp.x, fp.y));
   for (const f of fires) bed(f.x, f.y - 20 * BARREL, 9, 0.9, 0.35 * drumLit(f)); // (its embers are drawn in its mouth: only their glow)
 }
 function ember(x, y) {

@@ -12,6 +12,7 @@ const mulberry = a => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 const STRAW = [0xc2ac74, 0xa8945f, 0x8f8152, 0xb8a06a, 0x7f7a4a],
+  SHORT = [0x8c8455, 0x79764a, 0x9a8b5c, 0x6b6b42, 0xa5925f],
   BROWN = [0x9a835a, 0x85704c, 0xa98f63];
 const hexc = h => [(h >> 16) & 255, (h >> 8) & 255, h & 255].map(v => (v / 255) ** 1.0);
 const pack = c => {
@@ -186,4 +187,9 @@ export const WEEDS = {
     SL: [19, 26],
     head: [4.6, 0.7],
   }),
+  // (short: what's left of the grass, ankle high, out on the lots)
+  st_weed4: stand(53, { n: 20, L: [4, 8], sp: 5.5, arch: [0.6, 1.9], w: 0.62, pal: SHORT }),
+  st_weed5: stand(59, { n: 26, L: [3, 6.5], sp: 7.5, arch: [0.8, 2.1], w: 0.6, pal: SHORT }),
+  st_weed6: stand(61, { n: 15, L: [5, 10], sp: 3.6, arch: [0.4, 1.5], w: 0.6, stalks: 2, SL: [9, 12], pal: SHORT }),
+  st_weed7: stand(67, { n: 24, L: [2.5, 6], sp: 9, arch: [0.8, 2.2], w: 0.62, pal: SHORT }),
 };
