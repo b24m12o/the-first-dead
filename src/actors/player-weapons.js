@@ -22,6 +22,7 @@ import { genShot } from '../game/objective-update.js';
 import { truckCans } from '../game/journey.js';
 import { momentAims } from '../game/moments.js';
 import { deedAims } from '../game/deeds.js';
+import { doorMet, shootDoor } from '../game/doors.js';
 import { stoneAims, stoneShot } from '../game/headstones.js';
 import { MW, TILE, crystals, isWall } from '../world/map.js';
 import { tanker } from '../world/fuel.js';
@@ -167,6 +168,8 @@ export function roundLift(b, x, y) {
     cv = b.cv > 0 ? clamp(1 - d / b.cv, 0, 1) : 1;
   return [(b.lx || 0) * cv, (b.ly || 0) * cv - roundH(b, d) * TILT];
 }
+// how high up it's seen to be there
+export const seenAt = (b, x, y) => (TILT ? -roundLift(b, x, y)[1] / TILT : b.pl ? roundH(b, Math.hypot(x - b.sx, y - b.sy)) : (b.h ?? 32)); // prettier-ignore
 // a round goes on at least as far as you can see (the screen holds about 30 m of street, its far corner some 350
 // away: sprites.js): one fired at a body by the edge used to stop just short of it. Buckshot keeps its short reach
 const REACH = 360;
@@ -654,7 +657,17 @@ function lyingShot(b) {
     floatText(o.x, o.y - 34, c ? 'Walk to it to open it' : 'Walk over it to take it', '#ffd08a', 14);
   return true;
 }
+// a door on its way: up to it, through it, and on (game/doors.js)
 export function updatePBullet(b, dt) {
+  const m = !b.shell && !b.over && GS.doors.length ? doorMet(b, b.x, b.y, b.x + b.vx * dt, b.y + b.vy * dt) : null;
+  if (!m) return flyOn(b, dt);
+  const { vx, vy } = b;
+  flyOn(b, dt * m.t);
+  if (!(b.life > 0)) return;
+  if (b.vx === vx && b.vy === vy) shootDoor(b, m); // (or it glanced off something first)
+  updatePBullet(b, dt * (1 - m.t));
+}
+function flyOn(b, dt) {
   if (b.shell) {
     b.t += dt;
     if (b.t < 0) return;
