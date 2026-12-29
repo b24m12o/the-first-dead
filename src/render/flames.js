@@ -436,9 +436,9 @@ function drawBlazes() {
       z: 0,
       a: fp.r,
       b: fp.r * 0.86,
-      h: 26 + fp.r * 0.75,
+      h: 34 + fp.r * 0.95,
       k: poolLit(fp),
-      al: fromAbove(fp.x, fp.y) * thinFor(fp, fp.r, 26 + fp.r * 0.75),
+      al: fromAbove(fp.x, fp.y) * thinFor(fp, fp.r, 34 + fp.r * 0.95),
       car: fp.wreck ? { x: fp.wreck.x, y: fp.wreck.y, a: fp.wreck.a, K: fp.wreck.truck ? 1.5 : 1 } : null,
       near: poolsBeside(fp).map(o => ({ x: o.x, y: o.y, r: o.r, k: poolLit(o) })),
     });
