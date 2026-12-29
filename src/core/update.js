@@ -11,7 +11,7 @@ import { showStreak } from '../ui/callouts.js';
 import { kn } from './binds.js';
 import { tickMoments } from '../game/moments.js';
 import { tickDeeds } from '../game/deeds.js';
-import { tickWindows, vaultTick } from '../game/windows.js';
+import { tickWindows } from '../game/windows.js';
 import { tickSpan } from '../game/drawbridge.js';
 import { poolSlow, tickPool } from '../game/pool.js';
 import { tickFuel } from '../world/fuel.js';
@@ -283,14 +283,11 @@ export function update(dt) {
   const [mx, my] = moveInput();
   if (p.dashT > 0) {
     p.dashT -= dt;
-    const hop = p.dashHop; // (backing off: a hop, not a roll. It throws up dust where it comes down)
-    if (hop && p.dashT <= 0) dust(p.x, p.y, 5, 55, 0.7, 0.6);
-    if (!hop && !p.vault && Math.random() < dt * 40)
+    if (Math.random() < dt * 40)
       dust(p.x - Math.cos(p.dashA) * 10 * GK, p.y - Math.sin(p.dashA) * 10 * GK, 1, 30, 0.7, 0.6);
     if (p.dashT <= 0) {
-      p.vault = null;
-      p.vx *= hop ? DASH.hop.plant : 0.4;
-      p.vy *= hop ? DASH.hop.plant : 0.4;
+      p.vx *= p.dashBack ? DASH.behind.keep : 0.4;
+      p.vy *= p.dashBack ? DASH.behind.keep : 0.4;
     }
   } else {
     const dz2 =
@@ -329,7 +326,7 @@ export function update(dt) {
   }
   p.x += p.vx * dt;
   p.y += p.vy * dt;
-  if (!(p.vault && vaultTick(p, dt))) collide(p); // (going through a window: windows.js)
+  collide(p);
   const spd = Math.hypot(p.vx, p.vy);
   if (spd > 20 * GK) p.moveA += angDiff(p.moveA, Math.atan2(p.vy, p.vx)) * damp(12, dt);
   p.strideAmp = lerp(p.strideAmp, Math.min(1, spd / S.speed), damp(10, dt));
@@ -374,7 +371,8 @@ export function update(dt) {
   // your aim through, gets shot)
   if ((AIMON.e && d2(cwx, cwy, p.x, p.y) > 1) || d2(cwx, cwy, p.x, p.y) > (40 * GK) ** 2)
     target = Math.atan2(cwy - p.y, cwx - p.x);
-  firing = mouse.down && !throwing(p) && !p.pour && !p.busy; // (a full throw has the body: the gun waits for it, a third of a second; so does a can of fuel being poured, and the climb into the truck)
+  if (p.tumble > 0) p.tumble -= dt;
+  firing = mouse.down && !throwing(p) && !(p.tumble > 0) && !p.pour && !p.busy; // (a full throw has the body: the gun waits for it, a third of a second; so does a can of fuel being poured, the climb into the truck, and a roll: head over heels the gun points anywhere)
   if (WHEEL.open) {
     target = p.aimA;
     firing = false;
@@ -926,13 +924,25 @@ export function update(dt) {
   }
   for (const b of GS.opened.length ? [...GS.barrels, ...GS.opened] : GS.barrels) {
     if (b.dead) continue;
+    const fresh = !b.met; // (put down this moment)
+    b.met = true;
     for (let oi = -1; oi < GS.enemies.length; oi++) {
       const o = oi < 0 ? p : GS.enemies[oi];
       if (o.dead || o.fly || o.st === 'jump') continue;
-      const rr2 = b.r + o.r,
-        dd = d2(o.x, o.y, b.x, b.y);
-      if (dd < rr2 * rr2 && dd > 0.01) {
+      let rr2 = b.r + o.r;
+      const dd = d2(o.x, o.y, b.x, b.y);
+      if (dd >= rr2 * rr2) {
+        if (b.by) b.by.delete(o);
+      } else if (dd > 0.01) {
         const d = Math.sqrt(dd);
+        // whoever was right by it as it was put down (you, with a can of fuel at your feet) isn't thrown clear of it: no
+        // nearer than they are, and as solid as ever once they've stepped off. It shoved you half a pace, in one frame
+        if (fresh && !o.big) (b.by = b.by || new Map()).set(o, d);
+        const gap = b.by && b.by.get(o);
+        if (gap !== undefined) {
+          if (d > gap) b.by.set(o, d);
+          rr2 = Math.max(gap, d);
+        }
         if (o.big) {
           // a giant doesn't stop for a drum: it's shouldered out of the way, where there's room
           const nx = b.x - ((o.x - b.x) / d) * (rr2 - d),

@@ -89,7 +89,7 @@ import { drawUI } from '../ui/draw-ui.js';
 import { buildVisGPU, visH, visTex, visW } from './visgpu.js';
 import { drawRoof } from './masonry.js';
 import { LAMPV, POLE_H, decorLights, drawHouseRoofs, gaslamp3D, roofShadows, streetLampHead } from './decor.js';
-import { drawWarns } from './warns.js';
+import { breathe, drawWarns } from './warns.js';
 import { drawRiverRed } from '../world/river.js';
 import { drawRoadFlares, flareLights } from './roadflares.js';
 import { drumLit, fireBeds } from '../world/fire.js';
@@ -1270,7 +1270,7 @@ export function render() {
   }
   for (const c of cars)
     if (c.fire && !c.dead) {
-      const k = flicker(c.x) * clamp((GS.time - (c.litAt ?? GS.time)) / 1.6, 0.15, 1); // (it grows with the fire)
+      const k = flicker(c.x) * clamp((GS.time - (c.litAt ?? GS.time)) / 1.6, 0.15, 1) * (1 + 0.3 * breathe(c)); // (it grows with the fire)
       addLight(c.x, c.y - 14, 200 + 120 * k, 1.2 * k, 0.56 * k, 0.17 * k);
     }
   for (const w of GS.wrecks)

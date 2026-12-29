@@ -83,40 +83,6 @@ export function paintBasics() {
     1,
     0
   );
-  // the edge of the ground something is about to come down on: grit shaken into a rough line, broken, thicker here and
-  // thinner there, no clean circle (render/warns.js)
-  region(
-    'grit',
-    128,
-    128,
-    (a, e) => {
-      const thick = g => 0.5 + 0.5 * Math.sin(g * 3 + 1) * Math.sin(g * 5 + 2.2);
-      for (let i = 0; i < 46; i++) {
-        // the dust it stands in
-        const g = (i / 46) * TAU,
-          x = Math.cos(g) * 56,
-          y = Math.sin(g) * 56,
-          r = rand(4, 7);
-        radial(e, x, y, r, [
-          [0, `rgba(255,255,255,${0.06 + 0.16 * thick(g)})`],
-          [1, 'rgba(255,255,255,0)'],
-        ]);
-      }
-      for (let i = 0; i < 1500; i++) {
-        const g = rand(0, TAU),
-          k = thick(g);
-        if (Math.random() > 0.25 + 0.75 * k) continue;
-        const d = 57 - (rand(-1, 1) + rand(-1, 1)) * (1.2 + 2.2 * k) - 1,
-          q = rand(0.25, 0.62) * (Math.random() < 0.1 ? 1.7 : 1);
-        e.fillStyle = `rgba(255,255,255,${rand(0.2, 0.95)})`;
-        circ(e, Math.cos(g) * d, Math.sin(g) * d, q);
-        e.fill();
-      }
-    },
-    0,
-    1,
-    0
-  );
   paintPuffs();
   region(
     'cloud',

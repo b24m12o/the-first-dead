@@ -129,80 +129,89 @@ export function region(name, w, h, paint, spec = 0.3, soft = 1, det = 1) {
     META[META.length - 1].hm = hm;
   } // the bake's exact heights replace the guess from paint
 }
-export function boxBlur(src, w, h, r) {
-  const tmp = new Float32Array(w * h),
-    out = new Float32Array(w * h),
-    inv = 1 / (2 * r + 1);
-  for (let y = 0; y < h; y++) {
-    let acc = 0;
-    const row = y * w;
-    for (let x = -r; x <= r; x++) if (x >= 0 && x < w) acc += src[row + x];
-    for (let x = 0; x < w; x++) {
-      tmp[row + x] = acc * inv;
-      const xo = x - r,
-        xi = x + r + 1;
-      if (xo >= 0) acc -= src[row + xo];
-      if (xi < w) acc += src[row + xi];
-    }
-  }
-  for (let x = 0; x < w; x++) {
-    let acc = 0;
-    for (let y = -r; y <= r; y++) if (y >= 0 && y < h) acc += tmp[y * w + x];
+// The relief's own code, all of it in here and calling on nothing outside: it's handed to a worker as its own text
+// (genNormals), where nothing else of the game is, and where the build's short names and stand-ins (Math.hypot's:
+// tools/lib/source.mjs) mean nothing. When it did call out, the worker stopped at once, and the page did the whole of it itself,
+// at a standstill, just as the menu came up
+function reliefKit() {
+  function boxBlur(src, w, h, r) {
+    const tmp = new Float32Array(w * h),
+      out = new Float32Array(w * h),
+      inv = 1 / (2 * r + 1);
     for (let y = 0; y < h; y++) {
-      out[y * w + x] = acc * inv;
-      const yo = y - r,
-        yi = y + r + 1;
-      if (yo >= 0) acc -= tmp[yo * w + x];
-      if (yi < h) acc += tmp[yi * w + x];
-    }
-  }
-  return out;
-}
-export function heightToNormals(H, w, h, K, od, ow, ox, oy, specArr, alphaArr) {
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x;
-      const gx = (H[y * w + Math.min(w - 1, x + 1)] - H[y * w + Math.max(0, x - 1)]) * 0.5;
-      const gy = (H[Math.min(h - 1, y + 1) * w + x] - H[Math.max(0, y - 1) * w + x]) * 0.5;
-      let nx = -gx * K,
-        ny = -gy * K;
-      const l = Math.hypot(nx, ny, 1);
-      nx /= l;
-      ny /= l;
-      const o = ((oy + y) * ow + ox + x) * 4;
-      od[o] = nx * 127.5 + 127.5;
-      od[o + 1] = ny * 127.5 + 127.5;
-      od[o + 2] = specArr ? specArr[i] : 0;
-      od[o + 3] = alphaArr ? alphaArr[i] : 255;
-    }
-}
-function normalsInto(img, rows, meta, od) {
-  // relief for every painted region: blurred alpha + painted luminance as a height field, then its gradient as a normal
-  for (const m of meta) {
-    const { px, py, pw, ph } = m,
-      n = pw * ph,
-      A = new Float32Array(n),
-      Lm = new Float32Array(n),
-      al = new Uint8Array(n),
-      sp = new Uint8Array(n);
-    for (let j = 0; j < ph; j++)
-      for (let i = 0; i < pw; i++) {
-        const k = j * pw + i,
-          o = ((py + j) * ATL + px + i) * 4;
-        A[k] = img[o + 3] / 255;
-        al[k] = img[o + 3];
-        sp[k] = m.spec * 255;
-        Lm[k] = (0.3 * img[o] + 0.59 * img[o + 1] + 0.11 * img[o + 2]) / 255;
+      let acc = 0;
+      const row = y * w;
+      for (let x = -r; x <= r; x++) if (x >= 0 && x < w) acc += src[row + x];
+      for (let x = 0; x < w; x++) {
+        tmp[row + x] = acc * inv;
+        const xo = x - r,
+          xi = x + r + 1;
+        if (xo >= 0) acc -= src[row + xo];
+        if (xi < w) acc += src[row + xi];
       }
-    const r = Math.max(1, Math.round(Math.min(pw, ph) * 0.1 * m.soft));
-    const B = boxBlur(boxBlur(A, pw, ph, r), pw, ph, r),
-      Ld = boxBlur(Lm, pw, ph, 1),
-      H = new Float32Array(n);
-    if (m.hm && m.hm.length === n) H.set(m.hm);
-    else for (let k = 0; k < n; k++) H[k] = Math.sqrt(Math.max(0, B[k])) * 0.88 + Ld[k] * A[k] * 0.42 * m.det;
-    heightToNormals(H, pw, ph, r * 2.15, od, ATL, px, py, sp, al);
+    }
+    for (let x = 0; x < w; x++) {
+      let acc = 0;
+      for (let y = -r; y <= r; y++) if (y >= 0 && y < h) acc += tmp[y * w + x];
+      for (let y = 0; y < h; y++) {
+        out[y * w + x] = acc * inv;
+        const yo = y - r,
+          yi = y + r + 1;
+        if (yo >= 0) acc -= tmp[yo * w + x];
+        if (yi < h) acc += tmp[yi * w + x];
+      }
+    }
+    return out;
   }
+  function heightToNormals(H, w, h, K, od, ow, ox, oy, specArr, alphaArr) {
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        const gx = (H[y * w + Math.min(w - 1, x + 1)] - H[y * w + Math.max(0, x - 1)]) * 0.5;
+        const gy = (H[Math.min(h - 1, y + 1) * w + x] - H[Math.max(0, y - 1) * w + x]) * 0.5;
+        let nx = -gx * K,
+          ny = -gy * K;
+        const l = Math.sqrt(nx * nx + ny * ny + 1);
+        nx /= l;
+        ny /= l;
+        const o = ((oy + y) * ow + ox + x) * 4;
+        od[o] = nx * 127.5 + 127.5;
+        od[o + 1] = ny * 127.5 + 127.5;
+        od[o + 2] = specArr ? specArr[i] : 0;
+        od[o + 3] = alphaArr ? alphaArr[i] : 255;
+      }
+  }
+  function normalsInto(img, ATL, meta, od) {
+    // relief for every painted region: blurred alpha + painted luminance as a height field, then its gradient as a normal
+    for (const m of meta) {
+      const { px, py, pw, ph } = m,
+        n = pw * ph,
+        A = new Float32Array(n),
+        Lm = new Float32Array(n),
+        al = new Uint8Array(n),
+        sp = new Uint8Array(n);
+      for (let j = 0; j < ph; j++)
+        for (let i = 0; i < pw; i++) {
+          const k = j * pw + i,
+            o = ((py + j) * ATL + px + i) * 4;
+          A[k] = img[o + 3] / 255;
+          al[k] = img[o + 3];
+          sp[k] = m.spec * 255;
+          Lm[k] = (0.3 * img[o] + 0.59 * img[o + 1] + 0.11 * img[o + 2]) / 255;
+        }
+      const r = Math.max(1, Math.round(Math.min(pw, ph) * 0.1 * m.soft));
+      const B = boxBlur(boxBlur(A, pw, ph, r), pw, ph, r),
+        Ld = boxBlur(Lm, pw, ph, 1),
+        H = new Float32Array(n);
+      if (m.hm && m.hm.length === n) H.set(m.hm);
+      else for (let k = 0; k < n; k++) H[k] = Math.sqrt(Math.max(0, B[k])) * 0.88 + Ld[k] * A[k] * 0.42 * m.det;
+      heightToNormals(H, pw, ph, r * 2.15, od, ATL, px, py, sp, al);
+    }
+  }
+  return { boxBlur, heightToNormals, normalsInto };
 }
+const { boxBlur, heightToNormals, normalsInto } = reliefKit();
+export { boxBlur, heightToNormals };
 export function genNormals(done) {
   // the slowest part of loading runs in a worker when the page allows one, so the menu comes up while it finishes
   const rows = Math.min(ATL, Math.max(...ROOFLINE.map(q => q[1])) + 8),
@@ -223,12 +232,12 @@ export function genNormals(done) {
   const sync = () => {
     const img = xa.getImageData(0, 0, ATL, rows).data,
       od = new Uint8ClampedArray(ATL * rows * 4);
-    normalsInto(img, rows, meta, od);
+    normalsInto(img, ATL, meta, od);
     finish(od);
   };
   let w = null;
   try {
-    const src = `const ATL = ${ATL};\n${boxBlur.toString()}\n${heightToNormals.toString()}\n${normalsInto.toString()}\nonmessage = e => { const { img, rows, meta } = e.data, od = new Uint8ClampedArray(ATL * rows * 4); normalsInto(img, rows, meta, od); postMessage(od, [od.buffer]); };`;
+    const src = `const kit = (${reliefKit.toString()})(); onmessage = e => { const { img, wide, rows, meta } = e.data, od = new Uint8ClampedArray(wide * rows * 4); kit.normalsInto(img, wide, meta, od); postMessage(od, [od.buffer]); };`;
     w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
     const img = xa.getImageData(0, 0, ATL, rows).data,
       keep = new Uint8ClampedArray(img); // a copy stays here in case the worker dies
@@ -239,11 +248,12 @@ export function genNormals(done) {
     w.onerror = ev => {
       ev.preventDefault && ev.preventDefault();
       w.terminate();
+      console.warn('The First Dead: the relief is made on the page this time, the worker stopped:', ev.message);
       const od = new Uint8ClampedArray(ATL * rows * 4);
-      normalsInto(keep, rows, meta, od);
+      normalsInto(keep, ATL, meta, od);
       finish(od);
     };
-    w.postMessage({ img, rows, meta }, [img.buffer]);
+    w.postMessage({ img, wide: ATL, rows, meta }, [img.buffer]);
   } catch (err) {
     if (w) w.terminate();
     sync();

@@ -143,6 +143,7 @@ export function buildCarMap() {
     c.hp = c.max = c.truck ? 520 : 320;
     c.dead = false;
     c.fire = 0;
+    c.char = 0;
     c.hasAlarm = !c.burnt && !c.police && Math.random() < 0.6;
     c.smoulder = !!c.burnt && Math.abs(Math.sin(c.x * 12.9898 + c.y * 78.233) * 43758.5453) % 1 < 0.4; // (some burnt out not long ago)
     c.alarm = 0;
@@ -250,6 +251,7 @@ export const carBlastR = c => (c.truck ? 120 : 100) * (c.tanker ? 1.6 : c.rig ? 
 function blowCar(c) {
   engineBlast(c); // (Engine 4 going up beside the Fire Chief: chief-moves.js)
   c.dead = true;
+  c.blownAt = GS.time;
   c.burnt = true; // (what's left stands where it stood, as solid as it was: the burnt-out shell, in 3D)
   c.fire = 0;
   bump('cars');
@@ -392,6 +394,11 @@ export function updateFire(dt) {
           } // (the fire itself: render/blaze3d.js)
       if (GS.state === 'play') {
         c.hp -= dt * c.max * (c.burnK || 0.12); // (burnK: a slower burn, Engine 4's)
+        // how charred it is, 0 to 1 as it goes up: by how much of what it had when it caught has burnt, never in a jump
+        // (a shot takes a lot of that at once), and kept if it's put out
+        c.caughtAt ??= Math.max(c.hp, 1);
+        const k = c.char || 0;
+        c.char = Math.max(k, Math.min(k + dt * 0.8, 1 - c.hp / c.caughtAt));
         if (c.hp <= 0) blowCar(c);
       }
     }

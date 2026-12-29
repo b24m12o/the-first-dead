@@ -29,23 +29,23 @@ float cabin(vec3 p){
   float fr=((XR0-p.x)*H+z*(XR1-XR0))/sqrt(H*H+(XR1-XR0)*(XR1-XR0));
   float fs=((ay-wb)*H+z*(wb-wr))/sqrt(H*H+(wb-wr)*(wb-wr));
   float d=max(max(max(ff,fr),fs)+1.7,max(p.z-rf+1.6,CLR+3.4-p.z)); // the inside of it, down to the floor
-  d=max(d,min(XR0+7.0-p.x,BELT+0.6-p.z)); // (the shelf at its back left whole)
+  d=max(d,min(XR0+SHELF-p.x,BELT+0.6-p.z)); // (the shelf at its back left whole)
   float lo=BELT+0.3-p.z, up=p.z-rf+1.7;
   d=min(d,max(max(abs(ff)-2.4,fs+2.3),max(lo,up))); // the windscreen
   d=min(d,max(max(abs(fr)-2.4,fs+2.3),max(lo,up))); // the back glass
   d=min(d,max(max(abs(fs)-2.4,max(ff,fr)+2.4),max(max(lo,up-0.2),1.0-abs(p.x-XB)))); // the doors' windows, the pillar between them
-  return d; }
+  return max(d,-wells(p)); }
 bool inCabin(vec3 p){ float H=ROOF-BELT, z=p.z-BELT;
   float ff=((p.x-XF0)*H+z*(XF0-XF1))/sqrt(H*H+(XF0-XF1)*(XF0-XF1)), fr=((XR0-p.x)*H+z*(XR1-XR0))/sqrt(H*H+(XR1-XR0)*(XR1-XR0));
   float fs=((abs(p.y)-W+GW0)*H+z*(GW1-GW0))/sqrt(H*H+(GW1-GW0)*(GW1-GW0));
-  return max(max(ff,fr),fs)<-1.3&&p.z<roofZ(p)-1.2&&p.z>CLR+2.6&&(p.x>XR0+7.0||p.z>BELT+1.2); }
+  return max(max(ff,fr),fs)<-1.3&&p.z<roofZ(p)-1.2&&p.z>CLR+2.6&&(p.x>XR0+SHELF||p.z>BELT+1.2); }
 float seat(vec3 p, vec3 c, float hw){ // its back leaning, a frame with springs across it, and the pan
   p-=c; p.x+=p.z*0.28; vec2 q=abs(p.yz-vec2(0.0,5.2))-vec2(hw,5.2);
   float fr=max(max(q.x,q.y),-max(q.x+0.95,q.y+0.95)), sp=max(max(q.x,q.y),abs(fract(p.z*0.42)-0.5)/0.42-0.42);
   return min(max(min(fr,sp),abs(p.x)-0.5),sbx(p,vec3(4.2,0.0,-0.4),vec3(3.6,hw,0.55),0.3)); }
-float innards(vec3 p){ float d=1e3;
+float innards(vec3 p){ float d=1e3; // (a pickup has no back seat)
   for(int s=-1;s<=1;s+=2) d=min(d,seat(p,vec3(-3.6,float(s)*6.4,CLR+6.0),4.0));
-  d=min(d,seat(p,vec3(-16.4,0.0,CLR+7.0),10.8));
+  if(XR0<-14.0) d=min(d,seat(p,vec3(-16.4,0.0,CLR+7.0),10.8));
   d=min(d,sbx(p,vec3(XF0-3.4,0.0,BELT-1.6),vec3(1.5,W-3.4,1.5),0.6)); // the dash
   vec3 q=p-vec3(XF0-7.6,-6.4,BELT-0.4); q.xz=vec2(q.x*0.85+q.z*0.52,q.z*0.85-q.x*0.52);
   d=min(d,length(vec2(length(q.xy)-3.0,q.z))-0.42); d=min(d,max(length(q.xy)-3.0,max(min(abs(q.y),abs(q.x))-0.34,abs(q.z)-0.3))); // the wheel's hoop
@@ -58,8 +58,10 @@ function vehicle(C, X = {}) {
   const GLSL = `
 int gPart; int gReg; float gU;
 ${consts.replace(/const float AX=[^;]*;/, '')}
-const float SINK=${C.BURNT ? '1.9' : '0.0'}; // burnt out: the tyres gone, the shell down on its rims (its own frame lifted by this)
+const float SHELF=${C.BED ? '1.6' : '7.0'}; const float SINK=${C.BURNT ? '1.9' : '0.0'}; // burnt out: the tyres gone, the shell down on its rims (its own frame lifted by this)
 float roofZ(vec3 p){ return ROOF-0.011*p.y*p.y-0.0025*pow(p.x-(XF1+XR1)*0.5,2.0)${C.BURNT ? '-1.2*smoothstep(13.0,0.0,abs(p.x-(XF1+XR1)*0.5))*smoothstep(W-GW1,0.0,abs(p.y))' : ''}; }
+// the steel over each wheel, standing up into the cabin or a pickup's bed (cut away with them, you saw through to the road)
+float wells(vec3 p){ return max(min(length(vec2(p.x-WF,p.z-WR)),length(vec2(p.x-WB,p.z-WR)))-WR-2.5,W-8.4-abs(p.y)); }
 float sbx(vec3 p, vec3 c, vec3 b, float r){ return sdBox(p,c,b-r,r); }
 float rr2(vec2 p, vec2 b, float r){ vec2 q=abs(p)-b+r; return length(max(q,0.0))+min(max(q.x,q.y),0.0)-r; }
 // the top line of the lower body along its length: the bonnet falling away to the nose, the waist, the boot deck
@@ -103,7 +105,7 @@ float shell(vec3 p){
   float d=smin(body(p),green(p),1.3);
   ${C.BURNT ? 'd=smax(d,-cabin(p),0.25);' : ''}
   ${X.doors ? 'd=smax(d,-doorHole(p),0.3); // the doorways the cab doors close into' : ''}
-  ${C.BED ? 'd=smax(d,-sbx(p,vec3((XO-L+1.8+XR0-1.4)*0.5,0.0,BELT+3.0),vec3((XR0-1.4-(XO-L+1.8))*0.5,W-3.1,BELT+3.0-CLR-5.2),0.8),0.4); // the open bed, its walls left standing' : ''}
+  ${C.BED ? 'd=smax(d,-max(sbx(p,vec3((XO-L+1.8+XR0-1.4)*0.5,0.0,BELT+3.0),vec3((XR0-1.4-(XO-L+1.8))*0.5,W-3.1,BELT+3.0-CLR-5.2),0.8),-wells(p)),0.4); // the open bed, its walls left standing' : ''}
   ${C.BURNT ? 'd-=(vn(p.xy*0.11+3.0)-0.5)*0.7+(vn(p.xy*0.23+9.0)-0.5)*0.25; // the panels gently bowed and dished by the heat' : ''}
   return d; }
 float model(vec3 p){
@@ -111,7 +113,7 @@ float model(vec3 p){
   float d=shell(p);
   ${C.BURNT ? 'd=min(d,innards(p));' : ''}
   ${C.BURNT ? '' : 'for(int s=-1;s<=1;s+=2) d=min(d,sbx(p,vec3(XF0-2.4,float(s)*(W-0.2),BELT+1.7),vec3(1.5,1.6,1.05),0.6)); // the mirrors'}
-  ${C.POL ? 'd=min(d,sbx(p,vec3((XF1+XR1)*0.5+1.0,0.0,ROOF+0.7),vec3(2.0,9.6,0.95),0.6)); // the light bar' : ''}
+  ${C.POL ? `d=min(d,sbx(p,vec3((XF1+XR1)*0.5+1.0,0.0,ROOF${C.BURNT ? '-0.4' : '+0.7'}),vec3(2.0,9.6,0.95),0.6)); // the light bar${C.BURNT ? ', down with the roof' : ''}` : ''}
   d=min(d,tyres(p)); d=min(d,extra(p));
   ${X.doors ? 'd=min(d,doors(p));' : ''}
   return max(d,SINK-p.z); }
@@ -178,7 +180,6 @@ const S = SALOON;
 const BODIES = {
   v_car: S,
   v_police: { ...S, POL: 1 },
-  v_burnt: { ...S, BURNT: 1 },
   v_hatch: {
     ...S,
     L: 35.2,
@@ -246,6 +247,16 @@ const BODIES = {
     GW1: 3.6,
   },
 };
+// each of them burnt out: what's left of a car is that car (a pickup went up, and a saloon was left standing there)
+for (const [n, k] of [
+  ['v_burnt', 'v_car'],
+  ['v_burnt_hatch', 'v_hatch'],
+  ['v_burnt_wagon', 'v_wagon'],
+  ['v_burnt_suv', 'v_suv'],
+  ['v_burnt_pickup', 'v_pickup'],
+  ['v_burnt_police', 'v_police'],
+])
+  BODIES[n] = { ...BODIES[k], BURNT: 1 };
 // the trucks: a cab with its own bonnet and glass at the front, and behind it a box, or a tank
 const CAB = {
   L: 13.6,

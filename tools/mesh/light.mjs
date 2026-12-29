@@ -22,7 +22,7 @@ const MID = { err: 0.16, bend: 0.2, edge: 3.2, from: 2400 },
 const LIGHT = /@[ms]$/,
   CLOSE = /^(hero|hand)(\+|$)/, // seen both in play and close
   CAST = /^(st_|v_|hero|hand|pk_|heli|tyre)/, // (the dead have a light mesh already)
-  STREET = /^st_/;
+  STREET = /^(st_|v_burnt)/; // (and the burnt-out cars)
 
 function open(m) {
   const { vb, nv } = { vb: m.vb, nv: m.vb.length / 16 },
@@ -93,13 +93,13 @@ export function withLight(models, had = {}) {
 }
 export function writeMeshes(models) {
   const pk = JSON.parse(readFileSync(join(ROOT, 'assets/pack.json'), 'utf8')),
-    file = packMeshes(models),
+    { file, lead } = packMeshes(models),
     hash = createHash('sha256').update(file).digest('hex').slice(0, 8),
     name = `mesh.${hash}.bin`;
   for (const f of readdirSync(join(ROOT, 'assets')))
     if (/^mesh\.[0-9a-f]{8}\.bin$/.test(f)) rmSync(join(ROOT, 'assets', f));
   writeFileSync(join(ROOT, 'assets', name), file);
-  pk.mesh = { file: name, n: file.length };
+  pk.mesh = { file: name, n: file.length, lead }; // (lead: down by then, what the title needs)
   writeFileSync(join(ROOT, 'assets/pack.json'), JSON.stringify(pk));
   console.log('wrote assets/' + name, file.length, 'bytes');
 }

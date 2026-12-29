@@ -7,7 +7,7 @@ import { GS } from './gs.js';
 import { SBV, gunHD } from '../audio/audio.js';
 import { MSN, loadMusic } from '../audio/music.js';
 import { BAKE } from '../render/bake.js';
-import { meshArrived } from '../render/fig3d.js';
+import { fig3dSoon, meshFeed } from '../render/fig3d.js';
 
 // what arrived: the pack's version, the 3D pictures (bake), and which of the sound sets came in
 export const PACK = {
@@ -35,7 +35,7 @@ export function gearProgress() {
     size += q.size;
     if (!q.done) pend = true;
   }
-  return { got, size, pend };
+  return { got, size, pend, figs: !!(PACK.parts.mesh && !PACK.parts.mesh.done) }; // figs: the 3D models among it
 }
 // where assets/ is: next to dist/game.js, which records its own address in window.__DA_BASE. Empty in the one-file version
 const ASSET_URL = window.__DA_BASE ? window.__DA_BASE.replace(/dist\/$/, 'assets/') : '';
@@ -58,13 +58,74 @@ export const picture = src => {
   p.catch(() => {}); // (whoever waits for it hears of it)
   return p;
 };
-// a download that counts its bytes as they come in (from the commit that first had it; failing that, next to the game)
-async function get(f, how, ms, part) {
-  const c = new AbortController(),
-    t = setTimeout(() => c.abort(), ms);
+// What came down once is kept by the browser under the file's own name, which has its content's hash in it: opened again,
+// or after an update that left it as it was, it's read from there, wherever the page is served from this time (the
+// address changes with every version, and to the browser's own cache another address is another file). It's a help and no
+// more: without it, or out of room, everything is downloaded as ever
+const KEEP = 'the-first-dead',
+  kept = f => 'https://kept.invalid/' + f;
+const shelf = (async () => (window.__DA_BASE && window.caches ? await caches.open(KEEP) : null))().catch(() => null);
+const fromShelf = async f => {
   try {
-    let r = null;
-    if (assetUrl(f) !== ASSET_URL + f)
+    const c = await shelf,
+      r = c && (await c.match(kept(f)));
+    return r || null;
+  } catch (e) {
+    return null;
+  }
+};
+const toShelf = async (f, chunks) => {
+  try {
+    const c = await shelf;
+    if (c) await c.put(kept(f), new Response(new Blob(chunks)));
+  } catch (e) {}
+};
+// what this version no longer uses goes
+async function tidyShelf(names) {
+  try {
+    const c = await shelf;
+    if (c) for (const q of await c.keys()) if (!names.has(q.url.split('/').pop())) await c.delete(q);
+  } catch (e) {}
+}
+const nap = () => new Promise(r => setTimeout(r, 0));
+const STILL = 20000; // ms without a byte before a download is given up
+// a download, from the commit that first had the file; failing that, from next to the game. It counts its bytes as they
+// come in, hands each piece to take(), if given, and is let go only once nothing has come for a while: slow is not
+// broken. Tried once more if it breaks off
+async function get(f, part = {}, take = null) {
+  part.done = false;
+  try {
+    for (let go = 0; ; go++)
+      try {
+        return await once(f, part, take && take());
+      } catch (e) {
+        if (go) throw e;
+        await fromNowhere(f);
+      }
+  } finally {
+    part.done = true;
+  }
+}
+// (a kept copy that turned out broken isn't tried twice)
+const fromNowhere = async f => {
+  try {
+    const c = await shelf;
+    if (c) await c.delete(kept(f));
+  } catch (e) {}
+};
+async function once(f, part, eat) {
+  const c = new AbortController();
+  let t = 0;
+  const alive = () => {
+    clearTimeout(t);
+    t = setTimeout(() => c.abort(), STILL);
+  };
+  part.got = 0;
+  alive();
+  try {
+    let r = await fromShelf(f);
+    const had = !!r;
+    if (!r && assetUrl(f) !== ASSET_URL + f)
       try {
         r = await fetch(assetUrl(f), { signal: c.signal, mode: 'cors' });
         if (!r.ok) r = null;
@@ -74,17 +135,22 @@ async function get(f, how, ms, part) {
       }
     if (!r) r = await fetch(ASSET_URL + f, { signal: c.signal, mode: 'cors' });
     if (!r.ok) throw new Error(f + ' ' + r.status);
-    if (how === 'json' || !part || !r.body || !r.body.getReader) return await r[how]();
     const rd = r.body.getReader(),
       chunks = [];
     let n = 0;
     for (;;) {
       const { done, value } = await rd.read();
       if (done) break;
+      alive();
       chunks.push(value);
       n += value.length;
       part.got = n;
+      if (eat) await eat.push(value);
     }
+    clearTimeout(t);
+    if (eat) await eat.end();
+    if (!had) toShelf(f, chunks);
+    if (eat) return null;
     const out = new Uint8Array(n);
     let o = 0;
     for (const ch of chunks) {
@@ -94,87 +160,132 @@ async function get(f, how, ms, part) {
     return out.buffer;
   } finally {
     clearTimeout(t);
-    if (part) part.done = true;
   }
 }
-// the meshes come gzipped (tools/mesh/build.mjs): unzipped here, as the browser can
-const unzip = async b => {
-  const h = new Uint8Array(b, 0, 2);
-  if (h[0] !== 0x1f || h[1] !== 0x8b) return b;
-  return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-};
+// the models come gzipped (tools/mesh/meshpack.mjs): unzipped here as they come in, as the browser can, and handed on.
+// Behind the menu it stops for breath every few milliseconds, so the title keeps moving
+function models(ready) {
+  const un = new DecompressionStream('gzip'),
+    w = un.writable.getWriter(),
+    rd = un.readable.getReader(),
+    feed = meshFeed(ready);
+  const fed = (async () => {
+    let t = performance.now();
+    for (;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      feed.push(value);
+      if (performance.now() - t > (GS.booted ? 5 : 40)) {
+        await nap();
+        t = performance.now();
+      }
+    }
+    feed.end();
+  })();
+  fed.catch(() => {}); // (heard of at the end)
+  return {
+    push: b => Promise.race([w.write(b), fed]), // (broken data: known at once, not at the end)
+    end: async () => {
+      await w.close();
+      await fed;
+    },
+  };
+}
+let packList = null; // pack.json, asked for as the game's script starts
+const askPack = () =>
+  (packList ??= (async () => {
+    const c = new AbortController(),
+      t = setTimeout(() => c.abort(), 12000);
+    try {
+      const r = await fetch(ASSET_URL + 'pack.json', { signal: c.signal, mode: 'cors' });
+      if (!r.ok) throw new Error('pack.json ' + r.status);
+      return await r.json();
+    } finally {
+      clearTimeout(t);
+    }
+  })());
+// the title's 3D models, in or not coming (figuresIn waits for it)
+let figsIn = null;
 const listSize = (list, io = 1) => list.reduce((m, e) => Math.max(m, e[io] + e[io + 1]), 0); // io: where each entry keeps its offset (its length follows)
+const mb = b => (b / 1048576).toFixed(1);
+// what the title needs: how much of it is down, of how much
+function titleBytes() {
+  let g = 0,
+    n = 0;
+  for (const k of ['artA', 'artH', 'gm', 'gh', 'gt', 'gn', 'mesh']) {
+    const q = PACK.parts[k];
+    if (!q) continue;
+    const size = (k === 'mesh' && q.lead) || q.size;
+    n += size;
+    g += Math.min(q.got, size);
+  }
+  return [g, n];
+}
+// the loading screen's line and bar, going by what's down (up to 0.8 of it)
+export function titleStep(step) {
+  const [g, n] = titleBytes();
+  if (n) step(`Loading the town · ${mb(g)} of ${mb(n)} MB`, 0.03 + 0.77 * (g / n));
+}
 export async function assetsPrep(step) {
   if (!ASSET_URL) return;
-  step('Bringing in the convoy’s gear…', 0.03);
+  step('Loading the town…', 0.03);
   try {
-    const j = await get('pack.json', 'json', 12000);
+    const j = await askPack();
     PACK.v = j.v;
-    // the 3D art and the ground first, on their own, so the menu comes up as soon as it can; the rest follows behind
-    const ground = [];
+    // everything the title shows comes down together: the pictures, the ground, and the 3D models, the title's own first in
+    // their file (tools/mesh/meshpack.mjs). The menu waits for those (core/main.js): it used to come up on the old
+    // painted figures and change them for the 3D ones in front of you
+    const blob = async (f, k, size) => {
+      const q = (PACK.parts[k] = { size: size || 0, got: 0, done: false });
+      try {
+        return URL.createObjectURL(new Blob([await get(f, q)], { type: 'image/avif' }));
+      } catch (e) {
+        console.warn('The First Dead: a picture came in slowly; trying it directly', e);
+        return assetUrl(f);
+      }
+    };
+    let calm = Promise.resolve();
     if (j.ground) {
+      const B = j.ground.bytes || {};
       PACK.ground = { pos: j.ground.pos, px: j.ground.px };
-      for (const k of ['m', 'h', 't', 'n']) ground.push((PACK.ground[k] = picture(assetUrl(j.ground[k]))));
+      for (const k of ['m', 'h', 't', 'n'])
+        (PACK.ground[k] = blob(j.ground[k], 'g' + k, B[k]).then(picture)).catch(() => {}); // (whoever waits for it hears of it)
     }
-    const A = (PACK.parts.artA = { size: j.bake.an || 732000, got: 0, done: false }),
-      H = (PACK.parts.artH = { size: j.bake.hn || 122000, got: 0, done: false }),
-      tick = setInterval(() => {
-        const g = Math.min(A.got, A.size) + Math.min(H.got, H.size),
-          n = A.size + H.size;
-        step(
-          `Bringing in the 3D art · ${(g / 1048576).toFixed(1)} of ${(n / 1048576).toFixed(1)} MB`,
-          0.05 + 0.7 * (g / n)
-        );
-      }, 120);
-    let a = assetUrl(j.bake.a),
-      h = assetUrl(j.bake.h);
+    if (j.mesh) {
+      const q = (PACK.parts.mesh = { size: j.mesh.n, lead: j.mesh.lead, got: 0, done: false });
+      figsIn = new Promise(ok => {
+        calm = get(j.mesh.file, q, () => models(ok))
+          .catch(e => console.warn('The First Dead: no 3D figures this time, the pictures stand in', e))
+          .finally(ok);
+      });
+    }
+    const art = [blob(j.bake.a, 'artA', j.bake.an), blob(j.bake.h, 'artH', j.bake.hn)],
+      tick = setInterval(() => titleStep(step), 120);
     try {
-      const [ab, hb] = await Promise.all([
-        get(j.bake.a, 'arrayBuffer', 60000, A),
-        get(j.bake.h, 'arrayBuffer', 60000, H),
-      ]);
-      a = URL.createObjectURL(new Blob([ab], { type: 'image/avif' }));
-      h = URL.createObjectURL(new Blob([hb], { type: 'image/avif' }));
-    } catch (e) {
-      console.warn('The First Dead: the 3D art came in slowly; trying it directly', e);
+      const [a, h] = await Promise.all(art);
+      PACK.bake = { key: j.bake.key, hs: j.bake.hs, pos: j.bake.pos, a, h };
     } finally {
       clearInterval(tick);
     }
-    PACK.bake = { key: j.bake.key, hs: j.bake.hs, pos: j.bake.pos, a, h };
-    // what a night needs comes in once those are down (it doesn't hold up the menu): Start waits for it (ui/loading.js)
-    const calm = Promise.allSettled(ground),
-      later = [];
-    if (j.mesh) {
-      const q = (PACK.parts.mesh = { size: j.mesh.n || 7400000, got: 0, done: false });
-      later.push(
-        calm
-          .then(() => get(j.mesh.file, 'arrayBuffer', 300000, q)) // big (the cars at their full detail): it has its time
-          .then(b => {
-            q.done = false; // (down, but not on the graphics card yet)
-            return unzip(b);
-          })
-          .then(meshArrived)
-          .catch(e => console.warn('The First Dead: no 3D figures this time, the pictures stand in', e))
-          .finally(() => (q.done = true))
-      ); // the 3D figures' meshes
-    }
-    const sound = (k, ms, take, why, after = calm) => {
-      if (!j[k]) return;
-      const q = (PACK.parts[k] = { size: listSize(j[k].list, k.startsWith('vox') ? 3 : 1), got: 0, done: false });
-      later.push(
-        after
-          .then(() => get(j[k].file, 'arrayBuffer', ms, q))
-          .then(take)
-          .catch(e => console.warn('The First Dead: ' + why, e))
-      );
-    };
+    // the sounds a night needs come in once the models are down (they don't hold up the menu): Start waits for them
+    // (ui/loading.js)
+    const later = [calm],
+      sound = (k, take, why, after = calm) => {
+        if (!j[k]) return;
+        const q = (PACK.parts[k] = { size: listSize(j[k].list, k.startsWith('vox') ? 3 : 1), got: 0, done: false });
+        later.push(
+          after
+            .then(() => get(j[k].file, q))
+            .then(take)
+            .catch(e => console.warn('The First Dead: ' + why, e))
+        );
+      };
     const voices = k => vb => {
       GS.VOX = GS.VOX.concat(j[k].list.map(([id, t, d, o, n, w]) => [id, t, d, vb.slice(o, o + n), w || 'R']));
       PACK[k] = true;
     };
     sound(
       'gun',
-      120000,
       gb => {
         GS.GUNHD = j.gun.list.map(([n, o, l]) => [n, gb.slice(o, o + l)]);
         PACK.gun = true;
@@ -182,10 +293,9 @@ export async function assetsPrep(step) {
       },
       'full-quality gun sounds unavailable, using the built-in ones'
     ); // the recorded gun set, swapped in as it arrives
-    sound('vox', 150000, voices('vox'), 'no radio voices this time'); // your voice and Reyes on the radio; until they are in, the radio is clicks and static
+    sound('vox', voices('vox'), 'no radio voices this time'); // your voice and Reyes on the radio; until they are in, the radio is clicks and static
     sound(
       'mus',
-      180000,
       mb => {
         GS.MUSHD = j.mus.list.map(([n, o, l, ...x]) => [n, mb.slice(o, o + l), ...x]);
         PACK.mus = true;
@@ -195,27 +305,47 @@ export async function assetsPrep(step) {
     );
     // the voices nobody hears in the first minutes (your people, Dr. Hale, and Hawk, who comes on the radio on night 11),
     // behind everything else: nothing waits for them
-    sound(
-      'vox2',
-      200000,
-      voices('vox2'),
-      'some of the voices are missing this time',
-      Promise.allSettled(later.slice())
+    sound('vox2', voices('vox2'), 'some of the voices are missing this time', Promise.allSettled(later.slice()));
+    Promise.allSettled(later).then(() =>
+      tidyShelf(
+        new Set([j.bake.a, j.bake.h, ...['mesh', 'gun', 'vox', 'vox2', 'mus'].map(k => j[k] && j[k].file), ...(j.ground ? ['m', 'h', 't', 'n'].map(k => j.ground[k]) : [])]) // prettier-ignore
+      )
     );
   } catch (e) {
     PACK.err = String((e && e.message) || e);
     console.warn('The First Dead: the asset pack could not be reached, playing with the built-in basics', e);
   }
 }
+// the 3D models the title shows, in (or not coming: the download gives up by itself), and their shaders built, which
+// the graphics card's driver takes its own time over the first time it sees them
+export async function figuresIn(step) {
+  if (!figsIn) return;
+  const tick = setInterval(() => titleStep(step), 120);
+  try {
+    await figsIn;
+  } finally {
+    clearInterval(tick);
+  }
+  for (const t = performance.now(); fig3dSoon() && performance.now() - t < 30000; )
+    await new Promise(r => setTimeout(r, 30));
+}
 
 // runs once, in order with every other part's init, when the game starts (see src/index.js)
 export function init() {
-  if (window.__DA_DATA && window.__DA_DATA.mesh) {
-    const b = atob(window.__DA_DATA.mesh),
-      u = new Uint8Array(b.length);
-    for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
-    unzip(u.buffer).then(meshArrived);
-  } // the one-file version: the 3D figures' meshes are built in
+  if (ASSET_URL)
+    askPack().catch(() => {}); // (assetsPrep hears of it)
+  else if (window.__DA_DATA && window.__DA_DATA.mesh)
+    // the one-file version: the 3D figures' models are built in
+    figsIn = new Promise(ok => {
+      const b = atob(window.__DA_DATA.mesh),
+        u = new Uint8Array(b.length);
+      for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+      const q = models(ok);
+      q.push(u)
+        .then(q.end)
+        .catch(e => console.warn('The First Dead: no 3D figures this time, the pictures stand in', e))
+        .finally(ok);
+    });
   // type DA_STATUS() in the browser console to see where the art and sounds came from
   window.DA_STATUS = () => ({
     pack: ASSET_URL ? PACK.v || 'unreachable: ' + PACK.err : 'built in',

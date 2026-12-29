@@ -363,6 +363,8 @@ function land(w) {
         GS.hose.hot = GS.time;
       } else if ((c.soak = (c.soak || 0) + w.k / JETW.rate) > 0.8) {
         c.fire = false;
+        c.litAt = undefined; // (if it takes again, from the start: small, under its bonnet)
+        c.caughtAt = undefined;
         c.soak = 0;
         steam(c.x, c.y - 10, 12);
       }
