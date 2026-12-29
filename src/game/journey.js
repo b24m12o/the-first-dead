@@ -1520,7 +1520,7 @@ function startRide(T) {
   if (GS.streakCur && /truck/i.test(GS.streakCur[0])) GS.streakT = 0; // "the truck is here" is done with; other news waits
   GS.meta.tips = GS.meta.tips || {};
   if (!GS.meta.tips.gun)
-    showStreak('On the gun', 'Hold click to fire · watch the heat bar: too hot, and it stops', true);
+    showStreak('On the gun', 'Watch the heat bar: too hot, and it stops', true);
   GS.meta.tips.gun = 1; // (told on your first ride, not every one)
   // the dead already shambling about on the road ahead, out of sight: there when the truck comes round the corner
   const r = T.ride;
