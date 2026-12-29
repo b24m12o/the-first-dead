@@ -88,7 +88,7 @@ async function tidyShelf(names) {
   } catch (e) {}
 }
 const nap = () => new Promise(r => setTimeout(r, 0));
-const STILL = 20000; // ms without a byte before a download is given up
+const STILL = 20; // seconds without a byte before a download is given up
 // a download, from the commit that first had the file; failing that, from next to the game. It counts its bytes as they
 // come in, hands each piece to take(), if given, and is let go only once nothing has come for a while: slow is not
 // broken. Tried once more if it breaks off
@@ -115,13 +115,12 @@ const fromNowhere = async f => {
 };
 async function once(f, part, eat) {
   const c = new AbortController();
-  let t = 0;
-  const alive = () => {
-    clearTimeout(t);
-    t = setTimeout(() => c.abort(), STILL);
-  };
+  // counted a second at a time, and only while it's the line that's waited for: a page too busy to look, or still taking
+  // in what came (a slow machine starting up), isn't a line gone dead
+  let quiet = 0,
+    busy = false;
+  const t = setInterval(() => !busy && ++quiet >= STILL && c.abort(), 1000);
   part.got = 0;
-  alive();
   try {
     let r = await fromShelf(f);
     const had = !!r;
@@ -141,13 +140,17 @@ async function once(f, part, eat) {
     for (;;) {
       const { done, value } = await rd.read();
       if (done) break;
-      alive();
+      quiet = 0;
       chunks.push(value);
       n += value.length;
       part.got = n;
-      if (eat) await eat.push(value);
+      if (eat) {
+        busy = true;
+        await eat.push(value);
+        busy = false;
+      }
     }
-    clearTimeout(t);
+    clearInterval(t);
     if (eat) await eat.end();
     if (!had) toShelf(f, chunks);
     if (eat) return null;
@@ -159,7 +162,7 @@ async function once(f, part, eat) {
     }
     return out.buffer;
   } finally {
-    clearTimeout(t);
+    clearInterval(t);
   }
 }
 // the models come gzipped (tools/mesh/meshpack.mjs): unzipped here as they come in, as the browser can, and handed on.

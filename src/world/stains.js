@@ -25,6 +25,7 @@ function noise(x, y, s) {
   return a + (hash(i + 1, j, s) - a) * u + (b + (hash(i + 1, j + 1, s) - b) * u - a - (hash(i + 1, j, s) - a) * u) * v;
 }
 let pix;
+const BYHAND = { willReadFrequently: true }; // (painted dot by dot: kept off the graphics card, there and back for each is slow)
 
 // a dip in the road: how far in from the water's edge (1 across it, about; less than nothing outside) a spot is: a few slow
 // waves round it, and here and there a smaller one it has run into
@@ -52,7 +53,7 @@ function water(w, h, sc, seed, put) {
   pix = pix || document.createElement('canvas');
   pix.width = W;
   pix.height = H;
-  const c = pix.getContext('2d'),
+  const c = pix.getContext('2d', BYHAND),
     im = c.createImageData(W, H),
     d = im.data;
   for (let j = 0; j < H; j++)
@@ -201,7 +202,7 @@ export function bloodPicture(a, size, sc, seed, run, core, soak) {
   }
   pix = pix || document.createElement('canvas');
   pix.width = pix.height = W;
-  const c = pix.getContext('2d'),
+  const c = pix.getContext('2d', BYHAND),
     im = c.createImageData(W, W),
     o = im.data,
     hm = new Float32Array((W + 8) ** 2),
@@ -253,8 +254,10 @@ export function bloodPicture(a, size, sc, seed, run, core, soak) {
 // the same long dry, twelve of them, turned and sized as they are laid on the ground (world/map.js): near black where it
 // lay deep, a dull brown where it was thin, a dark line left round it as it dried inward, and worn: feet and tyres have
 // taken it off the high stones of the road, in patches, and it has cracked where it was thickest
+// (always the same twelve: painted for the first street, and kept for every one after it)
+let dried = null;
 export function dryBlood() {
-  return Array.from({ length: 12 }, (_, k) => {
+  return (dried ??= Array.from({ length: 12 }, (_, k) => {
     const N = 228,
       cv = document.createElement('canvas');
     cv.width = cv.height = N;
@@ -286,7 +289,7 @@ export function dryBlood() {
       }
     c.putImageData(im, 0, 0);
     return cv;
-  });
+  }));
 }
 
 // a line of points, laid on in passes: n of them, each from somewhere near the start to somewhere further on, wander
