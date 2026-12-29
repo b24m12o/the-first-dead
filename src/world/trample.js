@@ -271,7 +271,8 @@ function shoveCar(e, c, dt) {
 const CARBODY = 16, // (how near its middle comes to a car's side: the breadth of its body)
   FAST = { charge: 1, sprint: 1, rush: 1 };
 const AT = { x: 0, y: 0, vx: 0, vy: 0 };
-function offCars(e, dt, stuck) {
+// stuck: the car won't move; gives: it's being thrown aside by a charge, and doesn't stop it
+function offCars(e, dt, stuck, gives = false) {
   if (GS.time < (e.thruT || 0)) return;
   AT.x = e.x;
   AT.y = e.y;
@@ -289,7 +290,7 @@ function offCars(e, dt, stuck) {
   e.x += dx * k;
   e.y += dy * k;
   if (FAST[e.st]) {
-    if (into > 0.5 && !(e.bait && near(e, e.bait.x, e.bait.y, 90))) slam(e, nx, ny); // (the car it's after: bossCharge)
+    if (into > 0.5 && !gives && !(e.bait && near(e, e.bait.x, e.bait.y, 90))) slam(e, nx, ny); // (the car it's after: bossCharge)
     return;
   }
   e.wgN = 0; // (it's only a car: not wedged in a building, enemy-ai.js giantWedge)
@@ -351,7 +352,10 @@ export function trampleTick(dt) {
   for (const e of GS.enemies) {
     if (!e.big || e.dead || e.fly || (e.z || 0) > 10 || !(e.emerge >= 1) || e.cine || e.dormant) continue;
     const sp = Math.hypot(e.vx || 0, e.vy || 0);
-    if (sp < 12 * GK) continue;
+    if (sp < 12 * GK) {
+      if (!e.chase && !e.unw) offCars(e, dt, false); // (stopped, or come down, against one)
+      continue;
+    }
     const ux = e.vx / sp,
       uy = e.vy / sp,
       r = e.r * 0.8;
@@ -395,6 +399,6 @@ export function trampleTick(dt) {
       e.x -= e.vx * dt * 0.4;
       e.y -= e.vy * dt * 0.4;
     }
-    if (!chased && !(plow && held === 1) && !e.unw) offCars(e, dt, held !== 1);
+    if (!chased && !e.unw) offCars(e, dt, held !== 1, plow && held === 1);
   }
 }
