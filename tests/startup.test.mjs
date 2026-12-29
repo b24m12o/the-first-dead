@@ -36,10 +36,14 @@ async function onePage(b, pack) {
     await pg.click('#survBtn');
     await pg.waitForTimeout(800);
     await pg.click('#startBtn');
+    // a first run opens on its scene (scenes.test.mjs plays it through: 16 seconds of it, but minutes drawn in software),
+    // and any key goes on to the night, as it does for a player
+    await pg.waitForFunction(`document.body.dataset.st === 'cine'`);
     let st = null;
     for (let i = 0; i < 120; i++) {
       await pg.waitForTimeout(1000);
       st = await pg.evaluate('typeof DA_STATUS === "function" ? DA_STATUS() : null');
+      if ((await pg.evaluate('document.body.dataset.st')) === 'cine') await pg.keyboard.press('Space'); // (it asks for a moment of the scene first)
       if (
         st &&
         st.voices &&

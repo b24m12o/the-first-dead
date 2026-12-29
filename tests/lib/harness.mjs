@@ -16,6 +16,9 @@ export const browser = () =>
       '--use-angle=swiftshader',
       '--enable-unsafe-swiftshader',
       '--ignore-gpu-blocklist',
+      // the pictures painted on a 2D canvas are painted by the processor. Left to the software graphics card, whose every
+      // stroke and read-back goes through it, GitHub's machines took seven times as long over a street (147 s of pace.test.mjs, not 22)
+      '--disable-accelerated-2d-canvas',
       '--autoplay-policy=no-user-gesture-required',
     ],
   });
