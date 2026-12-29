@@ -127,6 +127,8 @@ function cineEnd() {
   cam.cine = null;
   if (CINE.boss) {
     CINE.boss.cine = null;
+    CINE.boss.z = 0; // (skipped as he stepped down out of Engine 4, he stayed that high off the road for the whole fight, and
+    // what's off the ground goes over cars and fences)
     CINE.boss.t0 = GS.time; // its clock (and its par) starts when the fight does
     CINE.boss.emerge = Math.max(CINE.boss.emerge, 0.6);
     CINE.boss.rev = Math.max(CINE.boss.rev ?? 1, 0.7);

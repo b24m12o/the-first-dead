@@ -75,7 +75,7 @@ import {
   propShadow,
 } from './decor.js';
 import { HATCHES } from '../world/sewers.js';
-import { liveBlock, solidPt, wreckPose } from '../world/nav.js';
+import { carHalf, liveBlock, solidPt, wreckPose } from '../world/nav.js';
 import { drawTruckGun } from '../game/truckgun.js';
 import { fuelRow, truckCans } from '../game/journey.js';
 const DQ = [];
@@ -324,6 +324,27 @@ function drawGen0() {
 const drawClimber = p => drawOnTruck(drawRanger, p);
 // one of the dead, hanging off its side
 const drawClinger = e => drawOnTruck(drawEnemy, e);
+// a boss towers over the clutter it wades through; but one that walks as a man does is behind a car it stands behind (his
+// boots were drawn on its roof). The Abomination climbs over things, and Roadkill's long body reaches out over them
+function bossKey(e) {
+  let k = e.y + 240;
+  if (e.btype === 'abom' || e.btype === 'roadkill' || (e.z || 0) > 10 || GS.time < (e.thruT || 0)) return k;
+  for (const c of cars) {
+    const dx = e.x - c.x,
+      dy = e.y - c.y;
+    if (dx * dx + dy * dy > 110 * 110) continue;
+    const [hl, hw] = carHalf(c),
+      ca = Math.cos(c.a),
+      sa = Math.sin(c.a),
+      u = dx * ca + dy * sa,
+      v = -dx * sa + dy * ca,
+      qu = clamp(u, -hl, hl),
+      qv = clamp(v, -hw, hw);
+    // (the nearest of the car to him is further down the screen than he is)
+    if (qu * sa + qv * ca - dy > 0.35 * Math.hypot(u - qu, v - qv)) k = Math.min(k, carKey(c) - 0.5);
+  }
+  return k;
+}
 // someone getting into the truck: inside its cab, it's drawn over them
 const cabKey = o => (o.getIn && o.getIn.under ? Math.min(o.y, carKey(GS.truck) - 0.5) : o.y);
 // a can standing by the truck, full or empty, or on its way down to there off his back (journey.js: fuelRow)
@@ -480,7 +501,7 @@ export function drawCasters() {
     for (const e of L)
       if (e.cling && GS.truck && !GS.truck.gone)
         push(carKey(GS.truck) + 0.003, drawClinger, e); // with the truck they hang off: on its near side too
-      else push(e.y + (e.type === 'queen' ? 240 : 0), drawEnemy, e); // bosses tower over the cars and clutter they wade through
+      else push(e.type === 'queen' ? bossKey(e) : e.y, drawEnemy, e);
   }
   if (GS.P && onTruck(GS.P) && !GS.NOHERO)
     push(carKey(GS.truck) + 0.01, drawClimber, GS.P); // up its ladder and along its roof (walking round to it, he's where he stands: behind the truck when it's between you and him)

@@ -7,10 +7,10 @@ import { CLIP_END, abom3dOn, clipAbom } from '../render/abom.js';
 import { placeStage } from './setpieces.js';
 import { GS } from '../core/gs.js';
 import { $ } from '../core/errors.js';
-import { TAU, angDiff, clamp, d2, rand, randi } from '../core/util.js';
+import { TAU, angDiff, clamp, d2, lerp, rand, randi } from '../core/util.js';
 import { saveMeta } from '../core/settings.js';
 import { LAYOUT, MH, MW, TILE, WH, WW, cars, houses, lamps, roofs, trees, ttype } from '../world/map.js';
-import { flow, blockPt, los, reachPt } from '../world/nav.js';
+import { flow, blockPt, inCarPt, los, reachPt } from '../world/nav.js';
 import { roofStop } from '../world/roofs.js';
 import { viewH, viewW } from '../render/sprites.js';
 import { MUS, noise, spat } from '../audio/audio.js';
@@ -114,6 +114,30 @@ export function freeAround(x, y, r = 22) {
     !blockPt(x, y - r)
   );
 }
+// nothing in the way all along a straight walk, for something this wide (r either side): no car, post, wall or tree
+const SHOULDERS = 18, // (a boss on two feet, across the shoulders, and a little over)
+  ROOMY = 32,
+  TIGHT = 14; // (the least of it: where there's no wider way)
+const roomFor = (x, y, r) =>
+  freeAround(x, y, r) && [-0.7, 0.7].every(k => !blockPt(x + r * k, y + r * k) && !blockPt(x + r * k, y - r * k)); // (freeAround, and its corners)
+function clearWalk(x0, y0, x1, y1, r = SHOULDERS) {
+  const d = Math.hypot(x1 - x0, y1 - y0),
+    n = Math.max(1, Math.ceil(d / 8));
+  for (let i = 0; i <= n; i++) if (!roomFor(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, r)) return false;
+  return true;
+}
+// the way for it to walk from (x, y) that's nearest to straight at you: up to len, clear all the way, or null.
+// ok(x, y): what else the ground there must be
+function wayToYou(x, y, len, r = SHOULDERS, ok = () => true) {
+  const a = toYou(x, y);
+  for (const k of [1, 0.75, 0.5])
+    for (const o of [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1, 1.25, -1.25]) {
+      const ex = x + Math.cos(a + o) * len * k,
+        ey = y + Math.sin(a + o) * len * k;
+      if (Math.hypot(ex - GS.P.x, ey - GS.P.y) > 60 && ok(ex, ey) && clearWalk(x, y, ex, ey, r)) return [ex, ey];
+    }
+  return null;
+}
 // d0, d1 at the old size of things (core/scale.js)
 // (under a roof: inside a roofed building, or under a canopy; nothing comes out there that you could see)
 export const roofed = (x, y) =>
@@ -136,7 +160,8 @@ const FRAME_IN = 0.36;
 // (the Abomination wider all round: its legs and blades reach out from it and it climbs about as it comes up: OPEN_ABOM)
 const OPEN_W = 70,
   OPEN_UP = 150,
-  OPEN_ABOM = [160, 210, 110];
+  OPEN_ABOM = [160, 210, 110],
+  HOLE_CLEAR = 65; // how far any car must be from the hole it tears in the street: its feet come down that far out
 function openUp(x, y, [W, UP, DN] = [OPEN_W, OPEN_UP, 30]) {
   for (let dy = -UP; dy <= DN; dy += 20)
     for (let dx = -W; dx <= W; dx += 20) {
@@ -145,6 +170,11 @@ function openUp(x, y, [W, UP, DN] = [OPEN_W, OPEN_UP, 30]) {
     }
   return !trees.some(t => Math.abs(t.x - x) < 70 * t.s + W * 0.5 && t.y - y < 60 && y - t.y < UP + 60);
 }
+const carWithin = (x, y, r) => {
+  for (let dy = -r; dy <= r; dy += r / 4)
+    for (let dx = -r; dx <= r; dx += r / 4) if (dx * dx + dy * dy <= r * r && inCarPt(x + dx, y + dy)) return true;
+  return false;
+};
 function stageSpot(d0, d1, room) {
   const P = GS.P;
   for (let k = 0; k < 140; k++) {
@@ -155,6 +185,7 @@ function stageSpot(d0, d1, room) {
     const x = P.x + Math.cos(a) * r,
       y = P.y + Math.sin(a) * r;
     if (!freeAround(x, y, 30 * GK) || roofed(x, y) || (k < 120 && !framed(x, y))) continue;
+    if (room && carWithin(x, y, HOLE_CLEAR)) continue;
     if (strict && !openUp(x, y, room)) continue; // (room round it for all of it: walls and trees don't cut into it)
     const tx = Math.floor(x / TILE),
       ty = Math.floor(y / TILE);
@@ -371,7 +402,7 @@ export function chaseEntrance(T, got) {
       if (!freeAround(x, y, 30)) continue;
       const cx = (T.x + x) / 2,
         cy = (T.y + y) / 2,
-        ww = wayIn(cx, cy, x, y, back);
+        ww = wayIn(cx, cy, x, y, back, SHOULDERS) || wayIn(cx, cy, x, y, back, TIGHT);
       if (ww) {
         S = [x, y, cx, cy];
         w = ww;
@@ -527,8 +558,9 @@ const WALK_TRIES = 40,
   GRAVE_OUT = 110, // (how far out of its crypt's door the Gravekeeper walks before it turns on you)
   PZ_OUT = 150; // (and Patient Zero, out of the hospital's)
 // a way on for a boss that comes on foot: from just out of sight of the scene (its camera on cx, cy) in a clear
-// straight run to (x, y), coming from about bearing h (from x, y outward); its start, heading and length, or null
-function wayIn(cx, cy, x, y, h) {
+// straight run to (x, y), coming from about bearing h (from x, y outward), r clear either side of it; its start, heading
+// and length, or null
+function wayIn(cx, cy, x, y, h, r) {
   const m = 70 * GK;
   for (const o of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.75, -1.75]) {
     const a = h + o,
@@ -542,7 +574,7 @@ function wayIn(cx, cy, x, y, h) {
     for (; k < 1400 * GK; k += 14 * GK) {
       sx = x + ca * k;
       sy = y + sa * k;
-      if (!freeAround(sx, sy, 22 * GK) || roofed(sx, sy)) {
+      if (!roomFor(sx, sy, r) || roofed(sx, sy)) {
         ok = false;
         break;
       }
@@ -609,6 +641,13 @@ function flowWay(cx, cy) {
         break;
       }
     }
+    // (tile to tile past a car set at an angle, a corner of it can be in the way)
+    for (let i = 1; i < pts.length && ok; i++)
+      for (let j = 0; j < 4; j++) {
+        const x = lerp(pts[i - 1][0], pts[i][0], j / 4),
+          y = lerp(pts[i - 1][1], pts[i][1], j / 4);
+        for (const o of [-TIGHT, TIGHT]) if (inCarPt(x + o, y) || inCarPt(x, y + o)) ok = false;
+      }
     if (!ok || pts.length < 3) continue;
     let len = 0;
     for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
@@ -623,8 +662,31 @@ function rkStop(c, h) {
     if (freeAround(c.x + ch * d, c.y + sh * d, RK_BODY)) return [c.x + ch * (d + 4), c.y + sh * (d + 4)];
   return null;
 }
-// the Fire Chief's engine: a stopping place in sight, and a clear straight run of road up to it (across the screen
-// if it can: you see it come), long enough for it to come out of the dark; null if there's none
+// the Fire Chief's engine: a stopping place in sight, a clear straight run of road up to it (across the screen if it
+// can: you see it come), long enough for it to come out of the dark, and a clear way on for him from its cab door
+// (cabWay); null if there's none
+const CABX = 41, // (the cab doorway's middle, back from the hinge: tools/mesh/vehicles.mjs CAB_DOOR, x 36 to 54)
+  CAB_OUT = [22, 48], // out from the engine's middle: in the open doorway, on the step; down and out past the open door
+  CAB_WALK = 110; // how far on he comes from there
+// out of the cab of an engine stopped at (x, y) heading a: the door on your side, or the other if a car, a wall or a
+// post is in the way there, with r clear either side of him. { sd: the side (1 its left), door: where he's down in the street, on: where he walks to }
+function cabWay(x, y, a, r) {
+  const c = Math.cos(a),
+    s = Math.sin(a),
+    cabX = x + c * CABX,
+    cabY = y + s * CABX,
+    yours = (GS.P.x - cabX) * s - (GS.P.y - cabY) * c >= 0 ? 1 : -1;
+  for (const sd of [yours, -yours]) {
+    const lx = s * sd,
+      ly = -c * sd,
+      door = [cabX + lx * CAB_OUT[1], cabY + ly * CAB_OUT[1]];
+    if (!clearWalk(cabX + lx * CAB_OUT[0], cabY + ly * CAB_OUT[0], ...door, r)) continue;
+    // (and clear of the engine he got out of: it isn't one of the street's cars till he's out)
+    const on = wayToYou(...door, CAB_WALK, r, (ex, ey) => (ex - x) * lx + (ey - y) * ly >= CAB_OUT[1] - 4);
+    if (on) return { sd, door, on };
+  }
+  return null;
+}
 function engineRoute(home) {
   const P = GS.P,
     HL = 62,
@@ -632,16 +694,20 @@ function engineRoute(home) {
     L = 420 * GK + 260,
     clear = (x, y, a, hl = HL) => {
       const c = Math.cos(a),
-        s = Math.sin(a);
-      for (let u = -hl; u <= hl; u += 14)
-        for (let v = -HW; v <= HW; v += 12.5) if (blockPt(x + u * c - v * s, y + u * s + v * c)) return false;
+        s = Math.sin(a),
+        n = Math.ceil((2 * hl) / 12);
+      for (let i = 0; i <= n; i++)
+        for (let v = -HW; v <= HW; v += 12.5) {
+          const u = -hl + (2 * hl * i) / n; // (both ends of it too)
+          if (blockPt(x + u * c - v * s, y + u * s + v * c)) return false;
+        }
       return true;
     };
   let best = null;
-  for (let k = 0; k < 40; k++) {
+  for (let k = 0; k < 90; k++) {
     // (home: his own station, at the motel: it pulls up outside it, near as it can get)
-    const [x, y] = home && k < 30 ? [home[0] + rand(-2, 2) * TILE, home[1] + rand(-2, 2) * TILE] : stageSpot(520, 660);
-    if (home && k < 30 && !framed(x, y)) continue;
+    const [x, y] = home && k < 60 ? [home[0] + rand(-2, 2) * TILE, home[1] + rand(-2, 2) * TILE] : stageSpot(520, 660);
+    if (home && k < 60 && !framed(x, y)) continue;
     if (Math.hypot(x - P.x, y - P.y) < 150 * GK) continue;
     for (let j = 0; j < 8; j++) {
       const a = (j / 8) * TAU + rand(-0.15, 0.15),
@@ -652,16 +718,20 @@ function engineRoute(home) {
       for (let u = 40; u <= L && ok; u += 40) ok = clear(x - c * u, y - s * u, a, 40); // the road it comes up
       if (!ok) continue;
       const sc = Math.abs(c) + rand(0, 0.25); // (across the screen: the screen is wider than tall)
-      if (!best || sc > best.sc) best = { x, y, a, L, sc };
+      // (rather with room about him as he gets out than squeezing down between his engine and a car)
+      const wide = cabWay(x, y, a, ROOMY),
+        out = wide || cabWay(x, y, a, SHOULDERS),
+        v = sc + (wide ? 1 : 0);
+      if (out && !(best && v <= best.sc)) best = { x, y, a, L, sc: v, out };
     }
-    if (best && best.sc > 0.9) break;
+    if (best && best.sc > 1.9) break;
   }
   return best;
 }
 function engineIn(bt) {
   const R0 = engineRoute(placeStage('chief'));
   if (!R0) return false;
-  const { x, y, a, L } = R0,
+  const { x, y, a, L, out } = R0,
     c = Math.cos(a),
     s = Math.sin(a),
     DRV = 2.0, // driving in
@@ -694,20 +764,16 @@ function engineIn(bt) {
   // it is there in the doorway, up on the cab's step, ducking out from under the roof: down onto the street, clear of
   // the door, and it turns on you, dragging the axe. The engine isn't solid till it's out (it joins the street's cars
   // then: a car you stand in shoves you out of it)
-  const CABX = 41, // (the doorway's middle, back from the hinge: tools/mesh/vehicles.mjs CAB_DOOR, x 36 to 54)
-    cabX = x + c * CABX,
+  const cabX = x + c * CABX,
     cabY = y + s * CABX,
-    sd = (GS.P.x - cabX) * s - (GS.P.y - cabY) * c >= 0 ? 1 : -1, // (its left side: s, -c; that door's bone 1)
-    lx = s * sd,
+    { sd, door, on } = out,
+    lx = s * sd, // (its left side: s, -c; that door's bone 1)
     ly = -c * sd,
-    seat = [cabX + lx * 22, cabY + ly * 22], // in the open doorway, on the step
-    door = [cabX + lx * 48, cabY + ly * 48], // down and out past the open door
+    seat = [cabX + lx * CAB_OUT[0], cabY + ly * CAB_OUT[0]],
     DOOR0 = DRV + 0.2, // the door: opening for 0.4 s
     tR = DRV + 0.45,
-    toY = toYou(door[0], door[1]),
-    on = [door[0] + Math.cos(toY) * 110, door[1] + Math.sin(toY) * 110],
     SPC = 62,
-    tOut = (Math.hypot(door[0] - seat[0], door[1] - seat[1]) + 110) / SPC;
+    tOut = (CAB_OUT[1] - CAB_OUT[0] + Math.hypot(on[0] - door[0], on[1] - door[1])) / SPC;
   T.door = [0, 0];
   // the cab is full of smoke (the fire on Main): the door lets it out in a thick roll, and it steps out through it
   const puff = (k, big) => {
@@ -851,7 +917,7 @@ const ENTRANCE = {
     let x, y, w;
     for (let i = 0; i < WALK_TRIES && !w; i++) {
       [x, y] = stageSpot(520, 680);
-      w = wayIn(x, y, x, y, Math.atan2(y - GS.P.y, x - GS.P.x));
+      w = wayIn(x, y, x, y, Math.atan2(y - GS.P.y, x - GS.P.x), i < WALK_TRIES * 0.75 ? SHOULDERS : TIGHT);
     }
     if (!w) {
       // no straight way in anywhere: it comes the way the dead come at you, round what's in the way
@@ -1148,7 +1214,7 @@ const ENTRANCE = {
           st = rkStop(c, h); // where it stops: the car just within its sign's reach
         if (!st) continue;
         const [sx, sy] = st;
-        const w = wayIn(c.x, c.y, sx, sy, h);
+        const w = wayIn(c.x, c.y, sx, sy, h, SHOULDERS) || wayIn(c.x, c.y, sx, sy, h, TIGHT);
         if (w) {
           run = { ...w, stop: [sx, sy] };
           break;
@@ -1329,6 +1395,7 @@ const ENTRANCE = {
     // at the Starlite (or with no road for an engine): a siren winds up, the street catches fire in a ring, its radio
     // crackles, and it walks out through the flames dragging its axe on the concrete
     const [x, y] = placeStage('chief'), // at the Starlite, out of the burnt fire station
+      to = wayToYou(x, y, 168) || [x, y + 1], // (nothing in his way; boxed in, he stands where he is)
       steps = [[0.2, () => sfx.siren(x, y, 2)]];
     ringFires(x, y, 7, 60, 100, 18, 0.5, steps);
     steps.push([1.5, () => sfx.radio(x, y)]);
@@ -1356,8 +1423,8 @@ const ENTRANCE = {
           }); // out of the smoke
         return walkOut(
           bossArrive(x, y, true),
-          toYou(x, y),
-          2.4,
+          Math.atan2(to[1] - y, to[0] - x),
+          Math.hypot(to[0] - x, to[1] - y) / 70,
           70,
           1.2,
           (e, dt) => {

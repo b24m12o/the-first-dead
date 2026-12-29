@@ -3,7 +3,8 @@
 // off the screen, or out of something you see it come out of: the street it tears open, a crypt's door, the
 // hospital's), and once it's out it is in the middle of the shot and in plain sight: no roof, wall or tree over it
 // (what it changes on the screen, against the same frame with those faded right down). And it walks there: it is never
-// moved in a jump.
+// moved in a jump, and never through a car (the Fire Chief used to step down out of Engine 4 and straight on through
+// whatever was parked beside it).
 import { openGame, check } from './lib/harness.mjs';
 
 export const name = 'entrances: every boss comes on where you can see it';
@@ -61,8 +62,8 @@ export async function run(b, half) {
         for (let i = 0; i < 4000; i++) { const x = (6 + rr() * (MW - 12)) * TILE, y = (6 + rr() * (MH - 12)) * TILE;
           if (near && i < 3000 && !near.some(([a, c]) => { const dd = Math.hypot(x - a, y - c); return dd > 330 * GK && dd < 700 * GK; })) continue;
           if (freeAround(x, y, 30) && reachPt(x, y) && !blockPt(x, y)) { GS.P.x = x; GS.P.y = y; break; } }
-        let q = null, jump = 0;
-        const st = n => { for (let i = 0; i < n; i++) { if (GS.state === 'levelup') { GS.luOpenT = 0; choose(0); } const was = q ? [q.x, q.y] : null; update(1 / 60); tickWorld(1 / 60); updateCamera(1 / 60); GS.P.hp = S.maxHp; if (q && GS.state === 'cine') jump = Math.max(jump, Math.hypot(q.x - was[0], q.y - was[1])); } };
+        let q = null, jump = 0, inCar = 0;
+        const st = n => { for (let i = 0; i < n; i++) { if (GS.state === 'levelup') { GS.luOpenT = 0; choose(0); } const was = q ? [q.x, q.y] : null; update(1 / 60); tickWorld(1 / 60); updateCamera(1 / 60); GS.P.hp = S.maxHp; if (q && GS.state === 'cine') { jump = Math.max(jump, Math.hypot(q.x - was[0], q.y - was[1])); if (!(q.z > 10) && inCarPt(q.x, q.y, 8)) inCar++; } } };
         st(30); GS.enemies.length = 0; GS.queue = []; CINE.dug = false;
         bossEntrance('${bt}');
         for (let i = 0; i < 60 * 6 && !q; i++) { st(1); q = GS.enemies.find(e => e.type === 'queen'); }
@@ -82,7 +83,7 @@ export async function run(b, half) {
           o['k' + key] = +v.toFixed(2);
           o['at' + key] = [+((q.x - cam.x) * ZOOM / innerWidth).toFixed(2), +((q.y - cam.y) * ZOOM / innerHeight).toFixed(2)];
         }
-        o.jump = +jump.toFixed(1);
+        o.jump = +jump.toFixed(1); o.inCar = inCar;
         return o; })()`);
       n++;
       const why = [];
@@ -93,6 +94,7 @@ export async function run(b, half) {
       if (r.crypt) crypts++;
       // (walking, a few px a frame; the Gravekeeper, wider than his crypt's door, was shoved about in it and thrown clear)
       if (r.jump > 7) why.push(`it jumped ${r.jump} px in a frame`);
+      if (r.inCar) why.push(`it went through a car (${r.inCar} frames)`);
       for (const key of ['a', 'b']) {
         const k2 = r['k' + key],
           at = r['at' + key];
