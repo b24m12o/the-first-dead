@@ -106,7 +106,8 @@ export function newRun(forMenu = false) {
     dashCd: 0,
     dashT: 0,
     dashA: 0,
-    dashHop: false, // backing off: a hop, not a roll (abilities.js)
+    tumble: 0, // head over heels in a roll for this long yet: no shooting (update.js)
+    dashBack: false, // rolling backward, away from the aim (abilities.js)
     vault: null, // going through a window (windows.js)
     inv: 0,
     recoil: 0,
