@@ -15,7 +15,7 @@ import { TRAITS, freeSpot, makeSurvivor, rollBud } from '../actors/backups.js';
 import { RADIO, radio, radioKey } from '../audio/radio.js';
 import { OBJ_NAME } from './objective-flow.js';
 import { planHorde, smallHorde } from './horde.js';
-import { giveTraps, trapKitStreak } from './traps.js';
+import { giveTraps, trapKitShow } from './traps.js';
 import { planSiege, siegeHouse } from './siege.js';
 import { BOSS_HORDE_J, HILL_J, HORDE_J } from './route.js';
 import { deedFewer } from './deeds.js';
@@ -100,7 +100,7 @@ export function nightSetup() {
     if (GS.RUN.hm && GS.wave === 1) {
       const kit = { mine: 3, drum: 2, noise: 1, rig: 1 };
       giveTraps(kit);
-      GS.later.push({ t: 3, fn: () => trapKitStreak(kit) });
+      GS.later.push({ t: 3, fn: () => trapKitShow(kit, true) });
     }
   } // tonight is the horde's: a thin trickle of the usual dead, then the mass
   if (boss && GS.RUN.journey && BOSS_HORDE_J[GS.wave] && !GS.horde) {

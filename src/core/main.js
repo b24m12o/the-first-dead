@@ -13,7 +13,7 @@ import { opt, saveMeta } from './settings.js';
 import { setTilt } from './scale.js';
 import { gl, glc } from '../render/gl.js';
 import { BAKE, bakePrep } from '../render/bake.js';
-import { assetsPrep } from './assets.js';
+import { assetsPrep, figuresIn } from './assets.js';
 import { blazePrep } from '../render/blaze3d.js';
 import { muzzlePrep } from '../render/muzzle3d.js';
 import { fireballPrep } from '../render/fireball.js';
@@ -55,7 +55,9 @@ export let FPSV = 60;
 // back up once there is headroom again. Where it settled is kept, so the next time it starts there
 const RS_LOW = 0.7, // as soft as it goes with everything drawn
   RS_LEAST = 0.5; // and, on a card that's too slow even so, with the lighter picture (GS.lite: gfxPreset in sprites.js)
-let rsKept = false;
+let rsKept = false,
+  playT = 0; // since play began or came back: its first moments, with everything drawn for the first time, say nothing about the card
+const SETTLE = 3; // (s)
 function sharp(v, lite = GS.lite) {
   GS.rsCap = Math.min(GS.RS_MAX, v);
   GS.lite = lite;
@@ -74,6 +76,7 @@ function keepSmooth(raw, now) {
       GS.rsDropT = now;
     }
   }
+  if ((playT += raw) < SETTLE) return;
   perfAcc += Math.min(raw, 0.25); // (a hitch, the tab left and come back to, is not a slow card: it counts for little among ninety)
   perfN++;
   if (perfN < 90 && !(perfAcc >= 3 && perfN >= 12)) return;
@@ -195,7 +198,8 @@ function frame(now) {
     tickWorld(sdt);
     tickDown(sdt);
   } else tickWorld(0);
-  if (GS.state === 'play' && raw < 1 && frameGap() <= 1000 / 60) keepSmooth(raw, now);
+  if (GS.state !== 'play') playT = 0;
+  else if (raw < 1 && frameGap() <= 1000 / 60) keepSmooth(raw, now);
   if (!window.__nr) {
     render();
   }
@@ -203,6 +207,11 @@ function frame(now) {
   GS.inFrame = false;
   requestAnimationFrame(frame);
 }
+const roll = () =>
+  requestAnimationFrame(t => {
+    last = t;
+    requestAnimationFrame(frame);
+  });
 async function boot() {
   setTilt(opt.tilt); // the camera's tilt, as last set (Settings: Camera)
   glc.addEventListener('webglcontextlost', ev => {
@@ -230,7 +239,7 @@ async function boot() {
   });
   try {
     await assetsPrep(loadStep);
-    loadStep('Unpacking the 3D art…', 0.78);
+    loadStep('Unpacking the 3D art…');
     await breathe();
     await bakePrep();
     fireballPrep();
@@ -244,7 +253,7 @@ async function boot() {
     BAKE.diag.why = 'setup error';
     console.warn('The First Dead: 3D setup failed', err);
   }
-  loadStep('Painting the town…', 0.88);
+  loadStep('Painting the town…');
   await breathe();
   paintAtlas();
   GS.PARTREG = PREG();
@@ -268,12 +277,15 @@ async function boot() {
     fx.fillRect(0, 0, 1, 1);
     GS.texAtlN = texFromCanvas(fc, false);
   } // flat until the relief is ready
-  genNormals(() => {
-    const old = GS.texAtlN;
-    GS.texAtlN = texFromCanvas(atlN, true);
-    gl.deleteTexture(old);
-    atlN.width = 1;
-  });
+  const relief = new Promise(ok =>
+    genNormals(() => {
+      const old = GS.texAtlN;
+      GS.texAtlN = texFromCanvas(atlN, true);
+      gl.deleteTexture(old);
+      atlN.width = 1;
+      ok();
+    })
+  );
   atlA.width = atlE.width = 1;
   resize();
   addEventListener('resize', () => {
@@ -284,16 +296,28 @@ async function boot() {
   syncOpts();
   updateHint();
   showMenuRec();
+  // the title comes up whole: its 3D figures in, never the painted ones first and then a change of everything in sight
+  await figuresIn(loadStep);
+  loadStep('Setting the scene…', 0.88);
+  await breathe();
   menuInit();
+  await relief; // (the same for the lie of every painted surface: it changed the light on the whole street when it came)
+  if (!navigator.webdriver) {
+    // the guns' pictures, each a wait for the graphics card, and the title's first frames, which have it build what it
+    // draws with: while the loading screen is still up, not in jerks after it
+    for (let n = 0; fig3dOn() && picAhead(); n++) if (n % 3 === 2) await breathe();
+    loadStep('Setting the scene…', 0.95);
+    await breathe();
+    const n0 = GS.frameN || 0;
+    roll();
+    for (const t = performance.now(); (GS.frameN || 0) < n0 + 4 && performance.now() - t < 4000; ) await breathe(); // (a hidden tab draws none)
+  }
   loadStep('Ready', 1);
   await breathe(); // the bar reaches the end before the menu takes over
   $('menu').hidden = !!$('glLost'); // a reset during loading keeps its message up alone
   watchGear();
   GS.booted = true;
-  requestAnimationFrame(t => {
-    last = t;
-    requestAnimationFrame(frame);
-  });
+  if (navigator.webdriver) roll();
   menuListKeys();
   enterGate();
   loadedAway();

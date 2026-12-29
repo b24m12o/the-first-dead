@@ -76,13 +76,14 @@ export function fuelMarks(c) {
     m = (a + b) / 2,
     up = Math.cos(c.a) >= 0 ? c.a : c.a + Math.PI, // (never upside down)
     k = c.truck ? 1 : 0.62,
-    hk = 0.55 + 0.45 * clamp(c.hp / c.max, 0, 1),
+    left = clamp(1.7 - 1.9 * (c.char || 0), 0, 1), // (its signs blister off as the fire gets to them: fig3d.js, charred)
+    hk = (0.55 + 0.45 * clamp(c.hp / c.max, 0, 1)) * (0.2 + 0.8 * left),
     pt = (u, v) => [c.x + u * ca - v * sa, c.y + u * sa + v * ca - carTop(c, u, v) * TILT];
   const near = Math.cos(c.a) >= 0 ? 1 : -1, // (its side toward you)
     [tx, ty] = pt(m, near * w * 0.5);
-  quad(R.flammable, tx, ty, up, k, k * 0.86, hk, hk, hk, 0.9, 0, 0, 0, 0);
+  quad(R.flammable, tx, ty, up, k, k * 0.86, hk, hk, hk, 0.9 * left, 0, 0, 0, 0);
   const [hx, hy] = pt(a + 7 * k, 0);
-  quad(R.hazard, hx, hy, up, 1.05 * k, 1.05 * k, hk, hk, hk, 1, 0, 0, 0, 0);
+  quad(R.hazard, hx, hy, up, 1.05 * k, 1.05 * k, hk, hk, hk, left, 0, 0, 0, 0);
   if (c.fire) return;
   for (const [i, h] of streams(c).entries()) {
     const s = h.v < 0 ? -1 : 1,

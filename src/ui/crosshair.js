@@ -145,8 +145,8 @@ function reloadRing(ui, x, y, k) {
   };
   ring('rgba(10,12,16,0.72)', w + 3, n);
   ring('rgba(226,232,220,0.2)', w, n);
-  // the notch that makes the rest of it quicker if you press again there (quickload.js): bright and a little proud of the
-  // ring. Hit, all that's left to fill goes pale; missed, it goes a dull red, and what's filled shivers with the fumble
+  // the notch that makes the rest of it quicker if you press again there (quickload.js): bright and a little wider
+  // than the ring, on its line. Hit, all that's left to fill goes pale; missed, it goes a dull red, and what's filled shivers with the fumble
   const q = p.quick,
     m = q && q.st < 0 ? clamp(1 - q.t / QUICK.slip, 0, 1) : 0;
   if (q && (!q.one || p.mag[p.gun] <= q.i || q.st > 0)) {
@@ -156,7 +156,7 @@ function reloadRing(ui, x, y, k) {
         ui.strokeStyle = col;
         ui.lineWidth = lw;
         ui.beginPath();
-        ui.arc(x, y, r + (1 + 3 * hit) * k, at(q.a), at(q.b));
+        ui.arc(x, y, r + 3 * hit * k, at(q.a), at(q.b));
         ui.stroke();
       };
     arc('rgba(10,12,16,0.85)', w + 6 * k);

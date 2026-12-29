@@ -3,7 +3,7 @@
 // are put in the order a graphics card likes best (each new one reusing the corners just worked out: the same picture
 // for about half the work per corner), and its corners in the order the triangles first ask for them.
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { unpackMesh } from '../../src/render/meshpack.js';
+import { meshReader } from '../../src/render/meshpack.js';
 
 // corners worked out per triangle, with the last n remembered: 3 the worst there is, about 0.6 the best
 export function missRate(ix, n = 16) {
@@ -76,11 +76,21 @@ export function cacheOrder(ix, nv) {
 }
 const zig = d => ((d << 1) ^ (d >> 31)) & 0xffff;
 const s16 = d => (d << 16) >> 16;
+// what the title screen can show, by the name before the @ (every copy of it): you, your guns, the dead who come there
+// and what stands on Main Street. These go first in the file, and the title comes up as soon as they're in (core/main.js),
+// with the rest still on its way. tests/firstload.test.mjs says so if the title ever wants a model that isn't here
+export const FIRST =
+  /^(hero|zombie|brute|spitter|hand|pistol|rifle|shotgun|smg|auto|hunter|lever|lmg|launcher|mag_\w+|v_(car|suv|police|fuelvan|hatch|wagon|pickup|burnt(_[a-z]+)?)|st_(bench|bin|burn|cart|cone|door\d|drum|dump|ebox\d|grave0|hydrant|lamp|lamphead|mailbox|news|paintlid|painttub|roller|shelf\d|shelter|stop|table|till|tl\d|tyre|weed\d))(\+\w+)?(@\w+)?$/;
 // models: { name: { ...its header entry, vb (16 bytes a corner), ix (Uint16Array) } }
+// Gives back the file, and how much of it is down once the title's models are (lead)
 export function packMeshes(models) {
-  const head = { v: 2, models: {} },
+  const all = Object.entries(models),
+    order = [...all.filter(([n]) => FIRST.test(n)), ...all.filter(([n]) => !FIRST.test(n))],
+    first = all.filter(([n]) => FIRST.test(n)).length,
+    head = { v: 2, first, models: {} },
     parts = [];
-  for (const [name, { vb, ix: ix0, ...m }] of Object.entries(models)) {
+  let cut = 0;
+  for (const [name, { vb, ix: ix0, ...m }] of order) {
     const nv = vb.length / 16,
       ix1 = m.ord ? ix0 : cacheOrder(ix0, nv),
       map = new Int32Array(nv).fill(-1),
@@ -123,27 +133,24 @@ export function packMeshes(models) {
     parts.push(t);
     const { vo: _v, io: _i, ...keep } = m;
     head.models[name] = { ...keep, nv, ni: ix.length, ord: 1 };
+    if (Object.keys(head.models).length === first) cut = parts.length;
   }
   const hj = Buffer.from(JSON.stringify(head)),
     hl = Buffer.alloc(4);
   hl.writeUInt32LE(hj.length);
-  return gzipSync(Buffer.concat([hl, hj, ...parts]), { level: 9 });
+  return {
+    file: gzipSync(Buffer.concat([hl, hj, ...parts]), { level: 9 }),
+    lead: gzipSync(Buffer.concat([hl, hj, ...parts.slice(0, cut)]), { level: 9 }).length,
+  };
 }
-// the other way: { name: { ...entry, vb, ix } }, from the file (packed either way)
+// the other way: { name: { ...entry, vb, ix } }, from the file
 export function readMeshes(file) {
-  const raw = gunzipSync(file),
-    o = Buffer.from(unpackMesh(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))),
-    hl = o.readUInt32LE(0),
-    h = JSON.parse(o.subarray(4, 4 + hl).toString()),
-    b = 4 + hl,
-    out = {};
-  for (const [n, m] of Object.entries(h.models)) {
-    const at = o.byteOffset + b + m.io;
-    out[n] = {
-      ...m,
-      vb: o.subarray(b + m.vo, b + m.vo + m.nv * 16),
-      ix: new Uint16Array(o.buffer.slice(at, at + m.ni * 2)),
-    };
-  }
+  const out = {},
+    r = meshReader({
+      model: (n, m, { vb, ix }) => (out[n] = { ...m, vb: Buffer.from(vb.buffer), ix }),
+      first() {},
+    });
+  r.push(gunzipSync(file));
+  if (!r.whole()) throw new Error('the models are cut short');
   return out;
 }

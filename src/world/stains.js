@@ -117,6 +117,40 @@ export function puddlePicture(a, v) {
   );
 }
 
+// how far in from its edge each point of a pool or a splash is. The same one is painted wet, dry of its middle and soaked in,
+// one after another, and this is nearly all the work of it: the last few are kept
+const DEPTHS = new Map();
+function depths(key, W, sc, size, seed, run, balls, drops) {
+  if (DEPTHS.has(key)) return DEPTHS.get(key);
+  const F = new Float32Array(W * W),
+    soft = run ? 3.2 : 1.6;
+  for (let j = 0; j < W; j++)
+    for (let i = 0; i < W; i++) {
+      const x = (i + 0.5) / sc - size / 2,
+        y = (j + 0.5) / sc - size / 2;
+      let f = -9;
+      for (const [bx, by, br] of balls) {
+        const e = br - Math.hypot(x - bx, y - by),
+          t = clamp(0.5 + (f - e) / (2 * soft), 0, 1);
+        f = e + (f - e) * t + soft * t * (1 - t); // (run together, no corner where they meet)
+      }
+      f +=
+        (noise(x * 0.16, y * 0.16, seed) - 0.5) * (run ? 3 + (seed % 4) * 1.6 : 4) +
+        (noise(x * 0.6, y * 0.6, seed + 3) - 0.5) * 1.5;
+      for (const [bx, by, br, ux, uy, l] of drops) {
+        const dx = x - bx,
+          dy = y - by,
+          al = (dx * ux + dy * uy) / l,
+          e = br - Math.hypot(al, dy * ux - dx * uy);
+        if (e > f) f = e;
+      }
+      F[j * W + i] = f;
+    }
+  if (DEPTHS.size > 1) DEPTHS.delete(DEPTHS.keys().next().value);
+  DEPTHS.set(key, F);
+  return F;
+}
+
 // Blood on the ground, in greys (what's drawn with it gives it its colour): 60 units and more across, about the middle.
 // run: a pool that has spread from a body, smooth, with a tongue where the ground falls away. Otherwise a splash: a
 // small ragged middle and drops flung one way, longer and finer the further they flew. Thin at the edge, where the
@@ -171,27 +205,12 @@ export function bloodPicture(a, size, sc, seed, run, core, soak) {
     im = c.createImageData(W, W),
     o = im.data,
     hm = new Float32Array((W + 8) ** 2),
-    soft = run ? 3.2 : 1.6;
+    F = depths(`${size} ${sc} ${seed} ${run}`, W, sc, size, seed, run, balls, drops);
   for (let j = 0; j < W; j++)
     for (let i = 0; i < W; i++) {
       const x = (i + 0.5) / sc - size / 2,
         y = (j + 0.5) / sc - size / 2;
-      let f = -9; // how far in from its edge
-      for (const [bx, by, br] of balls) {
-        const e = br - Math.hypot(x - bx, y - by),
-          t = clamp(0.5 + (f - e) / (2 * soft), 0, 1);
-        f = e + (f - e) * t + soft * t * (1 - t); // (run together, no corner where they meet)
-      }
-      f +=
-        (noise(x * 0.16, y * 0.16, seed) - 0.5) * (run ? 3 + (seed % 4) * 1.6 : 4) +
-        (noise(x * 0.6, y * 0.6, seed + 3) - 0.5) * 1.5;
-      for (const [bx, by, br, ux, uy, l] of drops) {
-        const dx = x - bx,
-          dy = y - by,
-          al = (dx * ux + dy * uy) / l,
-          e = br - Math.hypot(al, dy * ux - dx * uy);
-        if (e > f) f = e;
-      }
+      const f = F[j * W + i];
       if (soak) {
         // (blades every way, clumps of them, and the bare earth between)
         const g = noise(x * 0.09, y * 0.09, seed + 21) * 2.4 + 0.4,

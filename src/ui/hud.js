@@ -12,7 +12,7 @@ import { GUNS } from '../game/arsenal.js';
 import { ui } from '../render/gl.js';
 import { VH, VW, ZOOM } from '../render/sprites.js';
 import { S, hasAmmo, magSize, standing } from '../game/state.js';
-import { placeStreak, seatBig, seatLines } from './callouts.js';
+import { placeStreak, seatLines } from './callouts.js';
 import { AB, abCd, shoveCd } from '../game/abilities.js';
 import { FINAL_NIGHT } from '../game/districts.js';
 import { GARAGE } from '../world/map.js';
@@ -556,7 +556,6 @@ export function updateHud() {
     }
     if (ct) setB('bossTank', GS.boss.tank / (GS.boss.maxHp * 0.1));
     const ht = ''; // (no how-to under its bar: the fight is to be read, not told)
-    if ($('banner').classList.contains('show')) seatBig($('banner'), 0.15, 14);
     if (hc.bhint !== ht) {
       hc.bhint = ht;
       $('bossHint').textContent = ht;

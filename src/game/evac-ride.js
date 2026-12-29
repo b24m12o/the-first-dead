@@ -122,11 +122,7 @@ export function startRide(e) {
   GS.P.inv = 1e9;
   GS.P.reload = 0;
   GS.P.vx = GS.P.vy = 0;
-  banner(
-    'Wheels up',
-    'You are on the door gun · hold click to fire · the bar under your sights is its heat: fire in bursts',
-    false
-  );
+  banner('Wheels up', 'Hold click to fire · watch the heat bar: fire in bursts', false);
   shake(0.12);
 }
 export const rideKills = e => (e && e.ride ? e.ride.kills : 0);

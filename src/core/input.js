@@ -12,7 +12,7 @@ import { choose, doReroll, openLevel, pickLater } from '../game/upgrades.js';
 import { tryDash, tryShove, useAbility } from '../game/abilities.js';
 import { setPause } from '../ui/screens.js';
 import { tutEnd } from '../game/tutorial.js';
-import { cycleTrap, trapDown } from '../game/traps.js';
+import { cycleTrap, kitHide, trapDown } from '../game/traps.js';
 import { callHorde } from '../game/horde.js';
 
 /* =====================================================================
@@ -123,7 +123,7 @@ export function init() {
     } // in the chopper's door: the door gun is all you have
     else if (GS.state === 'play') {
       if (k === ' ' || k === 'shift') tryDash();
-      if (k === 'escape' || k === 'p') setPause(true);
+      if ((k === 'escape' && !kitHide()) || k === 'p') setPause(true); // (Escape closes the trap kit's panel first)
       if (/^[1-9]$/.test(k)) switchGun(GS.P.owned[+k - 1]);
       if (k === 'enter' && !e.repeat && GS.RUN.tut) tutEnd(true);
       if (k === 'enter' && !e.repeat && GS.nightDone && GS.RUN.askDue && GS.RUN.askNow) GS.RUN.askNow(); // a question coming this dawn: hear it now (then Enter again starts the night)

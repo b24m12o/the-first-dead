@@ -139,18 +139,20 @@ function inCar(c, x, y) {
     dx = x - c.x,
     dy = y - c.y,
     v = -dx * sa + dy * ca,
-    n = c.rig ? rigNose(v) / 2 : 0; // (the ram on its nose)
+    n = c.armored ? rigNose(v) / 2 : 0; // (the ram on its nose)
   return [dx * ca + dy * sa - n, v, hl + n, hw, ca, sa];
 }
-export function inCarPt(x, y, pad = 0) {
+// the car (or wreck of the roadblock) a point is in, or null
+export function carHere(x, y, pad = 0) {
   const L = carsNear(Math.floor(x / TILE), Math.floor(y / TILE));
-  if (!L) return false;
+  if (!L) return null;
   for (const c of L) {
     const [u, v, hl, hw] = inCar(c, x, y);
-    if (Math.abs(u) < hl + pad && Math.abs(v) < hw + pad) return true;
+    if (Math.abs(u) < hl + pad && Math.abs(v) < hw + pad) return c;
   }
-  return false;
+  return null;
 }
+export const inCarPt = (x, y, pad = 0) => !!carHere(x, y, pad);
 function pushOutCar(o, r, c) {
   const [u, v, hl, hw, ca, sa] = inCar(c, o.x, o.y);
   if (Math.abs(u) >= hl + r || Math.abs(v) >= hw + r) return false;
@@ -202,6 +204,26 @@ function bankOut(o, r) {
   return true;
 }
 const onDeck = ty => ty >= SPAN.y0 && ty < SPAN.y1; // the rows the bridge takes
+// clear of every car about it, by their boxes, and of the truck
+export function offCar(o, r) {
+  let hit = false;
+  const seen = [];
+  for (let ty = Math.floor((o.y - r) / TILE); ty <= Math.floor((o.y + r) / TILE); ty++)
+    for (let tx = Math.floor((o.x - r) / TILE); tx <= Math.floor((o.x + r) / TILE); tx++) {
+      const L = carsNear(tx, ty);
+      if (L)
+        for (const c of L)
+          if (!seen.includes(c)) {
+            seen.push(c);
+            if (pushOutCar(o, r, c)) hit = true;
+          }
+    }
+  // and the truck come for you, where it stands or drives (not on the ride, nor for you climbing aboard)
+  const T = GS.truck;
+  if (T && !T.gone && !T.ride && !(o === GS.P && (T.climb || GS.P.ride)) && d2(o.x, o.y, T.x, T.y) < 120 ** 2)
+    if (pushOutCar(o, r, T)) hit = true;
+  return hit;
+}
 // a tile between the river's banks, at the bridge: the waist-high counters in the bait shop are the same kind of tile as
 // its water, and you were let walk through them as if they were left to bankOut
 const inBanks = (tx, ty) => {
@@ -331,21 +353,7 @@ export function collide(o, r = o.cr || o.r, only = null) {
   } // the centre is inside solid wall (or off the map): back to open ground, not on through the wall
   // the cars about it, by their boxes (only = a test of the tile kind: cars are kind 6)
   if (!only || only(6)) {
-    const seen = [];
-    for (let ty = Math.floor((o.y - r) / TILE); ty <= Math.floor((o.y + r) / TILE); ty++)
-      for (let tx = Math.floor((o.x - r) / TILE); tx <= Math.floor((o.x + r) / TILE); tx++) {
-        const L = carsNear(tx, ty);
-        if (L)
-          for (const c of L)
-            if (!seen.includes(c)) {
-              seen.push(c);
-              if (pushOutCar(o, r, c)) hit = true;
-            }
-      }
-    // and the truck come for you, where it stands or drives (not on the ride, nor for you climbing aboard)
-    const T = GS.truck;
-    if (T && !T.gone && !T.ride && !(o === GS.P && (T.climb || GS.P.ride)) && d2(o.x, o.y, T.x, T.y) < 120 ** 2)
-      if (pushOutCar(o, r, T)) hit = true;
+    if (offCar(o, r)) hit = true;
   }
   const tx0 = Math.floor((o.x - r) / TILE),
     tx1 = Math.floor((o.x + r) / TILE),

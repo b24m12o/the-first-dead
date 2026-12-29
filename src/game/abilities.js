@@ -20,7 +20,6 @@ import { saveMeta } from '../core/settings.js';
 import { chalDone } from './challenges.js';
 import { mouse, moveInput } from '../core/input.js';
 import { makeNoise } from './noise.js';
-import { VAULT, vault } from './windows.js';
 import { stoneShove } from './headstones.js';
 export const AB_DEF = {
   ranger: {
@@ -197,7 +196,16 @@ export function useAbility() {
       n = 3 + 2 * S.abLv;
     sfx.radio(GS.P.x, GS.P.y);
     floatText(GS.P.x, GS.P.y - 44, 'Fire mission', '#bff4ff', 15);
-    GS.warns.push({ t: 0, k: 'friend', x: tx, y: ty, r: 130 * GK, dur: 1.5 + (n - 1) * 0.42, owner: null });
+    GS.warns.push({
+      t: 0,
+      k: 'friend',
+      x: tx,
+      y: ty,
+      r: 130 * GK,
+      dur: 1.5 + (n - 1) * 0.42,
+      owner: null,
+    });
+    thrown(GS.P, a); // (the flare that marks it: roadflares.js)
     for (let i = 0; i < n; i++) {
       const ox = i ? rand(-35, 35) * GK : 0,
         oy = i ? rand(-35, 35) * GK : 0;
@@ -372,8 +380,8 @@ export function landShove(due = false) {
   return n;
 }
 // Your roll carries you 3.7 m whichever way you throw it, so you can count on it. Backing away from what you aim at you
-// don't roll, you hop: 2.5 m, still on your aim, planted as you land (so you're off again sooner), and sooner ready
-export const DASH = { sp: 1050 * GK, t: 0.17, back: 2, hop: { sp: 243, t: 0.2, plant: 0.25, cd: 0.75, inv: 0.24 } };
+// go over backward, still facing it: 2.8 m, and sooner ready again. The gun's back on the target `over` seconds in, and not before
+export const DASH = { sp: 1050 * GK, t: 0.17, back: 2, over: 0.42, behind: { sp: 200, t: 0.28, keep: 0.5, cd: 0.75 } };
 export function tryDash() {
   if (GS.state === 'play' && GS.P.held) {
     if (GS.P.dashCd > 0) {
@@ -394,14 +402,15 @@ export function tryDash() {
   const l = Math.hypot(mx, my) || 1;
   GS.P.dashA = Math.atan2(my, mx);
   nickFrom(GS.P); // (what comes through here now is off balance: closecall.js)
-  const hop = Math.abs(angDiff(GS.P.dashA, GS.P.aimA)) > DASH.back,
-    D = hop ? DASH.hop : DASH;
+  const back = Math.abs(angDiff(GS.P.dashA, GS.P.aimA)) > DASH.back,
+    D = back ? DASH.behind : DASH;
   GS.P.vx = (mx / l) * D.sp;
   GS.P.vy = (my / l) * D.sp;
-  GS.P.dashT = vault(GS.P, mx / l, my / l) ? VAULT.t : D.t; // (at a window, through it: windows.js)
-  GS.P.dashHop = hop && !GS.P.vault;
-  GS.P.dashCd = S.dashCd * (GS.P.dashHop ? D.cd : 1);
-  GS.P.inv = Math.max(GS.P.inv, GS.P.vault ? 0.55 : GS.P.dashHop ? D.inv : 0.3);
+  GS.P.dashT = D.t;
+  GS.P.dashBack = back;
+  GS.P.tumble = DASH.over;
+  GS.P.dashCd = S.dashCd * (GS.P.dashBack ? D.cd : 1);
+  GS.P.inv = Math.max(GS.P.inv, 0.3);
   if (GS.RUN && GS.RUN.metrics) GS.RUN.metrics.rolls++;
   rollLoad(GS.P);
   sfx.dash();

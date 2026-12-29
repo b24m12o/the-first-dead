@@ -18,7 +18,7 @@ import { GK } from '../core/scale.js';
 import { TAU, d2, rand } from '../core/util.js';
 import { MH, MW, TILE, cars, houses, ttype } from '../world/map.js';
 import { GARAGE } from '../world/map.js';
-import { blockPt, firstSolid, flowBig } from '../world/nav.js';
+import { blockPt, firstSolid, flowBig, inCarPt } from '../world/nav.js';
 import { breakTile } from '../world/physics.js';
 import { firePool } from '../world/fire.js';
 import { freeAround } from '../game/boss-flow.js';
@@ -364,6 +364,15 @@ function openWay(e, a, max) {
   let d = 0;
   while (d < max && freeAround(e.x + c * (d + 12), e.y + s * (d + 12), e.r * 0.8)) d += 12;
   return d;
+}
+// a car between him and you: he walks round it (trample.js) sooner than run into it. Get one between you once he has
+// squared up to come, and he does run into it
+export function carBetween(e, dist) {
+  const c = (GS.P.x - e.x) / (dist || 1),
+    s = (GS.P.y - e.y) / (dist || 1);
+  for (let d = 20; d < dist; d += 10)
+    for (const w of [-14, 0, 14]) if (inCarPt(e.x + c * d - s * w, e.y + s * d + c * w)) return true;
+  return false;
 }
 function burnLines(e, dist) {
   const P = GS.P;

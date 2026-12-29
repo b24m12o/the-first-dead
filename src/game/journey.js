@@ -9,7 +9,7 @@
 // night's fight drift in while you make your way out. The whole run goes with you: gear, guns, ammo, traps, your
 // people and your level.
 import { GS } from '../core/gs.js';
-import { GK, TILT } from '../core/scale.js';
+import { CAN_K, GK, TILT } from '../core/scale.js';
 import { $ } from '../core/errors.js';
 import { TAU, angDiff, clamp, d2, damp, lerp, pick, rand } from '../core/util.js';
 import { GARAGE, MH, MW, ROAD, RY, TILE, WH, WW, cars, fires, grid, isWall, lamps, ttype } from '../world/map.js';
@@ -41,7 +41,7 @@ import { deedCans, deedSteel } from './deeds.js';
 import { spanStays } from './drawbridge.js';
 import { CHASE, chaseSpeedK, chaseStop, endChase, startChase, tickChase } from './chase.js';
 import { muzzleOf } from '../actors/player-weapons.js';
-import { carTop, pourU } from '../render/fig3d.js';
+import { CAN_MID, carTop, pickTurn, pourU, slerpR } from '../render/fig3d.js';
 import { GUN_U, LADDER, climbAt } from '../render/ladder.js';
 import { gunTurn, holdOf, setTruckGun, truckGunShot } from './truckgun.js';
 
@@ -206,7 +206,7 @@ export function callTruck(now = false, hush = false) {
   }
   GS.truck = Object.assign(t, {
     truck: true,
-    rig: true, // (made ready for the dead: its model, fig3d.js vehOf)
+    armored: true, // (made ready for the dead: its model, fig3d.js vehOf. A charge on a parked truck is its rig, and turned it into this one)
     hp: 1,
     max: 1,
     lights: true,
@@ -236,7 +236,7 @@ function garageTruck(hush) {
     drive: false,
     parked: false,
     truck: true,
-    rig: true,
+    armored: true,
     hp: 1,
     max: 1,
     lights: false,
@@ -376,11 +376,10 @@ function setDown(T, W) {
   const c = Math.cos(T.a),
     s = Math.sin(T.a),
     sd = flank(T, W),
-    N = T.cans.length,
     // (each from the back it's on, if they're standing by, and on it till its turn)
     had = [W, GS.P, ...GS.buddies]
       .filter((o, i, L) => L.indexOf(o) === i && o.cans > 0 && o._back && d2(o.x, o.y, W.x, W.y) < 130 ** 2)
-      .flatMap(o => Array.from({ length: o.cans }, (_, i) => ({ o, i, n: o.cans }))),
+      .flatMap(o => Array.from({ length: o.cans }, (_, i) => ({ o, i }))),
     at = (u, v) => [T.x + u * c - v * sd * s, T.y + u * s + v * sd * c],
     along = T.cans.map((_, i) => (i % 2 ? -1 : 1) * (17 + CAN_GAP * (i >> 1))).sort((a, b) => b - a);
   T.row = {
@@ -392,7 +391,7 @@ function setDown(T, W) {
       at: at(FILLER.u + u, 31.5),
       stand: u - Math.sign(u) * 9,
       turn: [0.1, -0.12, 0.05][i % 3],
-      off: had[i] || { o: W, i, n: N },
+      off: had[i] || { o: W, i },
     })),
   };
   for (const o of [GS.P, ...GS.buddies]) o.cans = 0;
@@ -402,16 +401,16 @@ function setDown(T, W) {
 function canDown(W, i) {
   const q = W.cans[i],
     e = clamp(W.t / UNLOAD - (W.cans.length - 1 - i), 0, 1),
-    { o, i: j, n } = q.off,
-    back = o._back ? o._back.can(j, n) : [o.x, o.y, 20];
-  if (e <= 0) return { e, c: back, yaw: o.bodyA || 0 };
-  const f = q.from || (q.from = [...back, o.bodyA || 0]),
-    m = [q.at[0] + (W.wx - q.at[0]) * 0.35, q.at[1] + (W.wy - q.at[1]) * 0.35, 11],
+    { o, i: j } = q.off,
+    back = onBack(o, j);
+  if (e <= 0) return { e, ...back, eye: o.y };
+  const { c: f, R } = q.from || (q.from = back),
+    m = [q.at[0] + (W.wx - q.at[0]) * 0.35, q.at[1] + (W.wy - q.at[1]) * 0.35, 17],
     a = smooth(Math.min(1, e / 0.5)),
     b = smooth(clamp((e - 0.45) / 0.5, 0, 1)),
-    c = [0, 1, 2].map(k => lerp(lerp(f[k], m[k], a), k < 2 ? q.at[k] : 0, b));
+    c = [0, 1, 2].map(k => lerp(lerp(f[k], m[k], a), k < 2 ? q.at[k] : CAN_MID[2] * CAN_K, b));
   c[2] += Math.sin(Math.PI * a) * 4;
-  return { e, c, yaw: f[3] + angDiff(f[3], W.a + q.turn) * a };
+  return { e, c, R: slerpR(R, pickTurn(W.a + q.turn, 0, 0), a) };
 }
 // the cans by the truck, for drawing (draw-props.js): where each is, how high and how it's turned. The one in his
 // hands is drawn with him
@@ -424,28 +423,36 @@ export function fuelRow() {
     if (T.dry && i === (T.poured || 0) && W.held) return;
     const D = canDown(W, i);
     [q.x, q.y, q.z] = D.c;
-    q.yaw = D.yaw;
+    q.R = D.R;
+    q.eye = D.eye; // (still on his back)
     out.push(q);
   });
   return out;
 }
 // a can on its way onto someone's back: up off the ground, or over from whoever had it
-const PASS = 0.35;
-function passCan(T, from, yaw, o) {
-  (T.pass = T.pass || []).push({ from, yaw0: yaw, o, t: 0 });
+const PASS = 0.45;
+function passCan(T, from, o) {
+  const a = o.bodyA || 0,
+    off = Math.sin(a) * (o.x - from.c[0]) + Math.cos(a) * (from.c[1] - o.y),
+    sd = (Math.abs(off) < 12 ? Math.cos(a) : off) < 0 ? -1 : 1; // (round the side of him it's on; straight ahead of him, the near one)
+  (T.pass = T.pass || []).push({ from, o, sd, t: 0 });
 }
+// (where the can with i under it on o's back is, and how it's turned: fig3d.js)
+const onBack = (o, i) =>
+  o._back ? o._back.can(i) : { c: [o.x, o.y, 26], R: pickTurn((o.bodyA || 0) + Math.PI / 2, 0, 0) };
 function passTick(T, dt) {
   if (!T.pass || !T.pass.length) return;
   for (const q of T.pass) {
     const o = q.o,
-      n = (o.cans || 0) + 1;
+      n = (o.cans || 0) + 1,
+      to = onBack(o, n - 1);
     q.t += dt / PASS;
     const e = smooth(Math.min(1, q.t)),
-      to = o._back ? o._back.can(n - 1, n) : [o.x, o.y, 20];
-    q.x = lerp(q.from[0], to[0], e);
-    q.y = lerp(q.from[1], to[1], e);
-    q.z = lerp(q.from[2], to[2], e) + Math.sin(Math.PI * e) * 5;
-    q.yaw = q.yaw0 + angDiff(q.yaw0, o.bodyA || 0) * e;
+      a = (o.bodyA || 0) + (q.sd * Math.PI) / 2,
+      by = [o.x + Math.cos(a) * 24, o.y + Math.sin(a) * 24, 30]; // (round him, not through him)
+    [q.x, q.y, q.z] = by.map((m, i) => lerp(lerp(q.from.c[i], m, e), lerp(m, to.c[i], e), e));
+    q.eye = e > 0.7 ? o.y : undefined; // (in one depth with him as it comes to lie there: fig3d.js)
+    q.R = slerpR(q.from.R, to.R, e);
     if (q.t >= 1) o.cans = n;
   }
   T.pass = T.pass.filter(q => q.t < 1);
@@ -472,7 +479,7 @@ export function handOver(o, s, dt) {
   if ((s.takeT = (s.takeT || 0) - dt) > 0) return;
   s.takeT = PASS * 0.8;
   o.cans--;
-  passCan(T, o._back ? o._back.can(o.cans, o.cans + 1) : [o.x, o.y, 20], o.bodyA || 0, s);
+  passCan(T, onBack(o, o.cans), s);
   noise(0.05, 0.05, 1100, 400, 'bandpass'); // the clank of it
 }
 // a can picked up, by you or by one of your people (by)
@@ -481,7 +488,7 @@ export function takeCan(c, by = null) {
   if (!T || !T.dry || c.got) return;
   c.got = true;
   T.fuel++;
-  passCan(T, [c.x, c.y, 0], c._yaw || 0, by || GS.P); // (onto his back, till it's poured)
+  passCan(T, { c: [c.x, c.y, 2.6 * CAN_K], R: pickTurn(c._yaw || 0, c._yaw || 0, Math.PI / 2) }, by || GS.P); // (onto his back, till it's poured)
   sfx.ammo();
   if (T.fuel < T.cans.length) fuelKnot(T, 480, 760, Infinity); // (the clank of it carries: a knot of them comes to see)
   floatText(
@@ -1520,7 +1527,9 @@ function startRide(T) {
   const chase = startChase(T); // (the place's last night is the ride: chase.js)
   GS.streakQ = GS.streakQ.filter(q => !/^The truck|truck is running|truck is here/i.test(q[0]));
   if (GS.streakCur && /truck/i.test(GS.streakCur[0])) GS.streakT = 0; // "the truck is here" is done with; other news waits
-  showStreak('On the gun', 'Hold click to fire · the bar shows how hot the gun is · if it gets too hot it stops', true);
+  GS.meta.tips = GS.meta.tips || {};
+  if (!GS.meta.tips.gun) showStreak('On the gun', 'Watch the heat bar: too hot, and it stops', true);
+  GS.meta.tips.gun = 1; // (told on your first ride, not every one)
   // the dead already shambling about on the road ahead, out of sight: there when the truck comes round the corner
   const r = T.ride;
   if (BL) {

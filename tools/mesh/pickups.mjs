@@ -105,6 +105,26 @@ void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99;
   ONE: true,
   MRES: 0.45,
 };
+// the webbing a can is lashed to his pack with, in the can's own place: two bands round it, a buckle on each where it
+// can be got at
+PICKUPS.canlash = {
+  BONES,
+  BOUNDS: [
+    [-5.4, -3.4, 2.2],
+    [5.4, 2.8, 12.2],
+  ],
+  GLSL: `int gPart; int gReg; float gU; vec3 gCol;
+float bands(vec3 p){ return max(abs(sdBox(p,vec3(0.0,0.0,7.2),vec3(4.6,2.0,9.0),0.6)-0.2)-0.13,abs(abs(p.z-7.2)-3.9)-0.5); }
+float buckles(vec3 p){ vec3 q=vec3(p.x-1.6,p.y+2.35,abs(p.z-7.2)-3.9); return max(sdBox(q,vec3(0.0),vec3(0.8,0.22,0.72),0.1),-sdBox(q,vec3(0.0),vec3(0.42,0.6,0.36),0.05)); }
+float model(vec3 p){ return min(bands(p),buckles(p)); }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; gCol=buckles(p)<bands(p)?hx(0x23241f):hx(0x4b4a34)*(0.86+0.1*sin(p.x*9.0+p.y*9.0)+0.16*fbm(p.xy*0.8)); }
+`,
+  REGION,
+  SCALE: 1,
+  RIGID: true,
+  ONE: true,
+  MRES: 0.24,
+};
 // the supply crate and the weapon case once they're open (src/world/opened.js): the very same shapes, cut where the lid
 // meets the box, with an inside: the crate's bare wood, packing paper and two cartons emptied into your pouches; the
 // case's grey foam, with the shape of the gun it held cut out of it. Shut, the two halves are the one it came down as
