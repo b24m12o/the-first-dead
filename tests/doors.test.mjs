@@ -1,6 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // Doors: every house still standing has one in each doorway. It opens for you and shuts behind you; the dead are
-// held at it until they break it down; it can't shut on one of them standing in it; and once broken it stays broken.
+// held at it until they break it down; it can't shut on one of them standing in it; and once broken it stays broken. Rounds
+// go through it, and enough of them bring it down.
 import { openGame, check } from './lib/harness.mjs';
 
 export const name = 'doors: open for you, shut behind you, and the dead have to break them down';
@@ -62,6 +63,34 @@ export async function run(b) {
       z.dead = true; GS.enemies.length = 0; fr(40);
       out.unjammed = d2_.open;
     }
+    // shot at: the rounds go through and hit what's behind, each leaves its hole, and in the end it's down, away from you
+    const q = GS.doors.find(q => q !== d && q !== d2_ && !q.broken && !q.locked && q.w === 1 && q.side === 2 && [60, 100, 130].every(k => !wallAt(q.x, q.y + k)));
+    if (q) {
+      const s = (out.shot = { rounds: 0 });
+      P.x = q.x; P.y = q.y + 120; fr(60);
+      const z = makeEnemy('skitter', q.x, q.y - 34); z.emerge = 1; z.aw = 0; z.hp = z.maxHp = 9999; z.dmg = 0;
+      const hold = () => { z.x = q.x; z.y = q.y - 34; z.vx = z.vy = 0; };
+      const shoot = () => GS.pbullets.push({ x: P.x, y: P.y - 6, sx: P.x, sy: P.y - 6, vx: 0, vy: -470, h: 28, life: 0.6, dmg: 15, pierce: 0, bounce: 0, hits: [], gun: 'pistol', kb: 1 });
+      for (; s.rounds < 40 && !q.broken; s.rounds++) {
+        hold(); shoot();
+        for (let i = 0; i < 24; i++) { fr(1); hold(); }
+        if (!s.rounds) { s.hp1 = q.hp; s.hurt = 9999 - z.hp; s.holes1 = q.holes[0].length; }
+      }
+      s.holes = q.holes[0].length; z.dead = true; GS.enemies.length = 0; fr(150);
+      const f = q.fell[0];
+      s.leaf = { still: f.still, y: f.y - q.y, holes: f.E.holes && f.E.holes.length };
+    }
+    // your people hold their fire at one behind a shut door, and not once it's open
+    const g = GS.doors.find(q => !q.broken && !q.locked && q.w === 1 && q.side === 2 && [60, 100, 130].every(k => !wallAt(q.x, q.y + k)));
+    if (g) {
+      P.x = g.x + 60; P.y = g.y + 130;
+      const s = makeSurvivor(g.x, g.y + 80), z = makeEnemy('skitter', g.x, g.y - 40);
+      z.emerge = 1; z.aw = 0; z.hp = z.maxHp = 9999; g.open = 0; GS.time += 0.1;
+      const looks = () => { s.tgt = null; buddyShoot(s, 1 / 60, 1); return s.tgt === z; };
+      fr(1); z.x = g.x; z.y = g.y - 40;
+      g.open = 0; out.crewShut = looks(); g.open = 1; out.crewOpen = looks();
+      GS.enemies.length = 0;
+    }
     // a new place: new doors, all whole
     GS.RUN.journey = true; GS.RUN.layout = 'clinic'; GS.RUN.district = 'town'; GS.RUN.stop = STOPS.findIndex(s => s.id === 'clinic');
     newRun(); out.motel = [GS.doors.length, GS.doors.filter(q => q.broken).length];
@@ -87,6 +116,24 @@ export async function run(b) {
   check(
     o.jammed === undefined || (o.jammed > 0.9 && o.unjammed === 0),
     `a door should not shut on one standing in it, and shut once it is clear: ${o.jammed} then ${o.unjammed}`
+  );
+  const s = o.shot;
+  check(
+    s && s.hp1 < 45 && s.hp1 > 35 && s.hurt > 5 && s.hurt < 15 * 1.8 && s.holes1 === 1,
+    'a round should go through a door, leave a hole, take a little off it and hit the one behind: ' + JSON.stringify(s)
+  );
+  check(
+    s.rounds >= 9 &&
+      s.rounds <= 15 &&
+      s.holes === s.rounds &&
+      s.leaf.still &&
+      s.leaf.y < -5 &&
+      s.leaf.holes === s.holes,
+    'about a magazine from the pistol should have it down, away from you, its holes still in it: ' + JSON.stringify(s)
+  );
+  check(
+    !o.crewShut && o.crewOpen,
+    `your people should not fire at one behind a shut door: ${o.crewShut}, open ${o.crewOpen}`
   );
   check(o.motel[0] >= 3 && o.motel[1] === 0, `a new place should have its own doors, all whole: ${o.motel}`);
   check(!errs.length, 'page errors: ' + errs.join(' | '));
