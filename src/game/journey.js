@@ -1527,7 +1527,9 @@ function startRide(T) {
   const chase = startChase(T); // (the place's last night is the ride: chase.js)
   GS.streakQ = GS.streakQ.filter(q => !/^The truck|truck is running|truck is here/i.test(q[0]));
   if (GS.streakCur && /truck/i.test(GS.streakCur[0])) GS.streakT = 0; // "the truck is here" is done with; other news waits
-  showStreak('On the gun', 'Hold click to fire · the bar shows how hot the gun is · if it gets too hot it stops', true);
+  GS.meta.tips = GS.meta.tips || {};
+  if (!GS.meta.tips.gun) showStreak('On the gun', 'Watch the heat bar: too hot, and it stops', true);
+  GS.meta.tips.gun = 1; // (told on your first ride, not every one)
   // the dead already shambling about on the road ahead, out of sight: there when the truck comes round the corner
   const r = T.ride;
   if (BL) {

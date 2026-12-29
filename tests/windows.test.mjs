@@ -47,18 +47,11 @@ export async function run(b) {
     const r0 = Math.random, x = P.x, y = P.y, kill = () => { const e = makeEnemy('skitter', x + 90, y); e.emerge = 1; e.elite = false; e.trait = e.kind = null; killEnemy(e, 1, 'gun'); }, boxes = () => GS.pickups.filter(k => k.k === 'ammo').length; GS.pickups.length = 0;
     Math.random = () => 0.97; try { kill(); o.first = boxes(); GS.time += 4; kill(); o.soon = boxes(); GS.time += 7; kill(); o.box = boxes(); GS.time += 20; kill(); kill(); o.again = boxes(); GS.pickups.length = 0; P.ammo[GUNS.rifle.ammo] = 30; kill(); GS.time += 20; kill(); o.fed = boxes(); } finally { Math.random = r0; } return o; })()`); // prettier-ignore
   check(m.first === 0 && m.soon === 0 && m.box === 1 && m.again === 1 && m.fed === 0, `out of rounds for long enough, one box: ${JSON.stringify(m)}`); // prettier-ignore
-  // and you, rolling at one: out through it, and in; not from across the room, nor along the wall
-  const v = await ev(`(() => { const o = {}; ${setup(3)} GS.enemies.length = 0;
-    const flat = o.flat = [], J = (e, b) => { const q = e._r3 * FIG.tw * 4 + b * 12, v = FIG.models.hero.rest[b], D = DATA; return [0, 1, 2].map(i => D[q + i * 4] * v[0] + D[q + i * 4 + 1] * v[1] + D[q + i * 4 + 2] * v[2] + D[q + i * 4 + 3]); };
-    const roll = (w, y, dx, dy) => { P.x = w.x; P.y = y; P.vx = P.vy = 0; P.vault = null; P.dashT = P.dashCd = 0; P.bodyA = P.aimA = Math.atan2(dy, dx); tryDash(); const went = !!P.vault; let up = 0;
-      for (let i = 0; i < 50; i++) { GS.spawnT = 1e9; GS.enemies.length = 0; mouse.down = false; update(1/60); tickWorld(1/60); if (P.vault) up++;
-        // (in the air: stretched out flat, head first, not turned over in the opening or sat on the wall)
-        const fly = P.vault && P.vault.t < P.vault.fly * 0.72 && P.vault.t > P.vault.fly * 0.4; fig3dFrame(); drawRanger(P);
-        if (fly) { const hd = J(P, 5), hip = J(P, 0), ft = J(P, 16); flat.push([(hd[1] - hip[1]) * dy, (hip[1] - ft[1]) * dy, hd[2] - hip[2]].map(Math.round)); } queue.length = qRow.length = 0; } return { went, y: P.y, up, clear: !solidPt(P.x, P.y) && !P.vault }; };
-    const y1 = (h.y + h.h) * TILE, w = ws.find(w => !lamps.some(L => Math.hypot(L.bx - w.x, L.by - y1) < 50) && standable(w.x, y1 + P.r + 4, P.r));
-    o.free = ws.filter(w => standable(w.x, y1 + P.r + 4, P.r)).length; o.y1 = y1; o.whole = !w.broke; o.far = roll(w, y1 - TILE - 60, 0, 1).went; o.along = roll(w, y1 - TILE - 16, 1, 0).went; o.out = roll(w, y1 - TILE - 26, 0, 1); o.broke = !!w.broke; o.in = roll(w, y1 + 26, 0, -1); return o; })()`); // prettier-ignore
-  check(v.whole && !v.far && !v.along && v.out.went && v.out.clear && v.out.y > v.y1 && v.broke && v.in.went && v.in.clear && v.in.y < v.y1 - 40, `rolled at, a window is a way through: ${JSON.stringify(v)}`); // prettier-ignore
-  check(v.flat.length > 8 && v.flat.every(([a, b, z]) => a > 5 && b > 10 && Math.abs(z) < 12), `through it head first and flat, legs behind: ${JSON.stringify(v.flat)}`); // prettier-ignore
+  // and you, rolling at one: they're for the dead. It's a roll like any other, on this side of the wall, the glass whole
+  const v = await ev(`(() => { const o = {}; ${setup(3)}
+    const roll = (w, y, dy) => { P.x = w.x; P.y = y; P.vx = P.vy = 0; P.dashT = P.dashCd = 0; P.bodyA = P.aimA = Math.atan2(dy, 0); tryDash(); const t = P.dashT; for (let i = 0; i < 50; i++) { GS.spawnT = 1e9; GS.enemies.length = 0; mouse.down = false; update(1/60); tickWorld(1/60); } return { t, y: P.y, clear: !solidPt(P.x, P.y) }; };
+    const y1 = (h.y + h.h) * TILE, w = ws[0]; o.y1 = y1; o.in = roll(w, y1 + 26, -1); o.out = roll(w, y1 - TILE - 26, 1); o.broke = !!w.broke; return o; })()`); // prettier-ignore
+  check(v.in.t > 0 && v.in.clear && v.in.y > v.y1 && v.out.t > 0 && v.out.clear && v.out.y < v.y1 && !v.broke, `you don't go through a window: ${JSON.stringify(v)}`); // prettier-ignore
   check(!errs.length, errs.slice(0, 3).join(' | '));
   await pg.close();
   return `${a.dark} dark windows; ${a.sill} in at ${a.broke} of ${a.wins} windows; ${d.sill} out of the diner's`;
