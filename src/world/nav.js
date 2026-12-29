@@ -136,7 +136,7 @@ function inCar(c, x, y) {
     dx = x - c.x,
     dy = y - c.y,
     v = -dx * sa + dy * ca,
-    n = c.rig ? rigNose(v) / 2 : 0; // (the ram on its nose)
+    n = c.armored ? rigNose(v) / 2 : 0; // (the ram on its nose)
   return [dx * ca + dy * sa - n, v, hl + n, hw, ca, sa];
 }
 export function inCarPt(x, y, pad = 0) {

@@ -4,7 +4,8 @@
 // get the same falloff, but even at the edge a walker still goes down.
 import { openGame, check } from './lib/harness.mjs';
 
-export const name = 'blast: the tanker is deadly in its fire, survivable at its edge';
+export const name =
+  'blast: the tanker is deadly in its fire, survivable at its edge; every car burns and goes up as the car it is';
 export async function run(b) {
   const { pg, errs, ev } = await openGame(b, { noFrames: true });
   const o = await ev(`(() => {
@@ -32,7 +33,31 @@ export async function run(b) {
     }
     return out;
   })()`);
+  // every kind of car and truck: the same model whole, shot, charged and burning, blackening bit by bit, and burnt out
+  // the shell of that very car (they all turned into one saloon's shell as they caught, and a charge on a truck made it yours)
+  const same = await ev(`(() => {
+    const c = cars.find(q => !q.dead && !q.truck && !q.tanker && !q.police && !q.amb), out = [];
+    for (const [k, o] of Object.entries({ car: {}, hatchback: {}, wagon: {}, suv: {}, pickup: {}, police: { police: true }, truck: { truck: true }, tanker: { truck: true, tanker: true }, fuelvan: { tanker: true }, amb: { truck: true, amb: true }, pumper: { truck: true, pumper: true } })) {
+      Object.assign(c, { body: k, police: false, truck: false, tanker: false, amb: false, pumper: false, rig: false, dead: false, burnt: false, fire: 0, char: 0, caughtAt: undefined, blownAt: undefined, hp: 1000, max: 1000 }, o);
+      GS.state = 'play'; GS.P.inv = 1e9;
+      const whole = vehOf(c), seen = new Set(), known = !!FIG.models[whole];
+      c.rig = true; seen.add(vehOf(c)); c.rig = false;
+      damageCar(c, 710); let jump = 0, was = 0, n = 0; updateFire(1 / 60);
+      if (k === 'wagon') { for (let i = 0; i < 30; i++) updateFire(1 / 60); c.hp -= 150; }
+      was = c.char;
+      for (; n < 600 && !c.dead; n++) { seen.add(vehOf(c)); updateFire(1 / 60); jump = Math.max(jump, c.char - was); was = c.char; }
+      const flash = vehOf(c); GS.time += 1;
+      out.push({ k, whole, known, burning: [...seen], flash, after: vehOf(c), there: !!FIG.models[vehOf(c)], lit: n, jump, char: c.char });
+    }
+    return out;
+  })()`);
   await pg.close();
+  for (const s of same) {
+    const shell = { v_car: 'v_burnt' }[s.whole] || (/^v_(hatch|wagon|suv|pickup|police)$/.test(s.whole) ? s.whole.replace('v_', 'v_burnt_') : s.whole); // prettier-ignore
+    check(s.known && s.there && s.burning.join() === s.whole && s.flash === s.whole && s.after === shell, `a ${s.k} turned into something else: ${JSON.stringify(s)}`); // prettier-ignore
+    check(s.lit > 30 && s.jump < 0.03 && s.char > 0.5, `a ${s.k} should blacken bit by bit: ${JSON.stringify(s)}`);
+  }
+  check(new Set(same.map(s => s.after)).size === same.length, 'two kinds of car leave the same wreck');
   check(o[0.3].lost >= o[0.3].max, `in the fireball you should die: lost ${o[0.3].lost} of ${o[0.3].max}`);
   check(
     o[0.75].lost > 15 && o[0.75].lost < o[0.75].max * 0.8,

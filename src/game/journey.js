@@ -205,7 +205,7 @@ export function callTruck(now = false, hush = false) {
   }
   GS.truck = Object.assign(t, {
     truck: true,
-    rig: true, // (made ready for the dead: its model, fig3d.js vehOf)
+    armored: true, // (made ready for the dead: its model, fig3d.js vehOf. A charge on a parked truck is its rig, and turned it into this one)
     hp: 1,
     max: 1,
     lights: true,
@@ -235,7 +235,7 @@ function garageTruck(hush) {
     drive: false,
     parked: false,
     truck: true,
-    rig: true,
+    armored: true,
     hp: 1,
     max: 1,
     lights: false,
