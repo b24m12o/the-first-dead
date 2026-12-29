@@ -29,6 +29,7 @@ import { pourer } from '../actors/posts.js';
 import { npcSay } from '../audio/barks.js';
 import { smoke } from '../world/fire.js';
 import { openWay, ramWay, roadMouth } from '../world/edge.js';
+import { isPit } from '../world/layouts.js';
 import { DRIVER } from '../audio/hero-lines.js';
 import { mouse, moveInput } from '../core/input.js';
 import { opt } from '../core/settings.js';
@@ -1196,7 +1197,8 @@ const N8 = [
   [-1, 1],
   [-1, -1],
 ]; // across open ground it can go on the slant, not in steps
-const SMASH = new Set([2, 8, 9]); // rubble, headstones, fences: what the truck goes through
+const SMASH = new Set([2, 8, 9]), // rubble, headstones, fences: what the truck goes through
+  smash = i => SMASH.has(ttype[i]) && !isPit(i); // (not the pit's rock, nor a machine)
 const RAMS = 5, // how many it takes to push the roadblock's wrecks apart
   RAM_T = 1.7, // seconds each: he backs off, drives into them, and pushes
   RAM_BACK = 10, // how far he backs off: half a metre
@@ -1265,7 +1267,7 @@ function ridePath(T, via = null) {
           const t = isWall(tx + k, ty + j) ? ttype[(ty + j) * MW + tx + k] : 0;
           if (t === 4 || t === 7) pole += 40;
         }
-      const W = (k, j) => isWall(tx + k, ty + j) && !SMASH.has(ttype[(ty + j) * MW + tx + k]),
+      const W = (k, j) => isWall(tx + k, ty + j) && !smash((ty + j) * MW + tx + k),
         narrow = (W(-1, 0) && W(1, 0)) || (W(0, -1) && W(0, 1)); // a one-tile gap: narrower than the truck
       base[i] =
         1 +
@@ -1889,7 +1891,7 @@ function tickRide(dt, onLeave) {
         const tx = Math.floor((T.x + u * c - w * sn) / TILE),
           ty = Math.floor((T.y + u * sn + w * c) / TILE),
           i = ty * MW + tx;
-        if (tx > 0 && ty > 0 && tx < MW && ty < MH && grid[i] && SMASH.has(ttype[i])) {
+        if (tx > 0 && ty > 0 && tx < MW && ty < MH && grid[i] && smash(i)) {
           breakTile(i);
           shake(0.12);
         }
