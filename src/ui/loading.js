@@ -1,9 +1,9 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
-// The loading screen, and the wait for the rest at the menu. The 3D art and the ground have to be in before the menu
-// shows, so the screen fills a bar as they download, then while the town is painted. The 3D figures, the gun sounds, the
-// voices and the band keep coming in behind the menu, and the Start buttons wait for them: a night never starts on
-// stand-in pictures or sounds and swaps them mid-fight. Twenty seconds after the menu comes up they stop waiting, and
-// whatever has not arrived fills in when it does.
+// The loading screen, and the wait for the rest at the menu. The 3D art, the ground and the 3D models the title shows have
+// to be in before the menu does, so the screen fills a bar as they download, then while the town is painted. The rest of
+// the models, the gun sounds, the voices and the band keep coming in behind the menu, and the Start buttons wait for them:
+// a night never starts on stand-in pictures or sounds and swaps them mid-fight. For the sounds they wait twenty seconds,
+// and what hasn't arrived fills in when it does; for the models, until they're in (or have stopped coming: core/assets.js).
 import { $ } from '../core/errors.js';
 import { gearProgress } from '../core/assets.js';
 import { keysIn } from '../core/binds.js';
@@ -22,7 +22,7 @@ const TIPS = [
   'Press {reload} again as the ring meets its bright notch: the rest of the reload goes twice as fast.',
   'Barrels blow up when you shoot them. Wait until the dead are close to one.',
 ];
-const WAIT_MAX = 20000; // ms at the menu before Start stops waiting
+const WAIT_MAX = 20000; // ms at the menu before Start stops waiting for the sounds
 const BTNS = ['startBtn', 'againBtn'];
 let tipI = 0,
   tipTimer = 0,
@@ -70,7 +70,7 @@ export function watchGear() {
   shownT = performance.now();
   const tick = () => {
     const p = gearProgress();
-    if (performance.now() - shownT > WAIT_MAX) given = true;
+    if (performance.now() - shownT > WAIT_MAX && !p.figs) given = true;
     const wait = p.pend && !given,
       pct = p.size ? Math.floor((p.got / p.size) * 100) : 0,
       txt = `Still loading: ${mb(p.got)} of ${mb(p.size)} MB. Start waits for it, so nothing changes mid-fight.`;

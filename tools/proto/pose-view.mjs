@@ -118,18 +118,18 @@ try {
     g2.linkProgram(prog); if (!g2.getProgramParameter(prog, g2.LINK_STATUS)) return g2.getProgramInfoLog(prog);
     g2.useProgram(prog);
     // the mesh, from the game's copy of the file
-    const b64 = atob(window.__DA_DATA.mesh), M = unpackMesh(await unzip(new Uint8Array(b64.length).map((_, i) => b64.charCodeAt(i)).buffer));
-    const dv = new DataView(M), hl = dv.getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(M, 4, hl))), base = 4 + hl;
-    const VA = {};
-    for (const [nm, m] of Object.entries(head.models)) {
+    const b64 = atob(window.__DA_DATA.mesh), got = [], VA = {},
+      file = new Blob([new Uint8Array(b64.length).map((_, i) => b64.charCodeAt(i))]).stream().pipeThrough(new DecompressionStream('gzip'));
+    meshReader({ model: (nm, m, q) => got.push([nm, m, q]), first() {} }).push(new Uint8Array(await new Response(file).arrayBuffer()));
+    for (const [nm, m, { vb: corners, ix }] of got) {
       const vao = g2.createVertexArray(); g2.bindVertexArray(vao);
-      const vb = g2.createBuffer(); g2.bindBuffer(g2.ARRAY_BUFFER, vb); g2.bufferData(g2.ARRAY_BUFFER, new Uint8Array(M, base + m.vo, m.nv * 16), g2.STATIC_DRAW);
+      const vb = g2.createBuffer(); g2.bindBuffer(g2.ARRAY_BUFFER, vb); g2.bufferData(g2.ARRAY_BUFFER, corners, g2.STATIC_DRAW);
       g2.enableVertexAttribArray(0); g2.vertexAttribPointer(0, 3, g2.SHORT, false, 16, 0);
       g2.enableVertexAttribArray(1); g2.vertexAttribPointer(1, 2, g2.BYTE, true, 16, 6);
       g2.enableVertexAttribArray(2); g2.vertexAttribIPointer(2, 2, g2.UNSIGNED_BYTE, 16, 8);
       g2.enableVertexAttribArray(3); g2.vertexAttribPointer(3, 4, g2.UNSIGNED_BYTE, true, 16, 10);
       g2.vertexAttrib1f(4, 0);
-      const ib = g2.createBuffer(); g2.bindBuffer(g2.ELEMENT_ARRAY_BUFFER, ib); g2.bufferData(g2.ELEMENT_ARRAY_BUFFER, new Uint16Array(M, base + m.io, m.ni), g2.STATIC_DRAW);
+      const ib = g2.createBuffer(); g2.bindBuffer(g2.ELEMENT_ARRAY_BUFFER, ib); g2.bufferData(g2.ELEMENT_ARRAY_BUFFER, ix, g2.STATIC_DRAW);
       VA[nm] = { vao, ni: m.ni };
     }
     const tex = g2.createTexture(); g2.activeTexture(g2.TEXTURE0); g2.bindTexture(g2.TEXTURE_2D, tex); g2.texStorage2D(g2.TEXTURE_2D, 1, g2.RGBA32F, FIG.tw, 1);

@@ -6,7 +6,7 @@
 // the pictures, so the street's lights light them like everything else; and into the moon's, the lamps' and your
 // flashlight's shadows. Settings: 3D models (opt.b3d) switches them; off, or until the meshes arrive, the pictures draw.
 import { frost } from '../game/truckpark.js';
-import { unpackMesh } from './meshpack.js';
+import { meshReader } from './meshpack.js';
 import { THROW_AT, lampHot, looseLamp } from './draw-player.js';
 import { RK_TY as RK_TIME } from '../actors/roadkill-moves.js';
 import { CLING } from '../game/truck-dims.js';
@@ -17,7 +17,7 @@ import { angDiff, orNum, clamp, lerp } from '../core/util.js';
 import { gl, progFinish } from './gl.js';
 import { RW, SUNV, figsFirst, flush, inking, lampNow, viewH, viewW } from './sprites.js';
 import { DOWN_T, downEl, downReal, lyState, pantsOf, supOK } from './draw-bodies.js';
-import { GK, HEROIC, PER_M, TILT, gaitOfSpeed, strideLen } from '../core/scale.js';
+import { CAN_K, GK, HEROIC, PER_M, TILT, gaitOfSpeed, strideLen } from '../core/scale.js';
 import { FK, MOTION } from './motion.js';
 import { FKC } from './motion-cmu.js';
 import { POLE, giantMove } from './boss-moves.js';
@@ -37,85 +37,98 @@ const SH3 = 0.3;
 
 const NB = 29, // bones in a figure's skeleton at most (14 for most: tools/mesh/humanoid.mjs; 22 with recorded motion: fk22.mjs; the Abomination's 29)
   TW = NB * 3 + 8, // texels in a figure's row: three for each bone's matrix, then its looks
-  ROWS = 1024;
+  ROWS = 1024,
+  SHOTX = 46; // where in a door's row its bullet holes are: how many, then each (it has the one bone: the rest are free)
 export const FIG = { models: null, n: 0, drawn: 0, calls: 0, tw: TW, figk: 1 }; // tw: texels in a figure's row; figk: a figure's units to the street's
 
 // ---------- the meshes ----------
-// from assets/mesh.*.bin: a JSON header, then each model's corners (16 bytes each) and triangles
-export function meshArrived(packed) {
-  try {
-    const buf = unpackMesh(packed);
-    const dv = new DataView(buf),
-      hl = dv.getUint32(0, true),
-      head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))),
-      base = 4 + hl,
-      M = {};
-    for (const [name, m] of Object.entries(head.models)) {
-      const vao = gl.createVertexArray();
-      gl.bindVertexArray(vao);
-      const vb = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, vb);
-      gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, base + m.vo, m.nv * 16), gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(0);
-      gl.vertexAttribPointer(0, 3, gl.SHORT, false, 16, 0); // where it is (/256)
-      gl.enableVertexAttribArray(1);
-      gl.vertexAttribPointer(1, 2, gl.BYTE, true, 16, 6); // its normal, folded flat
-      gl.enableVertexAttribArray(2);
-      gl.vertexAttribIPointer(2, 2, gl.UNSIGNED_BYTE, 16, 8); // its two bones
-      gl.enableVertexAttribArray(3);
-      gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 16, 10); // the first bone's weight, what it is, how far along, crease
-      gl.enableVertexAttribArray(5);
-      gl.vertexAttribIPointer(5, 1, gl.UNSIGNED_SHORT, 16, 14); // its own colour, for a thing painted corner by corner (region 99)
-      const ib = gl.createBuffer();
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(buf, base + m.io, m.ni), gl.STATIC_DRAW);
-      gl.bindBuffer(gl.ARRAY_BUFFER, rowBuf());
-      gl.enableVertexAttribArray(4);
-      gl.vertexAttribDivisor(4, 1);
-      gl.bindVertexArray(null);
-      M[name] = {
-        vao,
-        ni: m.ni,
-        bones: m.bones,
-        par: m.bones.map(b => b[1]),
-        rest: m.bones.map(b => b[2]),
-        ends: m.bones.map(b => b[3]),
-        scale: m.scale || 1,
-        kn: m.kn || null,
-        hb: Math.max(
-          0,
-          m.bones.findIndex(b => b[0] === 'head')
-        ), // its head's bone
-        // the 14 bones it was made on (the poses worked out on those are moved on to its 22: see poseZombie22)
-        rest14: m.b14 ? m.b14.map(b => b[2]) : null,
-        ends14: m.b14 ? m.b14.map(b => b[3]) : null,
-      };
-      if (name.startsWith('v_') && !name.includes('@'))
-        M[name].top = topOf(dv, base + m.vo, m.nv, new Uint16Array(buf, base + m.io, m.ni));
-      if (head.models['mag_' + name] || m.gun || name === 'st_hmg' || GUNSHAPE.test(name))
-        M[name].bb = spanOf(dv, base + m.vo, m.nv);
-    }
-    // each build against the ordinary zombie's: how wide its shoulders and hips, how long its arms and legs, how tall,
-    // how big its head; the poses scale their reaches and steps by them
-    // (measured on the 14 bones each was made on)
-    const r14 = X => X.rest14 || X.rest,
-      e14 = X => X.ends14 || X.ends,
-      Z = M.zombie,
-      L = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]),
-      arm = X => L(r14(X)[4], r14(X)[5]) + L(r14(X)[5], e14(X)[5]);
-    for (const X of Object.values(M))
-      X.f = {
-        bw: r14(X)[4][1] / r14(Z)[4][1],
-        hw: r14(X)[8][1] / r14(Z)[8][1],
-        ba: arm(X) / arm(Z),
-        bl: r14(X)[8][2] / r14(Z)[8][2],
-        bh: e14(X)[3][2] / e14(Z)[3][2],
-        hs: L(r14(X)[3], e14(X)[3]) / L(r14(Z)[3], e14(Z)[3]),
-      };
-    FIG.models = M;
-  } catch (err) {
-    console.warn('The First Dead: the 3D figures could not be read, so the pictures stand in', err);
-  }
+// from assets/mesh.*.bin as it comes down (core/assets.js): each model goes on the graphics card once its own bytes are
+// in, a little at a time, and the figures draw from when the title's are (meshpack.js). All at once, the lot of them held
+// everything up for a moment. ready(): the title's are in
+export function meshFeed(ready) {
+  const M = {},
+    show = () => {
+      builds(M);
+      FIG.models = { ...M }; // (afresh each time: what was looked up in the old one and wasn't there is looked up again)
+    },
+    r = meshReader({
+      model: (name, m, d) => (M[name] = onCard(name, m, d)),
+      first() {
+        show();
+        ready();
+      },
+    });
+  return {
+    push: r.push,
+    end() {
+      if (!r.whole()) throw new Error('the 3D models were cut short');
+      show();
+    },
+  };
+}
+function onCard(name, m, { vb: corners, ix }) {
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  const vb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+  gl.bufferData(gl.ARRAY_BUFFER, corners, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.SHORT, false, 16, 0); // where it is (/256)
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 2, gl.BYTE, true, 16, 6); // its normal, folded flat
+  gl.enableVertexAttribArray(2);
+  gl.vertexAttribIPointer(2, 2, gl.UNSIGNED_BYTE, 16, 8); // its two bones
+  gl.enableVertexAttribArray(3);
+  gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 16, 10); // the first bone's weight, what it is, how far along, crease
+  gl.enableVertexAttribArray(5);
+  gl.vertexAttribIPointer(5, 1, gl.UNSIGNED_SHORT, 16, 14); // its own colour, for a thing painted corner by corner (region 99)
+  const ib = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, rowBuf());
+  gl.enableVertexAttribArray(4);
+  gl.vertexAttribDivisor(4, 1);
+  gl.bindVertexArray(null);
+  const X = {
+      vao,
+      ni: m.ni,
+      bones: m.bones,
+      par: m.bones.map(b => b[1]),
+      rest: m.bones.map(b => b[2]),
+      ends: m.bones.map(b => b[3]),
+      scale: m.scale || 1,
+      kn: m.kn || null,
+      hb: Math.max(
+        0,
+        m.bones.findIndex(b => b[0] === 'head')
+      ), // its head's bone
+      // the 14 bones it was made on (the poses worked out on those are moved on to its 22: see poseZombie22)
+      rest14: m.b14 ? m.b14.map(b => b[2]) : null,
+      ends14: m.b14 ? m.b14.map(b => b[3]) : null,
+    },
+    dv = new DataView(corners.buffer);
+  if (name.startsWith('v_') && !name.includes('@')) X.top = topOf(dv, 0, m.nv, ix);
+  if (m.gun || name === 'st_hmg' || GUNSHAPE.test(name)) X.bb = spanOf(dv, 0, m.nv);
+  return X;
+}
+// each build against the ordinary zombie's: how wide its shoulders and hips, how long its arms and legs, how tall,
+// how big its head; the poses scale their reaches and steps by them
+// (measured on the 14 bones each was made on)
+function builds(M) {
+  const r14 = X => X.rest14 || X.rest,
+    e14 = X => X.ends14 || X.ends,
+    Z = M.zombie,
+    L = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]),
+    arm = X => L(r14(X)[4], r14(X)[5]) + L(r14(X)[5], e14(X)[5]);
+  for (const X of Object.values(M))
+    X.f ??= {
+      bw: r14(X)[4][1] / r14(Z)[4][1],
+      hw: r14(X)[8][1] / r14(Z)[8][1],
+      ba: arm(X) / arm(Z),
+      bl: r14(X)[8][2] / r14(Z)[8][2],
+      bh: e14(X)[3][2] / e14(Z)[3][2],
+      hs: L(r14(X)[3], e14(X)[3]) / L(r14(Z)[3], e14(Z)[3]),
+    };
 }
 // a car's top, from its own panels: the highest in each 4-unit cell of its plan (a bullet's hole sits on it)
 const GUNSHAPE = /^(mag_)?(rifle|shotgun|smg|auto|hunter|lever|lmg|launcher|pistol)$/;
@@ -195,7 +208,7 @@ const VS = shadow => `#version 300 es
 precision highp float; precision highp int;
 layout(location=0) in vec3 aP; layout(location=1) in vec2 aN; layout(location=2) in uvec2 aB; layout(location=3) in vec4 aW; layout(location=4) in float aRow; layout(location=5) in uint aC;
 uniform highp sampler2D uBones; uniform uint uHB; uniform float uTilt; uniform vec4 uCam; uniform int uMode; uniform vec2 uSun; uniform vec4 uLight; uniform vec4 uKt; uniform vec3 uKp; uniform int uLive; uniform vec2 uSide;
-out vec3 vC; out vec3 vN; out vec3 vO; out vec3 vW; out float vAO; out float vS; out vec4 vM; flat out vec4 vK; flat out vec3 vF; flat out vec3 vE; flat out vec3 vH; flat out vec3 vSk;
+out vec3 vC; out vec3 vN; out vec3 vO; out vec3 vW; out float vAO; out float vS; out vec4 vM; flat out vec4 vK; flat out vec4 vF; flat out vec3 vE; flat out vec3 vH; flat out vec3 vSk;
 vec4 T(int x, int r){ return texelFetch(uBones,ivec2(x,r),0); }
 const vec3 HAT[16]=vec3[16](vec3(0.55,0.1,0.08),vec3(0.8,0.78,0.72),vec3(0.1,0.12,0.2),vec3(0.06,0.06,0.07),vec3(0.86,0.7,0.1),vec3(0.86,0.38,0.07),vec3(0.82,0.82,0.78),vec3(0.2,0.32,0.2),
   vec3(0.4,0.4,0.42),vec3(0.36,0.1,0.12),vec3(0.6,0.48,0.18),vec3(0.16,0.26,0.48),vec3(0.75,0.6,0.15),vec3(0.5,0.46,0.34),vec3(0.3,0.22,0.16),vec3(0.62,0.12,0.1));
@@ -234,7 +247,7 @@ void main(){
   gl_Position=vec4(s.x*2.0-1.0,1.0-s.y*2.0,clamp(0.5-(W.z+(vK.w<-1.5?-40.0:W.y-E.y)*uTilt)/160.0,-1.0,1.0),1.0); // nearer the camera: higher, or further down the screen (a thing, however long it is, by its height alone: at the same point of the screen the higher is the nearer)
   ${
     shadow
-      ? 'vC=vec3(0.0); vS=shf; vF=vec3(0.0); vM=vec4(0.0); vE=vec3(0.0); vH=vec3(0.0); vSk=vec3(0.0);'
+      ? 'vC=vec3(0.0); vS=shf; vF=vec4(0.0); vM=vec4(0.0); vE=vec3(0.0); vH=vec3(0.0); vSk=vec3(0.0);'
       : `// its colour: what this corner is (region), in this figure's own skin, shirt, trousers, hair and shoes
   int reg=int(aW.y*255.0+0.5); float u=aW.z;
   vec4 SK=T(${NB * 3 + 1},r), SH=T(${NB * 3 + 2},r), PA=T(${NB * 3 + 3},r), HA=T(${NB * 3 + 4},r), TI=T(${NB * 3 + 5},r), X6=T(${NB * 3 + 6},r), X7=T(${NB * 3 + 7},r);
@@ -305,7 +318,7 @@ void main(){
   else if(reg==55) c=vec3(0.36,0.34,0.1); // bile, through skin stretched thin
   else if(reg>=96||reg==56){ c=vec3(float((aC>>11)&31u)/31.0,float((aC>>5)&63u)/63.0,float(aC&31u)/31.0); c*=c; } // its own colour (96, a hole in a roof: tools/mesh/roofgap.mjs; 97, a door: tools/mesh/rooms.mjs; a thing to pick up: tools/mesh/pickups.mjs; 98, old stone: graves.mjs; 56, bone and horn: abomination.mjs)
   else if(reg==17) c=TI.w<-0.5?vec3(0.3,0.1,0.08):SK.rgb*vec3(1.05,0.97,0.90); // raw flesh (on a dog), or swollen, stretched and veined
-  vC=c*TI.rgb; vS=shirt; vF=vec3(TI.w,X6.z,float(reg)+0.5); // (its shirt's pattern, its head's style, what this corner is)
+  vC=c*TI.rgb; vS=shirt; vF=vec4(TI.w,X6.z,float(reg)+0.5,aRow); // (its shirt's pattern, its head's style, what this corner is, which row it's told of in)
   bool hd=aB.x==uHB&&aW.x>0.5; // on the head
   float gloss=reg==31?1.0:reg==30||reg==36||reg==39?0.55:reg==38||reg==41||reg>=57&&reg<=59?0.35:reg==99?0.3:0.0; // a car's paint and glass catch the sky
   if(reg==25) gloss=0.45; // a gun's steel: its edges catch the sky as metal does
@@ -490,6 +503,25 @@ vec3 inCar(vec2 g, float seed, float px, vec3 c){
     float ht=abs(fract(v*0.62)-0.5)*1.6; c+=vec3(0.028,0.016,0.008)*smoothstep(a,0.0,ht-0.07)*fd(0.6,px); } // the heater's wires
   else if(g.y<5.5){ float v=(g.y-4.0)*11.0; c=mix(c,cl,smoothstep(a,-a,max(abs(abs(g.x-uCd.y)-5.0)-2.0,v-7.0)-0.6)*0.8); } // the seats, from the side
   return c; }
+// the holes shot in a door (world/leaf.js leafHole; posePick puts them in its row): dark through the middle, the paint
+// chipped off round it to raw wood; and where the round came out, the wood burst along its grain, pale and long
+void shots(vec3 p, float px, vec3 w, inout vec3 c, inout float h, inout float sp){
+  int r=int(vF.w+0.5), n=int(texelFetch(uBones,ivec2(${SHOTX},r),0).x+0.5);
+  for(int i=0;i<n;i++){ vec4 H=texelFetch(uBones,ivec2(${SHOTX + 1}+i,r),0); vec2 d=p.xz-H.xy; if(abs(d.x)>5.0||abs(d.y)>9.0) continue;
+    float o=p.y*H.w<0.0?1.0:0.0, s=abs(H.w)*37.0, an=atan(d.y,d.x), rag=v3(vec3(an*1.6+s,s,length(d)*0.5))-0.5, e=max(px,0.12);
+    float q=length(d*vec2(1.0,mix(0.6,0.42,o)))/H.z+rag*mix(0.5,1.1,o)+o*0.35*(v3(vec3(p.x*3.4+s,s,p.z*0.3))-0.5), R1=mix(1.4,1.95,o), R0=mix(0.68,0.8,o)*H.z+rag*0.25;
+    float raw=1.0-smoothstep(R1-e/H.z,R1+e/H.z,q), hole=1.0-smoothstep(R0-e,R0+e,length(d*vec2(1.0,0.6)));
+    vec3 wd=mix(1.0,1.25,o)*mix(vec3(0.42,0.3,0.18),vec3(0.66,0.52,0.35),v3(vec3(p.x*2.8,s,p.z*0.35)));
+    c=mix(c,wd,raw*0.92); h-=raw*0.1; c=mix(c,vec3(0.008,0.006,0.005),hole); h-=hole*0.25; sp=mix(sp,0.03,raw); } }
+// a car on fire (k: how far it has got, 0 to 1): out from under the bonnet and back along it, the paint browning and
+// blistering ahead of it and black behind, its glass sooted over; the same car all the while
+void charred(float k, float seed, float px, inout vec3 c, inout float h, inout float sp, inout float rk){
+  vec3 p=vO, w=vec3(seed*0.37,seed*0.11,seed*0.23); bool own=uCd.w>0.5&&uCc.x>20.0;
+  float d=length(vec2(p.x-(own?24.0:38.0),p.y*0.8))/(own?62.0:100.0), n=v3(p*0.12+w)*0.6+v3(p*0.45+w)*0.28+v3(p*1.5+w)*0.12;
+  float a=k*1.75-d-n*0.55, brown=smoothstep(-0.12,0.14,a), black=smoothstep(0.04,0.42,a), n4=v3(p*2.1+w);
+  c=mix(c,c*vec3(0.5,0.36,0.26)+vec3(0.02,0.011,0.005),brown*0.85);
+  c=mix(c,vec3(0.034,0.03,0.028)*(0.7+0.7*n4)+c*0.06,black*0.94);
+  h+=(n4-0.5)*0.2*brown*fd(2.1,px); sp=mix(sp,0.07,brown); rk=mix(rk,0.1,brown); }
 void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec3 c, inout float h, inout float sp, inout float rk){
   vec3 p=vO, w=vec3(seed*0.37,seed*0.11,seed*0.23);
   float edge=0.0; { vec3 nn=normalize(vN); float cv=(length(dFdx(nn))+length(dFdy(nn)))/max(px,1e-3); edge=smoothstep(0.35,1.3,cv)*fd(0.8,px); } // where it turns sharply: what rubs
@@ -630,7 +662,7 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
     float rb=smoothstep(0.3,0.5,abs(fract(p.y*0.3)-0.5))*fd(0.3,px), n1=v3(p*0.5+w), up=step(0.6,normalize(vN).z); c=vec3(0.13,0.13,0.128)*(0.75+0.35*n1)*(1.0-0.45*rb*up); c=mix(c,vec3(0.2,0.2,0.195),smoothstep(0.6,0.8,v3(vec3(p.x*0.06,p.y*0.9,1.0)+w))*0.6*up); c=mix(c,vec3(0.17,0.13,0.08),up*smoothstep(0.5,0.75,v3(p*0.2+w*2.0)*0.6+v3(p*1.9+w)*0.4)*0.8); h=rb*up*0.2; sp=0.2; rk=0.15; return; }
   if(car==1&&R==97){ // a door: brushed paint, worn off it to the wood along its edges and its foot and in chips (told corner by corner, a whole width of its edge was one or the other: it was striped like a barrier)
     if(abs(p.y)<1.5){ vec3 wd=vec3(0.215,0.125,0.062)*(0.62+0.6*v3(vec3(p.x*1.9,p.y*1.9,p.z*0.13)+w)); float nn=v3(vec3(p.x*0.42,p.y*0.6,p.z*0.2)+w)*0.58+v3(p*1.3+w)*0.30+v3(p*3.1+w)*0.12, wr=nn+edge*0.13+0.16*smoothstep(9.0,0.5,p.z)+0.05*smoothstep(50.5,52.4,p.z);
-      float ba=smoothstep(0.655,0.675,wr), lp=smoothstep(0.62,0.655,wr)*(1.0-ba); c*=0.86+0.16*v3(vec3(p.x*2.6,p.y,p.z*0.2)+w)+0.1*v3(p*0.3+w); c=mix(c,c*0.66+vec3(0.02,0.016,0.01),0.55*smoothstep(0.5,0.75,v3(p*0.14+w*2.0))); if(abs(p.y)<1.05&&p.z<51.0&&p.x>3.0) c*=mix(1.0,0.72,smoothstep(1.05,0.7,abs(p.y))); c=mix(c,c*1.25+0.02,lp*0.6); c=mix(c,wd,ba); h=-ba*0.12; sp=mix(0.24,0.06,ba); rk=0.2; return; }
+      float ba=smoothstep(0.655,0.675,wr), lp=smoothstep(0.62,0.655,wr)*(1.0-ba); c*=0.86+0.16*v3(vec3(p.x*2.6,p.y,p.z*0.2)+w)+0.1*v3(p*0.3+w); c=mix(c,c*0.66+vec3(0.02,0.016,0.01),0.55*smoothstep(0.5,0.75,v3(p*0.14+w*2.0))); if(abs(p.y)<1.05&&p.z<51.0&&p.x>3.0) c*=mix(1.0,0.72,smoothstep(1.05,0.7,abs(p.y))); c=mix(c,c*1.25+0.02,lp*0.6); c=mix(c,wd,ba); h=-ba*0.12; sp=mix(0.24,0.06,ba); rk=0.2; shots(p,px,w,c,h,sp); return; }
     c*=0.8+0.3*v3(p*1.1+w); c=mix(c,c*1.4+0.04,edge*0.4); sp=0.5; rk=0.25; return; }
   if(car==1&&R==99){ // a thing painted corner by corner (what you pick up, the street's own furniture): scuffed, chipped at its edges
     float n1=v3(p*0.8+w), n2=v3(p*2.6+w); c*=0.84+0.2*n1+0.14*n2*fd(2.0,px); c=mix(c,c*1.35+0.04,edge*0.45); h=(n2-0.5)*0.05*fd(2.0,px); sp=0.3; rk=0.24; return; }
@@ -638,8 +670,8 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
 }`;
 const FS = shadow => `#version 300 es
 precision highp float; precision highp int;
-uniform float uShA; uniform int uInk; uniform vec4 uHole; uniform float uTl; uniform vec4 uBack;
-in vec3 vC; in vec3 vN; in vec3 vO; in vec3 vW; in float vAO; in float vS; in vec4 vM; flat in vec4 vK; flat in vec3 vF; flat in vec3 vE; flat in vec3 vH; flat in vec3 vSk;
+uniform highp sampler2D uBones; uniform float uShA; uniform int uInk; uniform vec4 uHole; uniform float uTl; uniform vec4 uBack;
+in vec3 vC; in vec3 vN; in vec3 vO; in vec3 vW; in float vAO; in float vS; in vec4 vM; flat in vec4 vK; flat in vec4 vF; flat in vec3 vE; flat in vec3 vH; flat in vec3 vSk;
 uniform vec4 uB; uniform vec4 uHC; uniform int uKit; uniform int uLive;
 ${shadow ? 'layout(location=0) out vec4 o0;' : 'layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;'}
 ${shadow ? '' : NOISE + DRESS + MATTER}
@@ -683,6 +715,7 @@ void main(){
   float sp=0.1, hgt=0.0, rimK=0.2;
   float px=max(length(dFdx(vO)),length(dFdy(vO))); // how much of it a pixel covers: what is finer than that is left out
   matter(int(vF.z), px, seed, bl, vK.w<-0.5?1:0, vS>0.5&&uKit==0&&pat>=10&&distance(vC,vSk)>0.02&&distance(c,vSk*0.86)<(pat==29?0.2:pat==26?0.1:0.04), c, hgt, sp, rimK);
+  if(vK.w<-1.0&&!pk) charred((-1.0-vK.w)*2.5,seed,px,c,hgt,sp,rimK);
   if(vK.w>=2.0){ c=mix(c,vec3(0.21,0.018,0.014)*(0.7+0.6*v3(vO*0.8)),bl*0.88); sp=mix(sp,0.5,bl); } // (on skin and kit as much as on cloth)
   { // the lie of its surface, as light falls on it: the height turned into a tilt of its normal
     vec3 sx=dFdx(vW), sy=dFdy(vW); float k=length(sx)/max(length(dFdx(vO)),1e-4);
@@ -767,6 +800,8 @@ function ready() {
 export const fig3dWarm = warm;
 // whether the 3D figures draw now: switched on, the meshes in, the shaders built
 export const fig3dOn = () => opt.b3d !== false && !bad && !!gl && !!FIG.models && ready();
+// whether they still may (the meshes are here, and the shaders are being built)
+export const fig3dSoon = () => opt.b3d !== false && !bad && !!gl && !!FIG.models && !ready();
 
 // ---------- each frame: one row of the bone texture per figure ----------
 let TEX = null,
@@ -1068,7 +1103,7 @@ function matOf([w, x, y, z]) {
     1 - 2 * (x * x + y * y),
   ];
 }
-function slerpR(A, B, t) {
+export function slerpR(A, B, t) {
   if (t <= 0) return A;
   if (t >= 1) return B;
   const a = quatOf(A);
@@ -3529,25 +3564,45 @@ const POUR_T = {
     go2: [0.8, 0.92],
     down: [0.86, 0.98],
   },
-  CAN_C = [0, 0, 7.2], // its middle,
+  CAN_C = [0, 0, 7.2], // its middle (and that of the ones in the truck's story: game/journey.js),
   CAN_S = [4.9, 0, 15.6]; // and its spout's mouth, in its own units
 // his own gun, put away while his hands are wanted elsewhere (the truck's ladder, its gun, a can of fuel): a pistol in
 // the holster on his right thigh, muzzle down; anything longer on his pack, muzzle up (behind the cans there, if he has
 // any). As the bone it's on goes (its row in D, at o)
 const AWAY = {
   thigh: { b: 14, at: [-1.9, 7.98, 26.9], x: [0.05, 0, -1], z: [1, 0, 0.05] }, // (the holster: tools/mesh/living.mjs)
-  // (strapped flat to the pack, upright, one down each side of it: crossed over it they stood off it like a bundle of
-  // sticks. Their tops in to the middle, so the magazines lie clear of each other)
-  back: { b: 3, at: [-10.1, 4, 31.5], x: [0.03, -0.05, 1], z: [0, -1, 0] },
-  back2: { b: 3, at: [-10.1, -4, 31.5], x: [0.03, 0.05, 1], z: [0, 1, 0] },
+  // (upright down each side of the pack, edge on, sights to him: seen from above no more than its own thin edge, inside
+  // his shoulders; and the back of the pack left for the fuel)
+  back: { b: 3, at: [-7, 6.6, 31.5], x: [0, 0, 1], z: [1, 0, 0] },
+  back2: { b: 3, at: [-7, -6.6, 31.5], x: [0, 0, 1], z: [1, 0, 0] },
 };
-const CANS_BACK = 10.5; // (how much further back they are with fuel cans strapped on under them)
+// the cans he carries, lashed flat across his pack one above the other (where each one's middle is, on his chest): on
+// their sides, their broad faces to him. Stood on end side by side, three of them stood out behind him as far as he's wide
+const CAN_ON = [
+    [-9.9, 0, 36.2],
+    [-9.9, 0, 30.2],
+    [-9.7, 0, 42.2],
+  ],
+  CAN_LIE = [0, 1, 0, 0, 0, 1, 1, 0, 0]; // (its foot to his left, its spout up)
+export const CAN_MID = CAN_C;
+// where can i on p's back is (its middle) and how it's turned, by how he was last drawn
+function canOn(p, i) {
+  const v = CAN_ON[Math.min(i, CAN_ON.length - 1)],
+    M = p._back.M,
+    k = Math.hypot(M[0], M[4], M[8]) || 1,
+    kz = Math.hypot(M[2], M[6], M[10]) || 1,
+    B = [M[0] / k, M[1] / k, M[2] / kz, M[4] / k, M[5] / k, M[6] / kz, M[8] / k, M[9] / k, M[10] / kz];
+  return {
+    c: [0, 4, 8].map(q => M[q] * v[0] + M[q + 1] * v[1] + M[q + 2] * v[2] + M[q + 3]),
+    R: Array.from(mm(B, CAN_LIE)),
+  };
+}
 // where gun g goes (i: which way across his back), as the bone it's on goes
 function awayAt(p, D, o, g, i = 0) {
   const A = AWAY[isPistol(g) ? 'thigh' : i ? 'back2' : 'back'],
     q = o + A.b * 12,
     go = v => [0, 4, 8].map(i => D[q + i] * v[0] + D[q + i + 1] * v[1] + D[q + i + 2] * v[2]),
-    at = go(p.cans > 0 && A.b === 3 ? [A.at[0] - CANS_BACK, A.at[1], A.at[2]] : A.at),
+    at = go(A.at),
     x = nrm(go(A.x)),
     z0 = go(A.z),
     z = nrm(sub(z0, mul(x, dot(z0, x)))),
@@ -3591,8 +3646,7 @@ const pourBend = P =>
       ? lyS(0.45, 0.85, P.set.e)
       : Math.max(lyS(0.02, 0.12, P.k) * (1 - pourU(P, 'lift')), pourU(P, 'down') * (1 - 0.6 * lyS(0.97, 1, P.k)));
 function pourAt(P, hold, aim, s) {
-  if (P.set)
-    return { at: v3(P.set.c[0], P.set.c[1], P.set.c[2] + CAN_C[2] * s), yaw: P.a, tilt: 0, low: 1, none: true };
+  if (P.set) return { at: v3(P.set.c[0], P.set.c[1], P.set.c[2]), yaw: P.a, tilt: 0, low: 1, none: true };
   const over = pourU(P, 'tip') * (1 - pourU(P, 'up')),
     tilt = over * (1.0 + 0.9 * pourU(P, 'run')),
     lift = P.k < 0.5 ? pourU(P, 'lift') : 1 - pourU(P, 'down'),
@@ -3684,19 +3738,6 @@ function heroArms(p, D, o, C) {
   if (TK) G = lerp3(G, add(Jc, mv(Rc, sc3([6.2, 3.4, -5.5], k))), tuck);
   p._grip = [G[0], G[1], G[2]]; // copies: the pools are handed out afresh when the gun itself is posed
   p._gunR = Rg.slice();
-  {
-    // what he has on his back goes with his chest
-    const j = [Jc[0], Jc[1], Jc[2]],
-      Rb = Array.from(Rc),
-      kb = [k[0], k[1]];
-    p._back = {
-      R: Rb,
-      can: (i, n) => {
-        const v = add(j, mv(Rb, sc3([-14.5, (i - (n - 1) / 2) * 5.6, -1.5], kb)));
-        return [v[0], v[1], v[2] - CAN_C[2] * FIGK]; // (its foot)
-      },
-    };
-  }
   {
     const m = add(G, W(TIP[gm] || TIP.rifle));
     p._mz = [m[0], m[1], m[2]]; // the muzzle, for the shots (player-weapons.js)
@@ -3888,7 +3929,7 @@ function heroArms(p, D, o, C) {
   const hold = p.pour && (!p.pour.set || (p.pour.set.e > 0.3 && p.pour.set.e < 0.92)),
     pw = (p._pw = clamp((p._pw || 0) + (hold ? 1 : -1) * (C.dt || 0) * 5, 0, 1));
   if (p.pour && FIG.models.jerry) {
-    const s = FIGK,
+    const s = CAN_K,
       A = pourAt(p.pour, add(Jc, add(mul(af, 11.5 * k[0]), v3(0, 0, -15 * k[1]))), aim, s),
       Rk = pickTurn(A.yaw, A.yaw + Math.PI / 2, A.tilt), // (its top, and the spout on it, tipped forward and down)
       at = v => add(A.at, mul(mv(Rk, sub(v, CAN_C)), s)),
@@ -4308,57 +4349,6 @@ const throwU = (p, t) => {
 };
 // the roll's length, and the recording's moment at u through it: down into it from a crouch with his weight going forward
 // (begun in the middle of the dive he was upright one frame and upside down two later), over, and up onto his feet
-const HOP = { t: 0.21, h: 10, end: 0.4 }; // the hop back: how long in the air, s, and how high; and up off his bent knees by
-// his legs through it, s seconds in: the front foot shoves off and leads up and out, the knees draw up, the back foot
-// reaches behind him for the ground, and his weight comes down on it over bent knees. Into FK2 (the legs' bones) and
-// FKR2 (how high his hips are); returns how much of it there is
-const HOP_LEG = [
-  // t; the front leg: thigh, shin; the back one's (rad, back of straight down)
-  [0, -0.28, 0.62, 0.05, 0.75],
-  [0.06, -0.62, 0.02, -0.2, 0.85],
-  [0.13, -0.78, 0.3, -0.1, 1],
-  [0.21, -0.66, 0.1, 0.3, 0.62],
-  [0.27, -0.8, 0.12, -0.12, 0.95],
-  [0.4, -0.45, 0.2, 0.05, 0.42],
-];
-function hopping(s, r, k, leg) {
-  let i = 0;
-  while (i < HOP_LEG.length - 2 && s > HOP_LEG[i + 1][0]) i++;
-  const A = HOP_LEG[i],
-    B = HOP_LEG[i + 1],
-    w = lyS(A[0], B[0], s),
-    v = n => lerp(A[n], B[n], w),
-    y = (b, a, z) => {
-      FK2[b * 4] = -Math.sin(z / 2) * Math.sin(a / 2);
-      FK2[b * 4 + 1] = Math.cos(z / 2) * Math.sin(a / 2);
-      FK2[b * 4 + 2] = Math.sin(z / 2) * Math.cos(a / 2);
-      FK2[b * 4 + 3] = Math.cos(z / 2) * Math.cos(a / 2);
-    },
-    air = lyS(0.02, 0.08, s) * (1 - lyS(HOP.t - 0.03, HOP.t + 0.02, s));
-  let hi = 0;
-  for (const [b, j, z] of [
-    [14, 1, 0.12],
-    [18, 3, -0.3],
-  ]) {
-    const a = v(j),
-      c = v(j + 1);
-    y(b, a, z);
-    y(b + 1, c, z);
-    y(b + 2, (j === 1 ? -0.25 : 0.4) * air, z);
-    y(b + 3, (j === 1 ? -0.25 : 0.4) * air, z);
-    hi = Math.max(
-      hi,
-      (r[b][2] - r[b + 1][2]) * Math.cos(a) +
-        (r[b + 1][2] - r[b + 2][2]) * Math.cos(c) +
-        r[b + 2][2] +
-        r[0][2] -
-        r[b][2]
-    );
-  }
-  FKR2[0] = FKR2[1] = 0;
-  FKR2[2] = ((hi - r[0][2]) * k) / leg;
-  return lyS(0, 0.05, s) * (1 - lyS(HOP.t + 0.07, HOP.end, s));
-}
 const ROLL_T = 0.56,
   ROLL_KEYS = [
     [0, 0.08],
@@ -4367,70 +4357,57 @@ const ROLL_T = 0.56,
     [0.6, 0.98],
     [1, 1.5],
   ],
-  rollAt = u => {
+  // (thrown back from what he aims at: the same roll the other way about, down on his seat, back over his shoulder and up
+  // on his feet, still facing it)
+  ROLL_BACK = [
+    [0, 1.3],
+    [0.14, 1.02],
+    [0.5, 0.56],
+    [0.78, 0.22],
+    [1, 0.1],
+  ],
+  rollAt = (u, K = ROLL_KEYS) => {
     let i = 0;
-    while (i < ROLL_KEYS.length - 2 && u > ROLL_KEYS[i + 1][0]) i++;
-    const [u0, a] = ROLL_KEYS[i],
-      [u1, b] = ROLL_KEYS[i + 1];
+    while (i < K.length - 2 && u > K[i + 1][0]) i++;
+    const [u0, a] = K[i],
+      [u1, b] = K[i + 1];
     return a + ((b - a) * (u - u0)) / (u1 - u0);
   };
-// the dive through a window: off his feet and stretched out flat, the gun ahead of him, his legs trailing, through the
-// middle of the opening; down on the other side hands first, over his shoulder and up, as in the roll. (It was the roll
-// itself, up in the air: he turned over in front of the window, sat on the wall, and was on his feet outside.) Puts it
-// in FK2 and FKR2; gives back how much of him is in it. hip: how high his hips are, standing; leg: how long his legs are
-const DIVE_ROLL = [0.4, 1.5]; // the roll's recording, from his shoulder on the ground to his feet
-function diving(V, hip, leg) {
-  const u = V.t,
-    F = V.fly,
-    // how far over he is: up on end, flat, then head down
-    th = 0.35 + 1.2 * lyS(0, 0.15, u) + 0.55 * lyS(F * 0.62, F, u),
-    y = (b, a, z = 0) => {
-      // (over by a, and turned out to a side by z)
-      const c = Math.cos(z / 2),
-        n = Math.sin(z / 2);
-      FK2[b * 4] = -n * Math.sin(a / 2);
-      FK2[b * 4 + 1] = c * Math.sin(a / 2);
-      FK2[b * 4 + 2] = n * Math.cos(a / 2);
-      FK2[b * 4 + 3] = c * Math.cos(a / 2);
-    },
-    bend = 0.85 + 0.4 * (1 - lyS(0.02, 0.17, u)); // (the knees push off, and straighten behind him)
-  for (let b = 0; b < 4; b++) y(b, th - 0.05 * b, 0.04 * b); // (his gun shoulder ahead of the other)
-  y(4, th - 0.45);
-  y(5, th - 0.75 + 1.1 * lyS(F * 0.7, F, u)); // (looking where he's going; then his chin in)
-  for (const b of [6, 7, 8, 9, 10, 11, 12, 13]) {
-    // the arms out ahead of him
-    const i = b < 10 ? -1 : 1,
-      z = b === 6 || b === 10 ? 0.5 : 1.35, // (forward from out at his sides)
-      s = Math.sin((i * z) / 2),
-      c = Math.cos(z / 2),
-      a = (th - Math.PI / 2) / 2;
-    FK2[b * 4] = Math.sin(a) * s;
-    FK2[b * 4 + 1] = Math.sin(a) * c;
-    FK2[b * 4 + 2] = Math.cos(a) * s;
-    FK2[b * 4 + 3] = Math.cos(a) * c;
-  }
-  // the legs trail: the one he pushed off with straight, the other's knee bent; then both drawn in to go over
-  const tuck = lyS(F * 0.7, F + 0.04, u);
-  for (const [b, k, z] of [
-    [14, 0.3, -0.03],
-    [18, 1, 0.13],
-  ]) {
-    y(b, th - 0.16 * k - 0.5 * (1 - lyS(0, 0.16, u)) * (1 - k) - 0.75 * tuck, z);
-    y(b + 1, th + bend * k + 0.35 * tuck, z * 0.6);
-    y(b + 2, th + bend * k + 0.7 + 0.2 * tuck, z);
-    y(b + 3, th + bend * k + 0.7 + 0.2 * tuck, z);
-  }
-  const z = lerp(lerp(hip * 0.86, V.z, lyS(0.02, 0.17, u)), hip * 0.5, lyS(F * 0.66, F * 1.05, u));
-  FKR2[0] = FKR2[1] = 0;
-  FKR2[2] = (z - hip) / leg;
-  const g = lyS(F - 0.06, F + 0.1, u); // (his hands are down: over he goes)
-  if (g > 0) {
-    fkSnap(FK3, FKR3, FK.clips.roll, lerp(...DIVE_ROLL, clamp((u - F + 0.06) / (V.all - F), 0, 1)), false);
-    for (let b = 0; b < 22; b++) fkMix(FK2, FK3, b, g);
-    for (let j = 0; j < 3; j++) FKR2[j] += (FKR3[j] - FKR2[j]) * g;
-  }
-  V.tuck = lyS(F - 0.13, F - 0.01, u) * (1 - lyS(V.all - 0.24, V.all - 0.05, u)); // (the gun in to his chest before he goes over it)
-  return lyS(0, 0.09, u) * (1 - lyS(V.all - 0.13, V.all, u));
+// (his legs in it once his hips are over his head: the recording's trail out straight behind him, from the dive it begins
+// with. Here the knees come in, his toes come down behind him and he's up off them, one foot ahead of the other)
+// how far through: the right leg's thigh, shin and foot, and the left's (rad, back of straight down)
+const BACK_LEG = [
+  [0, 1.45, 2.5, 2.1, 1.6, 2.6, 2.2],
+  [0.42, 0.85, 1.8, 1.35, 1.15, 1.95, 1.45],
+  [0.7, -0.1, 1.15, 0.7, 0.45, 1.5, 1.1],
+  [1, -0.85, 0.42, 0, 0, 1.05, 0.65],
+];
+function backRoll(u, C) {
+  const at = rollAt(u, ROLL_BACK);
+  fkSnap(FK2, FKR2, C, at, false);
+  const s = clamp((0.68 - at) / 0.46, 0, 1);
+  if (s <= 0) return;
+  let i = 0;
+  while (i < BACK_LEG.length - 2 && s > BACK_LEG[i + 1][0]) i++;
+  const A = BACK_LEG[i],
+    B = BACK_LEG[i + 1],
+    w = (s - A[0]) / (B[0] - A[0]),
+    m = lyS(0, 0.3, s);
+  FK3.set(FK2);
+  for (const [b, j, z] of [
+    [14, 1, 0.14],
+    [18, 4, -0.18],
+  ])
+    for (let n = 0; n < 4; n++) {
+      const a = n < 3 ? lerp(A[j + n], B[j + n], w) : Math.min(0.5, lerp(A[j + 2], B[j + 2], w)) * (1 - s),
+        o = (b + n) * 4;
+      FK3[o] = -Math.sin(z / 2) * Math.sin(a / 2);
+      FK3[o + 1] = Math.cos(z / 2) * Math.sin(a / 2);
+      FK3[o + 2] = Math.sin(z / 2) * Math.cos(a / 2);
+      FK3[o + 3] = Math.cos(z / 2) * Math.cos(a / 2);
+      fkMix(FK2, FK3, b + n, m);
+    }
+  FKR2[2] = lerp(FKR2[2], -0.6, m); // (down on whatever of him meets the ground: poseHeroFK)
 }
 // what of him meets the ground as he goes over: the pack's corners and its bedroll, his helmet, knees and seat (each: the
 // bone it rides, and where from its joint, in the model's units)
@@ -4451,8 +4428,18 @@ const ROLL_ON = [
   [17, 2, 0, -1],
   [21, 2, 0, -1],
 ];
-// (and the guns slung across the pack, where they cross)
-const ROLL_SLUNG = [...ROLL_ON, [3, -12.6, 0, -2], [3, -12.6, 0, 4]];
+// (and the guns down the sides of the pack: the butt and the back of the receiver)
+const ROLL_SLUNG = [6.6, -6.6].flatMap(y => [
+    [3, -8.5, y, -15],
+    [3, -10.5, y, -5],
+  ]),
+  // (and the fuel on it, the corners of each can)
+  ROLL_CANS = [
+    [3, -11.4, 5, -10],
+    [3, -11.4, -5, -10],
+    [3, -11.4, 5, 7.5],
+    [3, -11.4, -5, 7.5],
+  ];
 function poseHeroFK(p, D, o) {
   poolReset();
   p._kits = null;
@@ -4638,8 +4625,7 @@ function poseHeroFK(p, D, o) {
   // the feet step in under him, the one in the air first (it ran on to the next foot down, and he hung there on his
   // toes, both feet behind him)
   if (started) p._fph = Math.floor(p._fph || 0) + 0.5;
-  const hopS = p._rollX && !p.vault ? t - (p._rollT0 ?? -9) : 9, // (hopping back: seconds in)
-    rate = cyc > 0.01 && sL > 0.25 && hopS > HOP.t ? sL / cyc : 0;
+  const rate = cyc > 0.01 && sL > 0.25 ? sL / cyc : 0;
   if (rate > 0) {
     p._fph = (p._fph || 0) + dt * rate;
   } else p._fph ??= 0; // (never yet moved)
@@ -4682,49 +4668,24 @@ function poseHeroFK(p, D, o) {
     if (work > 0.01) for (let b = 1; b <= 5; b++) fkMix(FKQ, FK2, b, 0.6 * work);
   }
   // the dodge roll: the recording's roll, through in half a second, the way it was thrown; then back on its feet and
-  // round to the aim. The same roll whichever way: thrown back the way he faces, he turns with it and rolls forward
-  // too (a backward somersault started by sitting back, so the throw's burst of speed went by before the roll began:
-  // a slide, then a roll; the forward roll is the throw)
-  if (p.dashT > 0 && !p.vault && !(t - (p._rollT0 ?? -9) < (p._rollD || ROLL_T) + 0.05)) {
+  // round to the aim. Thrown back from what he aims at, he goes over backward, facing it all the way (backRoll)
+  if (p.dashT > 0 && !(t - (p._rollT0 ?? -9) < (p._rollD || ROLL_T) + 0.05)) {
     const da = p.dashA ?? yaw;
     p._rollT0 = t;
-    p._rollB = false;
-    p._rollA = da;
+    p._rollB = !!p.dashBack;
+    p._rollA = p._rollB ? da + Math.PI : da;
     p._rollD = ROLL_T;
-    // thrown back the way he faces (backing off), not a roll: a quick dash back on his feet, still on his aim (the legs
-    // step it: stepFeet); the roll is for going forward or to the side
-    p._rollX = !!p.dashHop;
-  }
-  {
-    // backing off: a hop back off both feet, the gun still on the target, down on bent knees (he glided back over the
-    // ground in a crouch, as if on ice)
-    const u = (t - (p._rollT0 ?? -9)) / HOP.t;
-    p._hop = p._rollX && u >= 0 && u < 1 ? HOP.h * 4 * u * (1 - u) : 0;
   }
   const rollU = (t - (p._rollT0 ?? -9)) / (p._rollD || ROLL_T);
-  let rollK = rollU >= 0 && rollU < 1 && !p._rollX ? lyS(0, 0.17, rollU) * (1 - lyS(0.74, 1, rollU)) : 0;
-  const stepB = 0; // (backing off was two quick steps back; it's a roll now, as forward)
+  let rollK = rollU >= 0 && rollU < 1 ? lyS(0, 0.17, rollU) * (1 - lyS(0.74, 1, rollU)) : 0;
   if (rollK > 0 && p._rollB) {
-    fkSnap(FK2, FKR2, X.broll, Math.min(rollU, 0.999) * X.broll.dur, false);
+    backRoll(rollU, C.roll);
     for (let b = 0; b < 22; b++) fkMix(FKQ, FK2, b, rollK);
     for (let j = 0; j < 3; j++) FKR[j] += (FKR2[j] - FKR[j]) * rollK;
   } else if (rollK > 0) {
     fkSnap(FK2, FKR2, C.roll, rollAt(rollU), false);
     for (let b = 0; b < 22; b++) fkMix(FKQ, FK2, b, rollK);
     for (let j = 0; j < 3; j++) FKR[j] += (FKR2[j] - FKR[j]) * rollK;
-  }
-  // through a window (game/windows.js)
-  if (p.vault) {
-    rollK = diving(p.vault, r[0][2] * k[1], Hl);
-    p._rollA = p.vault.a;
-    p._rollT0 = undefined;
-    for (let b = 0; b < 22; b++) fkMix(FKQ, FK2, b, rollK);
-    for (let j = 0; j < 3; j++) FKR[j] += (FKR2[j] - FKR[j]) * rollK;
-  }
-  if (hopS < HOP.end) {
-    const w = hopping(hopS, r, k[1], Hl);
-    for (let b = 14; b < 22; b++) fkMix(FKQ, FK2, b, w);
-    for (let j = 0; j < 3; j++) FKR[j] += (FKR2[j] - FKR[j]) * w;
   }
   // killed (or one of your people, downed): his knees go and he falls back, as recorded, and lies there (the gun still
   // in his hand). One of your people being helped sits up, and is pulled to their feet (sitUp)
@@ -4736,7 +4697,7 @@ function poseHeroFK(p, D, o) {
   // (back up out of sight, or not one who gets up as recorded: nothing to see of it)
   if (!downed && p._deadT !== undefined && (!p.npc || gap > 0.5 || !p._sit)) p._deadT = undefined;
   const dK = p._deadT !== undefined ? sitUp(p, t, dt, downed) : 0;
-  const allK = Math.max(stepB > 0 ? 0 : rollK, dK); // (every bone as recorded: rolling, down, getting up)
+  const allK = Math.max(rollK, dK); // (every bone as recorded: rolling, down, getting up)
   // a throw: the trunk winds up and comes through with it as recorded (the overhand throw's wind-up to its follow-
   // through; the arm keeps its own path, as heroArms throws it), his weight back on it and then in after it
   const TH = allK === 0 ? throwU(p, t) : null;
@@ -4937,7 +4898,7 @@ function poseHeroFK(p, D, o) {
     // it would be under
     let lo = 1e9;
     const slung = p === GS.P && p._sling && (p._sling[0] || p._sling[1]);
-    for (const [b, x, y, z] of slung ? ROLL_SLUNG : ROLL_ON) {
+    for (const [b, x, y, z] of [...ROLL_ON, ...(slung ? ROLL_SLUNG : []), ...(p.cans > 0 ? ROLL_CANS : [])]) {
       const q = mv(R[b], sc3([x, y, z], k));
       lo = Math.min(lo, J[b][2] + q[2]);
     }
@@ -4956,7 +4917,7 @@ function poseHeroFK(p, D, o) {
       const L = lk[i],
         fp = (ph + i * 0.5) % 1,
         down =
-          allK > 0 || stepB > 0 || p.ride || knW > 0.05 || (lad && lad.footK[i] > 0.02) || (i === 0 && kK > 0.05)
+          allK > 0 || p.ride || knW > 0.05 || (lad && lad.footK[i] > 0.02) || (i === 0 && kK > 0.05)
             ? false
             : still || wMove < 0.05
               ? true
@@ -5101,7 +5062,7 @@ function poseHeroFK(p, D, o) {
     arms: [7, 8, 11, 12],
     hands: [9, 13],
     // rolling, he hugs the gun to his chest in both hands, across him, and brings it up out of the roll
-    tuck: p.vault ? p.vault.tuck : rollK > 0 ? lyS(0, 0.2, rollU) * (1 - lyS(0.62, 0.95, rollU)) : 0,
+    tuck: rollK > 0 ? lyS(0, 0.2, rollU) * (1 - lyS(0.62, 0.95, rollU)) : 0,
     Rh0: R[5],
     run: wJog,
     beat: 2 * Math.PI * ph,
@@ -5473,7 +5434,11 @@ function poseGun(g, D, o) {
   D.set([0, 0, 0, 0], q + 28);
 }
 // ---------- the cars and trucks: one rigid bone, at their true size, each in its own paint ----------
-// which model a car is drawn with
+// a car that has gone up: its gutted shell, from when the fireball has hidden all of it (whole till then: its ends stood
+// out of the first of the flash, and were seen to change)
+export const isShell = c => !!c.burnt && !(GS.time - c.blownAt < 0.12);
+const BODY = { hatchback: 'hatch', wagon: 'wagon', pickup: 'pickup', suv: 'suv' };
+// which model a car is drawn with: its own from first to last, burning or not, and burnt out the shell of that same car
 export const vehOf = c =>
   c.amb && !c.tanker && FIG.models.v_amb
     ? c.open
@@ -5481,32 +5446,29 @@ export const vehOf = c =>
       : 'v_amb' // (burnt or not: its shape is its own)
     : (c.engine || c.pumper) && FIG.models.v_engine
       ? 'v_engine' // Engine 4 (boss-flow.js) and the station's, burnt or not: its shape is its own
-      : c.burnt || c.fire > 0.5
+      : c.tanker
         ? c.truck
-          ? c.tanker
-            ? 'v_tanker'
-            : 'v_truck'
-          : c.tanker
-            ? 'v_fuelvan'
-            : 'v_burnt'
-        : c.tanker
-          ? c.truck
-            ? 'v_tanker'
-            : 'v_fuelvan'
-          : c.police
-            ? 'v_police'
-            : c.truck
-              ? c.rig && FIG.models.v_rig
-                ? 'v_rig' // the one you leave by (journey.js)
-                : 'v_truck'
-              : { hatchback: 'v_hatch', wagon: 'v_wagon', pickup: 'v_pickup', suv: 'v_suv' }[c.body] || 'v_car';
+          ? 'v_tanker'
+          : 'v_fuelvan'
+        : c.truck
+          ? c.armored && FIG.models.v_rig
+            ? 'v_rig' // the one you leave by (journey.js)
+            : 'v_truck' // (these too: their shape is their own, burnt or not)
+          : isShell(c)
+            ? c.police
+              ? 'v_burnt_police'
+              : BODY[c.body]
+                ? 'v_burnt_' + BODY[c.body]
+                : 'v_burnt'
+            : c.police
+              ? 'v_police'
+              : 'v_' + (BODY[c.body] || 'car');
 function poseCar(c, D, o) {
   poolReset();
   c._kits = null;
   const MM = FIG.models[c.veh3d];
   REST = MM.rest;
   MODEL_END = MM.ends;
-  const burnt = c.burnt || c.fire > 0.5;
   bone(D, o, 0, mul3(Rz(c.a || 0), [1, 1 - 0.2 * (c.crush || 0)]), [c.x, c.y, 0], REST[0]); // (stove in from above: lower)
   for (let b = 1; b < REST.length; b++) bone(D, o, b, [0, 0, 0, 0, 0, 0, 0, 0, 0], [c.x, c.y, 0], REST[b]);
   if (c.veh3d === 'v_engine' || c.veh3d === 'v_truck' || c.veh3d === 'v_rig')
@@ -5522,17 +5484,19 @@ function poseCar(c, D, o) {
   const q = o + NB * 12,
     t = c.police ? [0.07, 0.08, 0.1] : c.tint || [0.8, 0.8, 0.8],
     pk = c.police ? 1 : 0.82, // the paint: its tint over a pale grey, as the pictures have it
-    hk = burnt && !c.burnt ? 0.5 : (c.burnt ? 1 : 0.62 + 0.38 * clamp(c.hp / c.max, 0, 1)) * (c.fire ? 0.85 : 1),
-    lit = c.lights && !burnt ? (c.hp < c.max * 0.5 ? looseLamp(c) : 1) : 0;
+    shell = isShell(c),
+    char = shell ? 0 : c.char || 0, // (how far the fire has got through it: world/fire.js)
+    hk = shell ? 1 : 0.62 + 0.38 * clamp(c.hp / c.max, 0, 1),
+    lit = c.lights && !shell ? (c.hp < c.max * 0.5 ? looseLamp(c) : 1) * clamp(1.4 - char * 4, 0, 1) : 0; // (its lamps die as it burns)
   D.set([c.x, c.y + 40, 1, c.flash > 0 ? 0.12 : 0], q);
   D.set([t[0] * pk * hk, t[1] * pk * hk, t[2] * pk * hk, 0], q + 4); // (its paint again: for the shader's coachwork)
   D.set([t[0] * pk, t[1] * pk, t[2] * pk, -1], q + 8);
   D.set([0.3, 0.3, 0.3, 1], q + 12);
   D.set([Math.cos(c.a || 0), Math.sin(c.a || 0), ((c.id * 0.6180339) % 1) + 0.01, 0], q + 16); // (the way it faces, and what makes it this car and no other: for the shader's coachwork)
-  D.set([hk, hk * (c.fire ? 0.9 : 1), hk * (c.fire ? 0.82 : 1), 0], q + 20);
-  D.set([0, 0, 0, -1], q + 24); // (-1: a car, see FS)
+  D.set([hk, hk, hk, 0], q + 20);
+  D.set([0, 0, 0, -1 - 0.4 * char], q + 24); // (-1: a car, see FS; and past it, how charred)
   D.set([1.6 * lit, 1.5 * lit, 1.25 * lit, lit ? 1 : 0], q + 28);
-  if (c.burnt) D[q + 28] = -1; // (burnt out: see matter(); its lamps are dark for good, so nothing else reads this)
+  if (shell) D[q + 28] = -1; // (burnt out: see matter(); its lamps are dark for good, so nothing else reads this)
 }
 // ---------- the things to pick up and the supply drops: one rigid bone, at the size their pictures are drawn ----------
 // (k.pk: its turn (9), where it is (3), its scale across and up (2), how solid, where its shine is; set by drawPick3D)
@@ -5557,6 +5521,10 @@ function posePick(k, D, o) {
     D[i] = D[i + 1] = D[i + 2] = 1; // (its own colours: no tint, no pattern)
     D[i + 3] = 0;
   }
+  const hs = k.holes,
+    h0 = o + SHOTX * 4;
+  D[h0] = hs ? hs.length : 0;
+  if (hs) for (let i = 0; i < hs.length; i++) D.set(hs[i], h0 + 4 + i * 4);
   if (k.tint) D.set(k.tint, q + 20); // (made pale, and dyed)
   if (k.dark) D[q + 20] = D[q + 21] = D[q + 22] = 1 - k.dark; // (burnt black, as far as it's got: weeds.js)
   for (let i = q + 24; i < q + 32; i++) D[i] = 0;
@@ -5857,7 +5825,6 @@ const poseFig = (e, D, o) => {
   const r = poseFig0(e, D, o);
   if (e.emerge < 1 && (e.crawl || e.half) && e.dying === undefined) climbOut(e, D, o);
   if (e.sill && e.sill.tip > 0 && e.dying === undefined) tipOver(e, D, o);
-  if (e._hop > 0.05) raise(e, D, o, e._hop);
   if (e.wade > 0.1) inWater(e, D, o);
   return r;
 };
@@ -7421,16 +7388,34 @@ export function drawHero3D(p) {
   if (p._f3 === frame && p._pT !== p.throwT) p._f3 = -1; // thrown since it was posed this frame: posed afresh
   p._pT = p.throwT;
   if (!drawFig3D(p)) return false;
-  // the fuel he's carrying: a can in his hands (heroArms), the others strapped to his pack
-  const can = (i, R, at, s, ctr) => {
-    const E = p._canE || (p._canE = []);
-    drawPick3D(E[i] || (E[i] = {}), 'jerry', R, at[0], at[1], at[2], s, s, 1, 99, ctr);
+  // the fuel he's carrying: a can in his hands (heroArms), the others lashed to his pack
+  const can = (i, n, R, at, s) => {
+    const L = p._canE || (p._canE = []),
+      E = L[i] || (L[i] = {});
+    E.eye = eyeY(p); // (one depth with him: with its own, his pack showed through it)
+    drawPick3D(E, n, R, at[0], at[1], at[2], s, s, 1, 99, CAN_C);
   };
-  if (p.pour && p._can) can(0, p._can.R, p._can.c, p._can.s, CAN_C);
+  if (p.pour && p._can) can(0, 'jerry', p._can.R, p._can.c, p._can.s);
   if (p === GS.P && p.hose && p._nozC)
     drawPick3D(p._nozE || (p._nozE = {}), 'st_nozzle', p._nozR, ...p._nozC, 1, 1, 1, 99, null);
-  if (p.cans > 0 && p._back && !(p.down > 0) && !(p.dashT > 0))
-    for (let i = 0; i < p.cans; i++) can(i + 1, p._back.R, p._back.can(i, p.cans), FIGK, null);
+  {
+    // (his chest, for what's on his back: journey.js asks too, between one picture and the next)
+    const q = p._r3 * TW * 4 + 3 * 12;
+    (p._back || (p._back = { can: i => canOn(p, i) })).M = DATA.slice(q, q + 12);
+  }
+  const lash = p._lash || (p._lash = [0, 0, 0]);
+  for (let i = 0; i < CAN_ON.length; i++) {
+    if (!(i < (p.cans || 0))) {
+      lash[i] = 0;
+      continue;
+    }
+    const A = canOn(p, i);
+    can(1 + i, 'jerry', A.R, A.c, CAN_K);
+    // (the bands drawn tight round it as it comes to lie there: up out of it, not there at once)
+    lash[i] = Math.min(1, lash[i] + (GS.time - (p._lashT ?? GS.time)) * 6);
+    can(4 + i, 'canlash', A.R, A.c, CAN_K * (0.9 + 0.1 * lash[i]));
+  }
+  p._lashT = GS.time;
   if (p._grip && !p.unarmed) {
     // his own, in his hands, away, or between
     const o = p._r3 * TW * 4,
@@ -7722,7 +7707,8 @@ const CARS = {
 };
 CARS.v_police = CARS.v_car;
 CARS.v_rig = CARS.v_tanker = CARS.v_amb = CARS.v_ambopen = CARS.v_truck;
-CARS.v_burnt = [...CARS.v_car.slice(0, 15), 2];
+for (const k of ['', '_hatch', '_wagon', '_suv', '_pickup', '_police'])
+  CARS['v_burnt' + k] = [...CARS[k ? 'v' + k : 'v_car'].slice(0, 15), 2];
 const rows = new Float32Array(ROWS);
 // a group's figures, laid out in the order they're drawn, from n on in rows; gives where they end. Solid ones the nearest
 // to the camera first, so that what they cover isn't worked out only to be painted over; then any with a limb gone (g.cut

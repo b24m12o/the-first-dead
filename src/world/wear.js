@@ -14,6 +14,7 @@ import { WHT, WINAT, WST, WSTN, WVAR, WVN, isBlock } from '../render/blocks.js';
 import { startFlare } from '../game/gadgets.js';
 import { bellHit } from '../game/moments.js';
 import { MAS } from '../render/masonry.js';
+import { flicker } from '../render/flames.js';
 import { sfx } from '../audio/sfx.js';
 import { LAMPV } from '../render/decor.js';
 import { ember, throughRoof } from './fire.js';
@@ -350,7 +351,7 @@ export function shaftGlow() {
   }
   for (const o of houses)
     if (o.burning) {
-      const fk = 0.8 + Math.sin(GS.time * 9 + o.x) * 0.2;
+      const fk = flicker(o.x * 7 + o.y);
       quad(
         R.glow,
         (o.x + o.w / 2) * TILE,
@@ -398,11 +399,11 @@ export function setupAtmos() {
 export function atmosLights() {
   for (const o of houses)
     if (o.burning) {
-      const fk = 0.75 + Math.sin(GS.time * 13 + o.y) * 0.15 + Math.sin(GS.time * 5.1 + o.x) * 0.1;
-      addLight((o.x + o.w / 2) * TILE, (o.y + o.h) * TILE + 20, 300 + o.w * 40, 0.8 * fk, 0.35 * fk, 0.1 * fk);
+      const fk = flicker(o.x * 7 + o.y);
+      addLight((o.x + o.w / 2) * TILE, (o.y + o.h) * TILE + 20, 300 + o.w * 40, 0.9 * fk, 0.44 * fk, 0.15 * fk);
       const up = fk * o.fade; // (and on the roof itself, round each hole: up there, where what burns in the street doesn't reach)
       if (up > 0.05)
-        for (const q of throughRoof(o)) addLight(q.x, q.y - 6, q.r * 6.5, 1.25 * up, 0.5 * up, 0.12 * up, -1);
+        for (const q of throughRoof(o)) addLight(q.x, q.y - 6, q.r * 6.5, 1.3 * up, 0.64 * up, 0.21 * up, -1);
     }
   for (const f of FARF) {
     const fk = 0.7 + Math.sin(GS.time * 2.3 + f.ph) * 0.2 + Math.sin(GS.time * 7.7 + f.ph) * 0.1;

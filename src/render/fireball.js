@@ -12,9 +12,14 @@ import { fromAbove } from '../world/roofs.js';
 import { gl, program } from './gl.js';
 import { viewH, viewW } from './sprites.js';
 
+// (a gun's flash: muzzle3d.js)
 export const GLOW = `vec3 glow(float h){ // what's that hot gives off: dull red, orange, yellow, and white for an instant
   vec3 c=mix(vec3(0.0),vec3(0.42,0.045,0.004),smoothstep(0.0,0.22,h)); c=mix(c,vec3(1.05,0.27,0.022),smoothstep(0.18,0.46,h));
   c=mix(c,vec3(1.55,0.74,0.13),smoothstep(0.42,0.78,h)); return mix(c,vec3(2.3,1.85,0.95),smoothstep(0.76,1.15,h)); }`;
+// fire as an eye, or a camera, takes it: each colour of it fills up on its own, the red first, then the yellow, the blue
+// hardly ever. So the same fire is deep orange where it's thin and yellow to near white where you look through a lot of it
+// (it was coloured by a chart from red to yellow: the same flat orange nearly everywhere, like a drawing of fire)
+export const FILM = `vec3 film(vec3 e){ return (1.0-exp(-e*vec3(2.6,1.7,1.15)))*vec3(1.7,1.45,1.05); }`;
 export const billowTex = () => billowT;
 const BALL_VS = `#version 300 es
 layout(location=0) in vec2 aPos; uniform vec4 uCam, uB; out vec2 vP;
@@ -34,11 +39,12 @@ vec2 body(vec3 p){
   vec2 a=texture(uN,u).rg; float f=texture(uN,u*2.9+0.31).r, n=a.r*0.62+f*0.38;
   float den=1.02-d+(n-0.50)*1.7-thin*(0.35+1.5*a.g+0.5*(1.0-f));
   return vec2(smoothstep(0.0,0.20,den)*smoothstep(-0.02,0.10,p.z), clamp(0.5+(0.52-n)*2.6,0.0,1.0)); }
-${GLOW}
+${FILM}
+vec3 glow(float h){ h=max(h,0.0); return film(mix(vec3(0.80,0.24,0.03),vec3(1.0,0.66,0.26),smoothstep(0.15,0.9,h))*h*h*1.7); }
 void main(){
   t=uT.x; float k=t/uT.y, g=1.0-exp(-t*9.0);
   r=0.20+0.46*g+0.24*t; C=vec3(uT.w*t*t*0.5,0.0,0.22+0.30*g+1.5*(1.0-exp(-t*0.8))); thin=1.15*smoothstep(0.20,0.95,k);
-  float heat=1.30*exp(-t*2.3)-0.10*smoothstep(0.1,0.5,t), jit=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
+  float heat=1.18*exp(-t*2.2)-0.10*smoothstep(0.1,0.5,t), jit=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
   // the eye looks down: along its way, a unit nearer is a unit up and ${TILT} down the screen
   vec3 D=normalize(vec3(0.0,${TILT},1.0)), O=vec3(vP,0.0), m=O-C; float b=dot(m,D), h2=b*b-dot(m,m)+2.4*r*r; if(h2<=0.0) discard;
   float s1=-b+sqrt(h2), s0=max(0.0,-b-sqrt(h2)); if(s1<=s0) discard;
@@ -67,35 +73,47 @@ function billows() {
       }
       return v;
     },
-    oct = [4, 8, 16].map(n => [n, grid(n)]),
-    at = (n, v, x, y, z) => {
-      const f = [x * n, y * n, z * n],
-        i = f.map(Math.floor),
-        u = f.map((q, k) => {
-          const w = q - i[k];
-          return w * w * (3 - 2 * w);
-        });
-      let s = 0;
-      for (let k = 0; k < 8; k++) {
-        const a = k & 1,
-          b = (k >> 1) & 1,
-          c = k >> 2;
-        s +=
-          v[((i[2] + c) % n) * n * n + ((i[1] + b) % n) * n + ((i[0] + a) % n)] *
-          (a ? u[0] : 1 - u[0]) *
-          (b ? u[1] : 1 - u[1]) *
-          (c ? u[2] : 1 - u[2]);
+    // how each place along a side falls between the points of a grid of n: which two, and how much of the second
+    at = [4, 8, 16].map(n => {
+      const v = grid(n),
+        A = new Uint8Array(CUBE),
+        B = new Uint8Array(CUBE),
+        W = new Float32Array(CUBE);
+      for (let k = 0; k < CUBE; k++) {
+        const q = (k / CUBE) * n,
+          w = q - Math.floor(q);
+        A[k] = Math.floor(q);
+        B[k] = (A[k] + 1) % n;
+        W[k] = w * w * (3 - 2 * w);
       }
-      return s;
-    };
-  for (let z = 0, j = 0; z < CUBE; z++)
-    for (let y = 0; y < CUBE; y++)
+      // a slice of the cube at a time, then a row of the slice: along the row there's only one step left to work out
+      const slice = new Float32Array(n * n),
+        row = new Float32Array(n);
+      return {
+        z(z) {
+          for (let i = 0, a = A[z] * n * n, b = B[z] * n * n; i < n * n; i++)
+            slice[i] = v[a + i] + (v[b + i] - v[a + i]) * W[z];
+        },
+        y(y) {
+          for (let i = 0, a = A[y] * n, b = B[y] * n; i < n; i++)
+            row[i] = slice[a + i] + (slice[b + i] - slice[a + i]) * W[y];
+        },
+        x: x => row[A[x]] + (row[B[x]] - row[A[x]]) * W[x],
+      };
+    }),
+    lump = q => 1 - Math.abs(q * 2 - 1) * 1.15; // (round on top, creased between)
+  for (let z = 0, j = 0; z < CUBE; z++) {
+    for (const o of at) o.z(z);
+    for (let y = 0; y < CUBE; y++) {
+      for (const o of at) o.y(y);
       for (let x = 0; x < CUBE; x++, j += 2) {
-        const v = oct.map(([n, g]) => at(n, g, x / CUBE, y / CUBE, z / CUBE)),
-          lump = q => 1 - Math.abs(q * 2 - 1) * 1.15; // (round on top, creased between)
-        px[j] = 255 * clamp(v[0] * 0.55 + lump(v[1]) * 0.3 + lump(v[2]) * 0.15, 0, 1);
-        px[j + 1] = 255 * clamp(v[0] * 0.6 + v[1] * 0.4, 0, 1);
+        const a = at[0].x(x),
+          b = at[1].x(x);
+        px[j] = 255 * clamp(a * 0.55 + lump(b) * 0.3 + lump(at[2].x(x)) * 0.15, 0, 1);
+        px[j + 1] = 255 * clamp(a * 0.6 + b * 0.4, 0, 1);
       }
+    }
+  }
   const t = gl.createTexture();
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_3D, t);
