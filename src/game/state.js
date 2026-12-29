@@ -29,6 +29,7 @@ GS.gasClouds = [];
 GS.mortars = [];
 GS.warns = [];
 GS.bangs = [];
+GS.balls = [];
 GS.whiteFlash = 0;
 GS.freshGraves = [];
 GS.pits = []; // the Gravekeeper's open graves (actors/grave-pits.js)

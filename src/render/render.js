@@ -1017,13 +1017,26 @@ export function render() {
   for (const q of GS.parts)
     if (q.k === 11)
       quad(R.glow, q.x, q.y - q.z, 0, q.size, q.size, 0, 0, 0, Math.min(1, q.life * 2), 0.45, 0.55, 0.65, 0);
-  for (const q of GS.parts)
-    if (q.k === 13) {
-      const f = q.life / q.max,
-        h = clamp((f - 0.45) / 0.55, 0, 1),
-        sc = q.size * (0.5 + (1 - f) * 1.5);
-      if (h > 0) quad(R.glow, q.x, q.y, 0, sc * 0.8, sc * 0.8, 0, 0, 0, h * 0.05 * (q.seen ?? 1), 1.3, 0.45, 0.08, 0);
-    } // what a fireball throws round itself (the ball: flames.js)
+  for (const b of GS.balls) {
+    const h = clamp(1 - ((GS.time - b.t0) * b.k) / 0.6, 0, 1);
+    if (h > 0)
+      quad(
+        R.glow,
+        b.x,
+        b.y - b.R * 0.3,
+        0,
+        b.R / 32,
+        b.R / 32,
+        0,
+        0,
+        0,
+        h * 0.3 * fromAbove(b.x, b.y),
+        1.3,
+        0.45,
+        0.08,
+        0
+      );
+  } // what a fireball throws round itself (the ball: fireball.js)
   fireBeds();
   for (const g of GS.grassFire)
     if (g.fs > 1.05) {
@@ -1236,15 +1249,17 @@ export function render() {
       addLight(q.x, q.y, 200, 0.8 * p, 0.05 * p, 0.03 * p);
     } // (and over the hospital's doors)
   for (const fp of GS.firePools) {
-    const k = Math.min(1, fp.life / 1.5) * (0.85 + Math.sin(GS.time * 19 + fp.x) * 0.15);
+    // (several burning side by side are one fire: they share its light, or the road under a wall of it goes white)
+    const n = GS.firePools.filter(o => d2(o.x, o.y, fp.x, fp.y) < (fp.r * 2.2) ** 2).length,
+      k = (Math.min(1, fp.life / 1.5) * (0.85 + Math.sin(GS.time * 19 + fp.x) * 0.15)) / (0.75 + 0.35 * n);
     addLight(fp.x, fp.y, fp.r * 3, 0.85 * k, 0.38 * k, 0.1 * k);
   }
   {
     let nb = 0;
     for (const e of GS.enemies)
       if (e.burn > 0 && nb < 12 && (e.sv ?? 1) > 0.3) {
-        nb++;
-        addLight(e.x, e.y, 140, 0.55, 0.24, 0.06);
+        const k = (e.burnV || 0) * 0.8 ** nb++;
+        addLight(e.x, e.y, 140, 0.5 * k, 0.22 * k, 0.055 * k);
       }
   }
   for (const c of cars) if (c.fire && !c.dead) addLight(c.x, c.y - 20, 280, 1.05, 0.46, 0.12);
@@ -1330,6 +1345,7 @@ export function render() {
   gl.useProgram(P_COMP.p);
   ['uAlb', 'uEmi', 'uLight', 'uNrm', 'uShadow'].forEach((n, i) => gl.uniform1i(P_COMP.u[n], i));
   gl.uniform3f(P_COMP.u.uSun, NIGHT.sun[0], NIGHT.sun[1], NIGHT.sun[2]);
+  gl.uniform1f(P_COMP.u.uDay, NIGHT.day);
   gl.uniform3f(P_COMP.u.uSky, NIGHT.sky[0], NIGHT.sky[1], NIGHT.sky[2]);
   const Lv = SUNV[0] < 0 ? [0.72, -0.35, 0.55] : [-0.48, -0.56, 0.68], // (the moon over your left shoulder; the sun, up in the east)
     ll = Math.hypot(...Lv);
@@ -1435,7 +1451,6 @@ export function render() {
   gl.uniform1f(P_FINAL.u.uTime, GS.time);
   gl.uniform1f(P_FINAL.u.uGrain, opt.grain ? 0.045 : 0);
   gl.uniform2f(P_FINAL.u.uTexel, 1 / RW, 1 / RH);
-  gl.uniform1f(P_FINAL.u.uSharpen, gfxPreset().sharpen);
   gl.uniform4f(P_FINAL.u.uWx, WXV[0], WXV[1], WXV[2], WXV[3]);
   gl.uniform4f(P_FINAL.u.uSpore, GS.state === 'play' ? GS.P.sporeV || 0 : 0, GS.camX, -GS.camY - viewH, viewH);
   gl.drawArrays(gl.TRIANGLES, 0, 3);

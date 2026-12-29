@@ -36,17 +36,19 @@ let P = null, // the program
   texTN = null,
   tex0 = null,
   texId = null, // which surface each tile is
-  texDip = null; // how deep the rain stands (dipsNow)
+  texDip = null, // how deep the rain stands (dipsNow)
+  texNz = null; // soft noise, a cell's four corners to a pixel
 export const TH = {}; // name -> its place in the sheet
 let RUB = [];
 
 const FS = () => `#version 300 es
 precision highp float; precision highp sampler2DArray;
 uniform sampler2D uAlb; uniform sampler2D uEmi; uniform sampler2D uNrm; uniform sampler2DArray uM; uniform sampler2D uId;
-uniform vec4 uCam; uniform vec2 uW; uniform vec3 uGr; uniform vec2 uDry; uniform float uK[5]; uniform float uHi; uniform float uRW; uniform vec4 uRiv; uniform vec4 uSpn; uniform vec4 uPol; uniform vec4 uPoS; uniform vec2 uPoW; uniform vec4 uSk; uniform sampler2D uDip; uniform vec2 uPud;
+uniform vec4 uCam; uniform vec2 uW; uniform vec3 uGr; uniform vec2 uDry; uniform float uK[5]; uniform float uHi; uniform float uRW; uniform vec4 uRiv; uniform vec4 uSpn; uniform vec4 uPol; uniform vec4 uPoS; uniform vec2 uPoW; uniform vec4 uSk; uniform sampler2D uDip; uniform sampler2D uNz; uniform vec2 uPud;
 in vec2 vUv; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
 float hs(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
-float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y); }
+// (soft noise: the four corners of a cell in one look at a small picture of them, worked out once. Six to thirty of these to a pixel)
+float vn(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.0-2.0*f); vec4 c=texelFetch(uNz,ivec2(i)&255,0); vec2 m=mix(c.xz,c.yw,f.x); return mix(m.x,m.y,f.y); }
 int id(vec2 w){ return int(texelFetch(uId,clamp(ivec2(floor(w/${TILE}.0)),ivec2(0),ivec2(${MW - 1},${MH - 1})),0).r*255.0+0.5); }
 // a surface at w: twice over, turned and shifted, one giving way to the other in patches, so it never shows its repeat
 struct S { vec3 c; float h; vec2 g; };
@@ -343,6 +345,35 @@ function dipTexture() {
   for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
   for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
 }
+function noiseTexture() {
+  if (texNz) return texNz;
+  const N = 256,
+    v = new Uint8Array(N * N),
+    px = new Uint8Array(N * N * 4),
+    fr = q => q - Math.floor(q);
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      let a = fr(i * 0.1031),
+        b = fr(j * 0.1031),
+        c = a;
+      const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33);
+      a += d;
+      b += d;
+      c += d;
+      v[j * N + i] = Math.round(fr((a + b) * c) * 255);
+    }
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const k = (i + 1) % N,
+        l = (j + 1) % N;
+      px.set([v[j * N + i], v[j * N + k], v[l * N + i], v[l * N + k]], (j * N + i) * 4);
+    }
+  texNz = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texNz);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+  return texNz;
+}
 // is there water over the ground here, deep enough to splash in
 export function wetAt(x, y) {
   dipsNow();
@@ -374,6 +405,7 @@ export function drawGround() {
     [texM, gl.TEXTURE_2D_ARRAY, U.uM],
     [texId, gl.TEXTURE_2D, U.uId],
     [texDip, gl.TEXTURE_2D, U.uDip],
+    [noiseTexture(), gl.TEXTURE_2D, U.uNz],
   ].forEach(([t, k, u], i) => {
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(k, t);

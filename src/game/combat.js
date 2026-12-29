@@ -68,7 +68,7 @@ import { guardBlast, guardKeep } from './guardpost.js';
 import { oxyBlast } from './oxygen.js';
 import { stoneBlast } from './headstones.js';
 import { isBlock } from '../render/blocks.js';
-import { blastSmoke, carAt, damageCar, firePool, fireball, flame, hitCar, ignite, smoke } from '../world/fire.js';
+import { carAt, damageCar, firePool, fireball, flame, hitCar, ignite, smoke } from '../world/fire.js';
 import { makeNoise } from './noise.js';
 import { INF } from './districts.js';
 import { bump, checkChal, stat, statMax } from './challenges.js';
@@ -1391,7 +1391,7 @@ export function explode(x, y, R0, dmg, hurtsPlayer = true, core = 0) {
   }
   distort(x, y, 0.022, 0.9, 0.55);
   flashLight(x, y, R0 * 2.6, [1.8, 1.05, 0.42], 0.32); // a blast across the street rumbles; one at your feet jolts
-  // layers: a white-hot core for a tenth of a second, a rolling orange fireball, burning debris, then dark smoke that rolls out after the fire
+  // layers: a white-hot core for a tenth of a second, a rolling fireball that goes out into its own smoke, burning debris
   glowBurst(x, y, [0.45, 0.38, 0.26], 3, R0 * 0.6, 0.09, 0.9);
   fireball(x, y, R0);
   sparks(x, y, [1, 0.78, 0.35], 16, R0 * 5);
@@ -1413,7 +1413,6 @@ export function explode(x, y, R0, dmg, hurtsPlayer = true, core = 0) {
   } // burning bits
   dust(x, y, 10, R0 * 1.4, 1.8, 1.6, [0.3, 0.27, 0.24]); // thrown-up dirt and grit, not a pale cloud
   if (core) chips(x, y, 14, null, 4, 420); // (one that digs throws up what it dug: shock.js)
-  blastSmoke(x, y, R0); // the fireball cools into its own soot first
   if (!dig) decal(R.scorch, x, y, R0 / 50, [1, 1, 1, 0.9], [0, 0, 0], 40); // (round a hole it dug, the soot is under it: shock.js)
   ring(x, y, 10, R0 * 1.3, 0.22, [0.5, 0.42, 0.32], 0.22); // the shock front: a faint, quick ripple, the distortion does the rest
   if (dmg > 0) {

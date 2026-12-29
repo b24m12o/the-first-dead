@@ -1927,6 +1927,17 @@ function bakeMap() {
         })
       : [];
     SCHOOL_AT = id === 'clinic' ? paintSchool(a, 21 * TILE, 33 * TILE, 54 * TILE, 35 * TILE) : []; // the school's front walk (layouts.js)
+    for (const o of SCHOOL_AT)
+      if (o.col)
+        GS.decor.push({
+          kind: o.k,
+          x: o.x,
+          y: o.y,
+          tx: Math.floor(o.x / TILE),
+          ty: Math.floor(o.y / TILE),
+          a: o.a,
+          col: o.col,
+        });
   }
   // boundary: concrete barricade
   for (let ty = 0; ty < MH; ty++)

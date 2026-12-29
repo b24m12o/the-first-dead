@@ -24,7 +24,7 @@ import { LYB } from '../render/draw-bodies.js';
 import { WHOLES } from './wear.js';
 import { radarBg } from '../ui/radar.js';
 import { WHT, windows } from '../render/blocks.js';
-import { carAt, flame, ignite, smoke } from './fire.js';
+import { carAt, ember, ignite, smoke } from './fire.js';
 import { tickRiver } from './river.js';
 import { inPuddle } from './weather.js';
 import { radarTile } from '../ui/radar.js';
@@ -39,6 +39,12 @@ const PUSH = {
   cone: { m: 0.5, r: 9, fr: 6, tip: 220 },
   cart: { m: 1.8, r: 15, fr: 2.2, roll: true },
   tire: { m: 1.2, r: 11, fr: 3.5, roll: true },
+  // what the children dropped: it doesn't hold anyone up. A foot catches it now and then, and it skids off
+  satch0: { m: 0.8, r: 4, fr: 7, lite: true, soft: true },
+  satch1: { m: 0.8, r: 4, fr: 7, lite: true, soft: true },
+  lunchbox: { m: 0.5, r: 2, fr: 4.5, lite: true },
+  kshoe: { m: 0.35, r: 1, fr: 6, lite: true, soft: true },
+  sbook: { m: 0.5, r: 2, fr: 7, lite: true, soft: true },
   news: { m: 4, r: 12, fr: 9, tip: 600, fixed: true },
   // fixed in the ground, and solid: you and the dead go round them, not through (a pole's foot, a hydrant; a bench, a
   // mailbox and a coffin by the box they're drawn as: box, half its length and width, turned as it stands)
@@ -302,8 +308,20 @@ function propsTick(dt) {
       if (dd < rr2 * rr2 && dd > 0.01) {
         const dl = Math.sqrt(dd),
           ux = (d.x - o.x) / dl,
-          uy = (d.y - o.y) / dl,
-          pen = rr2 - dl,
+          uy = (d.y - o.y) / dl;
+        if (D.lite) {
+          const v = Math.max(0, (o.vx || 0) * ux + (o.vy || 0) * uy);
+          if (v < 50 * GK || GS.time < (d.kt || 0)) return;
+          d.kt = GS.time + 0.5;
+          if (Math.random() < 0.35) return; // (stepped over)
+          const q = (v * rand(0.35, 0.8)) / D.m;
+          d.vx += ux * q;
+          d.vy += uy * q;
+          d.va += rand(-9, 9);
+          if (!D.soft && thr('lunch', 200)) playS('dry', 0.08, 2.2, 0, 0);
+          return;
+        }
+        const pen = rr2 - dl,
           share = D.fixed ? 0 : om / (om + D.m);
         d.x += ux * pen * share;
         d.y += uy * pen * share;
@@ -403,7 +421,8 @@ export function propShot(b) {
     d.vx = (d.vx || 0) + ux * k;
     d.vy = (d.vy || 0) + uy * k;
     d.va = (d.va || 0) + rand(-8, 8);
-    sparks(b.x, b.y, [1, 0.85, 0.5], 3, 180);
+    if (D.soft) dust(b.x, b.y, 2);
+    else sparks(b.x, b.y, [1, 0.85, 0.5], 3, 180);
     if (D.tip && k > D.tip * 0.6 && !d.down) tipProp(d, ux, uy);
     return false;
   }
@@ -666,7 +685,7 @@ function grassTick(dt) {
   for (const g of GS.grassFire) {
     g.burn -= dt * (GS.ev === 'storm' ? 3 : 1);
     g.sp -= dt;
-    if (Math.random() < dt * 5) flame(g.x, g.y - 2, 1, 4, 0.75);
+    if (Math.random() < dt * 0.7) ember(g.x, g.y - 6);
     if (Math.random() < dt * 1.6)
       part({
         k: 2,

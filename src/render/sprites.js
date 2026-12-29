@@ -46,9 +46,9 @@ export function zoomK(k) {
   viewH = VH / ZOOM;
 }
 export let rtScene, rtShadow, rtLight, rtComp, bloomRTs, rtFlash, rtLampSh;
-let rtMist;
+let rtMist, rtHalf;
 const MIST_DIV = 8; // (softly)
-let GFX; // Ultra: the full shading; Balanced: no edge shading or sharpening, fewer pixels, for weaker laptops
+let GFX; // Ultra: the full shading; Balanced: no edge shading, fewer pixels, for weaker laptops
 export let gfxPreset;
 export let DEVICE_RENDER_CAP; // render at the screen's own pixel density (no forced supersampling on ordinary monitors); the pixel budget bounds GPU memory
 export function resize() {
@@ -77,7 +77,7 @@ export function resize() {
     return;
   }
   resize.key = gk; // nothing would change: keep the render targets instead of rebuilding them all
-  [rtScene, rtShadow, rtFlash, rtLampSh, rtLight, rtComp, rtMist, ...bloomRTs].forEach(freeRT);
+  [rtScene, rtShadow, rtFlash, rtLampSh, rtLight, rtComp, rtMist, rtHalf, ...bloomRTs].forEach(freeRT);
   rtScene = makeRT(RW, RH, [makeTex(RW, RH, false), makeTex(RW, RH, true), makeTex(RW, RH, false)]);
   const hw = Math.max(2, RW >> 1),
     hh = Math.max(2, RH >> 1);
@@ -91,6 +91,13 @@ export function resize() {
         mw,
         mh,
         [0, 1, 2].map(() => makeTex(mw, mh, true))
+      )
+    : null;
+  rtHalf = hasCBF
+    ? makeRT(
+        hw,
+        hh,
+        [0, 1, 2].map(k => makeTex(hw, hh, k === 1))
       )
     : null;
   const lightDiv = gp.lightDiv,
@@ -226,6 +233,56 @@ export function softly(draw) {
   [GS.gA, GS.gT, GS.gR, GS.gG, GS.gB] = g;
   bset(A, E, N, add);
 }
+// the same for fire and smoke, worked out half the size: they're soft, and each pixel of them is a walk through the whole
+// depth of it. Only the part of the view they're in, x0..x1 and y0..y1 in the world, is cleared and laid on
+export function atHalf([x0, y0, x1, y1], draw) {
+  if (!rtHalf) return draw();
+  const { w, h, fb, texs } = rtHalf,
+    // (whole pixels of the small picture)
+    a = clamp(Math.floor(((x0 - GS.camX) / viewW) * w) - 1, 0, w),
+    c = clamp(Math.ceil(((x1 - GS.camX) / viewW) * w) + 1, 0, w),
+    t = clamp(Math.floor(((y0 - GS.camY) / viewH) * h) - 1, 0, h),
+    b = clamp(Math.ceil(((y1 - GS.camY) / viewH) * h) + 1, 0, h);
+  if (c <= a || b <= t) return;
+  flush();
+  const A = GS.bTexA,
+    E = GS.bTexE,
+    N = GS.bTexN,
+    add = bAdd;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.viewport(0, 0, w, h);
+  gl.enable(gl.SCISSOR_TEST);
+  gl.scissor(a, h - b, c - a, b - t);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  draw();
+  gl.disable(gl.SCISSOR_TEST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, rtScene.fb);
+  gl.viewport(0, 0, RW, RH);
+  bset(...texs, false);
+  Object.assign(HALF_VIEW, { u0: a / w, u1: c / w, v0: 1 - t / h, v1: 1 - b / h });
+  HALF_VIEW.w = ((c - a) / w) * viewW;
+  HALF_VIEW.h = ((b - t) / h) * viewH;
+  quad(
+    HALF_VIEW,
+    GS.camX + ((a + c) / 2 / w) * viewW,
+    GS.camY + ((t + b) / 2 / h) * viewH,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0
+  );
+  flush();
+  bset(A, E, N, add);
+}
+const HALF_VIEW = { u0: 0, u1: 1, v0: 1, v1: 0, w: 0, h: 0 };
 const WHOLE = { u0: 0, u1: 1, v0: 1, v1: 0, w: 0, h: 0 }; // (the view, upside down as the card keeps it)
 let CX, CY;
 // the lamp the current lamp shadows are thrown from: [x, y, height of its head] (the live 3D bosses throw theirs)
@@ -382,6 +439,56 @@ export function quad(r, x, y, rot, sx, sy, tr, tg, tb, ta, er, eg, eb, ef) {
   }
   GS.qn++;
 }
+// the sun's (or the moon's) shadow of something as tall as h with straight sides, standing on x0..x1, y0..y1: all the
+// ground from its foot to where its top's shadow lies, in one piece. (Only the shadow of its top was laid down, tile by
+// tile: at dawn, with the sun low, a house threw squares on the grass, with steps down their sides and light between)
+export function slabShadow(x0, y0, x1, y1, h) {
+  setH(h);
+  const dx = SHX,
+    dy = SHY,
+    a = GS.SHS * GS.gA,
+    put = (...p) => {
+      let lx = 1e9,
+        hx = -1e9,
+        ly = 1e9,
+        hy = -1e9;
+      for (const [x, y] of p) {
+        lx = Math.min(lx, x);
+        hx = Math.max(hx, x);
+        ly = Math.min(ly, y);
+        hy = Math.max(hy, y);
+      }
+      if (hx < GS.camX || lx > GS.camX + viewW || hy < GS.camY || ly > GS.camY + viewH) return;
+      if (GS.qn >= MAXQ) flush();
+      const r = R.pixel,
+        u = (r.u0 + r.u1) / 2,
+        v = (r.v0 + r.v1) / 2;
+      let o = GS.qn * 4 * FPV;
+      for (const [x, y] of p) {
+        vdata.fill(0, o, o + FPV);
+        vdata[o] = x;
+        vdata[o + 1] = y;
+        vdata[o + 2] = u;
+        vdata[o + 3] = v;
+        vdata[o + 7] = a;
+        vdata[o + 12] = vdata[o + 14] = vdata[o + 15] = 1;
+        o += FPV;
+      }
+      GS.qn++;
+    };
+  put([x0, y0], [x1, y0], [x1, y1], [x0, y1]);
+  put([x0 + dx, y0 + dy], [x1 + dx, y0 + dy], [x1 + dx, y1 + dy], [x0 + dx, y1 + dy]);
+  // and what lies between, from corner to corner across the light's way
+  const up = dx * dy > 0,
+    [ax, bx] = up ? [x1, x0] : [x0, x1];
+  put([ax, y0], [bx, y1], [bx + dx, y1 + dy], [ax + dx, y0 + dy]);
+}
+// the quad just laid down (n: how many there were before it) darkened by its corners: top left, top right, bottom right,
+// bottom left. For a stain that runs on over the pieces a wall is made of
+export function shadeLast(n, k) {
+  if (GS.qn !== n + 1) return;
+  for (let i = 0; i < 4; i++) for (let c = 4; c < 7; c++) vdata[(n * 4 + i) * FPV + c] *= k[i];
+}
 export function lineQ(x0, y0, x1, y1, w, tr, tg, tb, ta, er, eg, eb, ef, reg) {
   const r = reg || R.limb,
     dx = x1 - x0,
@@ -466,8 +573,8 @@ export function init() {
   rtFlash = null;
   rtLampSh = null;
   GFX = {
-    ultra: { dpr: 1.5, pixels: 3.7e6, lightDiv: 4, bloomLevels: 6, bloom: 0.6, sharpen: 0, ash: 90, cav: 1, lsh: 16 },
-    balanced: { dpr: 1, pixels: 2.1e6, lightDiv: 4, bloomLevels: 5, bloom: 0.56, sharpen: 0, ash: 45, cav: 0, lsh: 6 },
+    ultra: { dpr: 1.5, pixels: 3.7e6, lightDiv: 4, bloomLevels: 6, bloom: 0.6, ash: 90, cav: 1, lsh: 16 },
+    balanced: { dpr: 1, pixels: 2.1e6, lightDiv: 4, bloomLevels: 5, bloom: 0.56, ash: 45, cav: 0, lsh: 6 },
   };
   gfxPreset = () =>
     GFX[

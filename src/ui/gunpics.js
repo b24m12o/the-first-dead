@@ -2,6 +2,7 @@
 // Pictures of the guns for the weapon wheel and the panel: the very models you carry (fig3d.js gunSheet), side on, lit
 // here as on a workbench: a warm lamp up to the left, a cold light behind. Each made once, when it's first wanted.
 import { gunModel, gunSheet } from '../render/fig3d.js';
+import { GUNS } from '../game/arsenal.js';
 
 const PICS = {},
   W = 640;
@@ -16,6 +17,20 @@ const KEY = nrm([-0.5, -0.72, 0.62]),
 // of the gun with that id, or of a model by its own name (the Guard's heavy gun): { img, dark (its outline alone), w, h,
 // len (its length, in the models' units) }, or null until the models are in
 export const gunPic = id => modelPic(gunModel(id));
+// one more of them made while nothing's moving that would show it (the menu, a pause, the cards at dawn): the first time
+// you picked a gun up in a fight, making its picture held that frame up. False once they're all made
+export function picAhead() {
+  for (const id of Object.keys(GUNS)) {
+    const gm = gunModel(id);
+    if (gm && !PICS[gm] && !TRIED.has(gm)) {
+      TRIED.add(gm);
+      modelPic(gm);
+      return true;
+    }
+  }
+  return false;
+}
+const TRIED = new Set();
 export function modelPic(gm) {
   if (PICS[gm]) return PICS[gm];
   const s = gunSheet(gm, W);

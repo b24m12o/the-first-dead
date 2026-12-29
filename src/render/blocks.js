@@ -1,7 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { clamp } from '../core/util.js';
 import { GS } from '../core/gs.js';
-import { lineQ, quad, setH } from './sprites.js';
+import { lineQ, quad, setH, slabShadow } from './sprites.js';
 import { R } from './atlas.js';
 import { GROUND } from './ground.js';
 import { windowFire } from './flames.js';
@@ -148,6 +148,29 @@ export function fenceAlong(i) {
   }
   return v;
 }
+// how a blast's soot darkens a piece of wall, corner by corner, each as black as the pieces that meet there: it fades along
+// the wall. (Each piece was one shade all over: a dark box on the wall, with straight sides)
+const SOOT = [1, 1, 1, 1];
+function sooty(i) {
+  const at = (a, b, c) => {
+      let s = WBURN[i],
+        n = 1;
+      for (const j of [i + a, i + b, i + c])
+        if (j >= 0 && j < WBURN.length && isBlock(ttype[j])) {
+          s += WBURN[j];
+          n++;
+        }
+      return 1 - (s / n) * 0.6;
+    },
+    W = -1,
+    N = -MW;
+  if (!(WBURN[i] || WBURN[i - 1] || WBURN[i + 1] || WBURN[i - MW] || WBURN[i + MW])) return null;
+  SOOT[0] = at(W, N, N + W);
+  SOOT[1] = at(1, N, N + 1);
+  SOOT[2] = at(1, MW, MW + 1);
+  SOOT[3] = at(W, MW, MW + W);
+  return SOOT;
+}
 export function drawBlock(i) {
   const tx = i % MW,
     ty = (i / MW) | 0,
@@ -172,7 +195,8 @@ export function drawBlock(i) {
         quad(R.pixel, x + c * k * 5.7, y + sn * k * 5.7, a, 0.35, 1.6, 1, 1, 1, 0.75, 0, 0, 0, 0);
       return;
     }
-    quad(R.pixel, x, y, 0, 10, 10, 1, 1, 1, 1, 0, 0, 0, 0);
+    if (GS.SHMODE === true) slabShadow(x - 20, y - 20, x + 20, y + 20, H);
+    else quad(R.pixel, x, y, 0, 10, 10, 1, 1, 1, 1, 0, 0, 0, 0);
     return;
   }
   if (
@@ -201,7 +225,7 @@ export function drawBlock(i) {
   const below = ty + 1 < MH ? i + MW : -1,
     faceShown = below < 0 || !(isBlock(ttype[below]) && WHT[below] >= H);
   const bu = 1 - WBURN[i] * 0.6;
-  const built = drawWall(i, bu),
+  const built = drawWall(i, sooty(i)),
     wb = !built && wallBlock(st, i, H, tx, ty);
   const wn = WINAT.get(i);
   if (built && wn && (wn.broke || (!wn.dark && WVAR[i] === 1))) litSash(x, y + 1, wn, MAS.win.get(i));
@@ -260,7 +284,7 @@ export function drawBlock(i) {
   if (hl)
     for (const h of hl)
       if (h.f ? faceShown : true) quad(R.bhole, x + h.dx, y + h.dy, h.r, h.s, h.s, 1, 1, 1, 1, 0, 0, 0, 0);
-  if (WBURN[i] > 0.05) quad(R.scorch, x, y + 20 - H * 0.5, 0, 0.36, H / 110, 1, 1, 1, WBURN[i] * 0.7, 0, 0, 0, 0);
+  if (WBURN[i] > 0.05) quad(R.scorch, x, y + 20 - H * 0.5, i * 2.4, 0.36, H / 110, 1, 1, 1, WBURN[i] * 0.7, 0, 0, 0, 0);
   // a window the dead have been beating on: its glass crazed, more with each stage (world/wear.js), white where it
   // catches the light
   if (faceShown && wn && wn.crack > 0 && !wn.broke)

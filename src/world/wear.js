@@ -16,7 +16,7 @@ import { bellHit } from '../game/moments.js';
 import { MAS } from '../render/masonry.js';
 import { sfx } from '../audio/sfx.js';
 import { LAMPV } from '../render/decor.js';
-import { flame, throughRoof } from './fire.js';
+import { ember, throughRoof } from './fire.js';
 import { dropGlass, resetShock } from './shock.js';
 export let WHOLES = new Map(),
   WBURN = new Float32Array(1);
@@ -185,7 +185,7 @@ export function updateAsh(dt) {
       const RH = 32;
       for (const { x: hx, y: hy, r } of throughRoof(o))
         if (Math.random() < dt * 9) {
-          if (Math.random() < 0.5 * o.fade) flame(hx, hy - 8, 1, r * 0.5, rand(0.9, 1.4)); // (a tongue let go off the top of it)
+          if (Math.random() < 0.25 * o.fade) ember(hx + rand(-r, r) * 0.5, hy - 14);
           if (Math.random() < 0.6)
             part({
               k: 2,
@@ -400,6 +400,9 @@ export function atmosLights() {
     if (o.burning) {
       const fk = 0.75 + Math.sin(GS.time * 13 + o.y) * 0.15 + Math.sin(GS.time * 5.1 + o.x) * 0.1;
       addLight((o.x + o.w / 2) * TILE, (o.y + o.h) * TILE + 20, 300 + o.w * 40, 0.8 * fk, 0.35 * fk, 0.1 * fk);
+      const up = fk * o.fade; // (and on the roof itself, round each hole: up there, where what burns in the street doesn't reach)
+      if (up > 0.05)
+        for (const q of throughRoof(o)) addLight(q.x, q.y - 6, q.r * 6.5, 1.25 * up, 0.5 * up, 0.12 * up, -1);
     }
   for (const f of FARF) {
     const fk = 0.7 + Math.sin(GS.time * 2.3 + f.ph) * 0.2 + Math.sin(GS.time * 7.7 + f.ph) * 0.1;

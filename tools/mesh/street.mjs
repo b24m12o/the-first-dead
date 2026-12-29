@@ -126,13 +126,14 @@ float body(vec3 p){ float d=max(max((abs(p.y)-wid(p.z))*0.82,abs(p.x)-26.0),max(
   float c=length(vec3(abs(p.x)-27.2,(p.y-2.6)*0.8,p.z-16.6))-3.0+0.9*fbm(p.xy*0.7+p.z); return max(d,-c)+0.22*fbm(p.xz*0.35+p.y*0.3); }
 float loops(vec3 p){ vec3 q=vec3(abs(p.x)-26.4,p.y,p.z); float a=length(vec2(length(q.xy)-1.5,q.z-11.5))-0.34, b=length(vec2(length(q.xy)-1.5,q.z-5.0))-0.34; return min(a,b); }
 float model(vec3 p){ return min(body(p),loops(p)); }
-void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float w=fbm(p.xz*0.22+p.y*0.2), f=fbm(p.xz*1.3+p.y);
-  gCol=mix(hx(0x8f8b82),hx(0x6b6861),w)*(0.82+0.3*f);
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=97; float w=fbm(p.xz*0.22+p.y*0.2), f=fbm(p.xz*1.3+p.y); /* (97: pale, and its upright faces hold what light there is, or a row of them is a row of black boxes) */
+  gCol=mix(hx(0xa09b91),hx(0x7d7a72),w)*(0.84+0.28*f);
+  gCol*=1.0+0.16*smoothstep(1.0,0.0,abs(p.z-2.2))+0.12*smoothstep(1.0,0.0,abs(p.z-6.5)); /* the two breaks in its slope, rubbed pale by tyres */
   float run=fbm(vec2(p.x*0.9+7.0,p.z*0.06)); gCol*=1.0-0.42*smoothstep(0.5,0.72,run)*smoothstep(16.0,6.0,p.z); /* rain-black runs */
   gCol*=0.62+0.38*smoothstep(0.0,3.4,p.z); /* road dirt splashed up its foot */
   float sc=smoothstep(0.62,0.7,fbm(vec2(p.x*0.12+3.0,p.z*2.2)))*step(7.0,p.z)*step(p.z,13.5); gCol=mix(gCol,hx(0xa8a49a),0.55*sc);
   if(abs(p.z-13.4)<0.9&&abs(abs(p.x)-21.0)<1.6&&abs(p.y)>1.6) gCol=hx(0xc06a1c)*(0.7+0.4*f); /* a reflector each end */
-  if(loops(p)<=body(p)) gCol=hx(0x5a3a26); }
+  if(loops(p)<=body(p)) gCol=hx(0x8a5a3a); }
 `,
   [-29, -7, -0.4],
   [29, 7, 17],

@@ -1,4 +1,6 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { fig3dOn } from '../render/fig3d.js';
+import { picAhead } from '../ui/gunpics.js';
 import { cinePad } from '../game/cine.js';
 import { savedRun } from '../game/save.js';
 import { breathe, loadStep, loadedAway, watchGear } from '../ui/loading.js';
@@ -10,6 +12,8 @@ import { setTilt } from './scale.js';
 import { gl, glc } from '../render/gl.js';
 import { BAKE, bakePrep } from '../render/bake.js';
 import { assetsPrep } from './assets.js';
+import { blazePrep } from '../render/blaze3d.js';
+import { fireballPrep } from '../render/fireball.js';
 import { groundPrep } from '../render/ground.js';
 import { resize, zoomK } from '../render/sprites.js';
 import { tickDown } from '../game/lastbreath.js';
@@ -153,6 +157,7 @@ function frame(now) {
     const ds = WHEEL.open ? 'wheel' : GS.state;
     if (document.body.dataset.st !== ds) document.body.dataset.st = ds;
   } // CSS hides the banner and callouts behind pause, cards and end screens
+  if (GS.state !== 'play' && GS.state !== 'cine' && GS.frameN % 12 === 0 && fig3dOn()) picAhead();
   padTick(dt);
   wheelTick();
   if (GS.P && GS.P.ride && GS.state === 'play') GS.hitstop = GS.slowmo = 0; // the ride out never freezes or slows: the door gun's kills would stutter the flight
@@ -232,6 +237,8 @@ async function boot() {
     loadStep('Unpacking the 3D art…', 0.78);
     await breathe();
     await bakePrep();
+    fireballPrep();
+    blazePrep();
     await groundPrep();
   } catch (err) {
     BAKE.ok = false;

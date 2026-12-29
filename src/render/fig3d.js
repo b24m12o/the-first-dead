@@ -442,29 +442,54 @@ float v3(vec3 q){ vec3 i=floor(q), f=fract(q); f=f*f*(3.0-2.0*f);
 float rdg(vec3 q){ return 1.0-abs(2.0*v3(q)-1.0); }
 float fd(float f, float px){ return 1.0-smoothstep(0.3,0.75,f*px); } // how much of a detail (f of it to a unit) a pixel can show
 // a car's coachwork, drawn to its proportions and not to its mesh, so its edges are clean at any size: the glass in its
-// black rubber, the shut lines round its bonnet, boot and doors, the handles, the wipers, a sunroof on some, the plates.
-// Gives what the point is (30 paint, 31 glass, 32 rubber and gaps) and how near a seam it is
-int coach(int R, vec3 p, vec3 n, float px, float seed, out float seam, out vec2 g){
-  seam=0.0; g=vec2(0.0); float BELT=uCb.x, ROOF=uCb.y, W=uCb.z, L=uCc.x, XO=uCc.y, ay=abs(p.y), aa=max(px*0.55,0.06);
+// black rubber, the shut lines round its bonnet, boot and doors, the vents at the foot of its windscreen, the handles,
+// the wipers, a sunroof on a few, the lamps at its corners, its bumpers, the plates. Gives what the point is (30 paint,
+// 31 glass, 32 rubber and gaps, 34 and 35 its lamps), how near a seam it is, and how deep in a shut line (gv)
+float lnA(float d, float w, float px){ return (1.0-smoothstep(w-px*0.5,w+px*0.6,abs(d)))*min(1.0,w*2.2/max(px,1e-3)); } // a line w either side, no blacker than a thin one can be when a pixel is wider than it
+int coach(int R, vec3 p, vec3 n, float px, float seed, out float seam, out vec2 g, out float gv){
+  seam=0.0; gv=0.0; g=vec2(0.0); float BELT=uCb.x, ROOF=uCb.y, W=uCb.z, L=uCc.x, XO=uCc.y, ay=abs(p.y); bool own=uCc.x>20.0;
   float t=clamp((p.z-BELT)/(ROOF-BELT),0.0,1.0), xf=mix(uCa.x,uCa.y,t), xr=mix(uCa.w,uCa.z,t), hw=W-mix(uCd.z,uCb.w,t);
   if(p.z>BELT+0.15&&p.x<xf+1.6&&p.x>xr-1.6){ // the glasshouse
     float mx=(uCa.y+uCa.z)*0.5; float d; // how far inside the glass
-    if(n.x>0.33&&p.x>mx){ d=min(min(hw-1.5-ay,(t-0.07)*11.0),(0.93-t)*11.0); g=vec2(p.y,t); 
-      float wp=min(abs(p.y-1.0-(t-0.05)*26.0),abs(p.y+9.0-(t-0.05)*26.0)); if(wp<0.24&&t<0.34&&t>0.06) return 32; }
-    else if(n.x<-0.33&&p.x<mx){ d=min(min(hw-1.8-ay,(t-0.12)*11.0),(0.9-t)*11.0); g=vec2(p.y,t); }
-    else if(n.z<0.62){ d=min(min(min(xf-1.5-p.x,p.x-xr-1.7),(t-0.09)*11.0),(0.83-t)*11.0); d=min(d,abs(p.x-uCd.y)-0.85); g=vec2(p.x,t); if(abs(p.x-uCd.y)<0.95&&t>0.1&&t<0.82) return 32; }
-    else { if(hsh(seed+1.0)>0.62&&uCc.x>20.0){ float q=max(abs(p.x-mx-1.5)-4.2,ay-6.0); if(q<-0.35) return 31; if(q<0.15) return 32; } seam=smoothstep(1.4,0.0,min(hw-ay,min(xf-p.x,p.x-xr))+0.6); return R==31||R==32?30:R; }
-    if(d>0.42) return 31; if(d>-0.12) return 32; seam=0.3; return R==31||R==32?30:R; }
-  if(R!=30&&R!=36&&R!=39) return R;
-  float l=1e3; float nose=XO+L-4.6;
-  if(n.z>0.42&&uCc.x>20.0){ // the bonnet and the boot, seen from above
-    if(p.x>uCa.x+0.6){ float w=W-3.0-0.0035*pow(max(0.0,p.x-uCa.x),2.0); l=min(l,abs(max(max(ay-w,p.x-nose),uCa.x+1.3-p.x))); float cr=abs(ay-w*0.52+0.05*(nose-p.x)*0.3); seam=max(seam,0.35*smoothstep(1.2,0.0,cr)); }
-    if(p.x<uCa.w-0.4&&uCa.w>XO-L+4.0) l=min(l,abs(max(max(ay-(W-2.8),XO-L+3.4-p.x),p.x-uCa.w+1.2))); }
+    if(n.x>0.33&&p.x>mx){ d=min(min(hw-1.5-ay,(t-0.07)*11.0),(0.93-t)*11.0); g=vec2(p.y,t);
+      float wp=min(abs(p.y-1.0-(t-0.05)*26.0),abs(p.y+9.0-(t-0.05)*26.0)); if(wp<0.2&&t<0.34&&t>0.06) return 32; }
+    else if(n.x<-0.33&&p.x<mx){ d=min(min(hw-1.8-ay,(t-0.12)*11.0),(0.9-t)*11.0); g=vec2(p.y,t+2.0); }
+    else if(n.z<0.62){ d=min(min(min(xf-1.5-p.x,p.x-xr-1.7),(t-0.09)*11.0),(0.83-t)*11.0); d=min(d,abs(p.x-uCd.y)-0.85); g=vec2(p.x,t+4.0); if(abs(p.x-uCd.y)<0.95&&t>0.1&&t<0.82) return 32; }
+    else { if(hsh(seed+1.0)>0.84&&own&&xf-xr>13.0&&uCd.w<1.5){ float q=max(abs(p.x-mx-1.5)-3.6,ay-5.6); g=vec2(p.y,6.0); if(q<-0.3) return 31; if(q<0.05) return 32; }
+      gv=0.6*lnA(ay-hw+1.5,0.12,px); // the gutters down its two sides
+      if(uCa.w<-30.0&&own) gv=max(gv,0.35*smoothstep(0.55,0.95,abs(fract(p.y*0.19+0.5)*2.0-1.0))*step(ay,hw-3.0)*smoothstep(0.0,2.0,min(xf-p.x,p.x-xr)-2.0)); // a long roof is ribbed
+      seam=0.5*smoothstep(1.4,0.0,min(hw-ay,min(xf-p.x,p.x-xr))+0.6); return R==31||R==32?30:R; }
+    if(d>0.36) return 31; if(d>-0.1) return 32; seam=0.2; return R==31||R==32?30:R; }
+  if(R!=30&&R!=36&&R!=39&&!(own&&(R==34||R==35))) return R;
+  float nose=XO+L-4.6, l=1e3, fx=XO+L-p.x, rx=p.x-XO+L;
+  if(own){
+    // its lamps, set into the corners and wrapping round them, seen from above as much as from the front
+    float lz=p.z-(BELT-6.6);
+    if(fx<7.5&&lz>0.0&&n.x>-0.2){ float q=max(fx-(3.0+1.5*smoothstep(W*0.5,W,ay)),W*0.52-ay-0.22*fx); if(q<-0.16&&n.z<0.985){ g=vec2(fx,ay); return 34; } if(q<0.1) gv=0.9; }
+    if(rx<6.0&&p.z>BELT-6.2&&n.x<0.2){ float q=max(rx-(1.5+1.7*smoothstep(W*0.45,W,ay)),W*0.45-ay); if(q<-0.16&&n.z<0.985){ g=vec2(rx,ay); return 35; } if(q<0.1) gv=0.9; }
+    if(p.z<BELT-6.6&&(fx<9.0||rx<8.0)){ if(hsh(seed+5.0)>0.6) return 32; gv=max(gv,0.8*lnA(p.z-BELT+6.8,0.12,px)); } // its bumpers: black plastic on some, its own paint on the rest
+    if(n.z>0.42){ // the bonnet and the boot, seen from above
+      if(p.x>uCa.x+0.2&&p.x<uCa.x+1.9&&ay<W-3.4){ gv=0.85*step(0.42,fract(p.y*0.85))*fd(0.85,px)+0.4*(1.0-fd(0.85,px)); return 32; } // the vents the leaves collect in
+      if(p.x>uCa.x+0.6){ float w=W-3.0-0.0035*pow(max(0.0,p.x-uCa.x),2.0); l=min(l,abs(max(max(ay-w,p.x-nose),uCa.x+2.0-p.x))); float cr=ay-w*0.52+0.015*(nose-p.x); seam=max(seam,0.22*smoothstep(1.4,0.0,abs(cr))*step(cr,0.0)); }
+      if(p.x<uCa.w-0.4&&uCa.w>XO-L+4.0) l=min(l,abs(max(max(ay-(W-2.8),XO-L+3.4-p.x),p.x-uCa.w+1.2))); } }
   if(n.z<0.55&&abs(n.y)>0.4){ if(p.z>4.6){ l=min(l,min(abs(p.x-uCc.z),min(abs(p.x-uCc.w),abs(p.x-uCd.x)))); }
+    if(own) gv=max(gv,0.55*lnA(p.z-6.6,0.35,px)*step(p.x,uCc.z)*step(uCd.x-6.0,p.x)); // a rubbing strip
     vec2 h=abs(vec2(min(abs(p.x-uCc.w-3.4),abs(p.x-uCd.x-3.4)),p.z-BELT+2.7))-vec2(1.5,0.34); if(max(h.x,h.y)<0.0) return 38; }
   if(abs(n.x)>0.5&&ay<3.0&&abs(p.z-BELT+5.6)<1.1) return 41;
-  seam=max(seam,smoothstep(2.6,0.2,l)); if(l<0.16+px*0.35) return 32;
+  seam=max(seam,0.6*smoothstep(2.2,0.1,l)); gv=max(gv,lnA(l,0.13,px));
   return R; }
+// what's seen through a car's glass: the dashboard and the wheel, the seats and what covers them, and the sky across it
+vec3 inCar(vec2 g, float seed, float px, vec3 c){
+  float k=hsh(seed+7.0), W=uCb.z; vec3 cl=k<0.35?vec3(0.27,0.22,0.16):k<0.7?vec3(0.17,0.175,0.19):vec3(0.2,0.115,0.09); // its trim: tan, grey, or oxblood
+  float a=max(px*0.8,0.18); c=vec3(0.016,0.019,0.023);
+  if(g.y<1.5){ float v=g.y*15.5, y=g.x; // the windscreen: the dash along its foot, the wheel, the two front seats
+    c=mix(c,cl,smoothstep(a,-a,max(abs(abs(y)-6.2)-3.4,abs(v-11.5)-3.2)-0.6)); c=mix(c,cl*0.7,smoothstep(a,-a,max(abs(abs(y)-6.2)-1.8,abs(v-14.6)-0.8)-0.5));
+    c=mix(c,vec3(0.085,0.082,0.078),smoothstep(a,-a,v-3.6)); c=mix(c,vec3(0.3,0.28,0.24),smoothstep(a,-a,max(abs(y-5.0+0.3*(v-2.0))-1.5,abs(v-2.2)-0.8))*step(0.55,k)); float ring=abs(length(vec2(y+6.2,(v-5.4)*1.25))-2.9)-0.32; c=mix(c,vec3(0.02),smoothstep(a,-a,ring)); }
+  else if(g.y<3.5){ float v=(g.y-2.0)*15.5, y=g.x; // the back glass: the shelf, and the tops of the back seat
+    c=mix(c,cl*0.8,smoothstep(a,-a,max(abs(abs(y)-5.6)-4.6,abs(v-9.5)-3.0)-0.5)); c=mix(c,vec3(0.11,0.105,0.098),smoothstep(a,-a,v-4.6));
+    float ht=abs(fract(v*0.62)-0.5)*1.6; c+=vec3(0.028,0.016,0.008)*smoothstep(a,0.0,ht-0.07)*fd(0.6,px); } // the heater's wires
+  else if(g.y<5.5){ float v=(g.y-4.0)*11.0; c=mix(c,cl,smoothstep(a,-a,max(abs(abs(g.x-uCd.y)-5.0)-2.0,v-7.0)-0.6)*0.8); } // the seats, from the side
+  return c; }
 void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec3 c, inout float h, inout float sp, inout float rk){
   vec3 p=vO, w=vec3(seed*0.37,seed*0.11,seed*0.23);
   float edge=0.0; { vec3 nn=normalize(vN); float cv=(length(dFdx(nn))+length(dFdy(nn)))/max(px,1e-3); edge=smoothstep(0.35,1.3,cv)*fd(0.8,px); } // where it turns sharply: what rubs
@@ -472,13 +497,16 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
   bool skin=(R==0||R==2||R==8||R==12||R==17||((R==6||R==7||R==3||R==4)&&vS<0.5))&&car==0;
   if(bare) skin=true;
   if(R==10&&vM.x>0.5&&distance(vC,vSk)<0.02) skin=true; // (a bare shin)
-  float seam=0.0; vec2 gl=vec2(0.0);
-  if(car==1&&uCd.w>0.5&&R<57){ int R0=R; float sk=uCd.w>1.5?1.9:0.0; if(R==40||R==32&&sk>0.0) R0=30; R=coach(R0==40?30:R0,vec3(p.xy,p.z+sk),normalize(vec3(vH.x*vN.x+vH.y*vN.y,vH.x*vN.y-vH.y*vN.x,vN.z)),px,seed,seam,gl);
+  float seam=0.0, gv=0.0; vec2 gl=vec2(0.0);
+  if(car==1&&uCd.w>0.5&&R<57){ int R0=R; float sk=uCd.w>1.5?1.9:0.0; if(R==40||R==32&&sk>0.0) R0=30; R=coach(R0==40?30:R0,vec3(p.xy,p.z+sk),normalize(vec3(vH.x*vN.x+vH.y*vN.y,vH.x*vN.y-vH.y*vN.x,vN.z)),px,seed,seam,gl,gv);
     if(sk>0.0){ // burnt out: holes where the glass was, rust and ash all over
       if(R==31){ c=vec3(0.012,0.011,0.01)+0.03*smoothstep(0.55,0.75,v3(p*0.35+w)); sp=0.05; rk=0.02; return; }
-      float a=v3(p*0.12+w)*0.6+v3(p*0.5+w)*0.4; c=mix(vec3(0.25,0.13,0.075),vec3(0.36,0.33,0.3),smoothstep(0.5,0.68,a)); c=mix(c,vec3(0.05,0.045,0.04),clamp(smoothstep(0.5,0.3,a)+seam*0.5+smoothstep(13.0,4.0,p.z)*0.6,0.0,0.9));
-      if(R==32) c*=0.35; float fl=v3(p*1.6+w); c*=0.75+0.5*fl; h=fl*0.16*fd(1.6,px)+(v3(p*0.2+w)-0.5)*0.9; sp=0.08; rk=0.1; return; }
-    if(R==31) c=vec3(0.02,0.026,0.032); else if(R==32&&R0!=32) c=vec3(0.018); else if(R==41) c=vec3(0.62,0.62,0.56); else if(R==38&&R0!=38) c=vec3(0.3,0.31,0.32); else if(R==30&&R0!=30) c=vSk; }
+      vec3 q=vec3(p.x*0.8+p.y*0.6,p.y*0.8-p.x*0.6,p.z)+(vec3(v3(p*0.21+w),v3(p*0.21+w+9.0),0.0)-0.5)*7.0; // (turned off the grain of the noise, and its edges run: it was camouflage, in squares)
+      float a=v3(q*0.085+w)*0.5+v3(q*0.27+w)*0.27+v3(q*0.8+w)*0.15+v3(q*2.1+w)*0.08, n4=v3(p*1.7+w), up=smoothstep(0.3,0.9,normalize(vN).z);
+      c=mix(vec3(0.05,0.044,0.04),vec3(0.2,0.105,0.06),smoothstep(0.3,0.5,a)); c=mix(c,vec3(0.29,0.165,0.095),smoothstep(0.48,0.6,a)*(0.6+0.4*n4)); c=mix(c,vec3(0.34,0.31,0.28),smoothstep(0.57,0.72,a)*up); // soot, rust, and ash where it burned hottest
+      c=mix(c,vec3(0.035,0.031,0.029),clamp(seam*0.75+gv*0.7+smoothstep(13.0,4.0,p.z)*0.55+(1.0-up)*0.25,0.0,0.92)); if(R==32) c*=0.5;
+      c*=0.8+0.4*n4; h=(n4-0.5)*0.14*fd(1.7,px)+(v3(p*0.2+w)-0.5)*0.9-gv*0.25; sp=0.07; rk=0.1; return; }
+    if(R==31) c=inCar(gl,seed,px,c); else if(R==32&&R0!=32) c=vec3(0.03)*(1.0-0.75*gv); else if(R==34) c=vec3(0.5,0.52,0.52); else if(R==35) c=vec3(0.3,0.03,0.026); else if(R==41) c=vec3(0.62,0.62,0.56); else if(R==38&&R0!=38) c=vec3(0.3,0.31,0.32); else if(R==30&&R0!=30) c=vSk; }
   if(car==1&&vE.x<-0.5&&R!=99){ // a truck, a van or a tanker burnt out: bare metal, rusted and ashen, its glass and its tyres gone, sooted from below and out of every opening
     if(R==31){ c=vec3(0.012,0.011,0.01)+0.03*smoothstep(0.55,0.75,v3(p*0.35+w)); sp=0.05; rk=0.02; return; }
     float a=v3(p*0.07+w)*0.6+v3(p*0.32+w)*0.4, up=smoothstep(0.4,0.9,normalize(vN).z), lum=clamp(dot(c,vec3(0.4,0.4,0.2))*1.6,0.0,0.4);
@@ -487,22 +515,33 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
     if(R==32||R==33||R==28) c*=0.4;
     float fl=v3(p*1.4+w), rib=v3(vec3(p.x*0.5,p.y*0.06,p.z*0.06)+w); c*=(0.75+0.5*fl)*(0.88+0.24*rib); h=fl*0.16*fd(1.4,px)+(v3(p*0.13+w)-0.5)*1.1+rib*0.3; sp=0.08; rk=0.1; return; }
   if(car==1&&(R==30||R==36||R==39||R==41||R==38||R==40||R>=57&&R<=59)){ // a car's skin: dust along its flanks, chalked and scratched paint, rust coming through
+    bool own=uCd.w>0.5&&uCc.x>20.0; vec3 un=normalize(vN);
     c*=0.88+0.2*fbm(p.xy*0.06+p.z*0.05+seed);
-    float n1=v3(p*0.16+w), n2=v3(p*0.9+w), low=smoothstep(14.0,3.0,p.z);
-    float n3=v3(p*0.33+w*1.6), old=hsh(seed+2.0), rust=smoothstep(0.66,0.8,n1*0.42+n3*0.3+n2*0.28+low*0.14+seam*0.13+0.14*(old-0.72))*(R==40?0.0:1.0);
-    vec3 rc=mix(vec3(0.3,0.13,0.06),vec3(0.16,0.075,0.045),v3(p*1.7+w));
-    c=mix(c,c*1.18+0.03,smoothstep(0.55,0.7,n1)*0.5*step(0.5,normalize(vN).z)); // sun-bleached on top
-    float sc=smoothstep(0.93,0.985,rdg(vec3(p.x*0.03,p.y*0.8,p.z*0.8)+w))*fd(1.2,px)*step(0.45,n2); c=mix(c,vec3(0.5,0.5,0.48),sc*0.45);
+    float n1=v3(p*0.16+w), n2=v3(p*0.9+w), n5=v3(p*2.3+w), low=smoothstep(14.0,3.0,p.z);
+    float n3=v3(p*0.33+w*1.6), old=hsh(seed+2.0), up=smoothstep(0.45,0.9,un.z);
+    float rq=n1*0.36+n3*0.28+n2*0.2+n5*0.16+low*0.13+seam*0.15+0.16*(old-0.75), rust=smoothstep(0.68,0.74,rq)*(R==40?0.0:1.0), halo=smoothstep(0.6,0.7,rq)*(R==40?0.0:1.0); // (it starts in the seams and along the sills, and stains the paint round it: it was spots all over, as on a cow)
+    vec3 rc=mix(vec3(0.27,0.115,0.05),vec3(0.13,0.06,0.038),v3(p*1.7+w));
+    c=mix(c,c*1.18+0.03,smoothstep(0.55,0.7,n1)*0.5*step(0.5,un.z)); // sun-bleached on top
+    float sc=smoothstep(0.965,0.995,rdg(vec3(p.x*0.05+p.y*0.02,p.y*0.8+p.x*0.03,p.z*0.8)+w))*fd(1.6,px)*smoothstep(0.6,0.75,v3(p*0.13+w*5.0)); c=mix(c,vec3(0.5,0.5,0.48),sc*0.4); // a scratch or two along it (all over, they were rows of dashes)
+    c=mix(c,vec3(dot(c,vec3(0.33)))*0.75+vec3(0.055,0.048,0.036),up*(0.16+0.3*smoothstep(0.35,0.75,v3(p*0.11+w*3.0)*0.7+n2*0.3))); // months of dust, rained into patches
     c=mix(c,c*0.42+vec3(0.035,0.03,0.022),low*(0.35+0.4*n2)); // road dirt
-    c=mix(c,c*0.72,seam*0.55); c=mix(c,rc,rust*0.8); h=-seam*0.1+rust*0.12+(n2-0.5)*0.08*fd(1.0,px)*rust+(v3(p*0.13+w*2.0)-0.5)*0.7; // a dent here and there
-    float run=smoothstep(0.62,0.8,v3(vec3(p.x*0.8,p.y*0.8,p.z*0.1)+w))*smoothstep(0.75,0.35,abs(normalize(vN).z)); c=mix(c,c*0.6,run*0.5); // streaks down its sides
+    c=mix(c,c*vec3(0.78,0.62,0.48),halo*0.5); c*=1.0-0.3*seam; c=mix(c,rc,rust*0.85); c*=1.0-0.82*gv;
+    h=-seam*0.06-gv*0.22+rust*0.1*n5+(v3(p*0.13+w*2.0)-0.5)*0.7; // a dent here and there
+    float run=smoothstep(0.62,0.8,v3(vec3(p.x*0.8,p.y*0.8,p.z*0.1)+w))*smoothstep(0.75,0.35,abs(un.z)); c=mix(c,c*0.6,run*0.5); // streaks down its sides
+    float leaf=0.0; if(own&&un.z>0.6){ // leaves come down on it, and lie thickest at the foot of the windscreen
+      vec2 lc=floor(p.xy*0.42+seed), lf=fract(p.xy*0.42+seed)-0.5; float r1=h21(lc), r2=h21(lc+37.0), dn=0.035*hsh(seed+3.0)+(0.15+0.5*hsh(seed+4.0))*smoothstep(4.0,0.0,abs(p.x-uCa.x-2.4))*step(uCa.x,p.x); lf-=(vec2(r2,h21(lc+71.0))-0.5)*0.4; float an=r2*6.3; lf=vec2(cos(an)*lf.x+sin(an)*lf.y,cos(an)*lf.y-sin(an)*lf.x);
+      leaf=step(r1,dn)*smoothstep(0.05,-0.05,abs(lf.y)-0.15*(1.0-lf.x*lf.x*(9.0+14.0*h21(lc+13.0))))*fd(0.5,px); c=mix(c,mix(vec3(0.2,0.12,0.05),vec3(0.11,0.075,0.04),r2)*(1.0-0.45*smoothstep(0.03,0.0,abs(lf.y))),leaf); h+=leaf*0.15; }
     if(R==58&&p.x>60.0) c=mix(c,vec3(0.13,0.016,0.012),0.85*smoothstep(0.5,0.66,v3(p*0.24+w*2.0)*0.6+n2*0.4)); // what its ram has been through
-    sp=mix(0.72,0.16,max(rust,low*0.6)); rk=0.3; return; }
+    sp=mix(0.66,0.12,max(max(rust,leaf),low*0.6))*(1.0-0.6*gv); rk=0.3; return; }
+  if(car==1&&uCd.w>0.5&&(R==34||R==35)&&uCc.x>20.0){ // a lamp: a clear lens, its bright bowls in it; or a red one, ribbed
+    if(R==34){ float bw=min(length(vec2(gl.x-2.0,gl.y-uCb.z+4.2)),length(vec2(gl.x-1.8,gl.y-uCb.z+7.6))); c=mix(vec3(0.17,0.18,0.185),vec3(0.62,0.63,0.6),smoothstep(1.5,1.1,bw)); c=mix(c,vec3(0.2),smoothstep(0.7,0.4,bw)*0.6); c*=0.85+0.25*v3(p*0.9+w); }
+    else { c=mix(c,vec3(0.34,0.15,0.03),step(uCb.z-4.6,gl.y)*step(gl.y,uCb.z-2.4)); c*=0.75+0.35*step(0.35,fract(gl.y*0.9))*fd(0.9,px)+0.2*v3(p*0.9+w); }
+    c=mix(c,vec3(0.1,0.09,0.07),0.3*v3(p*0.4+w)); sp=0.9; rk=0.2; return; }
   if(R==31){ // glass, dusty at its edges, a crack across it now and then
-    float d=fbm(p.xy*0.16+seed); c=mix(c,vec3(0.22,0.21,0.19),smoothstep(0.5,0.95,d)*0.28);
-    if(uCd.w>0.5){ // what it reflects: a band of sky across it; on some, smashed: a white star of cracks from where something hit it
-      float bn=smoothstep(0.35,0.5,fract(gl.x*0.045+gl.y*0.5+seed))*smoothstep(0.95,0.75,fract(gl.x*0.045+gl.y*0.5+seed)); c+=vec3(0.05,0.065,0.085)*bn*gl.y+vec3(0.02,0.025,0.032)*gl.y;
-      if(hsh(seed+floor(p.x*0.05)*3.0)>0.45){ vec2 q=vec2(gl.x-(hsh(seed)-0.5)*14.0,(gl.y-0.5)*13.0); float ra=length(q), an=atan(q.y,q.x); float st=smoothstep(0.86,1.0,abs(sin(an*5.0+v3(vec3(q*0.35,seed))*3.0)))*smoothstep(9.0,0.5,ra)+smoothstep(0.88,1.0,abs(sin(ra*1.5+v3(vec3(q*0.5,seed))*2.0)))*smoothstep(6.0,0.5,ra)*0.7; c=mix(c,vec3(0.5,0.54,0.56),clamp(st,0.0,1.0)*0.65*fd(0.45,px)+0.25*smoothstep(2.4,0.0,ra)); } } sp=0.95; rk=0.12; return; }
+    float d=fbm(p.xy*0.16+seed); c=mix(c,vec3(0.22,0.21,0.19),smoothstep(0.5,0.95,d)*(uCd.w>0.5?0.2:0.28));
+    if(uCd.w>0.5){ // what it reflects: the sky, more of it the higher up the screen; on some, smashed: a white star of cracks from where something hit it
+      float ty=fract(gl.y*0.5)*2.0, bn=smoothstep(0.42,0.5,fract(gl.x*0.045+ty*0.5+seed))*smoothstep(0.86,0.72,fract(gl.x*0.045+ty*0.5+seed)); c=c*(1.0-0.45*bn)+vec3(0.055,0.07,0.092)*bn*(0.3+ty)+vec3(0.014,0.018,0.024)*(0.4+ty);
+      if(hsh(seed+floor(p.x*0.05)*3.0)>0.62){ vec2 q=vec2(gl.x-(hsh(seed)-0.5)*14.0,(ty-0.5)*13.0); float ra=length(q), an=atan(q.y,q.x); float st=smoothstep(0.86,1.0,abs(sin(an*5.0+v3(vec3(q*0.35,seed))*3.0)))*smoothstep(9.0,0.5,ra)+smoothstep(0.88,1.0,abs(sin(ra*1.5+v3(vec3(q*0.5,seed))*2.0)))*smoothstep(6.0,0.5,ra)*0.7; c=mix(c,vec3(0.5,0.54,0.56),clamp(st,0.0,1.0)*0.65*fd(0.45,px)+0.25*smoothstep(2.4,0.0,ra)); } } sp=0.95; rk=0.12; return; }
   if(R==33||R==28||(R==32&&car==1)){ float t=step(0.5,fract(atan(p.z-5.4,p.x)*0.0+(p.y+p.x*0.35)*0.9)); if(R==32){ c*=0.8+0.4*v3(p*0.9+w); sp=0.3; return; } c*=0.8+0.4*v3(p*1.1+w); c=mix(c,vec3(0.16,0.145,0.12),smoothstep(0.55,0.75,v3(p*0.4+w))*0.4); h=t*0.08*fd(1.0,px); sp=0.12; return; }
   if(cloth&&!skin){ // cloth: it hangs in folds, deeper where it bunches; the weave close up; hard wear on the knees and cuffs
     float lie=v3(p*vec3(0.2,0.2,0.13)+w);
@@ -585,6 +624,8 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
     float mo=max(0.62*up*smoothstep(0.56,0.86,v3(p*0.3+w.yzx)+0.4*(n1-0.5)),0.75*smoothstep(3.6,0.2,p.z+4.0*(big-0.4)+1.6*(n1-0.5)));
     c=mix(c,mix(vec3(0.21,0.24,0.12),vec3(0.36,0.38,0.2),n1)*(0.75+0.5*n2),mo);
     h=((n1-0.5)*0.12+(n2-0.5)*0.1*fd(3.1,px))*(1.0+mo); sp=0.1; rk=0.16; return; }
+  if(car==1&&R==37){ // a pickup's bed: a ribbed liner, scuffed grey where things were dragged over it, dirt and leaves blown into its corners
+    float rb=smoothstep(0.3,0.5,abs(fract(p.y*0.3)-0.5))*fd(0.3,px), n1=v3(p*0.5+w), up=step(0.6,normalize(vN).z); c=vec3(0.13,0.13,0.128)*(0.75+0.35*n1)*(1.0-0.45*rb*up); c=mix(c,vec3(0.2,0.2,0.195),smoothstep(0.6,0.8,v3(vec3(p.x*0.06,p.y*0.9,1.0)+w))*0.6*up); c=mix(c,vec3(0.17,0.13,0.08),up*smoothstep(0.5,0.75,v3(p*0.2+w*2.0)*0.6+v3(p*1.9+w)*0.4)*0.8); h=rb*up*0.2; sp=0.2; rk=0.15; return; }
   if(car==1&&(R==99||R==97)){ // a thing painted corner by corner (what you pick up, the street's own furniture): scuffed, chipped at its edges
     float n1=v3(p*0.8+w), n2=v3(p*2.6+w); c*=0.84+0.2*n1+0.14*n2*fd(2.0,px); c=mix(c,c*1.35+0.04,edge*0.45); h=(n2-0.5)*0.05*fd(2.0,px); sp=0.3; rk=0.24; return; }
   c*=0.8+0.34*fbm(p.yz*0.42+p.x*0.3+seed); c=mix(c,vec3(0.17,0.022,0.018),bl*0.9);
@@ -607,7 +648,7 @@ void main(){
     shadow
       ? 'o0=vec4(uShA*a*(1.0-0.7*smoothstep(0.2,1.0,vS)));' // (a lamp's shadow pales as it runs out from the figure: the lamp's head isn't a point, and a long one is mostly penumbra. Hard to its tip, every body in a crowd under a lamp threw a long dark spoke, and the street between them came up as bands of light)
       : `if(uInk==1){ float s=a*uShA; o0=vec4(0.0,0.0,0.0,s); o1=vec4(0.0); o2=vec4(0.5*s,0.5*s,0.1*s,s); return; }
-  vec3 n=vN*inversesqrt(max(dot(vN,vN),1e-8)); float nz=max(n.z,0.0), seed=vK.z*61.0;
+  vec3 n=vN*inversesqrt(max(dot(vN,vN),1e-8)); float nz=max(n.z,0.0), seed=(vK.w<-0.5&&vK.w>-1.5&&uCd.w>0.5?vH.z:vK.z)*61.0; // (a car's is its own, by the way it faces: poseCar)
   vec3 c=vC;
   // the shirt's pattern, on the body as it was cut: plaid, stripes, an open jacket or vest over it, or plain
   int pat=int(vF.x+0.5);
@@ -5453,7 +5494,7 @@ function poseCar(c, D, o) {
   D.set([t[0] * pk * hk, t[1] * pk * hk, t[2] * pk * hk, 0], q + 4); // (its paint again: for the shader's coachwork)
   D.set([t[0] * pk, t[1] * pk, t[2] * pk, -1], q + 8);
   D.set([0.3, 0.3, 0.3, 1], q + 12);
-  D.set([Math.cos(c.a || 0), Math.sin(c.a || 0), 0, 0], q + 16); // (the way it faces: for the shader's coachwork)
+  D.set([Math.cos(c.a || 0), Math.sin(c.a || 0), ((c.id * 0.6180339) % 1) + 0.01, 0], q + 16); // (the way it faces, and what makes it this car and no other: for the shader's coachwork)
   D.set([hk, hk * (c.fire ? 0.9 : 1), hk * (c.fire ? 0.82 : 1), 0], q + 20);
   D.set([0, 0, 0, -1], q + 24); // (-1: a car, see FS)
   D.set([1.6 * lit, 1.5 * lit, 1.25 * lit, lit ? 1 : 0], q + 28);
@@ -5482,6 +5523,7 @@ function posePick(k, D, o) {
     D[i] = D[i + 1] = D[i + 2] = 1; // (its own colours: no tint, no pattern)
     D[i + 3] = 0;
   }
+  if (k.tint) D.set(k.tint, q + 20); // (made pale, and dyed)
   if (k.dark) D[q + 20] = D[q + 21] = D[q + 22] = 1 - k.dark; // (burnt black, as far as it's got: weeds.js)
   for (let i = q + 24; i < q + 32; i++) D[i] = 0;
   D[q + 27] = -2; // (a thing to pick up, see FS)

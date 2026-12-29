@@ -40,6 +40,7 @@ import { ROOMS } from './rooms.mjs';
 import { BOARDS } from './boards.mjs';
 import { WEEDS } from './weeds.mjs';
 import { BILE_MESH } from './bile.mjs';
+import { SCHOOL } from './school.mjs';
 import { WARD } from './ward.mjs';
 import { SCANNER } from './scanner.mjs';
 import { GEAR_MESH } from './gear.mjs';
@@ -82,6 +83,7 @@ const MODELS = Object.fromEntries(
     ...BOARDS,
     ...WEEDS,
     ...BILE_MESH,
+    ...SCHOOL,
     ...WARD,
     ...SCANNER,
     ...GEAR_MESH,

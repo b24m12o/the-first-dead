@@ -128,6 +128,7 @@ export function newRun(forMenu = false) {
   GS.molos = [];
   GS.wrecks = [];
   GS.bangs = [];
+  GS.balls = []; // (fireballs: render/fireball.js)
   resetGadgets();
   endHorde();
   resetTraps();

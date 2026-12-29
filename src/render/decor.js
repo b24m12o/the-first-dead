@@ -515,6 +515,7 @@ export function decorKey(d) {
   if (d.kind === 'rail') return d.y;
   if (d.kind === 'lounger' || d.kind === 'wlamp') return d.y - 30; // (low: under whoever's beside it)
   if (d.fixed) return d.y + (d.kind === 'pitwall' && Math.abs(d.a) < 0.5 ? 18 : 10); // (rock and machines: over whoever's behind them)
+  if (LITTLE.has(d.kind)) return d.y - 40; // (underfoot)
   const D = DECOR[d.kind];
   if (D && D.n * D.step <= 12 && !d.down) return d.y - 34; // knee-high: a bench or a cone sits under anyone standing at it, so it never covers a gun
   return d.kind === 'tlight' || d.kind === 'stop' ? d.y : d.kind === 'bus' ? d.y + 16 : d.y + 6;
@@ -576,7 +577,13 @@ const ST = {
   minesign: ['minesign', 0],
   rig0: ['rig0', 0],
   rig1: ['rig1', 0],
+  satch0: ['satch0', 0], // (what the children dropped: tools/mesh/school.mjs)
+  satch1: ['satch1', 0],
+  lunchbox: ['lunchbox', 0],
+  kshoe: ['kshoe', 0],
+  sbook: ['sbook', 0],
 };
+const LITTLE = new Set(['satch0', 'satch1', 'lunchbox', 'kshoe', 'sbook']);
 const FALL = 0.5; // seconds to come down
 function street3D(d) {
   const M = ST[d.kind];
@@ -603,7 +610,9 @@ function street3D(d) {
     q,
     fa,
     post ? Math.PI / 2 - (tl ? 0 : d.a || 0) + fa : 0,
-    M[1] * s * q
+    M[1] * s * q,
+    0,
+    d.col ? (d.e3 ??= { still: true, tint: d.col }) : null
   );
   if (GS.SHMODE) return true;
   if ((tl && !d.down) || d.kind === 'bus' || d.kind === 'horse') figFlush(); // (what's drawn over it, after it)
@@ -649,7 +658,7 @@ function drawDecor0(d) {
   const k = d.kind;
   if (d.gone || (d.tile !== undefined && !grid[d.tile])) return; // (a barricade the truck went through: world/edge.js)
   if ((k === 'bags' || k === 'wlamp') && GS.SHMODE === 2) return; // (sandbags are waist high: a torch looks over them)
-  if (street3D(d) || d.fixed) return;
+  if (street3D(d) || d.fixed || LITTLE.has(k)) return;
   if (k === 'jersey' || k === 'horse') {
     // (without the models: a plain block of it)
     setH(GS.SHMODE ? 16 : 0);
@@ -976,7 +985,7 @@ function builtRoof(o) {
     P.y < y0 + o.h * TILE + 4;
   o.peek = (o.peek || 0) + ((eave ? 1 : 0) - (o.peek || 0)) * (GS.fadeK || 0.15);
   GS.gA = o.fade;
-  onRoof(!o.burning);
+  onRoof(true);
   drawRoof(o, 1.3);
   onRoof(false);
   if (o.holes)

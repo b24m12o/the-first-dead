@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { fireBurst } from '../render/fireball.js';
 import { engineBlast } from '../actors/chief-moves.js';
 import { BARREL, GK, TILTED } from '../core/scale.js';
 import { roofZ } from '../render/houses.js';
@@ -57,16 +58,10 @@ export function fireBeds() {
     quad(R.glow, x, y, 0, r / 60, r / 76, 0, 0, 0, 0.4 * fk, 1.3 * h, 0.5 * h, 0.1 * h, 0);
   };
   for (const o of houses) if (o.burning) for (const q of throughRoof(o)) bed(q.x, q.y, q.r * 1.5 * o.fade, o.fade, 0.9);
-  for (const c of cars)
-    if (c.fire && !c.dead)
-      for (const [u, , k] of hotSpots(c, 2)) {
-        const d = (u - 0.5) * 60;
-        bed(c.x + Math.cos(c.a) * d, c.y + Math.sin(c.a) * d - 8, 15 * k, 1);
-      }
-  for (const fp of GS.firePools) bed(fp.x, fp.y, fp.r * 0.9, Math.min(1, fp.life / 1.5), fromAbove(fp.x, fp.y));
+  for (const fp of GS.firePools) bed(fp.x, fp.y, fp.r * 0.9, Math.min(1, fp.life / 1.5), 0.45 * fromAbove(fp.x, fp.y));
   for (const f of fires) bed(f.x, f.y - 20 * BARREL, 9, 0.9, 0.35 * drumLit(f)); // (its embers are drawn in its mouth: only their glow)
 }
-function ember(x, y) {
+export function ember(x, y) {
   part({
     k: 1,
     x: x + rand(-6, 6),
@@ -118,76 +113,10 @@ export function smoke(x, y, n, R0 = 60, dark = false) {
     });
   }
 }
-// what a blast leaves: its smoke climbs away off the street and goes with the wind, dark at first, paler and thinner as
-// it spreads, in billows with gaps between them. (It lay where it went off, a black ball for two seconds, and whatever
-// came through it was on you before you saw it)
-export function blastSmoke(x, y, R0) {
-  const n = Math.round(clamp(R0 / 13, 6, 14)),
-    k = clamp(R0 / 110, 0.7, 2.2);
-  for (let i = 0; i < n; i++)
-    GS.later.push({
-      t: 0.25 + (i / n) * 0.55,
-      fn: () => {
-        const L = rand(1.9, 3.1),
-          g = rand(0.15, 0.28);
-        part({
-          k: 2,
-          x: x + rand(-0.42, 0.42) * R0 * GK,
-          y: y - 6 + rand(-0.3, 0.3) * R0 * GK,
-          vx: rand(-16, 16) + WINDX * 0.5,
-          vy: -rand(95, 210) * Math.sqrt(k),
-          life: L,
-          max: L,
-          size: rand(0.85, 1.4) * k,
-          grow: rand(1.1, 1.9),
-          rot: rand(0, TAU),
-          vr: rand(-0.7, 0.7),
-          drag: 0.55,
-          c: [g, g * 0.95, g * 0.88],
-          wind: 1.3,
-          soot: 1,
-        });
-      },
-    });
-}
-export function fireball(x, y, R0) {
-  // a rolling ball of flame: billowing puffs that cool from yellow to orange to dull red, a few licking tongues on top
-  let L;
-  for (let i = 0; i < 18; i++) {
-    const a = rand(0, TAU),
-      s = rand(20, R0 * 1.5);
-    part({
-      k: 13,
-      x: x + Math.cos(a) * R0 * 0.2 * GK,
-      y: y + Math.sin(a) * R0 * 0.2 * GK,
-      vx: Math.cos(a) * s * 0.7,
-      vy: Math.sin(a) * s * 0.7 - rand(10, 40), // it rolls up and over where it went off, not out in a star
-      life: (L = rand(0.7, 1.3)),
-      max: L,
-      size: (rand(0.8, 1.3) * R0) / 45,
-      rot: rand(0, TAU),
-      vr: rand(-2, 2),
-      drag: 4,
-    });
-  }
-  for (let i = 0; i < 10; i++) {
-    const a = rand(0, TAU),
-      s = rand(10, R0 * 0.9);
-    part({
-      k: 13,
-      x: x + Math.cos(a) * R0 * 0.1 * GK,
-      y: y + Math.sin(a) * R0 * 0.1 * GK,
-      vx: Math.cos(a) * s,
-      vy: Math.sin(a) * s - rand(30, 70),
-      life: (L = rand(0.9, 1.6)),
-      max: L,
-      size: (rand(1.1, 1.6) * R0) / 45,
-      rot: rand(0, TAU),
-      vr: rand(-2, 2),
-      drag: 3,
-    });
-  } // the inner billows rise and roll, rather than flying out in a star
-  GS.later.push({ t: 0.18, fn: () => flame(x, y, 8, R0 * 0.3 * GK, R0 / 95) }); // what's left burning where it went off: tongues the size of a man, not comets
+// the fireball, and the smoke it goes out into (render/fireball.js), and the sparks that go up with it
+export function fireball(x, y, R0, soot = 1) {
+  fireBurst(x, y, R0, soot);
+  for (let i = 0; i < 7; i++) GS.later.push({ t: 0.15 + i * 0.05, fn: () => ember(x, y - R0 * 0.3 * GK) });
 }
 export function ignite(e, t = 3) {
   if (e.dead || e.fireproof || e.wade > 0 || (e.type === 'queen' && t < 2)) return;
@@ -315,8 +244,6 @@ function smoulder(c, dt) {
 }
 // how far a car's blast reaches: a truck further than a car, a rigged one half again, the fuel tanker twice
 // a car is the street's size, not the people's: so is its blast (explode() takes the old size of things, hence / GK)
-// how big a burning car's flames are, against the old size of things (a car's fire is the car's size)
-const CAR_FLAME = 0.75;
 // how far a car's blast reaches: close enough round it that you see what it does to the dead it takes (it reached half
 // the screen across, and they went down out of sight)
 export const carBlastR = c => (c.truck ? 120 : 100) * (c.tanker ? 1.6 : c.rig ? 1.3 : 1);
@@ -432,7 +359,7 @@ export function updateFire(dt) {
       Math.abs(f.y - cam.y - viewH / 2) < viewH &&
       Math.random() < dt * 26
     ) {
-      if (Math.random() < 0.12) flame(f.x, f.y - 26 * BARREL, 1, 4, 0.8); // (a lick of it breaking off the top: the fire itself is flames.js)
+      if (Math.random() < 0.08) ember(f.x, f.y - 26 * BARREL);
       if (Math.random() < 0.15)
         part({
           k: 2,
@@ -460,16 +387,10 @@ export function updateFire(dt) {
     if (c.fire) {
       if (near)
         for (const [u, , k] of hotSpots(c, 2))
-          if (Math.random() < dt * 7 * k) {
+          if (Math.random() < dt * 3 * k) {
             const d = (u - 0.5) * 60 + rand(-10, 10);
-            flame(
-              c.x + Math.cos(c.a) * d,
-              c.y + Math.sin(c.a) * d - 8,
-              1,
-              11 * k,
-              (rand(1.2, 1.7) * k * CAR_FLAME) / GK
-            );
-          } // tongues let go off the top of it (the fire itself: render/flames.js)
+            ember(c.x + Math.cos(c.a) * d, c.y + Math.sin(c.a) * d - 14);
+          } // (the fire itself: render/blaze3d.js)
       if (GS.state === 'play') {
         c.hp -= dt * c.max * (c.burnK || 0.12); // (burnK: a slower burn, Engine 4's)
         if (c.hp <= 0) blowCar(c);
@@ -482,15 +403,9 @@ export function updateFire(dt) {
     if (w.burn > 0 && Math.abs(w.x - cam.x - viewW / 2) < viewW && Math.abs(w.y - cam.y - viewH / 2) < viewH) {
       const k = Math.min(1, w.burn / 6); // the wreck burns on: fuel, seats and tyres, dying down over its last seconds
       for (const [u, , q] of hotSpots(w, 3))
-        if (Math.random() < dt * 5 * q * k) {
+        if (Math.random() < dt * 2 * q * k) {
           const d = (u - 0.5) * 66 * w.s + rand(-10, 10);
-          flame(
-            w.x + Math.cos(w.a) * d,
-            w.y + Math.sin(w.a) * d - 6,
-            1,
-            13 * q,
-            (rand(1.1, 1.8) * q * k * CAR_FLAME) / GK
-          );
+          ember(w.x + Math.cos(w.a) * d, w.y + Math.sin(w.a) * d - 14);
         }
       if (Math.random() < dt * 9 * k) smoke(w.x + rand(-14, 14), w.y + rand(-8, 8), 1, 90, true); // black, from burning rubber and plastic
     }
@@ -512,12 +427,12 @@ export function updateFire(dt) {
       m.noBake = true;
       fp.mark = null;
     }
-    const area = ((fp.r * fp.r) / 2500) * (fp.line ? 2 : 1), // (what flies up off it; the blaze itself: render/flames.js)
+    const area = ((fp.r * fp.r) / 2500) * (fp.line ? 2 : 1), // (what flies up off it; the blaze itself: render/blaze3d.js)
       onS = Math.abs(fp.x - cam.x - viewW / 2) < viewW && Math.abs(fp.y - cam.y - viewH / 2) < viewH;
-    if (onS && Math.random() < dt * 11 * Math.max(0.3, area) * k) {
+    if (onS && Math.random() < dt * 5 * Math.max(0.3, area) * k) {
       const a = rand(0, TAU),
         d = Math.sqrt(Math.random()) * fp.r * 0.9;
-      flame(fp.x + Math.cos(a) * d, fp.y + Math.sin(a) * d, 1, 4, rand(0.9, 1.5) * (1 - (d / fp.r) * 0.4));
+      ember(fp.x + Math.cos(a) * d, fp.y + Math.sin(a) * d - 8);
     }
     if (onS && Math.random() < dt * 2.5 * area * k) smoke(fp.x + rand(-fp.r, fp.r) * 0.5, fp.y - 20, 1, 70, true); // the oily smoke a fuel fire throws up
     if (GS.state !== 'play') continue;
@@ -544,7 +459,7 @@ export function updateFire(dt) {
     if (k >= 1) {
       m.done = true;
       firePool(m.tx, m.ty, m.r, 4.5);
-      fireball(m.tx, m.ty, 50);
+      fireball(m.tx, m.ty, 60, 0.55); // (petrol: more flame than soot)
       flashLight(m.tx, m.ty, 260, [1.6, 0.8, 0.25], 0.3);
       sfx.molotov();
       query(m.tx, m.ty, m.r + 40, e => {
@@ -560,15 +475,10 @@ export function updateFire(dt) {
 export function burnTick(e, dt) {
   if (!(e.burn > 0)) return;
   e.burn -= dt;
+  if (e.burn <= 0) e.burnV = 0;
   e.burnT -= dt;
-  if (Math.random() < dt * 30)
-    flame(
-      e.x + rand(-e.r * 0.7, e.r * 0.7),
-      e.y - e.z + rand(-e.r * 1.3, e.r * 0.4),
-      1,
-      2,
-      Math.max(0.7, e.r / 9) * rand(0.7, 1.2)
-    ); // clothes well alight, not sparks at its feet
+  e.burnV = Math.min(1, (e.burnV || 0) + dt * 5); // (its clothes catch: render/flames.js)
+  if (Math.random() < dt * 4) ember(e.x + rand(-e.r, e.r) * 0.6, e.y - e.z - e.r);
   if (e.burnT <= 0) {
     e.burnT = 0.3;
     hurtEnemy(e, (5 + GS.wave * 0.9) * (e.type === 'queen' ? 2 : 1), false, 0, 0, 0, 'fire', e.x, e.y);

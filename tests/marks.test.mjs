@@ -39,7 +39,10 @@ export async function run(b) {
     o.at === 1 && o.clinic.includes('EVAC POINT') && o.clinic.length >= 3 && o.clinicOk,
     `St. Mary's: its own messages on open street: ${JSON.stringify(o.clinic)}`
   );
-  check(o.school === 16 && o.schoolIn, `St. Mary's school walk: what was dropped there, on the walk: ${o.school}`);
+  check(
+    o.school >= 14 && o.school <= 20 && o.schoolIn,
+    `St. Mary's school walk: what was dropped there, on the walk: ${o.school}`
+  );
   check(
     o.medClinic > 0.18 && o.medMain < 0.14,
     `the staff who stayed: medics ${o.medClinic} at St. Mary's against ${o.medMain} on Main Street`

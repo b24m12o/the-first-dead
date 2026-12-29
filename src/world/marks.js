@@ -85,93 +85,68 @@ export function paintMarks(a, { id, sc, ROAD, at, MW, MH, TILE, isWall, avoid })
   }
   return placed;
 }
-// what was dropped on a school's front walk, from (x0, y0) to (x1, y1) in px: backpacks, loose pages, a shoe, a lunchbox
+// what was dropped on a school's front walk, from (x0, y0) to (x1, y1) in px: loose pages, painted on it; and backpacks,
+// a shoe, a lunchbox, a book, which are things that lie on it and are kicked about (tools/mesh/school.mjs; map.js sets
+// them out). Gives where each is, and what
+const CLOTHS = [
+    [0.7, 0.2, 0.19],
+    [0.17, 0.33, 0.59],
+    [0.87, 0.67, 0.16],
+    [0.24, 0.51, 0.31],
+    [0.51, 0.24, 0.55],
+    [0.82, 0.36, 0.5],
+  ],
+  COLS = {
+    satch0: CLOTHS,
+    satch1: CLOTHS,
+    kshoe: [
+      [0.85, 0.4, 0.38],
+      [0.45, 0.6, 0.85],
+      [0.95, 0.93, 0.88],
+    ],
+    lunchbox: [
+      [0.72, 0.23, 0.21],
+      [0.23, 0.48, 0.35],
+      [0.29, 0.35, 0.69],
+    ],
+    sbook: [
+      [0.95, 0.72, 0.6],
+      [0.7, 0.85, 0.95],
+      [0.9, 0.9, 0.7],
+    ],
+  };
 export function paintSchool(a, x0, y0, x1, y1) {
-  const dirt = (c, k) => c.map(v => Math.round(v * k));
-  const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
-  const bags = [
-    [178, 52, 48],
-    [44, 84, 150],
-    [222, 170, 40],
-    [60, 130, 80],
-    [130, 60, 140],
-    [230, 110, 150],
-  ];
   const out = [];
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 20; i++) {
     const x = rand(x0, x1),
       y = rand(y0, y1),
       r = rand(0, TAU),
-      k = pick(['bag', 'bag', 'bag', 'page', 'page', 'page', 'shoe', 'lunch']);
+      k = pick(['satch0', 'satch0', 'satch1', 'page', 'page', 'page', 'kshoe', 'lunchbox', 'sbook']);
+    if (k !== 'page') {
+      if (out.some(o => o.col && Math.hypot(o.x - x, o.y - y) < 26)) continue;
+      const wear = rand(0.62, 0.88);
+      out.push({ x, y, k, a: r, col: pick(COLS[k]).map(v => v * wear) });
+      continue;
+    }
     a.save();
     a.translate(x, y);
     a.rotate(r);
-    if (k === 'bag') {
-      const c = dirt(pick(bags), rand(0.62, 0.82));
-      a.fillStyle = 'rgba(0,0,0,0.28)';
+    a.fillStyle = `rgba(226,222,208,${rand(0.55, 0.8)})`;
+    a.fillRect(-4.5, -6, 9, 12);
+    a.strokeStyle = 'rgba(90,110,150,0.35)';
+    a.lineWidth = 0.5;
+    for (let l = -3.5; l < 5; l += 1.8) {
       a.beginPath();
-      a.ellipse(1.5, 2, 9, 7, 0, 0, TAU);
-      a.fill(); // its shadow on the concrete
-      a.fillStyle = rgb(c);
+      a.moveTo(-3.5, l);
+      a.lineTo(3.5, l);
+      a.stroke();
+    }
+    if (Math.random() < 0.5) {
+      a.strokeStyle = `rgba(${pick(['200,60,50', '60,120,200', '230,170,40'])},0.6)`;
+      a.lineWidth = 0.9;
       a.beginPath();
-      a.roundRect(-8, -6, 16, 12, 3.5);
-      a.fill();
-      a.fillStyle = rgb(dirt(c, 0.78));
-      a.beginPath();
-      a.roundRect(-8, -6, 16, 5, [3.5, 3.5, 1, 1]);
-      a.fill(); // the flap
-      a.fillStyle = rgb(dirt(c, 0.88));
-      a.fillRect(-5, 1, 10, 4); // the front pocket
-      a.strokeStyle = 'rgba(30,30,32,0.75)';
-      a.lineWidth = 1.2;
-      a.beginPath();
-      a.moveTo(-6, 6);
-      a.quadraticCurveTo(-9, 11, -3, 12);
-      a.moveTo(6, 6);
-      a.quadraticCurveTo(10, 10, 4, 12);
-      a.stroke(); // the straps, splayed where it was dropped
-    } else if (k === 'page') {
-      a.fillStyle = `rgba(226,222,208,${rand(0.55, 0.8)})`;
-      a.fillRect(-4.5, -6, 9, 12);
-      a.strokeStyle = 'rgba(90,110,150,0.35)';
-      a.lineWidth = 0.5;
-      for (let l = -3.5; l < 5; l += 1.8) {
-        a.beginPath();
-        a.moveTo(-3.5, l);
-        a.lineTo(3.5, l);
-        a.stroke();
-      }
-      if (Math.random() < 0.5) {
-        a.strokeStyle = `rgba(${pick(['200,60,50', '60,120,200', '230,170,40'])},0.6)`;
-        a.lineWidth = 0.9;
-        a.beginPath();
-        a.arc(rand(-1, 1), rand(-2, 2), rand(1.5, 2.6), 0, TAU);
-        a.stroke(); // a drawing on it
-      }
-    } else if (k === 'shoe') {
-      a.fillStyle = 'rgba(0,0,0,0.25)';
-      a.beginPath();
-      a.ellipse(1, 1.5, 6.5, 3.4, 0, 0, TAU);
-      a.fill();
-      a.fillStyle = '#d4d0c6';
-      a.beginPath();
-      a.ellipse(0, 0, 6, 3, 0, 0, TAU);
-      a.fill();
-      a.fillStyle = pick(['#c04040', '#3a6ab0', '#e0a020']);
-      a.fillRect(-2, -3, 1.6, 6); // the stripe
-    } else {
-      a.fillStyle = 'rgba(0,0,0,0.25)';
-      a.fillRect(-5, -3, 11, 8);
-      a.fillStyle = pick(['#b83a36', '#3a7a5a', '#4a5ab0']);
-      a.beginPath();
-      a.roundRect(-6, -4, 11, 8, 1.5);
-      a.fill();
-      a.strokeStyle = 'rgba(30,30,32,0.7)';
-      a.lineWidth = 1;
-      a.beginPath();
-      a.moveTo(-3, -4);
-      a.quadraticCurveTo(-0.5, -7, 2, -4);
-      a.stroke(); // a lunchbox, its handle up
+      a.arc(rand(-1, 1), rand(-2, 2), rand(1.5, 2.6), 0, TAU);
+      a.stroke(); // a drawing on it
     }
     a.restore();
     out.push({ x, y, k });

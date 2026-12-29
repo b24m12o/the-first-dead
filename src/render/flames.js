@@ -3,15 +3,17 @@
 // heart low down, then yellow, orange, and a dull red where it thins out and breaks off. Each burns at its own point in
 // the film, and one in front covers the one behind it. (It was one drawn tongue in three plain colours, twenty of them
 // laid on top of each other as light: they added up to a flat cream blob with an orange rim.)
+import { ballsNow } from './fireball.js';
+import { blazesNow } from './blaze3d.js';
 import { GS } from '../core/gs.js';
 import { clamp } from '../core/util.js';
-import { BARREL, TILT } from '../core/scale.js';
+import { BARREL } from '../core/scale.js';
 import { WINDX } from '../world/physics.js';
-import { TILE, cars, fires, houses } from '../world/map.js';
+import { cars, fires, houses } from '../world/map.js';
 import { fromAbove } from '../world/roofs.js';
 import { drumLit, throughRoof } from '../world/fire.js';
 import { R, region } from './atlas.js';
-import { quad, viewH, viewW } from './sprites.js';
+import { atHalf, quad, viewH, viewW } from './sprites.js';
 
 const N = 12, // pictures in the film
   FPS = 17,
@@ -368,222 +370,177 @@ function blaze(x, y, sx, sy, lean, ph, al, hot) {
     0
   );
 }
-// a patch of ground on fire: one blaze. Fronts of fire (paintFlames), row behind row, each as wide as the patch is there,
-// tall in the middle and low at the rim, with a loose tongue or two before them. They stay in their places and sway
-// together as the air pulls them; it takes hold from the middle out, and goes out from the rim in. (It was a few dozen
-// tongues, each by itself: a wall of fire looked like a birthday cake)
-function seat(fp) {
-  const L = [],
-    j = () => Math.random() - 0.5,
-    ry = fp.r * 0.68,
-    rows = Math.max(1, Math.round(ry / (3.6 + fp.r * 0.02)));
-  for (let i = 0; i < rows; i++) {
-    const v = rows > 1 ? -0.82 + (1.64 * i) / (rows - 1) : 0,
-      half = fp.r * 0.95 * Math.sqrt(1 - v * v * 0.86),
-      n = Math.max(1, Math.round((half * 2) / 34));
-    for (let k = 0; k < n; k++) {
-      const u = n > 1 ? ((k + 0.5) / n) * 2 - 1 + j() * 0.5 : j() * 0.3,
-        w = Math.min(1.15, ((half * 2) / n / FRONT.w) * 1.4),
-        d = Math.min(1, Math.hypot((u * half) / fp.r, v));
-      L.push({
-        x: fp.x + u * half * 0.74,
-        y: fp.y + v * ry + j() * 7,
-        w: w * (0.9 + Math.random() * 0.25),
-        s: (fp.line ? 0.95 : 0.9) * (1 - 0.5 * d * d) * (0.62 + Math.random() * 0.8) * Math.min(1, 0.45 + fp.r / 45),
-        d,
-        ph: Math.random(),
-        lean: j() * 0.12 - u * 0.1, // (drawn in toward the middle, where the air goes up)
-      });
-    }
-  }
-  for (let i = 0; i < Math.round(fp.r / 7); i++) {
-    const a = Math.random() * 6.283,
-      d = 0.75 + Math.random() * 0.3;
-    L.push({
-      x: fp.x + Math.cos(a) * d * fp.r * 0.95,
-      y: fp.y + Math.sin(a) * d * ry,
-      s: 0.26 + Math.random() * 0.24,
-      d,
-      ph: Math.random(),
-      lean: j() * 0.3 - Math.cos(a) * 0.12,
-    });
-  }
-  return L;
-}
-// where patches lie over each other, one front (or tongue) to a spot: the later one waits till the other has gone out. (All of them
-// at once, a wall of fire was one flat pale sheet)
-function crowded(fp) {
-  const near = [];
-  for (const o of GS.firePools)
-    if (o.tg)
-      for (const q of o.tg) if (Math.abs(q.x - fp.x) < fp.r + 10 && Math.abs(q.y - fp.y) < fp.r + 10) near.push(q);
-  for (const q of fp.tg)
-    q.by = near.find(
-      o => o !== q && !o.by && !o.w === !q.w && Math.hypot(o.x - q.x, (o.y - q.y) * (q.w ? 3 : 1.1)) < (q.w ? 15 : 10)
-    );
-}
-// a drum burning at a street corner: the fire stands in its mouth, tall at the back and the middle, licking over the rim.
-// (It was a sprinkle of tongues let go over a flat orange disc: they came off it and the drum looked like a lit ball)
-const DRUM = [
-  // across and down the mouth, how big, its place in the film
-  [-0.3, -0.75, 0.78, 0.13],
-  [0.42, -0.6, 0.7, 0.62],
-  [0.05, -0.2, 1, 0.37],
-  [-0.72, -0.05, 0.6, 0.81],
-  [0.74, 0.05, 0.56, 0.24],
-  [-0.3, 0.55, 0.62, 0.52],
-  [0.34, 0.6, 0.66, 0.95],
-];
+// ---- fires that stay where they are: what each one is, for blaze3d.js to burn
+// a drum burning at a street corner: the fire stands in its mouth, licking over the rim
 function drums(all) {
-  for (const f of fires) {
-    const k = drumLit(f);
-    if (k <= 0 || f.x < GS.camX - 60 || f.x > GS.camX + viewW + 60 || f.y < GS.camY - 20 || f.y > GS.camY + viewH + 90)
-      continue;
-    f.tg ??= DRUM.map(([u, v, s, ph]) => ({
-      x: f.x + u * 8.5 * BARREL,
-      y: f.y + v * 6.5 * BARREL - 16.5 * TILT * BARREL,
-      s: s * 1.2 * BARREL,
-      ph: (ph + f.ph * 0.37) % 1,
-      lean: u * 0.12,
-    }));
-    for (const q of f.tg) {
-      q.k = k;
-      all.push(q);
-    }
-  }
+  for (const f of fires)
+    all.push({
+      x: f.x,
+      y: f.y,
+      z: 15 * BARREL,
+      a: 11 * BARREL,
+      b: 9 * BARREL,
+      h: 60 * BARREL,
+      f: 1.9,
+      k: drumLit(f),
+    });
 }
 // a car alight: it starts under the hood, gets into the cabin, and then all of it's burning; a wreck burns on, lower, until
-// there's nothing left in it. (They were tongues let go off two spots: one white-hot lump in the middle of the roof)
-const CAR = [
-  // along it and across it, how high up, how wide, how tall, when it catches (seconds)
-  [25, -7, 11, 0.5, 0.72, 0],
-  [22, 6, 11, 0.62, 0.95, 0.15],
-  [2, -9, 17, 0.6, 0.85, 0.9],
-  [-4, 6, 17, 0.66, 1.05, 0.7],
-  [-22, 1, 13, 0.55, 0.7, 1.6],
-];
+// there's nothing left in it. t: how long it's been burning
 function onCar(all, c, K, t, k) {
-  if (c.x < GS.camX - 110 || c.x > GS.camX + viewW + 110 || c.y < GS.camY - 90 || c.y > GS.camY + viewH + 130) return;
-  const co = Math.cos(c.a),
-    si = Math.sin(c.a);
-  c.tg ??= CAR.map(() => ({ ph: Math.random(), lean: (Math.random() - 0.5) * 0.14 }));
-  CAR.forEach(([u, v, z, w, s, at], i) => {
-    const q = c.tg[i];
-    q.x = c.x + (co * u - si * v) * K;
-    q.y = c.y + (si * u + co * v) * K - z * K * TILT + 3;
-    q.w = w * K;
-    q.s = s * K;
-    q.k = clamp((t - at) * 1.6, 0, 1) * k;
-    if (q.k > 0.02) all.push(q);
+  const s = clamp(t / 2.2, 0, 1),
+    u = (24 - 22 * s) * K;
+  all.push({
+    x: c.x + Math.cos(c.a) * u,
+    y: c.y + Math.sin(c.a) * u,
+    z: 9 * K,
+    a: (13 + 21 * s) * K,
+    b: (11 + 4 * s) * K,
+    ang: c.a,
+    h: (30 + 22 * s) * K,
+    f: 1.25,
+    k: k * clamp(t * 1.6, 0, 1),
   });
 }
+// the patches it runs into, the three nearest: worked out again only when one more is lit
+let poolsAt = 0;
+function poolsBeside(fp) {
+  if (fp.by && fp.byN === poolsAt) return fp.by;
+  const L = [];
+  for (const o of GS.firePools) {
+    const d = Math.hypot(o.x - fp.x, o.y - fp.y);
+    if (o !== fp && d < o.r + fp.r) L.push([d, o]);
+  }
+  fp.byN = poolsAt;
+  return (fp.by = L.sort((a, b) => a[0] - b[0])
+    .slice(0, 3)
+    .map(q => q[1]));
+}
+const poolLit = fp => Math.min(1, (fp.max - fp.life) * 2.6) * clamp(fp.life / 1.6, 0, 1); // (it takes hold from the middle out, and goes out from the rim in)
+// dry grass burning: what's alight in each stretch of it, a pace across, is one low fire that grows with every tuft that
+// catches, runs on into the next, and shrinks to nothing as they burn out
+const SWARD = new Map(),
+  PACE = 34;
+function grassAlight(all) {
+  for (const g of GS.grassFire) {
+    const id = Math.floor(g.x / PACE) * 4096 + Math.floor(g.y / PACE);
+    let c = SWARD.get(id);
+    if (!c) SWARD.set(id, (c = { x: g.x, y: g.y, a: 5, k: 0, n: 0, sx: 0, sy: 0, d: 0 }));
+    const w = Math.min(1, g.burn / 0.8);
+    c.n += w;
+    c.sx += g.x * w;
+    c.sy += g.y * w;
+    c.d = Math.max(c.d, Math.hypot(g.x - c.x, g.y - c.y));
+  }
+  const f = GS.fadeK || 0.15;
+  for (const [id, c] of SWARD) {
+    if (c.n > 0.01) {
+      c.x += (c.sx / c.n - c.x) * f * 0.5;
+      c.y += (c.sy / c.n - c.y) * f * 0.5;
+      c.a += (c.d * 0.8 + 7 - c.a) * f;
+    }
+    c.k += (Math.min(1, c.n * 0.6) - c.k) * f;
+    c.n = c.sx = c.sy = c.d = 0;
+    if (c.k < 0.02) SWARD.delete(id);
+    else
+      all.push({
+        x: c.x,
+        y: c.y + 2,
+        z: 0,
+        a: c.a,
+        b: c.a * 0.85,
+        h: 16 + c.a * 0.6,
+        f: 1.8,
+        k: c.k * 0.85,
+        small: true,
+      });
+  }
+}
+const ALIGHT = new Map();
+let fireReady = false;
 function drawBlazes() {
   const all = [];
   drums(all);
   for (const c of cars) if (c.fire && !c.dead) onCar(all, c, c.truck ? 1.4 : 1, GS.time - (c.litAt ??= GS.time), 1);
   for (const w of GS.wrecks) if (w.burn > 0) onCar(all, w, w.s > 1 ? 1.35 : 0.95, 9, 0.8 * Math.min(1, w.burn / 6));
+  const last = GS.firePools[GS.firePools.length - 1];
+  if (last && !last.seenLit) {
+    last.seenLit = true;
+    poolsAt++;
+  }
   for (const fp of GS.firePools) {
     if (fp.x < GS.camX - 90 || fp.x > GS.camX + viewW + 90 || fp.y < GS.camY - 60 || fp.y > GS.camY + viewH + 110)
       continue;
-    const up = Math.min(1, (fp.max - fp.life) * 2.6),
-      left = clamp(fp.life / 1.6, 0, 1);
-    if (!fp.tg) {
-      fp.tg = seat(fp);
-      // (round a wreck, not through it: what burns on the car itself is its own, and you can see what's burning)
-      const c = cars.find(c => c.dead && Math.hypot(c.x - fp.x, c.y - fp.y) < 40);
-      if (c)
-        fp.tg = fp.tg.filter(q => {
-          const dx = q.x - c.x,
-            dy = q.y - 8 - c.y,
-            K = c.truck ? 1.5 : 1;
-          return (
-            Math.abs(dx * Math.cos(c.a) + dy * Math.sin(c.a)) > 40 * K ||
-            Math.abs(dy * Math.cos(c.a) - dx * Math.sin(c.a)) > 23 * K
-          );
-        });
-      crowded(fp);
-    }
-    const seen = fromAbove(fp.x, fp.y);
-    if (seen < 0.03) continue;
-    for (const q of fp.tg) {
-      q.al = seen;
-      q.k = clamp(up * 1.8 - q.d * 0.8, 0, 1) * clamp(left * 1.7 - (0.25 + 0.45 * q.ph), 0, 1);
-      q.at = GS.time;
-      if (q.k > 0.02 && !(q.by && q.by.k > 0.2 && q.at - q.by.at < 0.2)) all.push(q);
-    }
+    fp.wreck ??= cars.find(c => c.dead && Math.hypot(c.x - fp.x, c.y - fp.y) < 40) || 0; // (round a wreck, not through it)
+    all.push({
+      x: fp.x,
+      y: fp.y,
+      z: 0,
+      a: fp.r,
+      b: fp.r * 0.74,
+      h: 26 + fp.r * 0.75,
+      k: poolLit(fp),
+      al: fromAbove(fp.x, fp.y),
+      car: fp.wreck ? { x: fp.wreck.x, y: fp.wreck.y, a: fp.wreck.a, K: fp.wreck.truck ? 1.5 : 1 } : null,
+      near: poolsBeside(fp).map(o => ({ x: o.x, y: o.y, r: o.r, k: poolLit(o) })),
+    });
   }
   for (const o of houses) {
     if (!o.burning || o.fade < 0.05) continue;
-    if ((o.x + o.w) * TILE < GS.camX - 90 || o.x * TILE > GS.camX + viewW + 90) continue;
-    if ((o.y + o.h) * TILE < GS.camY - 60 || o.y * TILE > GS.camY + viewH + 170) continue;
-    for (const fp of throughRoof(o)) {
-      fp.tg ??= seat(fp);
-      for (const q of fp.tg) {
-        q.k = o.fade * (q.w ? 1 : 0.8);
-        q.at = GS.time;
-        all.push(q);
-      }
-    }
+    for (const q of throughRoof(o))
+      all.push({ x: q.x, y: q.y, z: 0, a: q.r * 1.1, b: q.r * 0.8, h: 34 + q.r, k: 1, al: o.fade }); // (thinner as the roof goes, not smaller)
   }
-  all.sort((a, b) => a.y - b.y);
-  const t = GS.time;
-  for (const q of all) {
-    const gust = Math.sin(t * 2.3 + q.x * 0.03) * 0.09 + Math.sin(t * 5.1 + q.ph * 30) * 0.06;
-    if (q.w) {
-      const g = 0.35 + 0.65 * q.k;
-      blaze(
-        q.x,
-        q.y + 2,
-        q.w * (0.6 + 0.4 * q.k),
-        q.s * g * (0.94 + 0.12 * Math.sin(t * 6 + q.ph * 50)),
-        q.lean + gust * 0.7 + WINDX * 0.005,
-        q.ph,
-        0.92 * Math.min(1, q.k * 1.8) * (q.al ?? 1),
-        0.8
-      );
-      continue;
-    }
-    tongue(
-      q.x,
-      q.y + 3,
-      q.s * (0.35 + 0.65 * q.k) * (0.92 + 0.14 * Math.sin(t * 7 + q.ph * 50)),
-      q.lean + gust + WINDX * 0.006,
-      q.ph,
-      0.88 * Math.min(1, q.k * 1.8) * (q.al ?? 1),
-      0.8
-    );
+  for (const e of GS.enemies) {
+    if (!(e.burnV > 0) || e.dead) continue;
+    const R0 = Math.max(e.r, 8),
+      q = ALIGHT.get(e) || ALIGHT.set(e, {}).get(e);
+    q.at = GS.time;
+    Object.assign(q, {
+      x: e.x,
+      y: e.y + 1,
+      z: (e.z || 0) + 8 + R0 * 0.9,
+      a: R0 * 1.1,
+      b: R0 * 0.95,
+      h: 26 + R0 * 1.9,
+      f: 2,
+      k: e.burnV * clamp(e.burn / 0.5, 0, 1),
+      al: 0.92 * fromAbove(e.x, e.y),
+      vx: clamp((e.vx || 0) / 26, -7, 7),
+      vy: clamp((e.vy || 0) / 26, -7, 7),
+      small: true,
+    });
+    all.push(q);
+  } // (whoever has caught fire: clothes well alight)
+  grassAlight(all);
+  for (const [e, q] of ALIGHT) {
+    // (and once it's down they burn on for a moment, and go out)
+    const t = GS.time - q.at;
+    if (t < 0 || t > 1.4 || (!e.dead && t > 0)) ALIGHT.delete(e);
+    else if (t > 0) all.push({ ...q, h: q.h * (1 - 0.35 * t), k: q.k * (1 - t / 1.4), vx: 0, vy: 0 });
   }
+  const now = [ballsNow(), blazesNow(all)].filter(Boolean);
+  if (!fireReady) {
+    // (both drawn once while the menu is up, a pixel of each: the card finishes making a shader ready the first time it's
+    // used, and the first grenade of the night would have been a hitch)
+    fireReady = true;
+    const x = GS.camX + 4,
+      y = GS.camY + 4,
+      b = blazesNow([{ x, y, z: 0, a: 4, b: 4, h: 4, k: 0.05, al: 0.021 }]),
+      f = ballsNow([{ x, y, R: 2, t0: GS.time - 1.8, k: 1, s: 0, soot: 0.01 }]);
+    atHalf([x - 2, y - 2, x + 2, y + 2], () => {
+      if (b) b.draw();
+      if (f) f.draw();
+    });
+  }
+  if (!now.length) return;
+  const L = now.flatMap(q => q.boxes),
+    end = (i, f) => f(...L.map(b => b[i]));
+  atHalf([end(0, Math.min), end(1, Math.min), end(2, Math.max), end(3, Math.max)], () => {
+    for (const q of now) q.draw();
+  });
 }
 // everything that burns, over the street and whoever's in it, under the glow
 export function drawFlames() {
-  for (const q of GS.parts)
-    if (q.k === 13 && (q.seen = fromAbove(q.x, q.y)) > 0.03) {
-      // a billow of the fireball: a puff lit from inside, white-yellow through orange to dull red, its hollows going out
-      // first, then cooling into the soot it's made of, so the fire turns into its own smoke instead of blinking out
-      // (each cools at its own rate: some still white in the middle while the one over it is soot already. All at one
-      // heat, they added up to a flat red ball)
-      q.co ??= Math.random();
-      const f = q.life / q.max,
-        t = 1 - f,
-        sc = q.size * (0.5 + t * 1.5),
-        cold = 0.18 + 0.5 * q.co,
-        h = clamp((f - cold) / (1 - cold), 0, 1),
-        hot = light(0.2 + h * 0.72).map(x => (x / 255) * HOT * Math.min(1, h * h * 3.2) * (0.95 - 0.35 * q.co)),
-        so = 0.05 + 0.06 * q.co + 0.07 * (1 - h);
-      drawPuff(
-        q,
-        t * 0.45,
-        sc * 0.6,
-        sc * 0.56,
-        so,
-        so * 0.94,
-        so * 0.88,
-        Math.min(1, t * 14) * Math.min(1, f * 2.4) * (0.24 + 0.71 * Math.min(1, h * 2.2)) * q.seen, // (gone cold it's thin: you see what's in it)
-        hot[0],
-        hot[1],
-        hot[2]
-      );
-    }
   drawBlazes();
   for (const q of GS.parts)
     if (q.k === 10 && (q.seen = fromAbove(q.x, q.y)) > 0.03) {
@@ -600,20 +557,4 @@ export function drawFlames() {
         0.75 + 0.3 * f
       );
     }
-  for (const g of GS.grassFire) {
-    if (g.fs === undefined) {
-      g.fs = 0.6 + Math.random() * 0.75;
-      g.fl = Math.random() * 0.7 - 0.35;
-    }
-    const sc = g.fs * Math.min(1, g.burn / 1.2); // each tuft burns at its own size and lean
-    tongue(
-      g.x,
-      g.y + 1,
-      (g.v < 4 ? 0.58 : 0.42) * sc,
-      Math.sin(GS.time * (4 + g.fs * 2) + g.ph) * 0.15 + g.fl * 0.6 + WINDX * 0.012,
-      (g.ph * 0.37) % 1,
-      0.95,
-      0.9
-    );
-  }
 }

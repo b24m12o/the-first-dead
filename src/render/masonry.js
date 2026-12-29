@@ -11,7 +11,7 @@ import { MH, MW, TILE, houses, ttype } from '../world/map.js';
 import { WINAT } from './blocks.js';
 import { gl, program } from './gl.js';
 import { R } from './atlas.js';
-import { bset, flush, hole, makeTex, quad, setH } from './sprites.js';
+import { bset, flush, hole, makeTex, quad, setH, shadeLast, slabShadow } from './sprites.js';
 import { texFromCanvas } from '../world/nav.js';
 import { planBuildings, ribsOf, roofedAt, wallLine } from './houses.js';
 
@@ -132,9 +132,13 @@ void main(){
     vec2 sm=abs(fract(p/vec2(118.0,74.0))-0.5)*vec2(118.0,74.0); float bare=smoothstep(0.52,0.66,fb(p*0.022+8.0)); vec3 felt=mix(hx(0x2d2d2f),hx(0x3a3937),fb(p*0.2)); c=mix(c,felt,bare*0.9); ln*=1.0-0.8*bare; float sj=min(sm.x,sm.y); c=mix(c,hx(0x2a2a2b),(1.0-smoothstep(0.5,1.7,sj+1.4*(vn(p*0.4)-0.5)))*0.5*smoothstep(0.25,0.6,fb(p*0.04+90.0)));
     vec2 cell=floor(p/66.0), cp=fract(p/66.0)*66.0; float ch=h2(cell+Sd.w*0.0+2.0); if(ch>0.80){ vec2 c0=vec2(12.0,14.0)+20.0*vec2(h2(cell+5.0),h2(cell+9.0)), sz=vec2(9.0)+13.0*vec2(h2(cell+7.0),h2(cell+1.0)); vec2 dd=abs(cp-c0-10.0)-sz+1.6*(vn(p*0.5)-0.5); float in2=1.0-smoothstep(-0.4,0.4,max(dd.x,dd.y)); c=mix(c,hx(0x1f1f21)*(0.85+0.4*fb(p*0.3)),in2*0.9); ln*=1.0-in2; sp=0.25*in2; }
     float wt=smoothstep(0.585,0.625,fb(p*0.0145+31.0)+0.05*(vn(p*0.15)-0.5)); c=mix(c,c*0.62+vec3(0.01,0.014,0.02),wt); sp=mix(sp,0.75,wt); ln*=1.0-0.93*wt; float mossy=smoothstep(0.6,0.72,fb(p*0.05+60.0)); c=mix(c,hx(0x494c36)*(0.7+0.5*g),mossy*0.4*(1.0-wt)); }
-  else if(m==15){ vec2 p=L.xy; float row=floor(p.y/5.2), f=fract(p.y/5.2), u=p.x+h1(row*1.7+sd)*9.0; float tab=floor(u/8.6), fu=fract(u/8.6); float a=h2(vec2(tab,row)+sd); c=Sd.rgb*(0.70+0.52*a)*(0.88+0.24*vn(p*1.6)); c*=mix(1.0,0.45,(1.0-smoothstep(0.0,0.20,f))); c*=1.0-0.45*(1.0-smoothstep(0.02,0.09,min(fu,1.0-fu))); ln=vec2((a-0.5)*0.25,(f<0.2?0.4:-0.06));
-    float ws=fb(vec2(p.x*0.03,p.y*0.012)+sd); c*=0.80+0.42*ws; c=mix(c,hx(0x4a4d38)*(0.6+0.7*a),0.5*smoothstep(0.54,0.74,fb(p*0.035+sd+12.0)));
-    float hl=fb(p*0.02+sd*3.1+77.0)*0.9+0.1*vn(p*0.02+sd+5.0)+0.03*(a-0.5); if(hl>0.70){ float lath=fract(p.y/7.0); c=mix(hx(0x6e5a40),hx(0x4c3d2c),fb(vec2(p.x*0.2,p.y*2.0)))*(lath<0.14?0.45:0.8); ln=vec2(0.0); if(hl>0.735){ float rf=abs(fract(p.x/21.0)-0.5)*21.0; c=rf<1.7?hx(0x4a3b2a):hx(0x0c0b0b); } } }
+  else if(m==15){ // asphalt shingles, in courses a hand deep, each lapping the one below: laid in tabs of all widths, some two thick, no two the same grey (they were a tile's size with black joints between, and a roof looked like paving)
+    vec2 p=L.xy; float g=vn(p*2.6)*0.5+vn(p*1.1+9.0)*0.5, cy=p.y/2.9+0.12*(vn(vec2(p.x*0.05,p.y*0.02)+sd)-0.5), row=floor(cy), f=fract(cy), u=(p.x+h1(row*1.7+sd)*23.0)/5.2, ce=floor(u), jl=0.38*h2(vec2(ce,row)+sd), jr=1.0+0.38*h2(vec2(ce+1.0,row)+sd), fu=u-ce; if(fu<jl){ ce-=1.0; fu+=1.0; jl=0.38*h2(vec2(ce,row)+sd); jr=1.0+0.38*h2(vec2(ce+1.0,row)+sd); }
+    float a=h2(vec2(ce,row)+sd*1.3), th=step(0.62,h2(vec2(ce,row)+sd+7.0)), e=min(fu-jl,jr-fu)*5.2; c=Sd.rgb*(0.84+0.26*a)*(0.84+0.32*g);
+    c*=1.0-(0.26+0.16*th)*(1.0-smoothstep(0.06,0.30,f)); c*=1.0+0.10*smoothstep(0.78,0.97,f); c*=1.0-0.30*(1.0-smoothstep(0.1,0.45,e))*(1.0-0.5*th); ln=vec2((a-0.5)*0.12,f<0.2?0.22:-0.05);
+    float ws=fb(vec2(p.x*0.03,p.y*0.012)+sd); c*=0.78+0.42*ws; c*=1.0-0.34*smoothstep(0.52,0.72,fb(vec2(p.x*0.11,p.y*0.014)+sd*2.0)); // black runs where the rain goes down it
+    c=mix(c,hx(0x4a4d38)*(0.6+0.5*g),0.55*smoothstep(0.55,0.74,fb(p*0.035+sd+12.0))*(0.55+0.45*smoothstep(0.35,0.0,f)));
+    float hl=fb(p*0.02+sd*3.1+77.0)*0.9+0.1*vn(p*0.02+sd+5.0)+0.05*(a-0.5); if(hl>0.70){ float lath=fract(p.y/7.0); c=mix(hx(0x6e5a40),hx(0x4c3d2c),fb(vec2(p.x*0.2,p.y*2.0)))*(lath<0.14?0.45:0.8)*(0.55+0.45*smoothstep(0.70,0.715,hl)); ln=vec2(0.0); if(hl>0.735){ float rf=abs(fract(p.x/21.0)-0.5)*21.0; c=rf<1.7?hx(0x4a3b2a):hx(0x0c0b0b); } } }
   else if(m==16||m==17){ c=Sd.rgb*(0.82+0.3*fb(q*0.12+sd)); float ru=fb(q*0.17+sd*1.3+4.0); c=mix(c,hx(0x4f3527),smoothstep(0.60,0.74,ru)*0.7); sp=0.2; if(m==17){ if(face){ float lv=fract(q.y/2.3); c*=lv<0.35?0.55:1.0; } else if(top){ vec2 e3=vec2(Mt.w)-abs(L.xy); if(min(e3.x,e3.y)<0.6) c*=1.2; } } c*=1.0-0.3*smoothstep(0.5,0.75,fb(q*0.09+30.0)); }
   else if(m==18){ float r=length(L.xy)/Mt.w, an=atan(L.y,L.x); c=hx(0x101214); float bl=smoothstep(0.1,0.35,sin(an*5.0+r*2.2)); c=mix(c,hx(0x4e5356),bl*0.8*step(r,0.86)); if(r<0.2) c=hx(0x5c6062); float gd=min(abs(fract(r*5.0)-0.5)*2.0,1.0); if(gd<0.16||r>0.92) c=hx(0x80868a); if(r>1.0) c=hx(0x6a7074); }
   else if(m==19){ c=mix(hx(0x141c22),hx(0x33424c),clamp(0.5+0.5*sin(q.x*0.09+q.y*0.13+sd),0.0,1.0)*0.7); c=mix(c,hx(0x6c675c),0.4*smoothstep(0.45,0.7,fb(q*0.16+sd))); sp=0.75; float ck=abs(fb(q*0.06+sd*2.0)-0.5); c=mix(c,vec3(0.42),0.55*(1.0-smoothstep(0.0,0.006,ck))); }
@@ -737,7 +741,15 @@ export function wallShadow(i) {
     y = ((i / MW) | 0) * TILE,
     [W, E, N, S] = r.side,
     k = THICK / 4;
-  setH(MAS.h.get(i));
+  const h = MAS.h.get(i);
+  if (GS.SHMODE === true) {
+    if (W) slabShadow(x, y, x + THICK, y + TILE, h);
+    if (E) slabShadow(x + TILE - THICK, y, x + TILE, y + TILE, h);
+    if (N) slabShadow(x, y, x + TILE, y + THICK, h);
+    if (S) slabShadow(x, y + TILE - THICK, x + TILE, y + TILE, h);
+    return true;
+  }
+  setH(h);
   if (W) quad(R.pixel, x + THICK / 2, y + 20, 0, k, 10, 1, 1, 1, 1, 0, 0, 0, 0);
   if (E) quad(R.pixel, x + TILE - THICK / 2, y + 20, 0, k, 10, 1, 1, 1, 1, 0, 0, 0, 0);
   if (N) quad(R.pixel, x + 20, y + THICK / 2, 0, 10, k, 1, 1, 1, 1, 0, 0, 0, 0);
@@ -745,11 +757,13 @@ export function wallShadow(i) {
   return true;
 }
 // a tile of it, through the night (render/blocks.js drawBlock)
-export function drawWall(i, k = 1) {
+export function drawWall(i, k = null) {
   const r = MAS.at.get(i);
   if (!r) return false;
   bset(WALLS.a, tex0, WALLS.n, false);
-  quad(r, r.cx, r.cy, 0, 1, 1, k, k, k, 1, 0, 0, 0, 0);
+  const n = GS.qn;
+  quad(r, r.cx, r.cy, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0);
+  if (k) shadeLast(n, k);
   bset(GS.texAtlA, GS.texAtlE, GS.texAtlN, false);
   return true;
 }

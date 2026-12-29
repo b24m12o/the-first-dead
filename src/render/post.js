@@ -2,7 +2,7 @@
 export const COMP_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uAlb; uniform sampler2D uEmi; uniform sampler2D uLight; uniform sampler2D uNrm; uniform sampler2D uShadow;
-uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uL; uniform float uCav; uniform vec4 uEyeW;
+uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uL; uniform float uCav; uniform float uDay; uniform vec4 uEyeW;
 float wh(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5453); }
 float wn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(wh(i),wh(i+vec2(1.0,0.0)),f.x),mix(wh(i+vec2(0.0,1.0)),wh(i+vec2(1.0,1.0)),f.x),f.y); }
 // indoors (world/buildings.js): the moon and the sky's fill don't reach under a roof; lamps, fires and your flashlight do
@@ -20,7 +20,8 @@ void main(){
   vec3 nU=unpackN(texture(uNrm,vUv-vec2(0.0,px.y))), nD=unpackN(texture(uNrm,vUv+vec2(0.0,px.y)));
   float curvature=(max(0.0,1.0-dot(N,nL))+max(0.0,1.0-dot(N,nR))+max(0.0,1.0-dot(N,nU))+max(0.0,1.0-dot(N,nD)))*0.25;
   cavity=clamp((curvature-0.035)*0.48,0.0,0.18); }
-  float sh=texture(uShadow,vUv).r; float lit=1.0-sh*0.93;
+  float sh=texture(uShadow,vUv).r; sh*=mix(1.0,nb.a,uDay); // (by day a roof is up in the sun, over the shadows on the ground: nb.a, sprites.js onRoof)
+  float lit=1.0-sh*0.93;
   float ndl=max(dot(N,uL),0.0);
   vec3 H=normalize(uL+vec3(0.0,0.0,1.0));
   float gloss=mix(12.0,78.0,sp); float spec=pow(max(dot(N,H),0.0),gloss)*sp*lit;
@@ -74,7 +75,7 @@ export const FINAL_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uScene; uniform sampler2D uBloom; uniform vec4 uWaves[8]; uniform int uWaveN; uniform vec4 uHaze[6]; uniform int uHazeN;
 uniform float uAspect; uniform float uDaze; uniform vec2 uEye; uniform float uHurt; uniform vec3 uHurtA; uniform float uBloomK; uniform float uTime; uniform float uGrain;
-uniform vec2 uTexel; uniform float uSharpen;
+uniform vec2 uTexel;
 uniform sampler2D uVis; uniform float uVisOn; uniform vec4 uWx; uniform vec2 uVisTx; uniform vec4 uSpore;
 float ph(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5453); }
 float pn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(ph(i),ph(i+vec2(1.0,0.0)),f.x),mix(ph(i+vec2(0.0,1.0)),ph(i+vec2(1.0,1.0)),f.x),f.y); }
@@ -86,9 +87,10 @@ in vec2 vUv; out vec4 o;
 // edge would really have covered (Lottes' FXAA). Everywhere else, the pixel is as it was: the grain of the asphalt stays
 float lm(vec3 c){ return sqrt(dot(min(c,vec3(1.0)),vec3(0.299,0.587,0.114))); }
 float lt(vec2 p){ return lm(textureLod(uScene,p,0.0).rgb); }
+float li(ivec2 p, ivec2 z){ return lm(texelFetch(uScene,clamp(p,ivec2(0),z),0).rgb); }
 vec3 smoothed(vec2 uv){
-  vec3 m=textureLod(uScene,uv,0.0).rgb; vec2 t=uTexel;
-  float M=lm(m), N=lt(uv+vec2(0.0,t.y)), S=lt(uv-vec2(0.0,t.y)), E=lt(uv+vec2(t.x,0.0)), W=lt(uv-vec2(t.x,0.0));
+  vec2 t=uTexel; vec3 m=textureLod(uScene,uv,0.0).rgb; ivec2 z=textureSize(uScene,0)-1, i0=clamp(ivec2(uv/t),ivec2(0),z);
+  float M=lm(m), N=li(i0+ivec2(0,1),z), S=li(i0-ivec2(0,1),z), E=li(i0+ivec2(1,0),z), W=li(i0-ivec2(1,0),z); // (most pixels stop here: whole pixels, unfiltered)
   float hi=max(M,max(max(N,S),max(E,W))), lo=min(M,min(min(N,S),min(E,W))), rg=hi-lo;
   if(rg<max(0.055,hi*0.16)) return m;
   float NE=lt(uv+t), SW=lt(uv-t), NW=lt(uv+vec2(-t.x,t.y)), SE=lt(uv+vec2(t.x,-t.y));
@@ -106,21 +108,17 @@ vec3 tm(vec3 c){ const float k=0.74; vec3 over=max(c-k,0.0); return min(c,vec3(k
 void main(){
   vec2 uv=vUv;
   for(int i=0;i<8;i++){ if(i>=uWaveN) break; vec4 w=uWaves[i]; vec2 d=uv-w.xy; d.x*=uAspect; float L=length(d); float x=L-w.z; float k=min(w.w,0.017)*exp(-x*x*700.0)*smoothstep(0.0,0.11,L); if(L>0.0001){ vec2 n=d/L; n.x/=uAspect; uv-=n*k; } }
-  for(int i=0;i<6;i++){ if(i>=uHazeN) break; vec4 h=uHaze[i]; vec2 d=vUv-h.xy; d.x*=uAspect; d.y=d.y*0.55; float f=exp(-dot(d,d)/(h.z*h.z))*h.w; uv.x+=sin(vUv.y*260.0-uTime*9.0+h.x*40.0)*0.0008*f; uv.y+=sin(vUv.x*180.0+uTime*6.0)*0.00055*f; }
+  for(int i=0;i<6;i++){ if(i>=uHazeN) break; vec4 h=uHaze[i]; vec2 d=vUv-h.xy; d.x*=uAspect; d.y=d.y*0.55; float f=exp(-dot(d,d)/(h.z*h.z))*h.w; if(f<0.02) continue; vec2 q=vUv*vec2(uAspect,1.0)*46.0+vec2(h.x*40.0,uTime*2.6); uv.x+=(pn(q)-0.5)*0.0011*f; uv.y+=(pn(q*1.3+17.0)-0.5)*0.0009*f; }
   vec2 cd=vUv-0.5;
-  // A restrained unsharp mask restores fine edges after the soft shadow/light and bloom passes.
   vec3 raw=smoothed(uv);
-  vec3 detail=vec3(0.0);
-  if(uSharpen>0.001){ vec3 blur4=(texture(uScene,uv+vec2(uTexel.x,0.0)).rgb+texture(uScene,uv-vec2(uTexel.x,0.0)).rgb+texture(uScene,uv+vec2(0.0,uTexel.y)).rgb+texture(uScene,uv-vec2(0.0,uTexel.y)).rgb)*0.25; detail=clamp(raw-blur4,vec3(-0.18),vec3(0.18)); }
   vec3 c=raw; if(uDaze>0.0){ // a blow, a scream: your eyes lose the edges for a moment, and what's round you stays sharp
     vec2 ed=uv-uEye; ed.x*=uAspect; float far=smoothstep(0.16,0.75,length(ed)); vec2 st=(uv-uEye)*uDaze*far;
-    if(far>0.0){ c=raw*0.28; for(int i=1;i<=3;i++){ float k=float(i); c+=(texture(uScene,uv+st*k).rgb+texture(uScene,uv-st*k).rgb)*0.12; } detail*=1.0-far; } }
-  c+=detail*uSharpen;
+    if(far>0.0){ c=raw*0.28; for(int i=1;i<=3;i++){ float k=float(i); c+=(texture(uScene,uv+st*k).rgb+texture(uScene,uv-st*k).rgb)*0.12; } } }
   // Warm the emissive halo very slightly; the scene itself keeps its natural lamp/fire colours.
   vec3 bloom=texture(uBloom,uv).rgb; float bloomLum=dot(bloom,vec3(0.299,0.587,0.114));
   bloom*=mix(vec3(1.0),vec3(1.08,1.015,0.92),0.22*smoothstep(0.03,0.8,bloomLum));
   c+=bloom*uBloomK;
-  if(uVisOn>0.0){ float vm=(textureLod(uVis,vUv,3.2).r*2.0+textureLod(uVis,vUv+vec2(uVisTx.x,0.0),3.2).r+textureLod(uVis,vUv-vec2(uVisTx.x,0.0),3.2).r+textureLod(uVis,vUv+vec2(0.0,uVisTx.y),3.2).r+textureLod(uVis,vUv-vec2(0.0,uVisTx.y),3.2).r)/6.0; float v=mix(1.0,vm,uVisOn); float lum=dot(c,vec3(0.299,0.587,0.114)); c=mix(mix(vec3(lum),c,0.6)*vec3(0.8,0.85,0.95)*0.66,c,v); } // out of sight: dim, cold and colourless
+  if(uVisOn>0.0){ float vm=(textureLod(uVis,vUv,3.0).r*2.0+textureLod(uVis,vUv+vec2(uVisTx.x,0.0),3.0).r+textureLod(uVis,vUv-vec2(uVisTx.x,0.0),3.0).r+textureLod(uVis,vUv+vec2(0.0,uVisTx.y),3.0).r+textureLod(uVis,vUv-vec2(0.0,uVisTx.y),3.0).r)/6.0; float v=mix(1.0,vm,uVisOn); float lum=dot(c,vec3(0.299,0.587,0.114)); c=mix(mix(vec3(lum),c,0.6)*vec3(0.8,0.85,0.95)*0.66,c,v); } // out of sight: dim, cold and colourless
   c=max(c,vec3(0.0));
   // highlights roll off by brightness and keep their hue: concrete under a sodium lamp stays warm grey-orange instead of clipping to white
   { float L0=max(c.r,max(c.g,c.b)); vec3 hue=c/max(L0,0.0001); float Lt=L0<0.62?L0:0.62+0.38*(1.0-exp(-(L0-0.62)/0.38)); c=mix(hue*Lt,vec3(Lt),smoothstep(1.8,4.5,L0)*0.45); }
@@ -129,7 +127,7 @@ void main(){
   c=mix(c*vec3(0.82,0.96,1.10), c*vec3(1.10,1.00,0.84), smoothstep(0.07,0.62,l));
   c=c*c*(3.0-2.0*c)*0.34+c*0.66; // more contrast: lit things stand off the dark
   c=pow(max(c,vec3(0.0)),vec3(0.94));
-  c=mix(pow(c,vec3(0.9)),c,smoothstep(0.0,0.3,l)); // a toe: the darkest parts of the street keep their detail instead of closing up to black
+  if(l<0.3) c=mix(pow(c,vec3(0.9)),c,smoothstep(0.0,0.3,l)); // a toe: the darkest parts of the street keep their detail instead of closing up to black
   float gr=fract(sin(dot(gl_FragCoord.xy+fract(uTime*7.13)*vec2(311.7,183.3),vec2(12.9898,78.233)))*43758.5453);
   c+=(gr-0.5)*uGrain*(1.2-l);
   // A cinematic lens falloff keeps attention in the lit play area without crushing the centre.
