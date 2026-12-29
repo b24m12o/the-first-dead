@@ -3216,7 +3216,7 @@ input[type='range']:focus-visible {
 /* challenges: one kind at a time, so nothing to scroll */
 .chal-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   column-gap: 36px;
 }
 .ch {
@@ -3262,18 +3262,6 @@ input[type='range']:focus-visible {
   background: #8fbf6a;
 }
 .ch.done .nm {
-  color: #b9dc9b;
-}
-.ch .tiers {
-  display: inline-flex;
-  gap: 4px;
-  margin-left: 10px;
-}
-.ch .tiers i {
-  font: 600 13px/1.3 var(--font-body);
-  color: #7f8686;
-}
-.ch .tiers i.on {
   color: #b9dc9b;
 }
 .ch .rw {

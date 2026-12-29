@@ -254,7 +254,6 @@ function blowCar(c) {
   c.fire = 0;
   bump('cars');
   const k = c.tanker ? 1.6 : c.rig ? 1.3 : 1; // a rigged car goes up wider; the fuel tanker wider still (carBlastR)
-  if (c.rig) bump('rigs');
   GS.trapBlast = !!c.rig;
   explode(c.x, c.y, carBlastR(c) / GK, (90 + GS.wave * 12) * (c.tanker ? 2.2 : c.rig ? 1.6 : 1), true, c.rig ? 0 : 0.5); // a car you rigged is your trap: the full blast
   if (c.tanker)

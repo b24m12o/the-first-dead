@@ -205,8 +205,7 @@ export function nightCleared() {
     bump('flawless');
     showStreak('Perfect night', 'Nothing hit you');
   }
-  if (GS.RUN.hm) statMax('hmBest', GS.wave);
-  else statMax('maxNight', GS.wave);
+  if (!GS.RUN.hm) statMax('maxNight', GS.wave);
   checkChal();
   saveMeta();
   if (GS.RUN.endless || GS.wave < FINAL_NIGHT) {

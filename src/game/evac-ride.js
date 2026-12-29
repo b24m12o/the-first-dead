@@ -7,7 +7,6 @@
 // past made it, and the convoy behind picks them up. The end screen counts what you did from the door.
 import { GS } from '../core/gs.js';
 import { GK } from '../core/scale.js';
-import { bump } from './challenges.js';
 import { TAU, angDiff, clamp, d2, damp, lerp, rand } from '../core/util.js';
 import { MH, MW, TILE, WH, WW, cars, grid, ttype } from '../world/map.js';
 import { hitCar } from '../world/fire.js';
@@ -363,7 +362,6 @@ function doorGun(e, r, dt) {
     hurtEnemy(best, 46 + 2 * GS.wave, false, tx - gx, ty - gy, 1.6, 'gunner');
     if (best.dead || best.hp <= 0 || best.dying !== undefined) {
       r.kills++;
-      bump('gunner');
     }
   } // only what the door gun drops counts as its kills
   else {

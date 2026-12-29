@@ -20,7 +20,7 @@ import { setB, setT } from './hud.js';
 import { hideCallouts } from './callouts.js';
 import { goDown } from '../game/lastbreath.js';
 import { FINAL_NIGHT } from '../game/districts.js';
-import { CHAL, chalDone, chalRunSummary, checkChal, openChal, statMax } from '../game/challenges.js';
+import { PAY, CHAL, chalDone, chalRunSummary, checkChal, openChal, statMax } from '../game/challenges.js';
 import { practiceReport } from '../game/practice.js';
 import { bossLogHtml } from '../game/boss-flow.js';
 import { stopHeli } from '../game/evac.js';
@@ -102,13 +102,14 @@ export function gameOver() {
     return;
   }
   if (!GS.RUN.hm) statMax('maxNight', GS.wave - 1); // Horde Mode's waves aren't nights of the campaign
-  statMax('maxLevel', GS.level);
   checkChal(true);
   const pd = GS.RUN.paid || { k: 0, w: 1, s: 0 },
     earned = Math.max(
       1,
       Math.round(
-        ((GS.kills - pd.k) * 0.5 + Math.max(0, GS.wave - Math.max(1, pd.w)) * 10 + Math.max(0, GS.runSeeds - pd.s)) *
+        ((GS.kills - pd.k) * PAY.kill +
+          Math.max(0, GS.wave - Math.max(1, pd.w)) * PAY.night +
+          Math.max(0, GS.runSeeds - pd.s)) *
           (1 + 0.15 * (PK().vault || 0)) *
           (GS.RUN.clean ? 1.25 : 1) *
           DIFF().seeds *

@@ -13,7 +13,7 @@ import { updateHint } from '../ui/settings-ui.js';
 import { HLOOK } from '../render/draw-player.js';
 import { NPC_TINTS, TRAITS, anyoneLeft, budSetup, makeSurvivor, rollBud, spotNear } from '../actors/backups.js';
 import { FAVOURS } from './objectives.js';
-import { chalDone, setGearLocks, statMax } from './challenges.js';
+import { chalDone, setGearLocks } from './challenges.js';
 import { PERK_ICONS, perkIcon } from '../ui/perk-icons.js';
 import { icon as gunIcon, iconId } from '../ui/icons.js';
 import { need } from './run.js';
@@ -668,7 +668,6 @@ export function spendLevel() {
   GS.level++;
   GS.xpNeed = need(GS.level);
   GS.lvReady = 0;
-  statMax('maxLevel', GS.level);
 }
 export function offerUpgrades(source = 'level') {
   const fits = u =>

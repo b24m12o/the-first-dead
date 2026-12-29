@@ -20,7 +20,7 @@ import { renderRunReport } from '../ui/screens.js';
 import { renderSummary } from '../ui/summary.js';
 import { WINDX } from '../world/physics.js';
 import { DISTRICTS, INFECTION } from './districts.js';
-import { bump, chalRunSummary, checkChal, statMax } from './challenges.js';
+import { PAY, bump, chalRunSummary, checkChal, statMax } from './challenges.js';
 import { freeSpot } from '../actors/backups.js';
 import { RADIO, radio, radioVoice, storyEnd } from '../audio/radio.js';
 import { bossLogHtml } from './boss-flow.js';
@@ -423,7 +423,6 @@ function winRun() {
   GS.runSeeds += 15 * unspent; // levels you never got to spend: there's no next night for them, so they pay in scrap
   if (rs && !rl) bump('rideAll');
   if (out.length >= 2 && !left.length && !(GS.RUN.lost || []).length) bump('evacAll'); // everyone who came along the road, out with you
-  for (let i = 0; i < out.length; i++) bump('saved'); // every one you bring out pays
   // (who they were and what became of them: ui/summary.js)
   $('wCrew').innerHTML = out.length
     ? `You brought <b>${out.length}</b> ${out.length > 1 ? 'people' : 'person'} out · +${40 * out.length} scrap.`
@@ -445,14 +444,13 @@ function winRun() {
     }, 1100);
   } /* and you hear it, over the win screen */
   const earned = Math.round(
-    (GS.kills * 0.5 + GS.wave * 10 + GS.runSeeds + 200 + inf * 60) *
+    (GS.kills * PAY.kill + GS.wave * PAY.night + GS.runSeeds + 200 + inf * 60) *
       (1 + 0.15 * (PK().vault || 0)) *
       (GS.RUN.clean ? 1.25 : 1) *
       DIFF().seeds *
       (1 + 0.12 * inf)
   );
   GS.meta.seeds += earned;
-  statMax('maxLevel', GS.level);
   checkChal(true);
   saveMeta();
   const nb = GS.score > rec.score;

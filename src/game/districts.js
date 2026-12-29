@@ -6,21 +6,18 @@ export const DISTRICTS = {
     name: 'Dead Acre',
     desc: 'Main Street crossroads, wrecked cars and ruined houses.',
     boss: 'Abomination',
-    lock: null,
     camp: 0,
   },
   highway: {
     name: 'Route 9',
     desc: 'Open asphalt, a gas station and far too many cars.',
     boss: 'Roadkill',
-    lock: 'night10',
     camp: 1,
   },
   cemetery: {
     name: 'Hollow Hill',
     desc: 'Graves, crypts and a fog that never lifts.',
     boss: 'Gravekeeper',
-    lock: 'evac1',
     camp: 2,
   },
 };

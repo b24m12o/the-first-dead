@@ -72,7 +72,7 @@ import { isBlock } from '../render/blocks.js';
 import { carAt, damageCar, firePool, fireball, flame, hitCar, ignite, smoke } from '../world/fire.js';
 import { makeNoise } from './noise.js';
 import { INF } from './districts.js';
-import { bump, checkChal, stat, statMax } from './challenges.js';
+import { bump, checkChal, stat } from './challenges.js';
 import { tip } from '../audio/radio.js';
 import { bossDown, bossName } from './boss-flow.js';
 import { hordeBlast, hordeKilled } from './horde.js';
@@ -801,9 +801,7 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
   GS.comboT = 2.4;
   if (GS.RUN && GS.RUN.metrics) GS.RUN.metrics.peakCombo = Math.max(GS.RUN.metrics.peakCombo, GS.combo);
   bump('kills');
-  statMax('bestChain', GS.combo);
   if (src === 'bolt' && GS.P && GS.P.gun) bump(GUNS[GS.P.gun].fam);
-  if (src === 'fire') bump('fire');
   if (GS.trapBlast) bump('trapKills'); // killed in the blast of a mine, a fuel can or a rigged car you set
   if (e.type === 'queen') {
     bump('bosses');
@@ -973,7 +971,6 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
     const hv = heavyHit(e, src);
     if (HUMAN[e.type] && e.type !== 'mini' && Math.random() < (crit ? (hv ? 0.95 : 0.55) : hv ? 0.22 : 0)) {
       e.headless = true;
-      bump('heads');
       const [hx, hy] = toWorld(e, 4, 0);
       comesOff(e, 'head', hx, hy, R.g_head, [1, 1, 1], col, 150, dx, dy);
       bleed(hx, hy, 24, dx, dy, 14, col, 300);
