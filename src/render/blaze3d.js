@@ -33,7 +33,7 @@ void main(){
   float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))+T*7.0), see=1.0, soot=26.0*smoothstep(30.0,75.0,H); vec3 em=vec3(0.0); // (soot: a big fire has dark smoke rolling through it)
   float body=0.0; if(uXb.w>0.5){ vec2 q=vec2(vP.x,vP.y+uXb.z*${TILT}*0.6)-uXa.xy; q=abs(vec2(q.x*uXa.z+q.y*uXa.w,q.y*uXa.z-q.x*uXa.w))-uXb.xy; body=smoothstep(5.0,-5.0,max(q.x,q.y)); }
   for(float i=0.0;i<n;i++){ // from its top down to the ground
-    float z=z1-ds*(i+0.25+jit*0.5), v=z/H; vec2 g=vec2(vP.x,y0+z*K)-o; g-=uW*v*min(v,1.0)*9.0;
+    float z=z1-ds*(i+0.4+jit*0.2), v=z/H; vec2 g=vec2(vP.x,y0+z*K)-o; g-=uW*v*min(v,1.0)*9.0;
     vec2 c=g+o-uA.xy; c=vec2(c.x*uE.z+c.y*uE.w,c.y*uE.z-c.x*uE.w)/uE.xy; if(length(c)>k*(1.12+(6.0+26.0*v)/(f*min(uE.x,uE.y)))) continue; // (well outside it: nothing to work out)
     // big slow rolls of it going up, that carry it from side to side the more the higher it is
     float s=z*K-g.y; vec2 a=texture(uN,vec3(g.x*0.0100*f,s*0.0062*f-T*0.48,g.y*0.0075*f)).rg;
@@ -41,7 +41,7 @@ void main(){
     c=w+o-uA.xy; c.x*=1.0+0.35*v; c=vec2(c.x*uE.z+c.y*uE.w,c.y*uE.z-c.x*uE.w)/uE.xy; if(!own) c+=0.15*sin(c.yx*vec2(4.7,3.9)+uA.xy*0.31)+0.07*sin(c.yx*vec2(11.0,9.0)+uA.yx*0.17); float d=length(c)/k; bool mine=true;
     for(int j=0;j<3;j++) if(uO[j].w>0.0){ float e=length((w+o-uO[j].xy)/uO[j].z*vec2(1.0,1.16))/(0.35+0.65*uO[j].w); if(e<d){ d=e; mine=false; } }
     if(!mine||d>1.1) continue;
-    float up=sqrt(max(0.0,1.0-d*d*0.86)), top=(0.10+1.25*up*smoothstep(0.34,0.66,a.r)+0.14*up)*(0.3+0.7*uH.y); // (how high it stands here just now)
+    float up=pow(max(0.0,1.0-d*d*0.86),0.72), top=(0.10+1.25*up*smoothstep(0.34,0.66,a.r)+0.14*up)*(0.3+0.7*uH.y); // (how high it stands here just now)
     if(v>top*1.5) continue;
     // it burns in sheets, thin and bright, folded through a thinner glow, drawn out the way it goes
     vec2 m=texture(uN,vec3(w.x*0.027*f,s*0.0125*f-T*1.00,g.y*0.017*f)).rg; float m2=texture(uN,vec3(w.x*0.060*f,s*0.0260*f-T*1.70,g.y*0.03*f+0.5)).r;

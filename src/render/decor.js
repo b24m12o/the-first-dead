@@ -970,7 +970,7 @@ export function decorLights() {
   }
   for (let i = 0; i < GS.grassFire.length; i += 5) {
     const g = GS.grassFire[i],
-      fk = flicker(g.ph * 11) / (1 + GS.grassFire.length / 60); // (a lawn of it is one fire: they share its light)
+      fk = flicker(g.ph * 11) / (1 + GS.grassFire.length / 150); // (a lawn of it is one fire: they share its light)
     addLight(g.x, g.y, 160, 0.95 * fk, 0.48 * fk, 0.16 * fk);
   }
   edgeLights();

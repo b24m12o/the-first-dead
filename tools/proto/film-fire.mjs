@@ -53,6 +53,7 @@ const SCENES = {
   grass: { secs: 5, warm: 1.5, grass: true, start: 'grassIgnite(x, y, 60);' },
   drum: { secs: 4, warm: 1, on: 'fires[0]', start: '' },
   roof: {
+    far: 330, // (you, well away from it: from close by its roof isn't drawn)
     secs: 4,
     warm: 2,
     on: '(() => { const o = houses.find(o => o.w * o.h > 20 && o.x > 8 && o.y > 8) || houses[0]; o.burning = true; return { x: (o.x + o.w / 2) * TILE, y: (o.y + o.h / 2) * TILE - 40 }; })()',
@@ -70,17 +71,17 @@ try {
     const dir = join(OUT, name);
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
-    await ev(`(() => { let s = 7; Math.random = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+    await ev(`(() => { let s = 7; const again = n => (s = n); Math.random = () => { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; return s / 0x7fffffff; };
       initAudio(); GS.meta.tutDone = true; ${q.boss ? `startPractice('${q.boss}')` : 'begin()'}; if (GS.RUN) GS.RUN.tut = null; GS.rsCap = GS.RS_MAX; ZK = ${ZOOM}; resize(); __god();
       window.__clear = () => { GS.queue.length = 0; GS.nightLive = false; GS.interT = 999; GS.P.hp = S.maxHp; if (GS.state === 'levelup') { GS.luOpenT = 0; choose(0); } if (GS.state === 'cine') cineSkip(); };
       for (let i = 0; i < ${q.boss ? 500 : 90}; i++) { __clear(); update(1 / 60); tickWorld(1 / 60); }
-      if (!${!!q.boss}) GS.enemies.length = 0; GS.firePools.length = 0;
+      again(11); if (!${!!q.boss}) GS.enemies.length = 0; GS.firePools.length = 0;
       const ON = ${q.on || (q.boss ? 'GS.boss' : 'null')}; let x, y;
       if (ON) { x = ON.x; y = ON.y; }
       else { let best = -1; for (let t = 0; t < 30000; t++) { const X = 600 + Math.random() * (WW - 1200), Y = 500 + Math.random() * (WH - 1000); let ok = true;
           for (let u = -210; u <= 210 && ok; u += 20) for (let v = -130; v <= 130 && ok; v += 20) if (blockPt(X + u, Y + v)) ok = false;
           if (!ok && !${!!q.grass}) continue; let g = 0; for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) g += grassCells[(Math.floor(Y / TILE) + v) * MW + Math.floor(X / TILE) + u].length; const k = ${q.grass ? 'g' : '1000 - g'}; if (k > best) { best = k; x = X; y = Y; } } }
-      GS.P.x = x + 40; GS.P.y = y + ${q.boss ? 90 : 150}; GS.P.aimA = ${q.boss ? -1.9 : 1.2};
+      again(5); GS.P.x = x + 40; GS.P.y = y + ${q.far || (q.boss ? 90 : 150)}; GS.P.aimA = ${q.boss ? -1.9 : 1.2};
       window.__at = [x, y - 14]; ${q.start || ''}
       window.__sim = n => { for (let i = 0; i < n; i++) { __clear(); update(1 / 60); tickWorld(1 / 60); } if (${!!q.boss} && GS.boss) __at = [GS.boss.x, GS.boss.y - 14]; cam.x = __at[0] - viewW / 2; cam.y = __at[1] - viewH / 2; };
       __sim(${Math.round(60 * (q.warm || 0))}); return 1; })()`);
