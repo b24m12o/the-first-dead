@@ -209,7 +209,6 @@ function pointAt(minD, edge) {
   ];
 }
 export function banner(t, sub, red, dur = 2.2) {
-  seatBig($('banner'), 0.15, 14);
   if (GS.streakT > 0 && GS.streakCur) {
     requeueStreak();
     GS.streakT = 0;
@@ -219,6 +218,7 @@ export function banner(t, sub, red, dur = 2.2) {
   const b = $('banner');
   b.innerHTML = `${t}<small>${sub}</small>`;
   b.classList.toggle('red', !!red);
+  seatBig(b);
   b.classList.add('show');
   GS.bannerT = dur; // a longer one when it carries news: what the way here gave you, say
 }

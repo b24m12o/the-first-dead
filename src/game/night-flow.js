@@ -280,7 +280,7 @@ function dropKit(kit, t) {
 function kitIn(kit) {
   GS.RUN.kitDue = null;
   giveTraps(kit);
-  trapKitShow(kit);
+  trapKitShow(kit, true);
 }
 // what the next night holds, known at dawn: its signature, a trap kit before a horde, the landing zone before the
 // last night, the convoy's drops and any job on offer

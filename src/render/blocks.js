@@ -200,14 +200,8 @@ export function drawBlock(i) {
     else quad(R.pixel, x, y, 0, 10, 10, 1, 1, 1, 1, 0, 0, 0, 0);
     return;
   }
-  if (
-    GS.P &&
-    st !== 'bord' &&
-    Math.abs(GS.P.x - x) < 36 &&
-    GS.P.y < y + (GS.P.vault ? 60 : 24) &&
-    GS.P.y > y - 20 - H - 30
-  )
-    GS.gA = 0.42 + 0.58 * clamp((GS.P.y - y - (GS.P.vault ? 44 : 14)) / 12, 0, 1); // (see through as you go behind it, and not all at once)
+  if (GS.P && st !== 'bord' && Math.abs(GS.P.x - x) < 36 && GS.P.y < y + 24 && GS.P.y > y - 20 - H - 30)
+    GS.gA = 0.42 + 0.58 * clamp((GS.P.y - y - 14) / 12, 0, 1); // (see through as you go behind it, and not all at once)
   if (st === 'fence') {
     const horiz = fenceAlong(i);
     if (ironAt(x, y, horiz)) {

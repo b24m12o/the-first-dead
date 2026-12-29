@@ -125,26 +125,33 @@ export function seatLines() {
       if (!last || +$(a).dataset.seat > +$(last).dataset.seat) last = a;
   if (last) seat(last);
 }
-// The big words in the middle (and the night's banner): under the boss's panel, and between the panel with your health
-// and the map, or under your health where there's no room between them
-export function seatBig(el, least, gap) {
+// What has just happened, and the night's own name: one slim line hung under the night's panel (under the boss's, when
+// there's one), between your health and the map. It was a title in letters as tall as you with a box under it, a
+// third of the way down the screen, right over what was coming at you. Where you're under it yourself, at the north
+// edge of a place, it goes faint
+export function seatBig(el) {
   const z = el.currentCSSZoom || 1,
-    boss = $('bossBox'),
-    b = boss && !boss.hidden ? boss.getBoundingClientRect() : null,
     g = $('gauge').getBoundingClientRect(),
     map = innerWidth - $('scorePlate').getBoundingClientRect().right + 144, // (under the score, 128 px of it: radarBox)
-    wide = Math.max(g.right, innerWidth - $('gunPlate').getBoundingClientRect().left, map) + 10,
-    room = innerWidth - wide * 2 > 330 * z,
-    top = Math.max(least * innerHeight, 92 * z, b ? b.bottom + gap * z : 0, room ? 0 : g.bottom + 10),
-    st = { top: Math.round(top / z) + 'px', side: Math.round((room ? wide : map) / z) + 'px' };
+    wide = Math.max(g.right, map) + 10,
+    room = innerWidth - wide * 2 > 330 * z;
+  let top = room ? 0 : g.bottom;
+  for (const id of ['wavePlate', 'bossBox']) {
+    const q = $(id);
+    if (q && !q.hidden) top = Math.max(top, q.getBoundingClientRect().bottom);
+  }
+  const st = { top: Math.round((top + 8) / z) + 'px', side: Math.round((room ? wide : map) / z) + 'px' };
   if (el.style.top !== st.top) el.style.top = st.top;
   if (el.style.left !== st.side) el.style.left = el.style.right = st.side;
+  const you = youAt();
+  el.classList.toggle('faint', !!you && meets(el.getBoundingClientRect(), you, 0));
 }
 export function placeStreak() {
   if (performance.now() - HUDR.t < 220) return;
   hudDomRects();
-  seatBig($('streak'), 0.19, 14 + ($('banner').classList.contains('show') ? 110 : 0));
-} // follows the boss panel as it appears, grows or moves, so the two never overlap
+  seatBig($('streak'));
+  if ($('banner').classList.contains('show')) seatBig($('banner'));
+} // follows the panel above it as that appears or grows
 // The queue of callouts waiting their turn behind a banner or each other. Each entry: [title, sub, valid, night,
 // dawn?, urgent, queued-at]. Up to six wait; when it's full the oldest ordinary one goes, never an urgent one. An
 // ordinary one that has waited 12 s is old news and goes too, as does one whose night has turned to dawn (or the
@@ -170,7 +177,7 @@ export function dropStreak(re) {
   GS.streakQ = GS.streakQ.filter(q => !re.test(q[0]));
   if (GS.streakCur && re.test(GS.streakCur[0]) && GS.streakT > 0) GS.streakT = Math.min(GS.streakT, 0.05);
 }
-// In a fight the big words in the middle of the screen are kept for real danger. Everything else is a short line at
+// In a fight the line at the top of the screen is kept for real danger. Everything else is a short line at
 // the bottom edge, and the running commentary (a surge coming, an elite down, a chain's name) isn't said at all: the
 // fight speaks for itself. At dawn, on the menu and in training, everything is said as it always was
 const FIGHT_BIG = new Set([

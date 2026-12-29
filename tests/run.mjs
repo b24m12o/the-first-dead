@@ -19,6 +19,7 @@ import { bundleIndex, touched, writeTouch } from './lib/touched.mjs';
 
 const ALL = [
   'startup',
+  'firstload',
   'hud',
   'countymap',
   'menus',
@@ -43,6 +44,7 @@ const ALL = [
   'river',
   'truckpark',
   'quarryshot',
+  'walls',
   'magnet',
   'restock',
   'headstones',

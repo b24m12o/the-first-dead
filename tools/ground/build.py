@@ -328,7 +328,7 @@ def main():
         if isinstance(v, str) and os.path.exists(os.path.join(AS, v)): os.remove(os.path.join(AS, v))
     G = {'pos': pos, 'px': PX}
     for k, b in out.items():
-        f = 'ground_%s.%s.avif' % (k, hashlib.sha256(b).hexdigest()[:8]); open(os.path.join(AS, f), 'wb').write(b); G[k] = f; print(f, len(b))
+        f = 'ground_%s.%s.avif' % (k, hashlib.sha256(b).hexdigest()[:8]); open(os.path.join(AS, f), 'wb').write(b); G[k] = f; G.setdefault('bytes', {})[k] = len(b); print(f, len(b))
     pk['ground'] = G
     pk['v'] = hashlib.sha256((json.dumps(G) + pk['bake']['a'] + pk['vox']['file'] + pk['vox2']['file'] + pk['gun']['file'] + pk['mus']['file']).encode()).hexdigest()[:8]
     open(os.path.join(AS, 'pack.json'), 'w').write(json.dumps(pk, separators=(',', ':')))

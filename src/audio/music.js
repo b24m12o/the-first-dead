@@ -94,8 +94,12 @@ export function loadMusic() {
   const ms = {},
     list = GS.MUSHD;
   let left = list.length;
-  for (const [nm, data, ...x] of list) {
-    const b = typeof data === 'string' ? Uint8Array.from(atob(data), c => c.charCodeAt(0)).buffer : data.slice(0);
+  // (a few at a time: all of them at once came back in a heap, in the first seconds of play)
+  let at = 0;
+  const next = () => {
+    if (at >= list.length) return;
+    const [nm, data, ...x] = list[at++],
+      b = typeof data === 'string' ? Uint8Array.from(atob(data), c => c.charCodeAt(0)).buffer : data.slice(0);
     AC.decodeAudioData(b)
       .then(buf => {
         // find the attack: the decoder may add a little silence of its own in front
@@ -103,13 +107,19 @@ export function loadMusic() {
           i = 0;
         const n = Math.min(buf.length, Math.floor(buf.sampleRate * 0.2)),
           chs = [...Array(buf.numberOfChannels).keys()].map(c => buf.getChannelData(c));
-        for (const d of chs) for (let k = 0; k < buf.length; k++) pk = Math.max(pk, Math.abs(d[k]));
+        for (const d of chs)
+          for (let k = 0; k < d.length; k++) {
+            const v = d[k];
+            if (v > pk) pk = v;
+            else if (-v > pk) pk = -v;
+          }
         const th = pk * 0.03;
         if (!x.length) for (; i < n; i++) if (chs.some(d => Math.abs(d[i]) > th)) break;
         ms[nm] = { b: buf, o: x.length ? 0 : Math.max(0, i / buf.sampleRate - 0.004), lp: x.length ? x : null };
       })
       .catch(() => {})
       .finally(() => {
+        next();
         if (--left) return;
         MSP = {};
         for (const nm in ms) {
@@ -119,7 +129,8 @@ export function loadMusic() {
         for (const k in MSP) MSP[k].sort((a, b) => a - b);
         if (ms.go40 && ms.k0 && ms.s0) MS = ms; // the band plays only once its core is in
       });
-  }
+  };
+  for (let k = 0; k < 4; k++) next();
 }
 const take = k => {
   const v = [];
