@@ -91,6 +91,13 @@ export const sfx = {
       tone(rand(3400, 4300), 0.07, 'sine', 0.018, 1.18, i * rand(0.09, 0.14), 0, b);
     for (let i = 0; i < 5; i++) noise(0.02, 0.025, rand(3000, 4500), 2400, 'highpass', 0.05 + i * 0.045, b);
   },
+  // a welder's arc: a hiss and a dry spit, in short pieces one after the other for as long as it's struck
+  weld(x, y) {
+    if (!thr('weld', 60)) return;
+    const b = spat(x, y);
+    noise(0.1, 0.05, rand(3200, 5200), 2400, 'bandpass', 0, b);
+    if (Math.random() < 0.3) noise(0.03, 0.09, 6500, 5000, 'highpass', 0, b);
+  },
   // a broken lamp shorting as it flickers: a dry electric crackle up at its head
   crackle(x, y) {
     if (!thr('crackle', 250)) return;

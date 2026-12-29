@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { onSign, signHere } from '../game/sign.js';
 import { growWeeds } from './weeds.js';
 import { buildMasonry, isRuin } from '../render/masonry.js';
 import { kindOf } from '../render/houses.js';
@@ -1738,14 +1739,14 @@ function bakeMap() {
   // the plea painted at the crossroads
   const cx = WW / 2,
     cy = WH / 2;
-  if (D === 'town' && (!LAYOUT || LAYOUT === 'main')) {
+  if (signHere(D)) {
     a.save();
     a.translate(cx + 12, cy + 4);
     a.rotate(-0.05);
     a.scale(
       0.76,
       0.76
-    ); /* the plea, rollered on by hand with house paint: letters that wander and shrink as the painter ran out of road, one redone, a tipped can and the roller left where they dropped them */
+    ); /* the plea, rollered on by hand with house paint: letters that wander and shrink as the painter ran out of road, one redone (what it was painted with: game/sign.js) */
     const LET = {
       H: [
         [
@@ -1883,7 +1884,7 @@ function bakeMap() {
       x += ht * 0.62 + (ch === 'L' ? 10 : 18);
     }
     a.save();
-    a.translate(x + 10, 26); // the tipped can, its spill, and the roller dropped beside it
+    a.translate(x + 10, 26); // what ran out of the tub lying there (game/sign.js)
     a.fillStyle = 'rgba(222,216,196,0.42)';
     a.beginPath();
     a.ellipse(-8, 4, 15, 8, 0.4, 0, TAU);
@@ -1892,31 +1893,6 @@ function bakeMap() {
     a.beginPath();
     a.ellipse(-16, 9, 9, 5, 0.2, 0, TAU);
     a.fill();
-    a.rotate(0.5);
-    a.fillStyle = 'rgba(120,124,128,0.95)';
-    a.fillRect(-1, -7, 15, 14);
-    a.fillStyle = 'rgba(70,72,76,0.95)';
-    a.fillRect(12, -7, 3, 14);
-    a.fillStyle = 'rgba(214,208,186,0.95)';
-    a.beginPath();
-    a.ellipse(-1, 0, 2.6, 7, 0, 0, TAU);
-    a.fill();
-    a.fillStyle = 'rgba(176,64,46,0.85)';
-    a.fillRect(3, -7, 5, 14);
-    a.restore();
-    a.save();
-    a.translate(x - 6, -30);
-    a.rotate(-0.9);
-    a.strokeStyle = 'rgba(40,40,44,0.9)';
-    a.lineWidth = 2;
-    a.beginPath();
-    a.moveTo(9, 0);
-    a.lineTo(24, 0);
-    a.stroke();
-    a.fillStyle = 'rgba(224,218,198,0.95)';
-    a.fillRect(-9, -4, 18, 8);
-    a.fillStyle = 'rgba(30,30,32,0.5)';
-    a.fillRect(-9, 2.5, 18, 1.5);
     a.restore();
     for (let i = 0; i < 2; i++) {
       const yy = rand(-22, 22),
@@ -2370,6 +2346,7 @@ function bakeMap() {
     const along = ROAD[ty * MW + tx - 1] && ROAD[ty * MW + tx + 1];
     const rx = base * (along ? 1.5 : 0.95),
       ry = base * (along ? 0.85 : 1.3);
+    if (onSign(x, y, Math.max(rx, ry))) continue;
     if (GROUND.on) STANDING_WATER.list.push({ x, y, rx, ry });
     else paintPuddle(a, h, x, y, rx, ry, MAPS);
   }

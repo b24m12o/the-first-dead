@@ -109,6 +109,7 @@ export function objectiveLights() {
       GS.obj.s.aimA,
       0.86
     );
+  if (GS.state === 'cine') for (const l of GS.sceneLit || []) addLight(...l); // (a scene's own: game/story-scenes.js)
   if (GS.evac) {
     const landed = GS.evac.t >= GS.evac.land;
     const e = GS.evac;

@@ -3,7 +3,7 @@ import { fig3dOn } from '../render/fig3d.js';
 import { clothPrep } from '../render/canopy.js';
 import { visPrep } from '../render/visgpu.js';
 import { picAhead } from '../ui/gunpics.js';
-import { cinePad } from '../game/cine.js';
+import { cinePad, cineZoom } from '../game/cine.js';
 import { savedRun } from '../game/save.js';
 import { breathe, loadStep, loadedAway, watchGear } from '../ui/loading.js';
 import { fitOverlays } from '../ui/fit.js';
@@ -160,7 +160,7 @@ function frame(now) {
   const sdt = WHEEL.open ? dt * 0.1 : GS.slowmo > 0 ? dt * 0.3 : dt;
   if (GS.slowmo > 0 && !WHEEL.open) GS.slowmo -= dt;
   if (GS.state !== 'menu') {
-    if (GS.state !== 'over') zoomK(1); // (only the title screen is closer in, and the view of you going down)
+    if (GS.state !== 'over') zoomK(cineZoom(dt)); // (only the title screen is closer in, a scene, and the view of you going down)
     menuQuiet(); // (and its searchlight and far-off rotors are its own)
   }
   if (GS.state === 'play') {

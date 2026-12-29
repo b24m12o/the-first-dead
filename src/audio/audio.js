@@ -578,8 +578,9 @@ function panBuses() {
 export const FAR = { on: false };
 export function spat(x, y) {
   if (!AC || !GS.P || !Number.isFinite(x) || !Number.isFinite(y) || GS.state === 'menu' || !sfxBus) return undefined;
-  const dx = x - GS.P.x,
-    d = Math.hypot(dx, y - GS.P.y) / GK, // how far, against the old size of things (core/scale.js)
+  const E = GS.ear || GS.P, // (heard from where you are; in a scene somewhere else, from there: story-scenes.js)
+    dx = x - E.x,
+    d = Math.hypot(dx, y - E.y) / GK, // how far, against the old size of things (core/scale.js)
     B = panBuses(),
     now = AC.currentTime;
   if (now - spT > 0.1) {
@@ -592,7 +593,7 @@ export function spat(x, y) {
   // couldn't be told from the near ones just off screen). The town's own far-off life (ambience.js) is placed a
   // long way off on purpose and pitched to sound it: it keeps its side and its muffle, at a level of its own
   g.gain.value = FAR.on ? 0.6 : d < 900 ? clamp(1.25 - d / 900, 0.25, 1.1) : 0.25 * Math.exp(-(d - 900) / 900);
-  const occ = d > 70 && opt.los && !sightClear(GS.P.x, GS.P.y, x, y) ? 1 : 0,
+  const occ = d > 70 && opt.los && !sightClear(E.x, E.y, x, y) ? 1 : 0,
     k0 = Math.round((clamp(dx / ((viewW || 600) * 0.55), -0.9, 0.9) + 0.9) / 0.225),
     k = Number.isFinite(k0) ? k0 : 4; // (no screen yet, or a position gone bad: the middle, not an error)
   g.connect(B.b[occ][k]);

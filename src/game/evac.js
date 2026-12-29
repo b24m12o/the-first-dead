@@ -331,7 +331,7 @@ export function updateEvac(dt) {
   }
 }
 let heliNodes = null;
-function startHeli() {
+export function startHeli() {
   if (!AC || heliNodes) return;
   // the rotors: a low roar and the blades' slap over it, beating at 17 a second. The beat is a share of the sound at
   // any distance (it used to be a fixed wobble on top of a level that went to almost nothing far off, so far away it
@@ -374,9 +374,10 @@ function startHeli() {
   heliNodes = { src, lfo, lvl, f, slapG, pan };
 }
 export function heliVolume() {
-  if (!heliNodes || !GS.evac) return;
-  const dx = GS.evac.hx - GS.P.x,
-    d = Math.hypot(dx, GS.evac.hy - GS.P.y),
+  const e = GS.evac || GS.flyby;
+  if (!heliNodes || !e) return;
+  const dx = e.hx - GS.P.x,
+    d = Math.hypot(dx, e.hy - GS.P.y),
     near = clamp(1 - d / 1500, 0, 1),
     t = AC.currentTime,
     H = heliNodes;

@@ -252,7 +252,9 @@ export function startWave() {
   {
     radio(
       GS.wave === 1 && !GS.RUN.endless
-        ? RADIO.n1
+        ? GS.RUN.opened // (said already, over the crossroads: story-scenes.js)
+          ? null
+          : RADIO.n1
         : last && !qb // (the last night is a boss's: its warning is the line, the banner says it's the last)
           ? RADIO.last
           : qb

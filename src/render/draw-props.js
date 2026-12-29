@@ -392,7 +392,14 @@ export function drawCasters() {
     x > GS.camX - m && x < GS.camX + viewW + m && y > GS.camY - m && y < GS.camY + viewH + m * 1.4;
   for (const c of cars) if (vis(c.x, c.y)) push(carKey(c), drawCar, c); // (one blown up: its burnt-out shell)
   for (const c of GS.vehIn || []) if (vis(c.x, c.y, 300)) push(carKey(c), drawCar, c); // (one still driving in: the Fire Chief's engine)
-  if (GS.truck && GS.truck.driver && !GS.truck.driver.in && GS.truck.garage && GS.truck.garage.open && !GS.NOHERO)
+  if (
+    GS.truck &&
+    GS.truck.driver &&
+    !GS.truck.driver.in &&
+    GS.truck.garage &&
+    (GS.truck.garage.open || GS.seeIn) &&
+    !GS.NOHERO
+  )
     push(cabKey(GS.truck.driver), drawRanger, GS.truck.driver); // the driver, by his cab, once the door is up
   if (GS.truck && !GS.truck.gone && (!GS.NOHERO || GS.SHMODE === 1))
     for (const o of GS.truck.getting || []) if (!o.driver) push(cabKey(o), drawRanger, o); // your people, getting into it
@@ -815,8 +822,9 @@ export function drawCasters() {
         0
       );
   }
-  if (GS.evac && (GS.SHMODE || GS.evac.z < 20)) {
-    const e = GS.evac;
+  const heli = GS.evac || GS.flyby;
+  if (heli && (GS.SHMODE || heli.z < 20)) {
+    const e = heli;
     setH(e.z + 60);
     drawHeli(e);
     heliCrew(e);

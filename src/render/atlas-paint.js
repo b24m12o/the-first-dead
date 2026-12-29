@@ -1,6 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // Paints every picture in the atlas, area by area (src/render/paint/). The order matters: it is the order the
 // regions are packed in, and the order the random details are drawn in
+import { rand } from '../core/util.js';
 import { paintBasics } from './paint/basics.js';
 import { paintBlast } from './paint/blast.js';
 import { paintSurvivors } from './paint/survivors.js';
@@ -59,4 +60,20 @@ export function paintAtlas() {
   paintStreetLife();
   paintBlast(); // (last: nothing before it moves)
   paintCues();
+  region('painted', 30, 18, freshPaint, 0.7, 0.2, 0.4); // (story-scenes.js)
+}
+// a roller's width of white paint, just laid: square at its sides, a dribble where the sleeve ends, running thin at the
+// top and bottom so that one goes into the next
+function freshPaint(a) {
+  for (let x = -12; x < 12; x += 0.8) {
+    const top = rand(4.5, 7.5),
+      g = a.createLinearGradient(0, -top, 0, top),
+      o = Math.abs(x) > 11 ? rand(0.3, 0.9) : rand(0.75, 1);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.35, `rgba(255,255,255,${o})`);
+    g.addColorStop(0.65, `rgba(255,255,255,${o})`);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    a.fillStyle = g;
+    a.fillRect(x, -top, 0.9, top * 2);
+  }
 }

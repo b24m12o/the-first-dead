@@ -36,7 +36,7 @@ import { S, cam } from './state.js';
 import { hurtEnemy, hurtPlayer } from './combat.js';
 import { blockPt, carHalf, flow, los, query, reachPt, solidPt, wreckPose } from '../world/nav.js';
 import { STOPS, stopAt } from './route.js';
-import { deedCans } from './deeds.js';
+import { deedCans, deedSteel } from './deeds.js';
 import { spanStays } from './drawbridge.js';
 import { CHASE, chaseSpeedK, chaseStop, endChase, startChase, tickChase } from './chase.js';
 import { muzzleOf } from '../actors/player-weapons.js';
@@ -175,8 +175,8 @@ export function truckLive() {
 }
 // where it can pull up: along the main road from whichever end leaves it a clear run to a spot a fair walk from
 // you, or, on ground with no road through it, parked out of sight in the open
-export function callTruck(now = false) {
-  if (GARAGE && !GARAGE.open && !now) return garageTruck();
+export function callTruck(now = false, hush = false) {
+  if (GARAGE && !GARAGE.open && !now) return garageTruck(hush);
   const P = GS.P,
     row = RY && RY.includes(30) ? 30 : null;
   let t = null;
@@ -224,7 +224,7 @@ const FUEL_N = 3,
   FLOW = [0.43, 0.75], // when in that the fuel runs
   UNLOAD = 0.45; // seconds to set each can down beside it first, off his back
 export const truckPlan = () => (GARAGE ? 'garage' : 'convoy');
-function garageTruck() {
+function garageTruck(hush) {
   const G = GARAGE,
     cold = !!STOPS[stopNow()].cold;
   GS.truck = {
@@ -263,10 +263,17 @@ function garageTruck() {
   for (const o of [GS.P, ...GS.buddies]) o.cans = 0; // (who has how many of them on his back: fig3d.js)
   // at the quarry: what you filled from the fuel truck at the gas station (deeds.js) is on your back already
   const had = !cold && stopNow() === 4 ? deedCans() : 0,
-    T = GS.truck,
-    n = T.cans.length - had;
+    T = GS.truck;
   for (const c of T.cans.slice(0, had)) c.got = true;
   T.fuel = GS.P.cans = had;
+  T.steel = deedSteel() > 1; // (the plates their driver put on it: story-scenes.js; drawn by truckgun.js)
+  if (!hush) tellTruck();
+}
+// what there is to do about it (hush: the scene at the quarry comes first, and this after it)
+export function tellTruck() {
+  const { cold, cans } = GS.truck,
+    had = cans.filter(c => c.got).length,
+    n = cans.length - had;
   showStreak(
     'Get the truck running',
     cold
@@ -278,7 +285,7 @@ function garageTruck() {
 }
 // ---- the driver: the one holed up in the garage. He raises the door for you, tells you what the truck needs, and
 // when it has it he gets in the cab and drives. You never drive: you are on the gun in the back ----
-const driverSpot = T => {
+export const driverSpot = T => {
   const c = Math.cos(T.a),
     s = Math.sin(T.a),
     f = CAB.u - 3, // by the cab door,

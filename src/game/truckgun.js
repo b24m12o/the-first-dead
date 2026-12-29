@@ -67,8 +67,15 @@ function draw(T) {
   drawPick3D(FLOOR, 'st_tgmount', pickTurn(K.a), K.x - c * HMG.back, K.y - s * HMG.back, K.z, 1, 1, GS.gA ?? 1, 9999);
   drawHmg(K, GUN, K.z);
 }
+// the plates welded along its sides, if their driver lived to do it (journey.js, story-scenes.js)
+const STEEL = { id: 8992 };
+function steel(T) {
+  STEEL.eye = T.y;
+  drawPick3D(STEEL, 'st_tgsteel', pickTurn(T.a), T.x, T.y, 0, 1, 1, GS.gA ?? 1, 9999);
+}
 // with the truck, straight after it (draw-props.js)
 export function drawTruckGun(T) {
+  if (T.steel) drawOnTruck(steel, T);
   if (!T.gun) return;
   drawOnTruck(draw, T);
   const K = T.gun;

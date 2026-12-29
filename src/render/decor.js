@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { onSign, signGear } from '../game/sign.js';
 import { looseLamp } from './draw-player.js';
 import { edgeLights, horseLamps } from '../world/edge.js';
 import { GROUND, drawTree } from './ground.js';
@@ -314,7 +315,7 @@ export function genDecor() {
     if (grid[i] || (!ROAD[i] && Math.random() < 0.7)) continue;
     const x = (tx + 0.5) * TILE + rand(-14, 14),
       y = (ty + 0.5) * TILE + rand(-14, 14);
-    if (inPool(x, y, 30)) continue;
+    if (inPool(x, y, 30) || onSign(x, y, 34)) continue;
     if (houses.some(h => tx >= h.x && tx < h.x + h.w && ty >= h.y && ty < h.y + h.h)) continue; // (dry in there)
     const s = Math.random() < 0.25 ? rand(1.4, 2.2) : rand(0.5, 1.1); // (one in four has run together from several)
     if (GS.puddles.some(q => Math.hypot(q.x - x, q.y - y) < 30 + 25 * (q.s + s))) continue;
@@ -504,6 +505,7 @@ export function genDecor() {
   }
   for (const c of cars) if (!c.police && !c.burnt && Math.random() < 0.3) c.lights = 1;
   setChairs(ROOM.loose); // (and the loose ones: world/chairs.js)
+  signGear();
   ROOM.props.forEach(q => GS.decor.push({ ...q, v: 0, fixed: true })); // what's inside the shops and the rest (world/furnish.js)
   if (LAYOUT === 'quarry' || LAYOUT === 'hospital' || LAYOUT === 'bridge' || LAYOUT === 'motel' || PARK.on || OXY.on)
     PIT.props.forEach((q, i) => GS.decor.push({ ...q, v: (i * 2) % 3, fixed: true })); // the pit's walls and machines; the stretcher outside County (clues.js); the bridge's railings and its tender's house; what's round the motel's pool
@@ -515,7 +517,7 @@ export function decorKey(d) {
   if (d.kind === 'rail') return d.y;
   if (d.kind === 'lounger' || d.kind === 'wlamp') return d.y - 30; // (low: under whoever's beside it)
   if (d.fixed) return d.y + (d.kind === 'pitwall' && Math.abs(d.a) < 0.5 ? 18 : 10); // (rock and machines: over whoever's behind them)
-  if (LITTLE.has(d.kind)) return d.y - 40; // (underfoot)
+  if (LITTLE.has(d.kind)) return d.lift > 0 ? d.y : d.y - 40; // (underfoot)
   const D = DECOR[d.kind];
   if (D && D.n * D.step <= 12 && !d.down) return d.y - 34; // knee-high: a bench or a cone sits under anyone standing at it, so it never covers a gun
   return d.kind === 'tlight' || d.kind === 'stop' ? d.y : d.kind === 'bus' ? d.y + 16 : d.y + 6;
@@ -587,8 +589,12 @@ const ST = {
   lunchbox: ['lunchbox', 0],
   kshoe: ['kshoe', 0],
   sbook: ['sbook', 0],
+  painttub: ['painttub', 0], // (what HELP was painted with: game/sign.js)
+  roller: ['roller', 0],
+  dug: ['dug', 0], // (where their driver's buried: game/story-scenes.js)
+  welder: ['welder', 0],
 };
-const LITTLE = new Set(['satch0', 'satch1', 'lunchbox', 'kshoe', 'sbook']);
+const LITTLE = new Set(['satch0', 'satch1', 'lunchbox', 'kshoe', 'sbook', 'painttub', 'roller', 'welder']);
 const FALL = 0.5; // seconds to come down
 function street3D(d) {
   const M = ST[d.kind];
@@ -603,7 +609,8 @@ function street3D(d) {
     if (d._ft === undefined) d._ft = d._up ? GS.time : -9; // (down already when first seen: it's been lying there)
     q = Math.min(1, ((GS.time - d._ft) / FALL) ** 2);
   } else d._up = true;
-  const fa = d.fa ?? d.a ?? 0;
+  if (d.lift > 0) q = d.lift / (Math.PI / 2); // (its handle up, in your hand)
+  const fa = d.lift > 0 ? d.a + Math.PI : (d.fa ?? d.a ?? 0);
   if (post && GS.SHMODE && (GS.SHMODE !== 1 || d.down)) return true; // (a thin post: the moon's shadow of it only)
   // lying, a signal's arm is flat on the road and a stop sign's plate is face up
   drawStreet3D(
@@ -615,12 +622,20 @@ function street3D(d) {
     q,
     fa,
     post ? Math.PI / 2 - (tl ? 0 : d.a || 0) + fa : 0,
-    M[1] * s * q,
+    M[1] * s * q + (d.z || 0),
     0,
     d.col ? (d.e3 ??= { still: true, tint: d.col }) : null
   );
   if (GS.SHMODE) return true;
   if ((tl && !d.down) || d.kind === 'bus' || d.kind === 'horse') figFlush(); // (what's drawn over it, after it)
+  if (d.arc > 0) {
+    // (a welding rod, struck: too bright to look at)
+    figFlush();
+    const y = d.y - d.z * TILT,
+      k = d.arc;
+    quad(R.glow, d.x, y, 0, 0.5 * k, 0.5 * k, 0, 0, 0, 0, 0.35 * k, 0.6 * k, 1.1 * k, 0);
+    quad(R.glow, d.x, y, 0, 0.1, 0.1, 0, 0, 0, 0, 4 * k, 5 * k, 6.5 * k, 0);
+  }
   if (d.kind === 'horse') horseLamps(d);
   if (d.kind === 'tender') {
     figFlush();
@@ -975,9 +990,10 @@ function builtRoof(o) {
       P.x > x0 - 6 &&
       P.x < x0 + o.w * TILE + 6 &&
       P.y > y0 - 38 - r.rise &&
-      P.y < y0 + o.h * TILE + (o.garage && GARAGE && GARAGE.open ? 190 : 4);
+      P.y < y0 + o.h * TILE + (o.garage && GARAGE && GARAGE.open ? 190 : 4),
+    seen = inside || (o.garage && GS.seeIn === 1); // (seeIn: the scene in there, story-scenes.js)
   // (all the way: at a tenth of itself its fans and ladders hung over the floor like ghosts)
-  o.fade += ((inside ? 0 : 1) - o.fade) * (GS.fadeK || 0.15);
+  o.fade += ((seen ? 0 : 1) - o.fade) * (GS.fadeK || 0.15);
   if (o.fade < 0.012) return true;
   // at the foot of a side wall the eaves come out over you: they go thin just there, not the whole roof
   const eave =

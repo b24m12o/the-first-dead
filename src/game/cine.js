@@ -6,13 +6,14 @@
 import { GS } from '../core/gs.js';
 import { $ } from '../core/errors.js';
 import { cam } from './state.js';
+import { viewH, viewW } from '../render/sprites.js';
 import { radioTick } from '../audio/radio.js';
 import { physTick } from '../world/physics.js';
 import { updateEnemy } from '../actors/enemy-ai.js';
 import { saveMeta } from '../core/settings.js';
 
 const CINE_FOLLOW = 0.5;
-export const CINE = { t: 0, end: 0, steps: [], boss: null, card: null, cardAt: 0, prev: 'play' };
+export const CINE = { t: 0, end: 0, steps: [], boss: null, card: null, cardAt: 0, prev: 'play', zoom: 1 };
 
 function el() {
   let c = $('cineCard');
@@ -30,8 +31,9 @@ function el() {
 
 // x, y: where the camera looks; steps: [time, fn] (a step's fn may return the boss); reveal: when it comes out;
 // end: when the camera goes back; name/sub: its card; key: what marks it seen
-export function cinePlay({ x, y, steps, reveal, end, name, sub, key, onTick = null, onEnd = null }) {
-  const seen = !!(GS.meta.bossSeen && GS.meta.bossSeen[key]);
+// whole: a scene of the story (story-scenes.js), not a boss: always all of it; zoom: how close in it starts
+export function cinePlay({ x, y, steps, reveal, end, name, sub, key, onTick = null, onEnd = null, whole, zoom = 1 }) {
+  const seen = !whole && !!(GS.meta.bossSeen && GS.meta.bossSeen[key]);
   CINE.steps = steps.slice().sort((a, b) => a[0] - b[0]);
   CINE.t = seen ? Math.max(0, reveal - 0.45) : 0; // seen before: straight to the moment it comes out
   CINE.end = seen ? reveal + 1.5 : end;
@@ -47,6 +49,7 @@ export function cinePlay({ x, y, steps, reveal, end, name, sub, key, onTick = nu
   CINE.card = { name, sub };
   CINE.prev = GS.state;
   CINE.key = key;
+  CINE.zoom = zoom;
   GS.state = 'cine';
   padWas = padDown();
   cam.cine = { x, y };
@@ -83,6 +86,33 @@ export function cineTick(dt) {
   }
   GS.P.inv = Math.max(GS.P.inv, 0.6);
   if (CINE.t >= CINE.end) cineEnd();
+}
+// how close in the picture is: a scene says (CINE.zoom), and once it's over, or skipped, it eases back out
+export function cineZoom(dt) {
+  if (GS.state !== 'cine' && CINE.zoom !== 1) {
+    CINE.zoom += (1 - CINE.zoom) * Math.min(1, dt * 5);
+    if (Math.abs(CINE.zoom - 1) < 0.002) CINE.zoom = 1;
+  }
+  return CINE.zoom;
+}
+// from one place to another through black, as between two shots: down (or black at once: now), over, and up again.
+// at, if there is somewhere: where the picture is next, else on you
+export function cutTo(at = null, now = false) {
+  const f = $('fade'),
+    go = () => {
+      cam.lx = at ? at[0] - GS.P.x : 0;
+      cam.ly = at ? at[1] - GS.P.y : 0;
+      cam.x = GS.P.x + cam.lx - viewW / 2;
+      cam.y = GS.P.y + cam.ly - viewH / 2;
+      cam.vx = cam.vy = 0;
+      if (f) f.classList.remove('on');
+    };
+  if (!now || !f) return f && f.classList.add('on'), go;
+  f.style.transition = 'none';
+  f.classList.add('on');
+  void f.offsetWidth;
+  f.style.transition = '';
+  go();
 }
 export function cineSkip() {
   if (GS.state !== 'cine') return;

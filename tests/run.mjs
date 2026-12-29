@@ -31,6 +31,7 @@ const ALL = [
   'story',
   'moments',
   'deeds',
+  'scenes',
   'windows',
   'clear',
   'clues',

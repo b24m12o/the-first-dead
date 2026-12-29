@@ -34,6 +34,7 @@ import { pullField, startFlare } from './gadgets.js';
 import { workHand } from './hands.js';
 import { makeNoise } from './noise.js';
 import { FACE, takeCharges } from './quarryshot.js';
+import { digGrave, driverScene } from './story-scenes.js';
 import { addTraps } from './traps.js';
 import { UP } from './upgrades.js';
 import { dropCrate } from './combat.js';
@@ -84,6 +85,7 @@ export function deedsReset() {
     GS.deed = { k: 'shop', h, door, wins: winsOf(h), hp: DEED.lock, st: 'shut' };
   }
   if (LAYOUT === 'gas') GS.deed = { k: 'fuel', t: 0 };
+  if (LAYOUT === 'quarry' && did().insulin && did().insulin !== 'got') digGrave();
 }
 // a dawn: what there is to do before you go, or word of what you did (night-flow.js, legDawn; and again on a Continue)
 export function deedsDawn() {
@@ -101,8 +103,7 @@ export function deedsDawn() {
   }
   if (LAYOUT === 'motel' && w === 8) knockDawn(say, then);
   if (LAYOUT === 'quarry' && w === 9) {
-    if (did().insulin === 'got') say(RADIO.deed.driverOk);
-    else if (did().insulin) say(RADIO.deed.driverLost);
+    if (did().insulin) driverScene(did().insulin === 'got'); // (shown, and said with it)
     if (did().charges === undefined) takeCharged();
   }
   if (LAYOUT === 'bridge' && w === 12) {

@@ -797,8 +797,9 @@ export function render() {
     if (!built)
       quad(R[r.reg], r.x, r.y - 56, 0, r.s, r.s, 1, 1, 1, r.fade, 1.6 * r.fade, 1.6 * r.fade, 1.6 * r.fade, 0);
   }
-  if (GS.evac && GS.evac.z >= 20) {
-    const e = GS.evac;
+  const up = GS.evac || GS.flyby; // (flyby: the opening's, over the crossroads and gone: game/story-scenes.js)
+  if (up && up.z >= 20) {
+    const e = up;
     setH(e.z + 60);
     drawHeli(e);
     heliCrew(e);

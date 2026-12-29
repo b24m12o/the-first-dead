@@ -42,7 +42,7 @@ export async function run(b) {
   }
   const left =
     await go(`${setup('main', 2)} dawn(); fr(5); deedsLeave(); o.st = GS.RUN.deeds.insulin; o.steel = deedSteel(); o.road = roadSoFar().map(q => q[1]); GS.wave = 9;
-    { const q = 4; GS.RUN.stop = q; GS.RUN.layout = 'quarry'; GS.RUN.district = STOPS[q].map; newRun(); GS.state = 'play'; GS.wave = 9; GS.nightLive = true; dawn(); } o.lost = said(RADIO.deed.driverLost); o.ok = said(RADIO.deed.driverOk);`);
+    { const q = 4; GS.RUN.stop = q; GS.RUN.layout = 'quarry'; GS.RUN.district = STOPS[q].map; newRun(); GS.state = 'play'; GS.wave = 9; GS.nightLive = true; dawn(); GS.enemies.length = 0; fr(60 * 8); } o.lost = said(RADIO.deed.driverLost); o.ok = said(RADIO.deed.driverOk);`);
   check(left.st === 'left' && left.steel === 1 && left.lost && !left.ok, `left, he dies: ${JSON.stringify(left)}`);
   // closed and come back to at that dawn: it's still asked, the chain still on
   const back = await go(
@@ -64,7 +64,7 @@ export async function run(b) {
       at(...s, 60 * 6); o.more = GS.RUN.deeds.cans; o.whole = !c.dead;`);
     check(r.has && r.spot && r.cans === 2 && r.more === 2 && r.dead >= 5 && r.whole, `two cans from the fuel truck: ${JSON.stringify(r)}`); // prettier-ignore
   }
-  const q = await go(`${setup('quarry', 9, '{ cans: 2, insulin: "got" }')} dawn(); o.ok = said(RADIO.deed.driverOk); fr(150); const T = GS.truck; o.garage = !!(T && T.garage); o.fuel = T.fuel; o.left = truckCans().length; o.back = P.cans; o.rigs = GS.RUN.traps && GS.RUN.traps.rig; o.charges = GS.RUN.deeds.charges; o.shots = GS.RUN.shots;
+  const q = await go(`${setup('quarry', 9, '{ cans: 2, insulin: "got" }')} dawn(); GS.enemies.length = 0; fr(60 * 8); o.ok = said(RADIO.deed.driverOk); fr(60 * 8); const T = GS.truck; o.garage = !!(T && T.garage); o.fuel = T.fuel; o.left = truckCans().length; o.back = P.cans; o.rigs = GS.RUN.traps && GS.RUN.traps.rig; o.charges = GS.RUN.deeds.charges; o.shots = GS.RUN.shots;
     giveTraps({ rig: 1 }); o.kept = GS.RUN.traps.rig; startChase({}); const t2 = { hp: 1 }; startChase(t2); o.hp = t2.hp / CHASE.hp;`); // prettier-ignore
   check(q.ok && q.fuel === 2 && q.left === 1 && q.back === 2, `two cans are two fewer to find: ${JSON.stringify(q)}`);
   check(q.rigs >= 3 && q.charges === 3 && q.shots === 3 && q.kept === q.rigs, `the charges come with you: ${JSON.stringify(q)}`); // prettier-ignore

@@ -4508,7 +4508,7 @@ function poseHeroFK(p, D, o) {
     LK = lad ? lad.k : 0,
     // his own gun put away, or on its way there or back. Between one can of fuel and the next it stays there
     // (nor while both hands are at something: someone hurt, a car gone through, or standing by the dead)
-    job = p.npc ? lyS(0.08, 0.5, Math.max(p.kneel || 0, (p.lean || 0) * 1.4, p.bow || 0)) : 0,
+    job = p.npc || GS.state === 'cine' ? lyS(0.08, 0.5, Math.max(p.kneel || 0, (p.lean || 0) * 1.4, p.bow || 0)) : 0,
     slg = (p._slg = (() => {
       const S = p._slg || 0,
         climb = !p.npc && (p._lad || p._climbZ > 0 || p.ride === 'truck' || (p.hmg && p.hmg.on) || p.hose);

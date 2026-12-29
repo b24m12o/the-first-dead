@@ -24,7 +24,7 @@ export async function run(b) {
       if (!e) continue;
       // (a clear walk up to it, for the test, and back: at a shut door it'd stop and beat on that)
       const a = e.pin.a, x = e.x + Math.cos(a) * 200, y = e.y + Math.sin(a) * 200;
-      if (blockPt(x, y) || !los(x, y, e.x + Math.cos(a) * 20, e.y + Math.sin(a) * 20) || shutDoorAcross(x, y, e.x, e.y)) { e.dead = true; GS.enemies = GS.enemies.filter(q => q !== e); e = null; }
+      if (blockPt(x, y) || !walkLine(x, y, e.x + Math.cos(a) * 30, e.y + Math.sin(a) * 30) || shutDoorAcross(x, y, e.x, e.y)) { e.dead = true; GS.enemies = GS.enemies.filter(q => q !== e); e = null; }
     }
     out.made = !!e;
     if (!e) return out;

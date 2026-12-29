@@ -3,9 +3,9 @@
 import { GS } from '../core/gs.js';
 
 // x, y on the street and z off it; beat: seconds between one knock and the next, for what's hammered
-export function workHand(x, y, z, beat = 0) {
-  const P = GS.P,
-    W = P.workAt || (P.workAt = {});
+// (P: whose, if not yours)
+export function workHand(x, y, z, beat = 0, P = GS.P) {
+  const W = P.workAt || (P.workAt = {});
   W.x = x;
   W.y = y;
   W.z = z;

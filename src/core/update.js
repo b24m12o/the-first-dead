@@ -235,6 +235,7 @@ export function update(dt) {
   p.inv = Math.max(0, p.inv - dt);
   p.dashCd = Math.max(0, p.dashCd - dt);
   p.shoveCd = Math.max(0, (p.shoveCd || 0) - dt);
+  if (p.kneel > 0) p.kneel = Math.max(0, p.kneel - 2.6 * dt); // (up from the paint, the opening skipped: story-scenes.js)
   if (p.kickPend > 0 && (p.kickPend -= dt) <= 0) landShove(true); // the kick's foot lands (abilities.js)
   p.shoveT = Math.max(0, (p.shoveT || 0) - dt);
   if (!(GS.meta.tips && GS.meta.tips.shove) && GS.state === 'play' && !GS.RUN.tut && !p.ride && p.hp > 0) {

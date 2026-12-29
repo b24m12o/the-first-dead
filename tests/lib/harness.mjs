@@ -136,6 +136,7 @@ export async function openGame(b, { noFrames = false, draw = !noFrames, walls = 
     );
   };
   await ev(readFileSync(join(ROOT, 'tests/lib/hooks.js'), 'utf8') + ';1');
+  await ev('GS.meta.opened = 1'); // (the opening scene plays once, before a first run: story.test.mjs has it)
   if (seeded && noFrames) await ev('__clock(() => GS.time || 0), 1');
   if (b.cover) await record(b, pg);
   return { pg, errs, ev };

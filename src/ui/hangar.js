@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { openingDue, openingScene } from '../game/story-scenes.js';
 import { clearSave, restoreRun, savedRun } from '../game/save.js';
 import { resumeDawn } from '../game/night-flow.js';
 import { KITS, kitOffer } from '../game/kits.js';
@@ -129,6 +130,13 @@ export function renderKit() {
 }
 
 /* ---------- Flow ---------- */
+// what the keys are, along the bottom for a while
+function keysShown() {
+  $('hint').classList.add('show');
+  seat('hint');
+  clearTimeout(GS.hintTO);
+  GS.hintTO = setTimeout(() => $('hint').classList.remove('show'), 9000);
+}
 export function begin() {
   offAir(); // (Channel 9 from the title doesn't carry on into the run)
   zoomK(1); // (nor the title's close camera: the run's camera is placed for its own view)
@@ -194,10 +202,7 @@ export function begin() {
   newRun();
   $('hud').classList.remove('camp');
   ['menu', 'over', 'pause', 'levelup', 'settings'].forEach(id => ($(id).hidden = true));
-  $('hint').classList.add('show');
-  seat('hint');
-  clearTimeout(GS.hintTO);
-  GS.hintTO = setTimeout(() => $('hint').classList.remove('show'), 9000);
+  keysShown();
   $('hud').hidden = false;
   $('bossBox').hidden = true;
   renderMods();
@@ -212,6 +217,7 @@ export function begin() {
         if (GS.state === 'play') offerUpgrades('start');
       },
     });
+  if (openingDue()) openingScene(keysShown); // (and the keys once it's over)
 }
 // Continue: the run saved at its last dawn, picked up at that dawn
 export function continueRun() {
