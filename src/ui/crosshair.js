@@ -1,11 +1,12 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { GS } from '../core/gs.js';
-import { TAU, clamp } from '../core/util.js';
+import { TAU, angDiff, clamp } from '../core/util.js';
 import { TS } from '../core/settings.js';
 import { ui } from '../render/gl.js';
 import { ZOOM } from '../render/sprites.js';
 import { S, magSize, standing } from '../game/state.js';
 import { GUNS } from '../game/arsenal.js';
+import { HMG } from '../game/guardpost.js';
 import { QUICK } from '../game/quickload.js';
 import { mouse } from '../core/input.js';
 import { HITMK, aimedAt, aimedThing } from '../actors/player-weapons.js';
@@ -38,6 +39,32 @@ export function drawCrosshair() {
         (GS.P.gun === 'rifle' && (standing(GS.P) || S.evo.marks) ? 0.6 : 1) -
       chHot * 3 * k; /* a braced rifle: the gap closes */
   paintCH(ui, mx, my, k, c2, sp, chHot, true);
+  // on a heavy gun, still coming round to it (guardpost.js swing): a small ring where its barrel points now, as far out
+  const K = GS.P.hmg;
+  if (K && K.k >= 1) {
+    const ox = K.x - Math.cos(K.a) * HMG.back,
+      oy = K.y - Math.sin(K.a) * HMG.back,
+      d = Math.hypot(gx - ox, gy - oy),
+      off = Math.abs(angDiff(K.a, Math.atan2(gy - oy, gx - ox))) * Math.min(1, d / 60),
+      a = clamp((off - 0.05) / 0.12, 0, 1);
+    if (a > 0) {
+      const x = (ox + Math.cos(K.a) * d - GS.camX) * ZOOM,
+        y = (oy + Math.sin(K.a) * d - GS.camY) * ZOOM;
+      ui.save();
+      for (const [c, w] of [
+        ['rgba(10,12,16,0.8)', 4.2],
+        [col, 1.8],
+      ]) {
+        ui.globalAlpha = 0.85 * a;
+        ui.strokeStyle = c;
+        ui.lineWidth = w * Math.max(0.7, k);
+        ui.beginPath();
+        ui.arc(x, y, 6 * k, 0, TAU);
+        ui.stroke();
+      }
+      ui.restore();
+    }
+  }
   // a round of yours landed: four short ticks on the diagonals, out past the ring, there and gone (a kill: further
   // out, longer, red)
   const age = GS.time - HITMK.t,

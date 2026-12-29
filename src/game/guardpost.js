@@ -11,7 +11,7 @@
 // The relay's generator is by the gun, so the night that's about holding it is held from there. Where it all stands is the
 // layout's (world/layouts.js POST).
 import { GS } from '../core/gs.js';
-import { clamp, damp, rand } from '../core/util.js';
+import { angDiff, clamp, rand } from '../core/util.js';
 import { GK, TILT } from '../core/scale.js';
 import { moveInput } from '../core/input.js';
 import { POST } from '../world/layouts.js';
@@ -24,6 +24,7 @@ import { chips, dust, flashLight, floatText, part, shake, sparks } from '../rend
 import { camKick } from '../render/camera.js';
 import { AIMON } from '../actors/player-weapons.js';
 import { radarTile } from '../ui/radar.js';
+import { noise } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
 import { RADIO, tellPlace } from '../audio/radio.js';
 import { explode, hurtPlayer } from './combat.js';
@@ -37,7 +38,8 @@ export const HMG = {
   pierce: 5,
   speed: 1500,
   spread: 0.014,
-  turn: 2.7, // how fast it comes round, radians a second
+  turn: 3, // how fast it comes round at most, radians a second
+  push: 9, // and how fast it gets up to that, and down from it (radians a second, each second)
   load: 2.3, // a fresh belt laid in, s
   back: 25, // how far behind the pin you stand
   grab: 62, // this near it (in the mouth of its ring), standing still, you take hold of it
@@ -117,15 +119,36 @@ export function gunStep(p) {
   const v = Math.min(120, d * 11);
   return [(dx / d) * v, (dy / d) * v];
 }
+// a heavy gun turned on its mount, from a toward to: it takes a moment to get going, has a top speed (turn), is slowed
+// before it gets there, and carries on a touch past (he starts to slow it a little late). K.w: how fast it turns now
+const LATE = 1.35, // he reckons it stops this much quicker than it does
+  EASE = 0.5; // (the last few degrees, eased in: no shiver about the mark)
+export function swing(K, a, to, dt, turn, push) {
+  const q = angDiff(a, to),
+    want = Math.sign(q) * Math.min(turn, Math.sqrt(2 * push * LATE * Math.abs(q) + EASE * EASE) - EASE);
+  K.w = K.w || 0;
+  K.w += clamp(want - K.w, -push * dt, push * dt);
+  // the weight of it, heard: steel rolling round in its track, and the knock as it's brought up
+  const v = Math.abs(K.w);
+  K.fast = Math.max(v, (K.fast || 0) - dt * 6);
+  if (v > 0.5 && (K.rollT = (K.rollT || 0) - dt) <= 0) {
+    K.rollT = 0.08;
+    noise(0.17, 0.016 * v, 170 + 70 * v, 120, 'lowpass');
+    noise(0.12, 0.004 * v, 900 + 250 * v, 700, 'bandpass');
+  }
+  if (v < 0.4 && K.fast > 1.4) {
+    noise(0.1, 0.022 * K.fast, 320, 90, 'lowpass');
+    K.fast = 0;
+  }
+  return K.w * dt;
+}
 export function gunAim(cwx, cwy, dt) {
   const K = GS.guard,
     dx = cwx - K.x,
     dy = cwy - K.y;
-  if (!(dx * dx + dy * dy > 30 * 30)) return K.a; // (the cursor on the gun itself: it stays as it is)
-  const t = Math.atan2(dy, dx),
-    q = Math.atan2(Math.sin(t - K.a), Math.cos(t - K.a)),
-    m = HMG.turn * (K.load > 0 ? 0.3 : 1) * dt;
-  K.a += clamp(q * damp(16, dt), -m, m);
+  // (the cursor on the gun itself: it comes to rest as it is)
+  const to = dx * dx + dy * dy > 30 * 30 ? Math.atan2(dy, dx) : K.a;
+  K.a += swing(K, K.a, to, dt, HMG.turn * (K.load > 0 ? 0.3 : 1), HMG.push);
   return K.a;
 }
 export function gunFire(p, firing, cwx, cwy, dt) {
@@ -234,6 +257,7 @@ export function tickGuard(dt) {
       K.on = true;
       (GS.RUN.told = GS.RUN.told || {}).gun50 = 1;
       K.a = P.aimA;
+      K.w = 0;
       if (P.reload > 0) P.reload = 0;
       sfx.pump();
     }

@@ -4789,13 +4789,17 @@ function poseHeroFK(p, D, o) {
         0.07 * clamp(p.rk || 0, 0, 1) +
         0.18 * work +
         0.4 * hmgK +
+        (hmgK && p.hmg.w ? 0.045 * Math.abs(p.hmg.w) * hmgK : 0) + // (his weight into it as he shoves it round)
         0.62 * pb +
         0.5 * (p.lean || 0) +
         0.1 * (p.bow || 0) +
         (task ? task.lean * task.e : 0)) *
       (1 - allK) *
       (1 - LK),
-    roll = -0.13 * acc[1] * (1 - allK) * (1 - LK) + (task ? task.side * task.e : 0), // (into the turn, not out of it)
+    roll =
+      -0.13 * acc[1] * (1 - allK) * (1 - LK) +
+      (task ? task.side * task.e : 0) +
+      (hmgK && p.hmg.w ? 0.05 * p.hmg.w * hmgK : 0), // (into the turn, not out of it)
     // his weight coming over each foot as he runs: the shoulders turn against the hips and dip to the foot that's down
     beat = 2 * Math.PI * ph,
     swT = 0.075 * wMove * Math.cos(beat) * (1 - allK) * (H.style === 'pistol' ? 0.6 : 1),
