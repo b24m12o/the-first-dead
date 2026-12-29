@@ -1,6 +1,6 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { delveStart } from './grave-pits.js';
-import { CHIEF, chiefChopWall, chiefLine, chiefTick } from './chief-moves.js';
+import { CHIEF, chiefChopWall, chiefLine, chiefTick, carBetween } from './chief-moves.js';
 import { GS } from '../core/gs.js';
 import { GK, TILT, figK } from '../core/scale.js';
 import { TAU, angDiff, clamp, d2, keepIf, lerp, rand, randi } from '../core/util.js';
@@ -8,7 +8,7 @@ import { RK_TY } from './roadkill-moves.js';
 import { CHASE, chaseCatchUp, chaseLead, chaseTarget, truckHit } from '../game/chase.js';
 import { R } from '../render/atlas.js';
 import { MH, MW, TILE, WH, WW, cars, grid, lamps, ttype } from '../world/map.js';
-import { los, solidPt } from '../world/nav.js';
+import { carHere, los, solidPt } from '../world/nav.js';
 import { roofBreak, roofOver, roofShed } from '../world/roofs.js';
 import { noise, spat, thr, tone } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
@@ -34,7 +34,7 @@ import { bossSlam, toWorld } from './projectiles.js';
 import { queenTail, tailUp } from './queen-tail.js';
 import { BILE, BLOOD } from '../render/draw-enemies.js';
 import { hsh } from '../render/blocks.js';
-import { carAt, damageCar, firePool, flame, ignite, smoke } from '../world/fire.js';
+import { damageCar, firePool, flame, ignite, smoke } from '../world/fire.js';
 import { makeNoise, startAlarm } from '../game/noise.js';
 import { chiefOut } from '../game/hose.js';
 import { radarTile } from '../ui/radar.js';
@@ -1275,7 +1275,7 @@ export function bossChief(dist, dt, e, lead, ph) {
   chiefTick(e, dt, ph);
   if (e.br) return; // (on his way through a wall to you: chief-moves.js)
   if (chiefLine(e, dist, dt, ph)) return; // kept off: he burns a line down each side of you and comes between them
-  if ((e.rushT -= dt) <= 0 && e.los && dist > 170 * GK && dist < 520 * GK) {
+  if ((e.rushT -= dt) <= 0 && e.los && dist > 170 * GK && dist < 520 * GK && !carBetween(e, dist)) {
     e.rushT = [4.2, 3.2, 2.4][ph];
     e.st = 'brace';
     e.line = 0;
@@ -1533,14 +1533,16 @@ export function bossPz(dist, dt, e, lead, ph) {
 export function bossCharge(G, bt, dt, e, ph) {
   if (bt === 'roadkill') {
     // Route 9's boss runs straight through parked cars: the car is wrecked and set alight, glass and metal fly forward, and it reels
-    const fx = e.x + e.lx * e.r * 0.9,
-      fy = e.y + e.ly * e.r * 0.9,
-      tx = Math.floor(fx / TILE),
-      ty = Math.floor(fy / TILE);
-    if (tx >= 0 && ty >= 0 && tx < MW && ty < MH && ttype[ty * MW + tx] === 6) {
-      const ci = carAt[ty * MW + tx],
-        car = ci >= 0 ? cars[ci] : null;
-      if (car && !car.dead && e.bait && car !== e.bait && !e.bait.dead) {
+    // (the whole breadth of its shoulders: a car it caught with one of them, it used to run on through)
+    let fx, fy, car;
+    for (const w of [0, 14, -14]) {
+      fx = e.x + e.lx * e.r * 0.9 - e.ly * w;
+      fy = e.y + e.ly * e.r * 0.9 + e.lx * w;
+      car = carHere(fx, fy);
+      if (car) break;
+    }
+    if (car && cars.includes(car)) {
+      if (!car.dead && e.bait && car !== e.bait && !e.bait.dead) {
         if (car.plowed !== e.id) {
           car.plowed = e.id;
           damageCar(car, car.max * 0.5);
@@ -1552,7 +1554,7 @@ export function bossCharge(G, bt, dt, e, ph) {
           shake(0.3);
         }
       } // on its way to the screaming car it shoulders everything else aside
-      else if (car && !car.dead) {
+      else if (!car.dead) {
         damageCar(car, car.max * 0.75);
         car.jvx = (car.jvx || 0) + e.lx * 160;
         car.jvy = (car.jvy || 0) + e.ly * 160;
@@ -1839,7 +1841,7 @@ export function bossSprint(dt, e, ph) {
     sfx.crunch(e.x, e.y);
     sfx.boom2(e.x, e.y);
     chips(e.x + Math.cos(e.sa) * 40, e.y + Math.sin(e.sa) * 40, 12, null, 4, 300);
-    showStreak('It hit the wall', 'Shoot it in the back now');
+    showStreak(GS.time - (e.slamT ?? -9) < 1 ? 'It ran into a car' : 'It hit the wall', 'Shoot it in the back now');
     return;
   } // run it into a wall or a car and it reels
   if (Math.abs(angDiff(e.sa, want)) > 1.6 && Math.hypot(GS.P.x - e.x, GS.P.y - e.y) < 300 * GK) {

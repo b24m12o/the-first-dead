@@ -1,7 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // The Fire Chief's own fight (actors/chief-moves.js): a house is no hiding place from it, it takes the wall down and
 // comes through; kept off, it burns a line of fire down each side of you and comes between
-// them; from its first turn its engine burns and the blaze creeps; and Engine 4 going up beside it throws it down. It always comes in Engine 4, out of its cab's open door.
+// them; a car between you he pushes, goes round or slams into, never through; from its first turn its engine burns and the blaze creeps; and Engine 4 going up beside it throws it down. It always comes in Engine 4, out of its cab's open door.
 import { openGame, check } from './lib/harness.mjs';
 
 export const name = 'chief: through walls, the blaze, Engine 4';
@@ -20,7 +20,8 @@ export async function run(b) {
       q0 = GS.enemies.find(e => e.type === 'queen');
     }
     { const T = (GS.vehIn && GS.vehIn[0]) || engineOf(); if (T && q0) { out.side = Math.round(Math.abs(-(q0.x - T.x) * Math.sin(T.a) + (q0.y - T.y) * Math.cos(T.a))); out.along = Math.round((q0.x - T.x) * Math.cos(T.a) + (q0.y - T.y) * Math.sin(T.a)); out.cabDoor = +Math.max(...(T.door || [0])).toFixed(2); } }
-    for (let i = 0; i < 1500 && (!GS.boss || GS.state === 'cine'); i++) st(1);
+    for (let i = 0; i < 1500 && (!GS.boss || GS.state === 'cine'); i++) st(1); // (skipped, as he steps down)
+    out.up = (GS.boss && GS.boss.z) || 0;
     out.engine = !!engineOf();
     const q = GS.boss; if (!q || q.btype !== 'chief') return { err: 'no Chief: ' + (q && q.btype) };
     for (const e of GS.enemies) if (e !== q) e.dead = true;
@@ -65,6 +66,28 @@ export async function run(b) {
       }
       out.line = lined; out.lineL = L; out.lineR = R; out.lineNear = Math.round(near); GS.firePools.length = 0;
     }
+    // a car between you: at it on foot, and flat out at it. He used to go on through it as if it weren't there
+    {
+      const clear = (p, z) => { for (let i = 0; i <= 20; i++) { const t = ttype[Math.floor((p[1] + ((z[1] - p[1]) * i) / 20) / TILE) * MW + Math.floor((p[0] + ((z[0] - p[0]) * i) / 20) / TILE)]; if (t && t !== 6) return false; } return true; };
+      const P = GS.P; let n = 0, worst = 0, came = 0;
+      for (let k = 0; k < 9000 && n < 8; k++) {
+        const c = cars[Math.floor(rand(0, cars.length))], a = rand(0, TAU), at = d => [c.x + Math.cos(a) * d, c.y + Math.sin(a) * d], p = at(120), z = at(-130);
+        if (c.dead || !freeAround(p[0], p[1], 20) || !freeAround(z[0], z[1], 30) || roofed(p[0], p[1]) || !clear(p, z)) continue;
+        n++;
+        q.x = z[0]; q.y = z[1]; q.vx = q.vy = q.kx = q.ky = q.busyT = q.recT = q.stunT = 0; q.unw = q.br = q.rnd = null; q.line = 0; q.hp = q.maxHp; q.st = 'move';
+        q.face = q.a = Math.atan2(p[1] - z[1], p[0] - z[0]);
+        if (n % 2) { q.st = 'brace'; q.stT = 0.3; q.ra = q.a; } // (squared up to come before the car was between you)
+        let near = 1e9;
+        for (let i = 0; i < 60 * 9 && near > 75; i++) {
+          P.x = p[0]; P.y = p[1]; P.vx = P.vy = 0; q.mortT = q.extT = q.tailT = q.lnT = 99; st(1);
+          for (const e of GS.enemies) if (e !== q) e.dead = true;
+          near = Math.min(near, Math.hypot(q.x - p[0], q.y - p[1]));
+          if (inCarPt(q.x, q.y, -4)) worst++;
+        }
+        if (near <= 75) came++;
+      }
+      out.carN = n; out.carIn = worst; out.carCame = came; GS.firePools.length = 0; q.st = 'move'; q.busyT = q.recT = 0;
+    }
     // its first turn: the engine burns, the blaze creeps
     q.hp = q.maxHp * 0.6; st(60 * 12);
     const T = engineOf();
@@ -83,9 +106,14 @@ export async function run(b) {
     o.broke >= 1 || o.door, // (one block is a way in for him too: where his swing lands on the end of a wall)
     `hidden in a house, it should take the wall down: ${o.broke} wall blocks down in ${o.breakT} s (it at, the house, you: ${o.at})`
   );
+  check(!o.up, `his entrance skipped, he should have his feet on the road: ${o.up} px up`);
   check(
     o.line && o.lineL >= 3 && o.lineR >= 3 && o.lineNear < 260,
     `kept off, it should burn a line down each side of you and come to you between them: ${o.line}, ${o.lineL} and ${o.lineR} patches, as near as ${o.lineNear}`
+  );
+  check(
+    o.carN >= 6 && !o.carIn && o.carCame >= o.carN - 1,
+    `with a car between you he should come at you round it or push it, never through it: ${o.carN} cars, ${o.carIn} frames inside one, he got to you ${o.carCame} times`
   );
   check(
     o.burns && o.blaze >= 3,

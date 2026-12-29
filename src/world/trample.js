@@ -7,12 +7,12 @@ import { GS } from '../core/gs.js';
 import { GK } from '../core/scale.js';
 import { angDiff, clamp, d2, rand } from '../core/util.js';
 import { MH, MW, TILE, cars, crystals, fires, grid, trees, ttype } from './map.js';
-import { SQUARE, carHalf, carMoved, inCarPt } from './nav.js';
+import { SQUARE, carHalf, carMoved, inCarPt, offCar } from './nav.js';
 import { breakTile } from './physics.js';
 import { droppedTick } from './dropped.js';
 import { boxFelled } from './powerbox.js';
 import { crushCrystals } from '../game/combat.js';
-import { carAt, smoke } from './fire.js';
+import { carAt, damageCar, smoke } from './fire.js';
 import { occDirty } from '../render/lampocc.js';
 import { chips, decal, dust, shake, sparks } from '../render/effects.js';
 import { lineQ, quad } from '../render/sprites.js';
@@ -138,7 +138,8 @@ const hard = (x, y) => {
   const t = grid[ty * MW + tx] ? ttype[ty * MW + tx] : 0;
   return SQUARE(t) || t === 11;
 };
-const fits = (c, x, y, a) => {
+// (but: a car that's going along with it)
+const fits = (c, x, y, a, but = null) => {
   const [hl, hw] = carHalf(c),
     C = Math.cos(a),
     S = Math.sin(a);
@@ -147,7 +148,7 @@ const fits = (c, x, y, a) => {
       const px = x + C * u * hl - S * v * hw,
         py = y + S * u * hl + C * v * hw;
       if (hard(px, py)) return false;
-      if (cars.some(o => o !== c && d2(o.x, o.y, px, py) < 30 * 30)) return false;
+      if (cars.some(o => o !== c && o !== but && d2(o.x, o.y, px, py) < 30 * 30)) return false;
     }
   return true;
 };
@@ -204,6 +205,8 @@ function drag(c, C, S, hl, hw) {
     w.m.ky = 4.4 / L;
   }
 }
+// one shoulders a car along: 0 if it isn't against it, 1 if the car gives, 2 if it can't be moved (jammed against a wall
+// or another car)
 function shoveCar(e, c, dt) {
   const [hl, hw] = carHalf(c),
     C = Math.cos(c.a),
@@ -216,7 +219,7 @@ function shoveCar(e, c, dt) {
     qu = clamp(u, -hl, hl),
     qv = clamp(v, -hw, hw),
     gap = Math.hypot(u - qu, v - qv);
-  if (gap >= r) return false;
+  if (gap >= r) return 0;
   // pushed the way it's walking, and off to whichever side it's already on
   const sp = Math.hypot(e.vx, e.vy) || 1,
     fx = e.vx / sp,
@@ -225,7 +228,7 @@ function shoveCar(e, c, dt) {
     px = fx * 0.75 - (dx / out) * 0.45,
     py = fy * 0.75 - (dy / out) * 0.45,
     ahead = -(dx * fx + dy * fy); // (behind it already: let go of it)
-  if (ahead < -hw) return false;
+  if (ahead < -hw) return 0;
   const k = (c.truck ? 0.35 : 1) * CAR.v * clamp((r - gap) / 10, 0.25, 1) * clamp(sp / (70 * GK), 0.2, 1) * dt,
     // where it's leaning on it, off the car's middle: that end swings round
     tq = ((qu * C - qv * S) * py - (qu * S + qv * C) * px) / hl,
@@ -233,6 +236,20 @@ function shoveCar(e, c, dt) {
   let moved = false;
   if (fits(c, c.x + px * k, c.y + py * k, c.a + da)) (c.x += px * k), (c.y += py * k), (c.a += da), (moved = true);
   else if (fits(c, c.x, c.y, c.a + da)) (c.a += da), (moved = true);
+  else {
+    // parked up against another: the two of them go together, slower
+    const h = k * 0.6,
+      o = cars.find(
+        o => o !== c && !o.truck && d2(o.x, o.y, c.x, c.y) < 110 * 110 && fits(c, c.x + px * h, c.y + py * h, c.a, o)
+      );
+    if (o && fits(o, o.x + px * h, o.y + py * h, o.a, c)) {
+      for (const w of [c, o]) (w.x += px * h), (w.y += py * h);
+      const [l, w] = carHalf(o);
+      o.shoved = GS.time;
+      drag(o, Math.cos(o.a), Math.sin(o.a), l, w);
+      moved = true;
+    }
+  }
   if (!c.shoved || GS.time - c.shoved > 0.7) {
     sfx.crunch(c.x, c.y);
     shake(0.18);
@@ -242,10 +259,88 @@ function shoveCar(e, c, dt) {
   c.shoved = GS.time;
   c.jvx = (c.jvx || 0) + rand(-1, 1) * 260 * dt;
   c.jvy = (c.jvy || 0) + rand(-1, 1) * 260 * dt;
-  if (!moved) return true;
+  if (!moved) return 2;
   drag(c, C, S, hl, hw);
   if (thr('carDrag', 170)) noise(0.22, 0.1, 900, 300, 'bandpass', 0, spat(c.x, c.y));
-  return true;
+  return 1;
+}
+// ---------- a car, in the way ----------
+// However hard it leans, it never goes into one. It used to walk on through a car that couldn't move, or moved slower
+// than it walks, and ran through any car in a charge as if it weren't there. A car it can't shift it goes round, by the end
+// nearer the way it's going; flat out, it slams into it and pulls up there
+const CARBODY = 16, // (how near its middle comes to a car's side: the breadth of its body)
+  FAST = { charge: 1, sprint: 1, rush: 1 };
+const AT = { x: 0, y: 0, vx: 0, vy: 0 };
+function offCars(e, dt, stuck) {
+  if (GS.time < (e.thruT || 0)) return;
+  AT.x = e.x;
+  AT.y = e.y;
+  AT.vx = AT.vy = 0;
+  if (!offCar(AT, CARBODY)) return;
+  const dx = AT.x - e.x,
+    dy = AT.y - e.y,
+    d = Math.hypot(dx, dy);
+  if (d < 0.01) return;
+  const sp = Math.hypot(e.vx, e.vy),
+    nx = dx / d,
+    ny = dy / d,
+    k = Math.min(1, Math.max(2.5, sp * dt * 1.5) / d), // (come down inside one, it's eased out of it, not snapped)
+    into = -(e.vx * nx + e.vy * ny) / (sp || 1); // (1: head on)
+  e.x += dx * k;
+  e.y += dy * k;
+  if (FAST[e.st]) {
+    if (into > 0.5 && !(e.bait && near(e, e.bait.x, e.bait.y, 90))) slam(e, nx, ny); // (the car it's after: bossCharge)
+    return;
+  }
+  e.wgN = 0; // (it's only a car: not wedged in a building, enemy-ai.js giantWedge)
+  if (into < 0.15 || !stuck) return;
+  // round it: along its side, one way till it's by; if that way is shut too, the other
+  if (!e.rnd || GS.time - e.rnd.at > 0.5) {
+    const P = GS.P,
+      s = -ny * (P.x - e.x) + nx * (P.y - e.y);
+    e.rnd = { s: s < 0 ? -1 : 1, t: 0, x: e.x, y: e.y, n: 0 };
+  }
+  const R = e.rnd;
+  R.at = GS.time;
+  e.x += -ny * R.s * sp * into * dt;
+  e.y += nx * R.s * sp * into * dt;
+  if ((R.t += dt) < 1) return;
+  if (Math.hypot(e.x - R.x, e.y - R.y) < sp * 0.35) {
+    R.s = -R.s;
+    if (++R.n > 3) {
+      e.thruT = GS.time + 2; // (cars and walls on every side of it: over them it goes, as nothing else would get it out)
+      e.rnd = null;
+      return;
+    }
+  }
+  R.t = 0;
+  R.x = e.x;
+  R.y = e.y;
+}
+// flat out into a car: the car rocks on its springs and takes it, the giant stops dead
+function slam(e, nx, ny) {
+  if (GS.time - (e.slamT ?? -9) < 0.5) return;
+  e.slamT = GS.time;
+  const x = e.x - nx * CARBODY,
+    y = e.y - ny * CARBODY;
+  let c = null,
+    bd = 1e9;
+  for (const o of cars) {
+    const d = d2(o.x, o.y, x, y);
+    if (d < bd) (bd = d), (c = o);
+  }
+  if (c && bd < 70 * 70) {
+    c.jvx = (c.jvx || 0) - nx * 170;
+    c.jvy = (c.jvy || 0) - ny * 170;
+    c.jva = (c.jva || 0) + rand(-0.3, 0.3);
+    if (!c.engine) damageCar(c, c.max * 0.25); // (his own Engine 4 is made of more than that)
+  }
+  sparks(x, y, [1, 0.9, 0.6], 16, 320);
+  chips(x, y, 8, [0.75, 0.85, 0.9], 3, 260);
+  dust(x, y, 5, 60, 1, 0.8);
+  sfx.crunch(x, y);
+  shake(0.35);
+  if (e.st !== 'sprint') e.stT = 0; // (it ends there: queen.js, bossCharge; Patient Zero's own bolt reels: bossSprint)
 }
 // ---------- the giants ----------
 const near = (e, x, y, r) => d2(e.x, e.y, x, y) < r * r;
@@ -285,13 +380,21 @@ export function trampleTick(dt) {
         boxFelled(c, ux, uy);
         open(Math.floor(c.x / TILE), Math.floor(c.y / TILE));
       }
-    if (e.st === 'charge' || e.st === 'sprint' || e.st === 'rush') continue; // (flat out at a car is its own thing: bosses.js)
-    let held = false;
-    for (const c of cars) if (near(e, c.x, c.y, e.r + (c.truck ? 64 : 44)) && shoveCar(e, c, dt)) held = true;
-    if (held) {
+    const chased = e.chase; // (down the road after the truck, it knocks them aside as it runs: chase.js)
+    let held = 0;
+    // (Roadkill after a screaming car throws any other out of its way: bossCharge)
+    const plow = e.st === 'charge' && e.bait && !e.bait.dead;
+    if (plow || !FAST[e.st])
+      for (const c of cars) {
+        if (c === (plow && e.bait) || !near(e, c.x, c.y, e.r + (c.truck ? 64 : 44))) continue;
+        const h = shoveCar(e, c, plow ? dt * 3 : dt);
+        held = Math.max(held, h && c.truck ? 2 : h); // (a truck gives an inch at a time: it goes round one)
+      }
+    if (!plow && (held === 1 || (held && chased))) {
       // it leans into it: slower while it has a car against it
       e.x -= e.vx * dt * 0.4;
       e.y -= e.vy * dt * 0.4;
     }
+    if (!chased && !(plow && held === 1) && !e.unw) offCars(e, dt, held !== 1);
   }
 }
