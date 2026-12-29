@@ -209,6 +209,110 @@ const inBanks = (tx, ty) => {
   const [l, r] = riverAt(ty + 0.5);
   return tx + 0.5 > l && tx + 0.5 < r;
 };
+// The bridge's railings: a waist-high line, not a tile, so they have rules of their own. Shots and sight go over them;
+// a body doesn't, and whoever wants to be on the other side goes round the nearer end
+const RAIL_W = 2.6; // half how thick it is: its kerb
+// does the straight way there cross one, or pass its end closer than m?
+export function railAcross(x0, y0, x1, y1, m = 2) {
+  if (!SPAN.on) return null;
+  let hit = null; // (the first it comes to)
+  for (const q of SPAN.rails) {
+    if (y0 < q[0] === y1 < q[0]) continue;
+    const x = x0 + ((x1 - x0) * (q[0] - y0)) / (y1 - y0);
+    if (x > q[1] - m && x < q[2] + m && !(hit && Math.abs(hit[0] - y0) < Math.abs(q[0] - y0))) hit = q;
+  }
+  return hit;
+}
+// where to walk to first, if one's in the way: [x, y, open], just past whichever end is the shorter way round, and once
+// there a step on to the other side. Not open: something stands there (the Guard's sandbags), and it's the flow field's way they
+// want. null: nothing in the way
+export function roundRail(x, y, tx, ty) {
+  let q = railAcross(x, y, tx, ty, 12), // (a body's width clear of the end: any nearer and they stood rubbing at it)
+    X = 0;
+  if (q) {
+    const a = q[1] - 18,
+      b = q[2] + 18,
+      y0 = q[0],
+      via = X => Math.hypot(X - x, y0 - y) + Math.hypot(tx - X, ty - y0);
+    X = via(a) <= via(b) ? a : b;
+  } else if (SPAN.on)
+    // level with it, just past its end, and off along it: on round first, or they turned into the end of it and back
+    for (const r of SPAN.rails) {
+      if (Math.abs(y - r[0]) > 10 || ty < r[0] !== y < r[0]) continue;
+      if (x < r[1] && x > r[1] - 30 && tx > r[1]) X = r[1] - 18;
+      else if (x > r[2] && x < r[2] + 30 && tx < r[2]) X = r[2] + 18;
+      else continue;
+      q = r;
+    }
+  if (!q) return null;
+  const Y = x > q[1] - 10 && x < q[2] + 10 ? q[0] : q[0] + (ty < q[0] ? -13 : 13); // (out past the end, then over the line)
+  return [X, Y, !blockPt(X, Y) && walkLine(x, y, X, Y)];
+}
+// the next tile on the way to you, by the flow field, from (x, y): its middle; null if there's none nearer
+export function downFlow(x, y) {
+  const cx = Math.floor(x / TILE),
+    cy = Math.floor(y / TILE);
+  let best = flow[cy * MW + cx],
+    at = null;
+  for (const [ox, oy] of N8) {
+    const nx = cx + ox,
+      ny = cy + oy;
+    if (isWall(nx, ny) || (ox && oy && (isWall(cx + ox, cy) || isWall(cx, cy + oy))) || railCut(cx, cy, nx, ny))
+      continue;
+    const v = flow[ny * MW + nx] + (ox && oy ? 0.8 : 0);
+    if (v < best) {
+      best = v;
+      at = [(nx + 0.5) * TILE, (ny + 0.5) * TILE];
+    }
+  }
+  return at;
+}
+// one between two tiles, one above the other or corner to corner
+export function railCut(tx, ty, nx, ny) {
+  if (!SPAN.on || ty === ny) return false;
+  const row = Math.max(ty, ny),
+    in_ = (q, x) => (x + 0.5) * TILE > q[1] && (x + 0.5) * TILE < q[2];
+  for (const q of SPAN.rails) if (Math.round(q[0] / TILE) === row && (in_(q, tx) || in_(q, nx))) return true;
+  return false;
+}
+function railOut(o, r) {
+  let hit = false;
+  for (const [y, x0, x1] of SPAN.rails) {
+    const dy = o.y - y,
+      R = r + RAIL_W;
+    if (Math.abs(dy) >= R || o.x <= x0 - R || o.x >= x1 + R) continue;
+    const dx = o.x - clamp(o.x, x0, x1),
+      d = Math.hypot(dx, dy);
+    if (d >= R) continue;
+    const ux = dx ? dx / d : 0,
+      uy = dx ? dy / d : dy < 0 ? -1 : 1, // (a hair from the middle of it is still on that side)
+      vn = o.vx * ux + o.vy * uy;
+    o.x += ux * (R - d);
+    o.y += uy * (R - d);
+    if (vn < 0) {
+      o.vx -= vn * ux;
+      o.vy -= vn * uy;
+    }
+    hit = true;
+  }
+  return hit;
+}
+// The dead, once they've shoved each other apart: a crowd leaning on a railing pushed the ones in front through it (it's a
+// line, and there's no inside of it to be put back out of). Whoever was on the other side a step ago goes back there
+export function holdRails(L) {
+  if (!SPAN.on) return;
+  for (const e of L) {
+    if (e.dead || e.fly || e.big) continue;
+    if (e.st !== 'jump' && GS.time - e.railT < 0.1) {
+      const q = railAcross(e.railX, e.railY, e.x, e.y);
+      if (q) e.y = q[0] + (e.railY < q[0] ? -1 : 1) * (e.r + RAIL_W);
+      railOut(e, e.r);
+    }
+    e.railX = e.x;
+    e.railY = e.y;
+    e.railT = GS.time;
+  }
+}
 export function collide(o, r = o.cr || o.r, only = null) {
   let hit = false;
   {
@@ -340,6 +444,7 @@ export function collide(o, r = o.cr || o.r, only = null) {
       }
     }
   if (SPAN.on && (!only || only(11)) && bankOut(o, r)) hit = true;
+  if (SPAN.on && !only && railOut(o, r)) hit = true;
   return hit;
 }
 export function solidPt(x, y) {
@@ -397,7 +502,7 @@ export function walkLine(x0, y0, x1, y1) {
   for (let i = 1; i < n; i++)
     if (isWall(Math.floor((x0 + ((x1 - x0) * i) / n) / TILE), Math.floor((y0 + ((y1 - y0) * i) / n) / TILE)))
       return false;
-  return true;
+  return !railAcross(x0, y0, x1, y1);
 }
 export let flow;
 let flowAt;
@@ -406,6 +511,7 @@ let dens, heap;
 // so a crowd spills into side streets and alleys and comes at you from several sides instead of in one queue
 export function dijk(out, seeds, crowd, blk = grid, pen = null, step = null) {
   out.fill(65535);
+  const rail = SPAN.on && blk !== gblk; // (a giant steps over it)
   let n = 0;
   const push = k => {
     let i = n++;
@@ -469,6 +575,7 @@ export function dijk(out, seeds, crowd, blk = grid, pen = null, step = null) {
                 ? c + MW
                 : -1;
       if (nb < 0 || blk[nb] || (step && !step(c, nb))) continue;
+      if (rail && q > 1 && railCut(cx, cy, cx, cy + (q === 2 ? -1 : 1))) continue;
       const nd = dc + 2 + (crowd ? Math.min(6, dens[nb] * 2) : 0) + (pen ? pen[nb] : 0);
       if (nd < out[nb]) {
         out[nb] = nd;
@@ -596,6 +703,13 @@ export function steer(e, tx, ty, fld, inView) {
   const dx = tx - e.x,
     dy = ty - e.y,
     d = Math.hypot(dx, dy) || 1;
+  const rail = SPAN.on && !e.fly && !e.big ? roundRail(e.x, e.y, tx, ty) : null; // (one of the bridge's railings between)
+  if (rail && rail[2]) {
+    const gx = rail[0] - e.x,
+      gy = rail[1] - e.y,
+      g = Math.hypot(gx, gy) || 1;
+    return [gx / g, gy / g, d];
+  }
   if (e.fly || inView) return [dx / d, dy / d, d];
   if (e.big) {
     if (!(GS.time < (e.gLosT || 0))) {
@@ -628,7 +742,7 @@ export function steer(e, tx, ty, fld, inView) {
       g = Math.hypot(gx, gy) || 1;
     return [gx / g, gy / g, d];
   } // a giant walks straight at you when it can see you, and round the block when it can't
-  if ((fld ? d < 150 * GK : e.los && d < 520 * GK) && !(GS.time < (e.flowT || 0)))
+  if (!rail && (fld ? d < 150 * GK : e.los && d < 520 * GK) && !(GS.time < (e.flowT || 0)))
     return d < e.r * 2 + 24 ? [dx / d, dy / d, d] : crowdDir(e, dx, dy, d, tx, ty);
   const F = fld || flow,
     cx = Math.floor(e.x / TILE),
@@ -640,7 +754,7 @@ export function steer(e, tx, ty, fld, inView) {
   for (const [ox, oy] of N8) {
     const nx = cx + ox,
       ny = cy + oy;
-    if (isWall(nx, ny)) continue;
+    if (isWall(nx, ny) || railCut(cx, cy, nx, ny)) continue;
     if (run) {
       // (up against a fence, in its own tile: not to the far side of it. It pushed at the wire for a minute on end)
       if (

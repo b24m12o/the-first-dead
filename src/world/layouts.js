@@ -41,6 +41,7 @@ export const riverPh = () => RIVER.ph;
 // house and the box on its wall that works it, in px
 export const SPAN = {
   on: false,
+  rails: [], // its two railings, bank to bank: [y, x from, x to], in px (world/nav.js)
   x0: 27,
   x1: 33,
   y0: 26,
@@ -1005,19 +1006,27 @@ export const LAYOUTS = {
     for (const x of [24.4, 35.6]) k.lampAt(x * TILE, 34.5 * TILE + 14, x * TILE, 34.5 * TILE - 46);
     for (const [x, y] of clear) k.clear(x, y);
     campDone();
-    // its railings, bank to bank: over the part that opens they're there only while it's down
+    // its railings, bank to bank: over the part that opens they're there only while it's down. Solid: where they run on
+    // over the bank you walked through them. No length of them stands wholly on the bank (one ran on into the Guard's gun
+    // nest, and shut you in it)
+    SPAN.rails = [];
     for (const [y, s] of [
       [SPAN.y0, 1],
       [SPAN.y1, -1],
     ]) {
       const [l, r] = riverAt(y),
-        x0 = Math.floor(l) - 1;
-      for (let x = SPAN.x0 - 2; x >= x0 - 1; x -= 2)
+        rail = [y * TILE + s * 2, SPAN.x0 * TILE, SPAN.x1 * TILE];
+      SPAN.rails.push(rail);
+      for (let x = SPAN.x0 - 2; x + 2 > l; x -= 2) {
         PIT.props.push({ kind: 'rail', x: (x + 1) * TILE, y: y * TILE + s * 2, a: 0 });
+        rail[1] = x * TILE;
+      }
       for (let x = SPAN.x0; x < SPAN.x1; x += 2)
         PIT.props.push({ kind: 'rail', x: (x + 1) * TILE, y: y * TILE + s * 2, a: 0, span: true });
-      for (let x = SPAN.x1; x <= Math.ceil(r); x += 2)
+      for (let x = SPAN.x1; x < r; x += 2) {
         PIT.props.push({ kind: 'rail', x: (x + 1) * TILE, y: y * TILE + s * 2, a: 0 });
+        rail[2] = (x + 2) * TILE;
+      }
     }
   },
   // County Hospital: the main building (two wings and the lobby between), its car park on the road, the annex

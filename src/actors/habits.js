@@ -8,7 +8,7 @@ import { GK } from '../core/scale.js';
 import { GS } from '../core/gs.js';
 import { TAU, angDiff, d2, rand } from '../core/util.js';
 import { S } from '../game/state.js';
-import { firstSolid, los, query } from '../world/nav.js';
+import { firstSolid, los, query, railAcross } from '../world/nav.js';
 import { cars } from '../world/map.js';
 import { sfx } from '../audio/sfx.js';
 
@@ -49,7 +49,7 @@ function views(p, r, room) {
     const a = (k / 14) * TAU,
       x = p.x + Math.cos(a) * r,
       y = p.y + Math.sin(a) * r;
-    if (!room(x, y) || !los(p.x, p.y, x, y)) continue;
+    if (!room(x, y) || !los(p.x, p.y, x, y) || railAcross(p.x, p.y, x, y)) continue;
     const h = firstSolid(x, y, x + Math.cos(a) * 640, y + Math.sin(a) * 640, 14);
     L.push({ x, y, face: a, v: h ? Math.hypot(h.x - x, h.y - y) : 640 });
   }

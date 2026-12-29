@@ -7,7 +7,7 @@ import { TS } from '../core/settings.js';
 import { ui } from '../render/gl.js';
 import { viewH, viewW } from '../render/sprites.js';
 import { MH, MW, TILE, WH, WW, isWall } from '../world/map.js';
-import { N8, collide, flow, los, query, blockPt } from '../world/nav.js';
+import { N8, collide, flow, los, query, blockPt, railAcross } from '../world/nav.js';
 import { budKey, playR, playS, thr, tone } from '../audio/audio.js';
 import { muzzleOf } from './player-weapons.js';
 import { sfx } from '../audio/sfx.js';
@@ -656,7 +656,8 @@ export function buddySlot(p, s, i, taken, wide = false) {
         blockPt(x - 13 * GK, y) ||
         blockPt(x, y + 13 * GK) ||
         blockPt(x, y - 13 * GK) ||
-        !los(p.x, p.y, x, y)
+        !los(p.x, p.y, x, y) ||
+        railAcross(p.x, p.y, x, y)
       )
         continue;
       if (Math.abs(angDiff(p.aimA, a)) < 0.55 || taken.some(q => d2(q[0], q[1], x, y) < gap ** 2)) continue;

@@ -32,8 +32,19 @@ import { TAU, angDiff, clamp, d2, damp, keepIf, lerp, rand, randi } from './util
 import { GUNS } from '../game/arsenal.js';
 import { ZOOM, viewH, viewW } from '../render/sprites.js';
 import { R } from '../render/atlas.js';
-import { MW, TILE, WH, WW, isWall } from '../world/map.js';
-import { blockPt, N8, buildFlow, collide, flow, los, rebuildHash, solidPt } from '../world/nav.js';
+import { WH, WW } from '../world/map.js';
+import {
+  blockPt,
+  buildFlow,
+  collide,
+  downFlow,
+  holdRails,
+  los,
+  railAcross,
+  rebuildHash,
+  roundRail,
+  solidPt,
+} from '../world/nav.js';
 import { mendAll } from '../world/mend.js';
 import { SBV, noise, playS, spat, thr } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
@@ -217,6 +228,7 @@ function clearWay(s, x, y) {
     dl = Math.hypot(dx, dy) || 1,
     ox = (-dy / dl) * s.r,
     oy = (dx / dl) * s.r;
+  if (railAcross(s.x, s.y, x, y, s.r + 3)) return false; // (the bridge's railing: seen over, not walked through)
   return los(s.x, s.y, x, y) && los(s.x + ox, s.y + oy, x + ox, y + oy) && los(s.x - ox, s.y - oy, x - ox, y - oy);
 }
 export function update(dt) {
@@ -493,6 +505,7 @@ export function update(dt) {
       !!p.trouble !== !!sl.tr ||
       Math.hypot(p.x - sl.px, p.y - sl.py) > (pspd > 60 * GK ? 0 : 30 * GK) ||
       solidPt(sl.x, sl.y) ||
+      (sl.over && !railAcross(s.x, s.y, p.x, p.y)) ||
       (s.coneT = sl && Math.abs(angDiff(p.aimA, Math.atan2(sl.y - p.y, sl.x - p.x))) < 0.4 ? (s.coneT || 0) + dt : 0) >
         0.35 ||
       (s.stuckT || 0) > 0.8 ||
@@ -503,10 +516,11 @@ export function update(dt) {
         s.avoid = { x: sl.x, y: sl.y, t: GS.time + 3 };
         s.fails = (s.fails || 0) + 1;
       } else s.fails = 0;
-      const b = s.fails >= 2 ? null : buddySlot(p, s, i, taken, wide);
+      const b = s.fails >= 2 ? null : buddySlot(p, s, i, taken, wide),
+        over = !b && !!railAcross(s.x, s.y, p.x, p.y); // (a railing between: they come to you, round it, and look again)
       sl = s.slot = b
         ? { x: b[0], y: b[1], px: p.x, py: p.y, wide, tr: p.trouble }
-        : { x: s.x, y: s.y, px: p.x, py: p.y, wide, tr: p.trouble };
+        : { x: over ? p.x : s.x, y: over ? p.y : s.y, px: p.x, py: p.y, wide, tr: p.trouble, over };
       if (!b) s.fails = 0;
       s.stuckT = 0;
       s.pgD = undefined;
@@ -546,41 +560,34 @@ export function update(dt) {
       dy = ty - s.y,
       dd = Math.hypot(dx, dy),
       pd = Math.hypot(p.x - s.x, p.y - s.y);
+    const rail = roundRail(s.x, s.y, tx, ty),
+      left = rail ? Math.hypot(rail[0] - s.x, rail[1] - s.y) + Math.hypot(p.x - rail[0], p.y - rail[1]) : pd; // how far they have to go to you (round the end of a railing it's further off at first)
     let dvx = 0,
       dvy = 0;
     if (dd > 22 * GK && !(s.react > 0 && dd < 160 * GK)) {
       let ux = dx / dd,
         uy = dy / dd;
       const shut = !clearWay(s, tx, ty), // (no way as wide as they are straight to their spot)
-        foot = pd > 110 * GK && pd < FOOT.near && (s.flowT > 0 || shut) ? footStep(s, p) : null;
+        byRail = rail && rail[2] && pd < 260 * GK, // (round the end of the bridge's railing)
+        foot = !byRail && pd > 110 * GK && pd < FOOT.near && (s.flowT > 0 || shut) ? footStep(s, p) : null;
       if (foot) {
         const gx = foot.x - s.x,
           gy = foot.y - s.y,
           g = Math.hypot(gx, gy) || 1;
         ux = gx / g;
         uy = gy / g;
+      } else if (byRail) {
+        const g = Math.hypot(rail[0] - s.x, rail[1] - s.y) || 1;
+        ux = (rail[0] - s.x) / g;
+        uy = (rail[1] - s.y) / g;
       } // you're near but out of their sight: they follow your footsteps, the way you went (squeezed past a wreck's end,
       // say, where the map's tiles call it shut and the flow field would take them the long way back round)
-      else if (pd > 110 * GK && (s.flowT > 0 || shut)) {
-        const cx = Math.floor(s.x / TILE), // the flow field leads to you, so it only helps from further out
-          cy = Math.floor(s.y / TILE);
-        let best = flow[cy * MW + cx],
-          bx = cx,
-          by = cy; // no clear line: walk the player's flow field round the obstacle
-        for (const [ox2, oy2] of N8) {
-          const nx = cx + ox2,
-            ny = cy + oy2;
-          if (isWall(nx, ny) || (ox2 && oy2 && (isWall(cx + ox2, cy) || isWall(cx, cy + oy2)))) continue;
-          const v = flow[ny * MW + nx] + (ox2 && oy2 ? 0.8 : 0);
-          if (v < best) {
-            best = v;
-            bx = nx;
-            by = ny;
-          }
-        }
-        if (bx !== cx || by !== cy) {
-          const gx = (bx + 0.5) * TILE - s.x,
-            gy = (by + 0.5) * TILE - s.y,
+      else if (rail || (pd > 110 * GK && (s.flowT > 0 || shut))) {
+        // the flow field leads to you, so it only helps from further out. No clear line: they walk it round the obstacle
+        const at = downFlow(s.x, s.y);
+        if (at) {
+          const gx = at[0] - s.x,
+            gy = at[1] - s.y,
             g = Math.hypot(gx, gy) || 1;
           ux = gx / g;
           uy = gy / g;
@@ -634,8 +641,8 @@ export function update(dt) {
     s.chkT = (s.chkT || 0) - dt;
     if (s.chkT <= 0) {
       s.chkT = 0.5;
-      const closed = (s.lastPd ?? pd) - pd;
-      s.lastPd = pd;
+      const closed = (s.lastPd ?? left) - left;
+      s.lastPd = left;
       if (dd > 60 * GK && closed < 15) {
         s.flowT = 1.5;
       }
@@ -948,6 +955,7 @@ export function update(dt) {
       }
     }
   }
+  holdRails(GS.enemies); // (once they've been shoved about by each other and the drums)
   for (const b of GS.pbullets) updatePBullet(b, dt);
   for (const m of GS.darts) {
     if (m.t < 0) {

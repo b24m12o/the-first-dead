@@ -5,7 +5,7 @@ import { siegeTarget, tickSiege } from './siege.js';
 import { angDiff, d2, damp, lerp, randi } from '../core/util.js';
 import { viewH, viewW } from '../render/sprites.js';
 import { R } from '../render/atlas.js';
-import { collide, los, query, solidPt } from '../world/nav.js';
+import { collide, downFlow, los, query, roundRail, solidPt } from '../world/nav.js';
 import { playS } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
 import { cam } from './state.js';
@@ -226,6 +226,9 @@ export function updateObjective(dt) {
         tx = sl.x;
         ty = sl.y;
       }
+      const w = roundRail(s.x, s.y, tx, ty),
+        at = w && (w[2] ? w : downFlow(s.x, s.y));
+      if (at) [tx, ty] = at; // (round the end of the bridge's railing)
     } // behind you as you walk; when you stop, they stop: no circling round you while you aim
     const dx = tx - s.x,
       dy = ty - s.y,

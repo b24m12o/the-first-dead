@@ -8,7 +8,7 @@ import { GK } from '../core/scale.js';
 import { GS } from '../core/gs.js';
 import { TAU, angDiff, d2, damp, lerp } from '../core/util.js';
 import { S } from '../game/state.js';
-import { blockPt, collide, firstSolid, los, query } from '../world/nav.js';
+import { blockPt, collide, firstSolid, los, query, railAcross } from '../world/nav.js';
 import { budLook, buddyShoot } from './backups.js';
 import { giveHabits } from './habits.js';
 import { boardCab, canHolder, handOver, takeCan, truckWork } from '../game/journey.js';
@@ -34,6 +34,7 @@ const clear = (s, x, y) => {
     l = Math.hypot(dx, dy) || 1,
     ox = (-dy / l) * s.r,
     oy = (dx / l) * s.r;
+  if (railAcross(s.x, s.y, x, y, s.r + 3)) return false; // (the bridge's railing: seen over, not walked through)
   return los(s.x, s.y, x, y) && los(s.x + ox, s.y + oy, x + ox, y + oy) && los(s.x - ox, s.y - oy, x - ox, y - oy);
 };
 const room = (x, y, r = 11 * GK) =>

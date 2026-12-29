@@ -44,6 +44,7 @@ const ALL = [
   'truckpark',
   'quarryshot',
   'walls',
+  'railing',
   'magnet',
   'restock',
   'headstones',
