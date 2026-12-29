@@ -42,8 +42,8 @@ const RIDE = String.raw`(() => {
   if (GS.P.ride !== 'truck') return { err: 'never climbed aboard' };
   // on the roof's gun: his hands on it, and it comes round with him to the aim, turning, not in a frame
   for (let i = 0; i < 90; i++) fr();
-  { const K = T.gun, a0 = K.a; mouse.x = VW - mouse.x; mouse.y = VH - mouse.y; let step = 0, a = K.a; for (let i = 0; i < 40; i++) { fr(); fig3dFrame(); drawHero3D(GS.P); queue.length = qRow.length = 0; step = Math.max(step, Math.abs(angDiff(a, K.a))); a = K.a; }
-    g.gun = { on: GS.P.hmg === K && K.k === 1, off: Math.abs(angDiff(K.a, GS.P.aimA)), step, turned: Math.abs(angDiff(a0, K.a)) > 0.5 };
+  { const K = T.gun, a0 = K.a; mouse.x = VW - mouse.x; mouse.y = VH - mouse.y; let step = 0, a = K.a, soon = 0; for (let i = 0; i < 150; i++) { if (i === 6) soon = Math.abs(angDiff(a0, K.a)); fr(); fig3dFrame(); drawHero3D(GS.P); queue.length = qRow.length = 0; step = Math.max(step, Math.abs(angDiff(a, K.a))); a = K.a; }
+    g.gun = { on: GS.P.hmg === K && K.k === 1, off: Math.abs(angDiff(K.a, GS.P.aimA)), step, soon, turned: Math.abs(angDiff(a0, K.a)) > 0.5 };
     // (and neither arm pulled out straight: how far each elbow is open, 180 straight)
     if (GS.P._r3 !== undefined) { const M = FIG.models.hero, q0 = GS.P._r3 * (NB * 3 + 8) * 4, at = b => { const q = q0 + b * 12, v = M.rest[b], D = DATA; return [0, 4, 8].map(i => D[q + i] * v[0] + D[q + i + 1] * v[1] + D[q + i + 2] * v[2] + D[q + i + 3]); };
       g.gun.arms = [6, 10].map(b => { const e = at(b + 2), u = at(b + 1).map((v, i) => v - e[i]), w = at(b + 3).map((v, i) => v - e[i]); return Math.round(Math.acos((u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / Math.hypot(...u) / Math.hypot(...w)) * 57.3); }); } }
@@ -104,8 +104,8 @@ export async function run(b) {
     `on the truck's gun, both his arms should be bent, not pulled out straight: elbows at ${o.g.gun.arms} degrees`
   );
   check(
-    o.g.gun.on && o.g.gun.off < 0.02 && o.g.gun.turned && o.g.gun.step < 0.2,
-    `on the truck's gun, his hands should be on it and it should turn with him: ${JSON.stringify(o.g.gun)}`
+    o.g.gun.on && o.g.gun.off < 0.02 && o.g.gun.turned && o.g.gun.step < 0.065 && o.g.gun.soon < 0.12,
+    `on the truck's gun, his hands should be on it and it should turn with him, its weight in it (slow to start, 3.4 radians a second at most): ${JSON.stringify(o.g.gun)}`
   );
   check(
     !o.block || (o.gap <= 1 && o.far <= 12 && o.into >= -8),

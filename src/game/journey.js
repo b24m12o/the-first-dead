@@ -42,7 +42,7 @@ import { CHASE, chaseSpeedK, chaseStop, endChase, startChase, tickChase } from '
 import { muzzleOf } from '../actors/player-weapons.js';
 import { carTop, pourU } from '../render/fig3d.js';
 import { GUN_U, LADDER, climbAt } from '../render/ladder.js';
-import { gunTurn, holdOf, setTruckGun, truckGunShot } from './truckgun.js';
+import { TGUN, gunTurn, holdOf, setTruckGun, truckGunShot } from './truckgun.js';
 
 export const journeyOn = () => !!(GS.RUN && GS.RUN.journey && !GS.RUN.hm && !GS.RUN.practice);
 export const stopNow = () => (GS.RUN && Number.isInteger(GS.RUN.stop) ? GS.RUN.stop : stopAt(GS.wave + 1));
@@ -1932,7 +1932,6 @@ function tickRide(dt, onLeave) {
       P.inv = Math.max(P.inv, 0.2);
       if (climbTick(T, P, dt)) {
         T.climb = null;
-        r.on = 0;
         P.ride = 'truck';
         P.inv = 1e9;
         P.vx = P.vy = 0;
@@ -1957,15 +1956,8 @@ function tickRide(dt, onLeave) {
   P.vy = Math.sin(T.a) * v;
   P.inv = 1e9;
   P.hp = Math.max(P.hp, 1);
-  // (just up on it, he swings round to where you aim: it doesn't fire yet; then it's on your aim exactly)
-  r.on = (r.on || 0) + dt;
-  P.aimA = gunTurn(
-    P.aimA,
-    P.aimA +
-      angDiff(P.aimA, Math.atan2(cam.y + mouse.y / ZOOM - P.y, cam.x + mouse.x / ZOOM - P.x)) *
-        (r.on < 1 ? damp(9, dt) + (1 - damp(9, dt)) * r.on ** 4 : 1),
-    dt
-  );
+  // (he shoves the gun round after your aim: it's heavy, truckgun.js)
+  P.aimA = gunTurn(T, P.aimA, Math.atan2(cam.y + mouse.y / ZOOM - P.y, cam.x + mouse.x / ZOOM - P.x), dt);
   P.bodyA += angDiff(P.bodyA, P.aimA) * damp(10, dt);
   setTruckGun(T, P, 1, dt);
   mountedGun(r, P, dt);
@@ -2022,7 +2014,7 @@ function tickRide(dt, onLeave) {
   for (const z of GS.enemies) if (z.cling && !z.dead) cl++;
   query(T.x, T.y, TL / 2 + 40, z => {
     if (z.dead || z.type === 'queen' || z.fly || z.cling) return;
-    if (outOfBox(T, z, z.r * 0.7) && !z.crawl && cl < 6 && Math.random() < dt * (v < 60 ? 1.5 : 0.4)) {
+    if (outOfBox(T, z, z.r * 0.7) && !z.crawl && cl < 6 && Math.random() < dt * CLING.grab * (v < 60 ? 1 : 0.27)) {
       // (a hold, now and then: about once in two-thirds of a second against a slow truck, in two and a half moving)
       const c = Math.cos(T.a),
         sn = Math.sin(T.a),
@@ -2033,7 +2025,7 @@ function tickRide(dt, onLeave) {
         u: clamp(rx * c + ry * sn, CLING.u0 + 6, CLING.u1 - 4),
         w: (Math.sign(w0) || 1) * (CLING.w + 6),
         t: 0,
-        hitT: 0.9,
+        hitT: CLING.first,
       }; // (against the box's side, up it: fig3d.js)
       sfx.growl(z.x, z.y); // one has a hold of the side
       cl++;
@@ -2139,8 +2131,9 @@ function mountedGun(r, P, dt) {
     vx: Math.cos(a) * 1500,
     vy: Math.sin(a) * 1500,
     life: 0.6,
-    dmg: 40 + 2.5 * GS.wave,
-    pierce: 1,
+    dmg: TGUN.dmg + 2.5 * GS.wave,
+    pierce: TGUN.pierce,
+    kb: TGUN.kb,
     bounce: 0,
     hits: [],
   });

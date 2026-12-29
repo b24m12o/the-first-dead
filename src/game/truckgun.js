@@ -11,9 +11,12 @@ import { lineQ, setH } from '../render/sprites.js';
 import { drawOnTruck, drawPick3D, pickTurn } from '../render/fig3d.js';
 import { part } from '../render/effects.js';
 import { GUN_U, LADDER, PICK } from '../render/ladder.js';
-import { HMG, drawHmg } from './guardpost.js';
+import { HMG, drawHmg, swing } from './guardpost.js';
 
-const TURN = 10; // how fast it comes round at most, radians a second: half round in a third of a second
+// its weight, to turn: gun, shield, belts and the steel floor with you on it (guardpost.js swing): half round in a
+// little over a second. And its rounds, heavy too: they go on through two more, and throw back what they hit. (Turned
+// in a third of a second, as it was, with rounds that did less, a ride was as hard as this: tried over whole rides)
+export const TGUN = { turn: 3.4, push: 11, dmg: 44, pierce: 2, kb: 1.8 };
 // where it is, this frame, on the truck; p: who's on it, or taking hold of it (k: how far)
 export function setTruckGun(T, p, k, dt) {
   const K = T.gun || (T.gun = { x: 0, y: 0, a: T.a, off: 0, k: 0, kick: 0, hot: 0, load: 0, z: LADDER.roof });
@@ -21,7 +24,10 @@ export function setTruckGun(T, p, k, dt) {
   K.on = k > 0;
   K.kick = Math.max(0, K.kick - dt * 14);
   if (k >= 1) K.off = angDiff(T.a, p.aimA);
-  else K.off *= 1 - damp(3, dt); // (left as it was, it swings back round to the front)
+  else {
+    K.off *= 1 - damp(3, dt); // (left as it was, it swings back round to the front)
+    K.w = 0;
+  }
   K.a = T.a + K.off;
   K.x = T.x + Math.cos(T.a) * GUN_U + Math.cos(K.a) * HMG.back;
   K.y = T.y + Math.sin(T.a) * GUN_U + Math.sin(K.a) * HMG.back;
@@ -31,8 +37,9 @@ export function setTruckGun(T, p, k, dt) {
 }
 // taking hold of it, u from 0 to 1 (journey.js climbTick)
 export const holdOf = u => clamp(u / PICK, 0, 1);
-// round to where you aim, no quicker than it turns
-export const gunTurn = (a, to, dt) => a + clamp(angDiff(a, to), -TURN * dt, TURN * dt);
+// round toward where you aim, as its weight lets it
+export const gunTurn = (T, a, to, dt) =>
+  a + swing(T.gun || setTruckGun(T, null, 0, 0), a, to, dt, TGUN.turn, TGUN.push);
 export function truckGunShot(T, p) {
   const K = T.gun,
     c = Math.cos(K.a),
