@@ -926,13 +926,25 @@ export function update(dt) {
   }
   for (const b of GS.opened.length ? [...GS.barrels, ...GS.opened] : GS.barrels) {
     if (b.dead) continue;
+    const fresh = !b.met; // (put down this moment)
+    b.met = true;
     for (let oi = -1; oi < GS.enemies.length; oi++) {
       const o = oi < 0 ? p : GS.enemies[oi];
       if (o.dead || o.fly || o.st === 'jump') continue;
-      const rr2 = b.r + o.r,
-        dd = d2(o.x, o.y, b.x, b.y);
-      if (dd < rr2 * rr2 && dd > 0.01) {
+      let rr2 = b.r + o.r;
+      const dd = d2(o.x, o.y, b.x, b.y);
+      if (dd >= rr2 * rr2) {
+        if (b.by) b.by.delete(o);
+      } else if (dd > 0.01) {
         const d = Math.sqrt(dd);
+        // whoever was right by it as it was put down (you, with a can of fuel at your feet) isn't thrown clear of it: no
+        // nearer than they are, and as solid as ever once they've stepped off. It shoved you half a pace, in one frame
+        if (fresh && !o.big) (b.by = b.by || new Map()).set(o, d);
+        const gap = b.by && b.by.get(o);
+        if (gap !== undefined) {
+          if (d > gap) b.by.set(o, d);
+          rr2 = Math.max(gap, d);
+        }
         if (o.big) {
           // a giant doesn't stop for a drum: it's shouldered out of the way, where there's room
           const nx = b.x - ((o.x - b.x) / d) * (rr2 - d),

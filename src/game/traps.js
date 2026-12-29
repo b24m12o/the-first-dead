@@ -14,7 +14,7 @@ import { roofStop } from '../world/roofs.js';
 import { GK } from '../core/scale.js';
 import { GS } from '../core/gs.js';
 import { $ } from '../core/errors.js';
-import { TAU, clamp, d2, lerp, rand } from '../core/util.js';
+import { TAU, clamp, d2, damp, lerp, rand } from '../core/util.js';
 import { cars } from '../world/map.js';
 import { blockPt, carHalf, query } from '../world/nav.js';
 import { sfx } from '../audio/sfx.js';
@@ -183,8 +183,14 @@ function putAt(g, P) {
       (carTop(c, u, v) || 14) + 2,
     ];
   }
-  const a = P.bodyA ?? P.aimA;
-  return [P.x + Math.cos(a) * 16 + Math.sin(a) * 4, P.y + Math.sin(a) * 16 - Math.cos(a) * 4, CAN.grip * CAN.k];
+  // (walking on that way, further out to that side: in front of his feet it stopped him dead)
+  const a = P.bodyA ?? P.aimA,
+    c = Math.cos(a),
+    s = Math.sin(a),
+    w = g.walk || 0,
+    f = 16 - 7 * w,
+    o = 4 + 11 * w;
+  return [P.x + c * f + s * o, P.y + s * f - c * o, CAN.grip * CAN.k];
 }
 function tickPut(dt) {
   const g = GS.putting,
@@ -195,8 +201,9 @@ function tickPut(dt) {
       P.dashT > 0 || P.vault || P.hp <= 0 || GS.time - (P.lastShotT ?? -9) < 0.05 || GS.time - (P.throwT ?? -9) < 0.05,
     a = P.bodyA ?? P.aimA,
     c = Math.cos(a),
-    s = Math.sin(a),
-    k = clamp((g.t / PUT.t - PUT.grab) / (1 - PUT.grab), 0, 1),
+    s = Math.sin(a);
+  g.walk = lerp(g.walk || 0, clamp((P.vx * c + P.vy * s) / 90, 0, 1), damp(14, dt));
+  const k = clamp((g.t / PUT.t - PUT.grab) / (1 - PUT.grab), 0, 1),
     e = k * k * (3 - 2 * k),
     T = putAt(g, P),
     H = [P.x - c * 3 + s * 9, P.y - s * 3 - c * 9, 17], // (at his hip)

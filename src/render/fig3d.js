@@ -6,7 +6,7 @@
 // the pictures, so the street's lights light them like everything else; and into the moon's, the lamps' and your
 // flashlight's shadows. Settings: 3D models (opt.b3d) switches them; off, or until the meshes arrive, the pictures draw.
 import { frost } from '../game/truckpark.js';
-import { unpackMesh } from './meshpack.js';
+import { meshReader } from './meshpack.js';
 import { THROW_AT, lampHot, looseLamp } from './draw-player.js';
 import { RK_TY as RK_TIME } from '../actors/roadkill-moves.js';
 import { CLING } from '../game/truck-dims.js';
@@ -41,81 +41,93 @@ const NB = 29, // bones in a figure's skeleton at most (14 for most: tools/mesh/
 export const FIG = { models: null, n: 0, drawn: 0, calls: 0, tw: TW, figk: 1 }; // tw: texels in a figure's row; figk: a figure's units to the street's
 
 // ---------- the meshes ----------
-// from assets/mesh.*.bin: a JSON header, then each model's corners (16 bytes each) and triangles
-export function meshArrived(packed) {
-  try {
-    const buf = unpackMesh(packed);
-    const dv = new DataView(buf),
-      hl = dv.getUint32(0, true),
-      head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))),
-      base = 4 + hl,
-      M = {};
-    for (const [name, m] of Object.entries(head.models)) {
-      const vao = gl.createVertexArray();
-      gl.bindVertexArray(vao);
-      const vb = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, vb);
-      gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, base + m.vo, m.nv * 16), gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(0);
-      gl.vertexAttribPointer(0, 3, gl.SHORT, false, 16, 0); // where it is (/256)
-      gl.enableVertexAttribArray(1);
-      gl.vertexAttribPointer(1, 2, gl.BYTE, true, 16, 6); // its normal, folded flat
-      gl.enableVertexAttribArray(2);
-      gl.vertexAttribIPointer(2, 2, gl.UNSIGNED_BYTE, 16, 8); // its two bones
-      gl.enableVertexAttribArray(3);
-      gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 16, 10); // the first bone's weight, what it is, how far along, crease
-      gl.enableVertexAttribArray(5);
-      gl.vertexAttribIPointer(5, 1, gl.UNSIGNED_SHORT, 16, 14); // its own colour, for a thing painted corner by corner (region 99)
-      const ib = gl.createBuffer();
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(buf, base + m.io, m.ni), gl.STATIC_DRAW);
-      gl.bindBuffer(gl.ARRAY_BUFFER, rowBuf());
-      gl.enableVertexAttribArray(4);
-      gl.vertexAttribDivisor(4, 1);
-      gl.bindVertexArray(null);
-      M[name] = {
-        vao,
-        ni: m.ni,
-        bones: m.bones,
-        par: m.bones.map(b => b[1]),
-        rest: m.bones.map(b => b[2]),
-        ends: m.bones.map(b => b[3]),
-        scale: m.scale || 1,
-        kn: m.kn || null,
-        hb: Math.max(
-          0,
-          m.bones.findIndex(b => b[0] === 'head')
-        ), // its head's bone
-        // the 14 bones it was made on (the poses worked out on those are moved on to its 22: see poseZombie22)
-        rest14: m.b14 ? m.b14.map(b => b[2]) : null,
-        ends14: m.b14 ? m.b14.map(b => b[3]) : null,
-      };
-      if (name.startsWith('v_') && !name.includes('@'))
-        M[name].top = topOf(dv, base + m.vo, m.nv, new Uint16Array(buf, base + m.io, m.ni));
-      if (head.models['mag_' + name] || m.gun || name === 'st_hmg' || GUNSHAPE.test(name))
-        M[name].bb = spanOf(dv, base + m.vo, m.nv);
-    }
-    // each build against the ordinary zombie's: how wide its shoulders and hips, how long its arms and legs, how tall,
-    // how big its head; the poses scale their reaches and steps by them
-    // (measured on the 14 bones each was made on)
-    const r14 = X => X.rest14 || X.rest,
-      e14 = X => X.ends14 || X.ends,
-      Z = M.zombie,
-      L = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]),
-      arm = X => L(r14(X)[4], r14(X)[5]) + L(r14(X)[5], e14(X)[5]);
-    for (const X of Object.values(M))
-      X.f = {
-        bw: r14(X)[4][1] / r14(Z)[4][1],
-        hw: r14(X)[8][1] / r14(Z)[8][1],
-        ba: arm(X) / arm(Z),
-        bl: r14(X)[8][2] / r14(Z)[8][2],
-        bh: e14(X)[3][2] / e14(Z)[3][2],
-        hs: L(r14(X)[3], e14(X)[3]) / L(r14(Z)[3], e14(Z)[3]),
-      };
-    FIG.models = M;
-  } catch (err) {
-    console.warn('The First Dead: the 3D figures could not be read, so the pictures stand in', err);
-  }
+// from assets/mesh.*.bin as it comes down (core/assets.js): each model goes on the graphics card once its own bytes are
+// in, a little at a time, and the figures draw from when the title's are (meshpack.js). All at once, the lot of them held
+// everything up for a moment. ready(): the title's are in
+export function meshFeed(ready) {
+  const M = {},
+    show = () => {
+      builds(M);
+      FIG.models = { ...M }; // (afresh each time: what was looked up in the old one and wasn't there is looked up again)
+    },
+    r = meshReader({
+      model: (name, m, d) => (M[name] = onCard(name, m, d)),
+      first() {
+        show();
+        ready();
+      },
+    });
+  return {
+    push: r.push,
+    end() {
+      if (!r.whole()) throw new Error('the 3D models were cut short');
+      show();
+    },
+  };
+}
+function onCard(name, m, { vb: corners, ix }) {
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  const vb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+  gl.bufferData(gl.ARRAY_BUFFER, corners, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.SHORT, false, 16, 0); // where it is (/256)
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 2, gl.BYTE, true, 16, 6); // its normal, folded flat
+  gl.enableVertexAttribArray(2);
+  gl.vertexAttribIPointer(2, 2, gl.UNSIGNED_BYTE, 16, 8); // its two bones
+  gl.enableVertexAttribArray(3);
+  gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 16, 10); // the first bone's weight, what it is, how far along, crease
+  gl.enableVertexAttribArray(5);
+  gl.vertexAttribIPointer(5, 1, gl.UNSIGNED_SHORT, 16, 14); // its own colour, for a thing painted corner by corner (region 99)
+  const ib = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, rowBuf());
+  gl.enableVertexAttribArray(4);
+  gl.vertexAttribDivisor(4, 1);
+  gl.bindVertexArray(null);
+  const X = {
+      vao,
+      ni: m.ni,
+      bones: m.bones,
+      par: m.bones.map(b => b[1]),
+      rest: m.bones.map(b => b[2]),
+      ends: m.bones.map(b => b[3]),
+      scale: m.scale || 1,
+      kn: m.kn || null,
+      hb: Math.max(
+        0,
+        m.bones.findIndex(b => b[0] === 'head')
+      ), // its head's bone
+      // the 14 bones it was made on (the poses worked out on those are moved on to its 22: see poseZombie22)
+      rest14: m.b14 ? m.b14.map(b => b[2]) : null,
+      ends14: m.b14 ? m.b14.map(b => b[3]) : null,
+    },
+    dv = new DataView(corners.buffer);
+  if (name.startsWith('v_') && !name.includes('@')) X.top = topOf(dv, 0, m.nv, ix);
+  if (m.gun || name === 'st_hmg' || GUNSHAPE.test(name)) X.bb = spanOf(dv, 0, m.nv);
+  return X;
+}
+// each build against the ordinary zombie's: how wide its shoulders and hips, how long its arms and legs, how tall,
+// how big its head; the poses scale their reaches and steps by them
+// (measured on the 14 bones each was made on)
+function builds(M) {
+  const r14 = X => X.rest14 || X.rest,
+    e14 = X => X.ends14 || X.ends,
+    Z = M.zombie,
+    L = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]),
+    arm = X => L(r14(X)[4], r14(X)[5]) + L(r14(X)[5], e14(X)[5]);
+  for (const X of Object.values(M))
+    X.f ??= {
+      bw: r14(X)[4][1] / r14(Z)[4][1],
+      hw: r14(X)[8][1] / r14(Z)[8][1],
+      ba: arm(X) / arm(Z),
+      bl: r14(X)[8][2] / r14(Z)[8][2],
+      bh: e14(X)[3][2] / e14(Z)[3][2],
+      hs: L(r14(X)[3], e14(X)[3]) / L(r14(Z)[3], e14(Z)[3]),
+    };
 }
 // a car's top, from its own panels: the highest in each 4-unit cell of its plan (a bullet's hole sits on it)
 const GUNSHAPE = /^(mag_)?(rifle|shotgun|smg|auto|hunter|lever|lmg|launcher|pistol)$/;
@@ -767,6 +779,8 @@ function ready() {
 export const fig3dWarm = warm;
 // whether the 3D figures draw now: switched on, the meshes in, the shaders built
 export const fig3dOn = () => opt.b3d !== false && !bad && !!gl && !!FIG.models && ready();
+// whether they still may (the meshes are here, and the shaders are being built)
+export const fig3dSoon = () => opt.b3d !== false && !bad && !!gl && !!FIG.models && !ready();
 
 // ---------- each frame: one row of the bone texture per figure ----------
 let TEX = null,
