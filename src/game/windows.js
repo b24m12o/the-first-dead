@@ -4,18 +4,12 @@
 // that can't get near it go to the windows, beat on the glass till it gives, and come in over the sill. You hear it
 // first, and see it cracking; each one that comes in lands on its face and takes a moment to get up. So a house still
 // holds them up, for a while, and then it's time to have somewhere else to be.
-// And you can use them as well: rolled at, a window is a way out, or in. You go through it over the sill, glass and all.
+// They're theirs alone: you come and go by the door.
 import { GS } from '../core/gs.js';
-import { clamp, rand } from '../core/util.js';
-import { MH, MW, TILE, houses, lamps } from '../world/map.js';
+import { rand } from '../core/util.js';
+import { MH, MW, TILE, houses } from '../world/map.js';
 import { solidPt } from '../world/nav.js';
-import { standable } from '../world/physics.js';
 import { WINAT } from '../render/blocks.js';
-import { MAS } from '../render/masonry.js';
-import { dust, shake } from '../render/effects.js';
-import { sfx } from '../audio/sfx.js';
-import { breakWindow } from '../world/wear.js';
-import { makeNoise } from './noise.js';
 import { bossOn } from '../audio/radio.js';
 import { canIdle } from '../actors/idle.js';
 import { overSill } from '../actors/sill.js';
@@ -120,7 +114,7 @@ export function tickWindows(dt) {
         said = true;
         showStreak(
           'They’re at the windows',
-          'The glass won’t hold them for long · roll at a window to go out through it',
+          'The glass won’t hold them for long · shoot them through it, or get out by the door',
           true
         );
       }
@@ -133,70 +127,4 @@ export function comeIn(e) {
   if (GS.time < (w.next || 0) || !H) return;
   w.next = GS.time + WINDOWS.gap;
   overSill(e, w.x + rand(-4, 4), face(w), 0, face(w) - TILE - 15);
-}
-
-// ---- you, through one ----
-export const VAULT = { fly: 0.36, land: 0.46, near: 40, aim: 0.6, on: 24 }; // seconds in the air, and getting up; how near its wall; how straight at it; and how far out the other side you come down
-VAULT.t = VAULT.fly + VAULT.land;
-// a roll thrown along (mx, my): at a window you're by, it takes you through. True if it does
-export function vault(p, mx, my) {
-  if (
-    Math.abs(my) < VAULT.aim ||
-    p.ride ||
-    p.wade > 0 ||
-    GS.inside ||
-    (GS.obj && GS.obj.type === 'siege' && !GS.obj.done)
-  )
-    return false;
-  const d = Math.sign(my);
-  for (const w of WINAT.values()) {
-    if (w.crowd || w.fire || Math.abs(p.x - w.x) > 26) continue;
-    const y1 = face(w),
-      M = MAS.win.get(w.i),
-      gap = d < 0 ? p.y - y1 : y1 - TILE - p.y, // (from the street, or from the room)
-      land = k => (d < 0 ? y1 - TILE - p.r - k : y1 + p.r + k),
-      to = land(standable(w.x, land(VAULT.on), p.r) && lampFree(w.x, land(VAULT.on), p.r) ? VAULT.on : 4);
-    if (!M || !M.front || gap < -2 || gap > VAULT.near || !standable(w.x, to, p.r) || !lampFree(w.x, to, p.r)) continue;
-    const x = clamp(p.x + mx * 12, w.x - 5, w.x + 5);
-    // z: the middle of the opening
-    p.vault = {
-      t: 0,
-      fly: VAULT.fly,
-      all: VAULT.t,
-      z: (M.z0 + M.z1) / 2,
-      y: y1,
-      a: Math.atan2(to - p.y, x - p.x),
-      tuck: 0,
-    };
-    p.vx = (x - p.x) / VAULT.fly;
-    p.vy = (to - p.y) / VAULT.fly;
-    if (!w.broke) {
-      breakWindow(w.i);
-      shake(0.12);
-    }
-    makeNoise(p.x, y1, 260);
-    return true;
-  }
-  return false;
-}
-const lampFree = (x, y, r) => !lamps.some(L => Math.hypot(L.bx - x, L.by - y) < r + 6);
-// each step of it (core/update.js): true while he's in the air, and nothing stops him
-export function vaultTick(p, dt) {
-  const V = p.vault,
-    was = V.t;
-  V.t += dt;
-  if (V.t < V.fly) return true;
-  if (was < V.fly) {
-    // down: he rolls on out of it, the way he was going, slowing
-    const l = Math.hypot(p.vx, p.vy) || 1;
-    p.vx *= 130 / l;
-    p.vy *= 130 / l;
-    dust(p.x, p.y, 6, 55, 0.7, 0.7);
-    sfx.thump(p.x, p.y);
-    shake(0.05);
-  }
-  const f = Math.pow(0.06, dt);
-  p.vx *= f;
-  p.vy *= f;
-  return false;
 }

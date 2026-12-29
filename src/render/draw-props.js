@@ -484,10 +484,10 @@ export function drawCasters() {
     push(carKey(GS.truck) + 0.01, drawClimber, GS.P); // up its ladder and along its roof (walking round to it, he's where he stands: behind the truck when it's between you and him)
   else if (GS.P && (GS.state !== 'over' || GS.P.down > 0) && !GS.NOHERO && !GS.P.ride) {
     // (up against a wall, the half of your ring that lies under it goes up it, faintly, behind you: it was cut in two)
-    if (!GS.SHMODE && !GS.P.vault && [-12, 0, 12].some(d => solidPt(GS.P.x + d, GS.P.y - GS.P.r - 6)))
-      push(atSill(GS.P) - 0.01, ringUp, GS.P);
-    push(atSill(GS.P), drawRanger, GS.P);
-    if (GS.putting) push(atSill(GS.P) + 0.02, drawPutting, GS.P);
+    if (!GS.SHMODE && [-12, 0, 12].some(d => solidPt(GS.P.x + d, GS.P.y - GS.P.r - 6)))
+      push(GS.P.y - 0.01, ringUp, GS.P);
+    push(GS.P.y, drawRanger, GS.P);
+    if (GS.putting) push(GS.P.y + 0.02, drawPutting, GS.P);
   } else if (GS.P && GS.P.ride === 'truck' && GS.truck && !GS.NOHERO) push(carKey(GS.truck) + 0.02, drawClimber, GS.P); // up on the truck, on its gun // aboard the chopper, you're up in its door; dead, you lie where you fell
   for (const s of rideCiv()) push(s.y, drawRanger, s);
   if (GS.obj && GS.obj.type === 'gen' && GS.obj.hp > 0) push(GS.obj.y, drawGen, null);
@@ -544,7 +544,7 @@ export function drawCasters() {
       mob = thick > 0 || GS.buddies.some(front);
     // and whatever's solid just south of you (a trailer, a van, a wall): it stands up over you on the screen, and a man
     // behind a high trailer was gone altogether
-    const wall = !P.ride && !P.vault && [10, 24, 38].some(d => solidPt(P.x, P.y + d));
+    const wall = !P.ride && [10, 24, 38].some(d => solidPt(P.x, P.y + d));
     if (GS.enemies.some(over) || GS.corpses.some(over) || mob || wall) {
       if (mob || wall) youRing(P, thick > 2 ? 0.8 : 0.5); // (under your own figure: it ran across your head and your gun)
       GS.xray = thick > 2 ? 0.8 : 0.5;
@@ -1054,9 +1054,4 @@ function drawRoadblock([c, B]) {
   if (drawCar3D(v)) return;
   setH(14);
   quad(R.carburn, x, y, a, 1, 1, 0.8, 0.78, 0.74, 1, 0, 0, 0, 0);
-}
-// going through a window (game/windows.js): in the opening, in front of the wall it's in, not behind it
-function atSill(p) {
-  const V = p.vault;
-  return V && p.y < V.y && p.y > V.y - 24 ? V.y + 1 : p.y;
 }

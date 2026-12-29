@@ -107,7 +107,6 @@ export function newRun(forMenu = false) {
     dashT: 0,
     dashA: 0,
     dashHop: false, // backing off: a hop, not a roll (abilities.js)
-    vault: null, // going through a window (windows.js)
     inv: 0,
     recoil: 0,
     dartT: 2.5,

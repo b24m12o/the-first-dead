@@ -26,6 +26,7 @@ import { carTop } from '../render/fig3d.js';
 import { S, cam } from './state.js';
 import { startFlare } from './gadgets.js';
 import { kn } from '../core/binds.js';
+import { saveMeta } from '../core/settings.js';
 import { mouse } from '../core/input.js';
 import { ZOOM } from '../render/sprites.js';
 import { THROW_AT, flyK, inHand, thrown } from '../render/draw-player.js';
@@ -60,17 +61,12 @@ export const have = () => {
 export const anyTraps = () => TRAP_ORDER.some(t => have()[t] > 0);
 export function giveTraps(kit) {
   GS.RUN.traps = { ...have() };
-  const first = !GS.meta.tips || !GS.meta.tips.t_traps;
   for (const [t, n] of Object.entries(kit)) {
     const had = GS.RUN.traps[t] || 0;
     GS.RUN.traps[t] = Math.max(had, Math.min(TRAP_MAX[t] || 3, had + n)); // (more than you could carry of them already: addTraps)
   }
   if (!(have()[GS.RUN.trapSel] > 0)) GS.RUN.trapSel = TRAP_ORDER.find(t => have()[t] > 0);
-  if (first) {
-    GS.meta.tips = GS.meta.tips || {};
-    GS.meta.tips.t_traps = 1;
-    trapKitShow(kit);
-  } // the first ever, however it came: what it is and the keys
+  if (kitNew(kit).length) trapKitShow(kit); // the first ever of a kind, however it came: what it is and the keys
 }
 // so many more of one, however many you had: the quarry's charges, carried off (deeds.js)
 export function addTraps(t, n) {
@@ -170,6 +166,7 @@ function put(kind, car = null) {
   GS.putting = { kind, t: 0, car, at: car && nearOn(car, P) };
   GS.RUN.traps[kind]--;
   GS.RUN.kitLit = false;
+  kitHide();
   sfx.swap();
 }
 function putAt(g, P) {
@@ -191,8 +188,7 @@ function tickPut(dt) {
     P = GS.P;
   if (!g) return;
   g.t += dt;
-  const took =
-      P.dashT > 0 || P.vault || P.hp <= 0 || GS.time - (P.lastShotT ?? -9) < 0.05 || GS.time - (P.throwT ?? -9) < 0.05,
+  const took = P.dashT > 0 || P.hp <= 0 || GS.time - (P.lastShotT ?? -9) < 0.05 || GS.time - (P.throwT ?? -9) < 0.05,
     a = P.bodyA ?? P.aimA,
     c = Math.cos(a),
     s = Math.sin(a),
@@ -259,6 +255,7 @@ function useTrap() {
   }
   GS.RUN.traps[t]--;
   GS.RUN.kitLit = false;
+  kitHide();
   if (!(have()[t] > 0)) GS.RUN.trapSel = TRAP_ORDER.find(k => have()[k] > 0) || t;
 }
 export function tickTraps(dt) {
@@ -298,10 +295,7 @@ export function tickTraps(dt) {
   GS.lmines = GS.lmines.filter(m => !m.done);
   if (GS.kitT > 0) {
     GS.kitT -= dt;
-    if (GS.kitT <= 0 || (GS.nightLive && !GS.nightDone)) {
-      GS.kitT = 0;
-      $('kitPanel').classList.remove('in');
-    }
+    if (GS.kitT <= 0 || (GS.nightLive && !GS.nightDone)) kitHide();
   } // the kit panel goes after a while, or as the night starts
   if (GS.RUN && GS.RUN.kitLit && GS.nightLive && !GS.nightDone) GS.RUN.kitLit = false;
   trapPill();
@@ -346,24 +340,50 @@ function placeKit() {
   el.style.left = (over ? g.right - w : g.left - 12 - w) / z + 'px';
   el.style.top = Math.max(12, over ? g.top - 10 - h : g.bottom - h) / z + 'px';
 }
-// a kit is shown, not just added: a panel of what came and how to use it, and the belt lit until you set the first
-export function trapKitShow(kit) {
-  const el = $('kitPanel');
+// the kinds in it you've never been shown. (t_traps: played before this was kept by kind, and has seen them all)
+function kitNew(kit) {
+  const m = (GS.meta.tips = GS.meta.tips || {});
+  return m.t_traps ? [] : TRAP_ORDER.filter(t => kit[t] > 0 && !m['trap_' + t]);
+}
+// a kit comes. What's new to you in it is shown once, ever: a panel of what it is and the keys, till you've set one,
+// closed it, or a few seconds have gone. What you know already is only counted out over your head (tell: when nothing
+// else on the screen says it), and the belt lit until you set the first
+export function trapKitShow(kit, tell = false) {
+  const el = $('kitPanel'),
+    fresh = kitNew(kit);
+  if (GS.RUN) GS.RUN.kitLit = true;
+  if (!fresh.length) {
+    if (tell)
+      TRAP_ORDER.filter(t => kit[t] > 0).forEach((t, i) =>
+        GS.later.push({
+          t: 0.1 + i * 0.3,
+          fn: () => floatText(GS.P.x, GS.P.y - 44 - i * 4, `+${kit[t]} ${TRAP[t].short.toLowerCase()}`, '#e8c46a', 15),
+        })
+      );
+    return;
+  }
   if (!el) return;
-  const rows = Object.entries(kit)
-    .filter(([, n]) => n > 0)
+  for (const t of fresh) GS.meta.tips['trap_' + t] = 1;
+  saveMeta();
+  const rows = fresh
     .map(
-      ([t, n]) =>
-        `<li><img alt="" src="${iconURL(t)}"><b>${n}×</b><span>${TRAP[t].name}<small>${TRAP[t].desc}</small></span></li>`
+      t =>
+        `<li><img alt="" src="${iconURL(t)}"><b>${kit[t]}×</b><span>${TRAP[t].name}<small>${TRAP[t].desc}</small></span></li>`
     )
     .join('');
-  el.innerHTML = `<h4>Trap kit</h4><ul>${rows}</ul><p><kbd>${kn('wheel')}</kbd> wheel to pick · <kbd>${kn('trap')}</kbd> to set · <kbd>${kn('trapNext')}</kbd> next</p>`;
+  el.innerHTML = `<button type="button" aria-label="Close">✕</button><h4>${fresh.length > 1 ? 'Trap kit' : 'New trap'}</h4><ul>${rows}</ul><p><kbd>${kn('wheel')}</kbd> wheel to pick · <kbd>${kn('trap')}</kbd> to set · <kbd>${kn('trapNext')}</kbd> next</p>`;
+  el.querySelector('button').onclick = kitHide;
   el.hidden = false;
   placeKit();
   el.classList.remove('in');
   void el.offsetWidth;
   el.classList.add('in');
   GS.kitT = 10;
-  if (GS.RUN) GS.RUN.kitLit = true;
 }
-export const trapKitStreak = trapKitShow; // (every kit, wherever it comes from, shows this way)
+// away with it: true if it was up
+export function kitHide() {
+  if (!GS.kitT) return false;
+  GS.kitT = 0;
+  $('kitPanel').classList.remove('in');
+  return true;
+}

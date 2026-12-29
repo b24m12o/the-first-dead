@@ -11,7 +11,7 @@ import { showStreak } from '../ui/callouts.js';
 import { kn } from './binds.js';
 import { tickMoments } from '../game/moments.js';
 import { tickDeeds } from '../game/deeds.js';
-import { tickWindows, vaultTick } from '../game/windows.js';
+import { tickWindows } from '../game/windows.js';
 import { tickSpan } from '../game/drawbridge.js';
 import { poolSlow, tickPool } from '../game/pool.js';
 import { tickFuel } from '../world/fuel.js';
@@ -285,10 +285,9 @@ export function update(dt) {
     p.dashT -= dt;
     const hop = p.dashHop; // (backing off: a hop, not a roll. It throws up dust where it comes down)
     if (hop && p.dashT <= 0) dust(p.x, p.y, 5, 55, 0.7, 0.6);
-    if (!hop && !p.vault && Math.random() < dt * 40)
+    if (!hop && Math.random() < dt * 40)
       dust(p.x - Math.cos(p.dashA) * 10 * GK, p.y - Math.sin(p.dashA) * 10 * GK, 1, 30, 0.7, 0.6);
     if (p.dashT <= 0) {
-      p.vault = null;
       p.vx *= hop ? DASH.hop.plant : 0.4;
       p.vy *= hop ? DASH.hop.plant : 0.4;
     }
@@ -329,7 +328,7 @@ export function update(dt) {
   }
   p.x += p.vx * dt;
   p.y += p.vy * dt;
-  if (!(p.vault && vaultTick(p, dt))) collide(p); // (going through a window: windows.js)
+  collide(p);
   const spd = Math.hypot(p.vx, p.vy);
   if (spd > 20 * GK) p.moveA += angDiff(p.moveA, Math.atan2(p.vy, p.vx)) * damp(12, dt);
   p.strideAmp = lerp(p.strideAmp, Math.min(1, spd / S.speed), damp(10, dt));

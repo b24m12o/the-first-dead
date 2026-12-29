@@ -16,8 +16,7 @@ import { S, magSize } from './state.js';
 import { boonOn, BOON } from './boons.js';
 
 export const QUICK = {
-  at: 0.42, // how far along the notch starts: the new magazine on its way up from the vest
-  one: 0.3, // (or, of a single round's time)
+  at: 0.5, // how far along the middle of the notch is, whatever the gun: the foot of the ring, straight under your sights
   wide: 0.24, // seconds it's open for, however quick your reloads have become
   min: 0.1,
   max: 0.3, // (of the whole)
@@ -33,7 +32,7 @@ export function quickStart(p) {
     one = !!G.perShell,
     left = Math.min(magSize(p.gun) - p.mag[p.gun], G.ammo ? p.ammo[G.ammo] : 99),
     w = clamp((QUICK.wide * loadPace()) / p.reloadMax, QUICK.min, one ? 0.6 : QUICK.max),
-    a = one ? QUICK.one : QUICK.at;
+    a = QUICK.at - w / 2;
   p.pace = 1;
   // (i: which round it's on. st: 0 still to come, 1 hit, -1 missed)
   p.quick = one && left < 3 ? null : { a, b: a + w, i: p.mag[p.gun] + (one ? 1 : 0), one, st: 0, t: 0 };

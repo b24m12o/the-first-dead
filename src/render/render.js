@@ -89,7 +89,7 @@ import { drawUI } from '../ui/draw-ui.js';
 import { buildVisGPU, visH, visTex, visW } from './visgpu.js';
 import { drawRoof } from './masonry.js';
 import { LAMPV, POLE_H, decorLights, drawHouseRoofs, gaslamp3D, roofShadows, streetLampHead } from './decor.js';
-import { drawWarns } from './warns.js';
+import { breathe, drawWarns } from './warns.js';
 import { drawRiverRed } from '../world/river.js';
 import { drawRoadFlares, flareLights } from './roadflares.js';
 import { drumLit, fireBeds } from '../world/fire.js';
@@ -1259,7 +1259,11 @@ export function render() {
         addLight(e.x, e.y, 140, 0.5 * k, 0.22 * k, 0.055 * k);
       }
   }
-  for (const c of cars) if (c.fire && !c.dead) addLight(c.x, c.y - 20, 280, 1.05, 0.46, 0.12);
+  for (const c of cars)
+    if (c.fire && !c.dead) {
+      const k = 1 + 0.3 * breathe(c);
+      addLight(c.x, c.y - 20, 280, 1.05 * k, 0.46 * k, 0.12 * k);
+    }
   // a pickup's glint: a small faint light in its own colour on the ground under it, slowly breathing (the colour a
   // sprite can't give itself: render.js pick), so you find it in the dark and know what it is: brass for rounds,
   // green for a medkit, khaki for a pouch, gold for what the ones in uniform drop. Only the ones near you

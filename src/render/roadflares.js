@@ -4,7 +4,7 @@
 // then, with a little red light on the ground round it. (These were a green hoop and a dashed box drawn over the world.)
 import { GK } from '../core/scale.js';
 import { GS } from '../core/gs.js';
-import { TAU, clamp, rand } from '../core/util.js';
+import { TAU, clamp, lerp, rand } from '../core/util.js';
 import { opt } from '../core/settings.js';
 import { ROAD_OUT, roadOutLive } from '../game/journey.js';
 import { WINDX } from '../world/physics.js';
@@ -12,6 +12,7 @@ import { R } from './atlas.js';
 import { addLight, lineQ, quad, setH } from './sprites.js';
 import { part } from './effects.js';
 import { drawGear } from './gear3d.js';
+import { THROW_AT, flyK, inHand, thrownAt } from './draw-player.js';
 
 const LZ_N = 9, // round the landing zone
   LZ_R = 80; // ... as far out as you have to be in to climb aboard (evac.js)
@@ -46,11 +47,29 @@ function sets() {
   const o = [];
   if (GS.evac && !GS.evac.ride && !(GS.evac.leave > 0)) o.push(...(GS.evac.fl ??= layLz(GS.evac)));
   if (roadOutLive()) o.push(...(GS.roadOut.fl ??= layRoad(GS.roadOut)));
+  for (const w of GS.warns) if (w.k === 'friend') o.push(shot(w));
   return o;
+}
+// the one you throw for a fire mission (abilities.js): lit in your hand, up and over, and down where the rounds are to land
+const FLY = 0.5;
+function shot(w) {
+  const f = (w.fl ??= { a: 0, ph: w.x, lit: true, g: { t: -THROW_AT, x: w.x, y: w.y, z: 0 } }),
+    g = f.g;
+  if (g.t < 0) [f.x, f.y, f.z] = thrownAt(g, GS.P);
+  else {
+    const u = Math.min(1, g.t / FLY),
+      k = flyK(u);
+    f.x = lerp(g.x0, w.x, k);
+    f.y = lerp(g.y0, w.y, k);
+    f.z = Math.sin(u * Math.PI) * 60 * GK + g.z0 * (1 - k);
+    f.a = Math.atan2(w.y - g.y0, w.x - g.x0) + u * 13;
+  }
+  f.smoke = g.t < 0 ? 4 : g.t < FLY ? 30 : 11; // (and it smokes: a trail of it, then a plume you can see from anywhere)
+  return f;
 }
 const burnAt = f =>
   opt.flash ? 0.9 : 0.82 + 0.12 * Math.sin(GS.time * 23 + f.ph * 5) + 0.08 * Math.sin(GS.time * 41 + f.ph); // (steady with flashes reduced)
-const tip = f => [f.x + Math.cos(f.a) * 3.6, f.y + Math.sin(f.a) * 3.6];
+const tip = f => [f.x + Math.cos(f.a) * 3.6, f.y + Math.sin(f.a) * 3.6 - (f.z || 0)];
 export function flareLights() {
   for (const f of sets())
     if (f.lit) {
@@ -66,8 +85,8 @@ export function drawRoadFlares() {
       k = burnAt(f);
     setH(2);
     quad(R.glow, f.x, f.y + 1, 0, 0.16, 0.12, 0, 0, 0, 0.45, 0, 0, 0, 0); // it lies on the ground: its shade
-    if (!drawGear(f, 'flare', f.x, f.y, 0.5, f.a))
-      lineQ(f.x - c * 3.5, f.y - s * 3.5, tx, ty, 1.2, 0.5, 0.1, 0.07, 1, 0.05, 0, 0, 0, R.pixel);
+    if (!drawGear(f, 'flare', f.x, f.y - (f.z || 0), 0.5, f.a))
+      lineQ(f.x - c * 3.5, f.y - (f.z || 0) - s * 3.5, tx, ty, 1.2, 0.5, 0.1, 0.07, 1, 0.05, 0, 0, 0, R.pixel);
     quad(R.glow, tx, ty, 0, 0.55 * k, 0.45 * k, 0, 0, 0, 0, 0.42 * k, 0.05 * k, 0.03 * k, 0);
     quad(R.glow, tx, ty, 0, 0.13 * k, 0.13 * k, 0, 0, 0, 0, 2.4 * k, 1.3 * k, 1 * k, 0);
   }
@@ -77,6 +96,7 @@ export function drawRoadFlares() {
 export function tickRoadFlares(dt) {
   const e = GS.evac,
     wash = e && !e.ride ? clamp(1 - (e.z ?? 300) / 140, 0, 1) : 0;
+  for (const w of GS.warns) if (w.fl && !inHand(w.fl.g, GS.P, dt)) w.fl.g.t += dt;
   for (const f of sets()) {
     if (Math.random() < dt * 5) {
       const [x, y] = tip(f),
@@ -95,7 +115,7 @@ export function tickRoadFlares(dt) {
         drag: 3,
       });
     }
-    if (Math.random() < dt * 1.6) {
+    if (Math.random() < dt * (f.smoke || 1.6)) {
       const [x, y] = tip(f),
         d = e && wash > 0 ? Math.atan2(f.y - e.y, f.x - e.x) : 0,
         L = rand(1.4, 2.2) * (1 - 0.5 * wash);
@@ -107,12 +127,12 @@ export function tickRoadFlares(dt) {
         vy: rand(-22, -10) + Math.sin(d) * 170 * wash,
         life: L,
         max: L,
-        size: rand(0.18, 0.3),
+        size: rand(0.18, 0.3) * (f.smoke ? 1.9 : 1),
         grow: 1.6,
         drag: 0.6,
         rot: rand(0, TAU),
         vr: rand(-1, 1),
-        c: [0.42, 0.24, 0.22],
+        c: f.smoke ? [0.74, 0.52, 0.5] : [0.42, 0.24, 0.22],
         wind: 1,
       });
     }
