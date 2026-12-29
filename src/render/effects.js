@@ -148,6 +148,31 @@ export function chips(x, y, n, col, kind = 3, sp = 240, h = 0) {
     });
   }
 }
+// splinters out of a door a round goes through: h up it, thrown the way a
+export function splinters(x, y, h, a, n, sp) {
+  for (let i = 0; i < n; i++) {
+    const q = a + rand(-0.6, 0.6),
+      v = rand(0.35, 1) * sp,
+      k = rand(0.8, 1.2);
+    part({
+      k: 3,
+      x,
+      y,
+      z: h / GK,
+      vz: rand(-20, 130),
+      vx: Math.cos(q) * v,
+      vy: Math.sin(q) * v,
+      life: rand(1.2, 2.4),
+      max: 2.4,
+      size: rand(0.7, 1.5),
+      thin: rand(0.22, 0.4),
+      rot: rand(0, TAU),
+      vr: rand(-14, 14),
+      drag: 2.8,
+      c: [0.8 * k, 0.65 * k, 0.46 * k],
+    });
+  }
+}
 let WET = null;
 const wetMarks = () =>
   (WET = WET || Object.keys(R).flatMap(k => (/^(splat|pool|speck|soaks?)\d$/.test(k) ? [R[k]] : [])));

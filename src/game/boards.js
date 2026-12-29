@@ -46,6 +46,8 @@ export function boardShake(b, amp) {
   if (b.broken) return 0;
   const s = GS.time - (b.knT ?? -9);
   if (s >= 0 && s < 0.28) return Math.sin(s * 60) * amp * 1.6 * (1 - s / 0.28);
+  const q = GS.time - (b.shT ?? -9); // (a round going through it)
+  if (q >= 0 && q < 0.2) return Math.sin(q * 70) * amp * b.shA * (1 - q / 0.2);
   return b.hitT > 0 && !(GS.time - (b.poundT ?? -9) < 0.3) ? Math.sin(GS.time * 60) * amp : 0;
 }
 export function tickBoards(

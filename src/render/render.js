@@ -565,7 +565,7 @@ export function render() {
         q.y - q.z,
         q.rot,
         q.size,
-        q.size,
+        q.size * (q.thin || 1), // (a splinter)
         c[0] * tint,
         c[1] * tint,
         c[2] * tint,
