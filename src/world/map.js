@@ -36,6 +36,7 @@ import {
   POST,
   SPAN,
   WARD,
+  isPit,
   onSpanT,
   paintLayout,
   truckPark,
@@ -83,7 +84,12 @@ function placeGarage(set, seen, RES, clearOK) {
   const w = 5,
     h = 6,
     soft = i =>
-      ttype[i] === 2 || ttype[i] === 3 || ttype[i] === 4 || ttype[i] === 7 || ttype[i] === 8 || ttype[i] === 9; // rubble, trees, crates, burn barrels, headstones, fences: cleared for it
+      (ttype[i] === 2 && !isPit(i)) ||
+      ttype[i] === 3 ||
+      ttype[i] === 4 ||
+      ttype[i] === 7 ||
+      ttype[i] === 8 ||
+      ttype[i] === 9; // rubble, trees, crates, burn barrels, headstones, fences: cleared for it
   const cand = [];
   for (let y = 3; y <= MH - h - 7; y++)
     for (let x = 3; x <= MW - w - 4; x++) {
@@ -201,6 +207,9 @@ export function generateMap() {
   HOSE.on = false;
   SHOT.on = false;
   SCAN.on = false;
+  PIT.tiles.clear(); // (the last place's rock and machines)
+  PIT.clear.clear();
+  PIT.face.clear();
   LAYOUT = (GS.RUN && (GS.RUN.journey || GS.RUN.hm) && GS.RUN.layout) || ''; // a campaign stop, or the place Horde Mode is fought on
   if (LAYOUT === 'main' && D !== 'town') LAYOUT = ''; // (Main Street is the town's: anywhere else it's that district's own map)
   HELIPAD = null;

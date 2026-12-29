@@ -16,7 +16,11 @@ import { paintClues, putAmbulance, putDaniel } from './clues.js';
 const at = (x, y) => y * MW + x;
 // the quarry's own things: what stands there, for the street's furniture to draw (render/decor.js), and the squares its
 // rock and machines take up, where no heap of rubble's drawn (render/ground.js)
-export const PIT = { props: [], tiles: new Set(), clear: new Set() }; // (clear: no soft shadow painted under it: a machine's own does)
+export const PIT = { props: [], tiles: new Set(), clear: new Set(), face: new Set() }; // (clear: no soft shadow painted under it: a machine's own does; face: the pit's wall, a straight one)
+// one of those squares: solid for good. On the map they're the same kind as a heap of rubble, and what clears rubble away
+// (the garage's plot, the truck) must leave them: what's drawn there would still stand, and you'd walk through it
+export const isPit = i => PIT.tiles.has(i);
+export const isFace = i => PIT.face.has(i);
 function stone(k, x, y) {
   k.set(x, y, 2);
   PIT.tiles.add(at(x, y));
@@ -877,8 +881,6 @@ export const LAYOUTS = {
   // rocky rim broken by the ramp the trucks went down. The convoy's trucks are still in it
   quarry(k) {
     PIT.props = [];
-    PIT.tiles.clear();
-    PIT.clear.clear();
     k.roads([], [30]);
     paint(2, 29, MW - 3, 31, 4);
     paint(8, 18, 50, 27, 4);
@@ -888,14 +890,15 @@ export const LAYOUTS = {
     room(k, 10, 10, 8, 7, { style: 'store', doors: [[2, 3, 1]] }); // the office
     room(k, 34, 10, 12, 8, { style: 'store', p: 0.9, doors: [[2, 2, 8]] }); // the equipment shed, open at the front
     // the pit's wall, cut back in steps: along its north edge, but for the ramp, and down both its sides
+    const face = (x, y) => (stone(k, x, y), PIT.face.add(at(x, y)));
     for (let x = 8; x <= 52; x += x === 26 ? 7 : 2) {
-      for (let i = 0; i < 2; i++) if (x + i <= 52) stone(k, x + i, 36);
+      for (let i = 0; i < 2; i++) if (x + i <= 52) face(x + i, 36);
       PIT.props.push({ kind: 'pitwall', x: (x + 1) * TILE, y: 36.5 * TILE, a: 0 });
     }
     for (let y = 37; y <= 56; y += 2)
       for (const x of [8, 52]) {
-        stone(k, x, y);
-        stone(k, x, y + 1);
+        face(x, y);
+        face(x, y + 1);
         PIT.props.push({
           kind: 'pitwall',
           x: (x + 0.5) * TILE,
@@ -943,12 +946,15 @@ export const LAYOUTS = {
       [46, 45],
     ])
       fire(k, x, y);
+    // the ramp, and round the blasting box, kept clear: rock's coming down on the one, and you stand at the other. Taken
+    // while the rest is set down (a tree put there and then cleared off the map was still drawn: you walked through it)
+    const ramp = [];
+    for (let y = 32; y <= 38; y++) for (let x = y < 35 ? 23 : 28; x <= 32; x++) if (!isPit(at(x, y))) ramp.push([x, y]);
+    for (const [x, y] of ramp) k.set(x, y, 1);
     k.bigRuin();
     dressing(k, { rubble: 4, fires: 2, boxes: 0, trees: 10 });
-    // the ramp, and round the blasting box, kept clear: rock's coming down on the one, and you stand at the other
     SHOT.on = true;
-    for (let y = 32; y <= 38; y++)
-      for (let x = y < 35 ? 23 : 28; x <= 32; x++) if (!PIT.tiles.has(at(x, y))) k.clear(x, y);
+    for (const [x, y] of ramp) k.clear(x, y);
     for (const [x, y] of [
       [12, 27.6],
       [30, 27.6],
@@ -978,8 +984,6 @@ export const LAYOUTS = {
     for (const x of [20, 21, 22]) clear.push([x, 25]);
     for (const [x, y] of clear) k.set(x, y, 1); // (nothing left standing on the part that opens, or before its box: free again below)
     PIT.props = [];
-    PIT.tiles.clear();
-    PIT.clear.clear();
     machine(k, 'tender', SPAN.house[0] / TILE, SPAN.house[1] / TILE, 0, [20, 23, 22, 24]); // the tender's house, at the end of it
     car(k, 22, 29, { truck: true, col: '#c8c8c0', jit: 0.42, burnt: false }); // jack-knifed where the bridge begins
     car(k, 36, 32, { flip: true, burnt: true });
