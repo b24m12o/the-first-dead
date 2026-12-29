@@ -7,7 +7,7 @@ import { clamp } from '../core/util.js';
 import { quad, setH } from './sprites.js';
 import { R } from './atlas.js';
 import { cars } from '../world/map.js';
-import { carTop, drawCar3D } from './fig3d.js';
+import { carTop, drawCar3D, isShell } from './fig3d.js';
 import { fuelMarks } from '../world/fuel.js';
 export function carKey(c) {
   return c.y + Math.abs(Math.sin(c.a)) * (c.truck ? 58 : 39) + Math.abs(Math.cos(c.a)) * 20;
@@ -64,33 +64,30 @@ export function drawCar(c) {
     ); // armed alarm: a red LED blinking on the dash
 }
 function drawCar0(c) {
-  const reg =
-      c.burnt || c.fire > 0.5
-        ? R.carburn
-        : c.tanker
-          ? c.truck
-            ? R.tanker
-            : R.fuelvan
-          : c.police
-            ? R.police
-            : c.truck
-              ? R.truck
-              : R[c.body] || R.car,
-    sc = (c.burnt || c.fire > 0.5) && c.truck ? 1.45 : 1;
+  const reg = c.tanker // (its own picture from first to last, burnt out or not: only blacker)
+      ? c.truck
+        ? R.tanker
+        : R.fuelvan
+      : c.police
+        ? R.police
+        : c.truck
+          ? R.truck
+          : R[c.body] || R.car,
+    shell = isShell(c);
   if (GS.SHMODE && drawCar3D(c)) return; // its shadow, from the mesh
   if (GS.SHMODE) {
     setH(c.truck ? 24 : 16);
-    quad(reg, c.x, c.y, c.a, sc, sc, 1, 1, 1, 1, 0, 0, 0, 0);
+    quad(reg, c.x, c.y, c.a, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0);
     return;
   }
   if (drawCar3D(c)) {
     if (!GS.SHMODE) carMarks(c);
     return;
   }
-  const t = c.police || c.tanker || c.burnt || c.fire > 0.5 ? [1, 1, 1] : c.tint,
+  const t = shell ? [0.3, 0.23, 0.19] : c.police || c.tanker ? [1, 1, 1] : c.tint,
     fl = c.flash > 0 ? 1 : 0;
-  const lit = c.lights ? 1.8 * (c.hp < c.max * 0.5 ? looseLamp(c) : 1) : 0;
-  const hk = (c.burnt ? 1 : 0.62 + 0.38 * clamp(c.hp / c.max, 0, 1)) * (c.fire ? 0.85 : 1); // a car on fire is a blistered, blackening shell under the flames
+  const lit = c.lights && !shell ? 1.8 * (c.hp < c.max * 0.5 ? looseLamp(c) : 1) : 0;
+  const hk = shell ? 1 : (0.62 + 0.38 * clamp(c.hp / c.max, 0, 1)) * (1 - 0.6 * (c.char || 0)); // (blackening as it burns)
   setH(c.truck ? 24 : 14);
   // seen at the camera's tilt: the picture from above stacked up the screen to the car's height, the lower layers in
   // the shade of its sides, so it stands on the road as a solid thing (core/scale.js: TILT)
@@ -104,8 +101,8 @@ function drawCar0(c) {
       c.x,
       c.y - up * f,
       c.a,
-      sc,
-      sc,
+      1,
+      1,
       t[0] * hk * d,
       t[1] * hk * d,
       t[2] * hk * d,
@@ -117,7 +114,7 @@ function drawCar0(c) {
     );
   }
   const yU = c.y - up; // its top, where the holes and the lightbar sit
-  if (c.holes && !c.burnt) {
+  if (c.holes && !shell) {
     const ca = Math.cos(c.a),
       sa = Math.sin(c.a);
     for (const h of c.holes)
@@ -138,11 +135,11 @@ function drawCar0(c) {
         0
       );
   }
-  if (c.amb && !c.burnt) {
+  if (c.amb && !shell) {
     setH(26);
     quad(R.lightbar2, c.x + Math.cos(c.a) * 34, yU + Math.sin(c.a) * 34, c.a, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0); // its dead lightbar, over the cab
   }
-  if (c.police && !c.burnt) {
+  if (c.police && !shell) {
     const on = Math.sin(GS.time * 5.2 + c.x * 0.37) > 0;
     setH(16);
     quad(
@@ -182,8 +179,9 @@ export function drawWreck(w) {
 // height of the car there, up the screen at the camera's tilt), and a police car's light bar, flashing
 function carMarks(c) {
   const ca = Math.cos(c.a),
-    sa = Math.sin(c.a);
-  if (c.holes && !c.burnt)
+    sa = Math.sin(c.a),
+    shell = isShell(c);
+  if (c.holes && !shell)
     for (const h of c.holes) {
       const z = carTop(c, h.u, h.v) * TILT;
       quad(
@@ -204,12 +202,27 @@ function carMarks(c) {
       );
     }
   if (c.tanker) fuelMarks(c); // (what it carries, and what it's losing: world/fuel.js)
-  if (c.open && !c.burnt) {
+  if (c.open && !shell) {
     const z = carTop(c, 14, 0) * TILT;
-    quad(R.stmarys, c.x + ca * 14, c.y + sa * 14 - z, c.a + Math.PI / 2, 1, 1, 0.8, 0.8, 0.8, 0.92, 0, 0, 0, 0);
+    quad(
+      R.stmarys,
+      c.x + ca * 14,
+      c.y + sa * 14 - z,
+      c.a + Math.PI / 2,
+      1,
+      1,
+      0.8,
+      0.8,
+      0.8,
+      0.92 * clamp(1.7 - 1.9 * (c.char || 0), 0, 1),
+      0,
+      0,
+      0,
+      0
+    );
   } // whose it is
-  if (c.deer && !c.burnt) deerMarks(c, (u, v) => carTop(c, u, v) * TILT);
-  if (c.police && !c.burnt && !(c.fire > 0.5)) {
+  if (c.deer && !shell) deerMarks(c, (u, v) => carTop(c, u, v) * TILT);
+  if (c.police && !shell && !(c.char > 0.45)) {
     const on = Math.sin(GS.time * 5.2 + c.x * 0.37) > 0,
       u = -4,
       z = (carTop(c, u, 0) + 0.5) * TILT;

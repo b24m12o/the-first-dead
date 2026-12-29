@@ -812,60 +812,67 @@ button:focus-visible {
 #bossBox .thin i {
   background: var(--danger);
 }
-#banner {
+/* what has just happened, and the night's name: one slim line under the night's panel (callouts.js seatBig) */
+#banner,
+#streak {
   position: fixed;
   left: 0;
   right: 0;
-  top: max(15%, 92px);
+  top: 64px;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 5px 14px;
+  border-radius: 6px;
+  background: rgba(20, 24, 29, 0.72);
   text-align: center;
+  text-wrap: balance;
   pointer-events: none;
   font-family: var(--font-hud);
-  font-style: normal;
   font-weight: 600;
-  font-size: clamp(30px, calc(5.6vw / var(--ts, 1)), 62px); /* (large already: bigger text is for the small print) */
+  font-size: 17px;
+  line-height: 1.35;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--cream);
+  letter-spacing: 0.06em;
+  color: #f0cf7a;
   opacity: 0;
-  transform: translateY(10px) scale(0.98);
+  transform: translateY(-6px);
   transition:
-    opacity 0.3s,
-    transform 0.3s;
-  padding-inline: 16px;
-  text-wrap: balance;
-  text-shadow:
-    0 4px 0 rgba(20, 24, 29, 0.55),
-    0 0 30px rgba(20, 24, 29, 0.4);
+    opacity 0.25s,
+    transform 0.25s;
+}
+#banner {
+  color: var(--cream);
+  font-size: 20px;
+}
+#banner small,
+#streak small {
+  margin-left: 12px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.01em;
+  color: var(--cream);
+  text-transform: none;
+}
+#banner small:empty,
+#streak small:empty {
+  display: none;
+}
+#banner.show,
+#streak.show {
+  opacity: 1;
+  transform: none;
+}
+#banner.show.faint,
+#streak.show.faint {
+  opacity: 0.4;
 }
 body[data-st='over'] .hud,
 body[data-st='won'] .hud,
 body[data-st='pause'] #hint {
   opacity: 0 !important;
   visibility: hidden;
-}
-#banner small {
-  display: table;
-  margin-left: auto;
-  margin-right: auto;
-  background: rgba(20, 24, 29, 0.8);
-  padding: 4px 10px;
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  font-style: normal;
-  font-weight: 600;
-  font-size: 14px;
-  letter-spacing: 0.03em;
-  color: var(--ember);
-  margin-top: 6px;
-  text-transform: none;
-  text-shadow: none;
-}
-#banner.show {
-  opacity: 1;
-  transform: none;
-}
-#banner small:empty {
-  display: none;
 }
 #banner.red {
   color: #ffe1e5;
@@ -1000,51 +1007,6 @@ body[data-st='pause'] #hint {
   }
 }
 
-#streak {
-  position: fixed;
-  left: 0;
-  right: 0;
-  top: max(19%, 108px);
-  text-align: center;
-  pointer-events: none;
-  font-family: var(--font-hud);
-  font-style: normal;
-  font-weight: 600;
-  font-size: clamp(22px, 3.6vw, 34px);
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: #f0cf7a;
-  opacity: 0;
-  transform: scale(0.8);
-  transition:
-    opacity 0.25s,
-    transform 0.25s;
-  text-shadow: 0 3px 0 rgba(20, 24, 29, 0.7);
-  padding-inline: 16px;
-}
-#streak small {
-  display: table;
-  margin: 4px auto 0;
-  font-family: var(--font-mono);
-  font-style: normal;
-  font-weight: 600;
-  font-size: 14px; /* (what to do about it: read at a glance, so plain letters, not spaced capitals) */
-  letter-spacing: 0.01em;
-  color: var(--cream);
-  text-transform: none;
-  background: rgba(20, 24, 29, 0.8);
-  padding: 5px 12px;
-  border-radius: 4px;
-  text-shadow: none;
-  max-width: min(640px, 92vw);
-}
-#streak small:empty {
-  display: none;
-}
-#streak.show {
-  opacity: 1;
-  transform: none;
-}
 body:not([data-st='play']) #streak,
 body:not([data-st='play']) #banner {
   opacity: 0 !important;
@@ -1504,13 +1466,13 @@ body.pad .card:focus {
 #ticker {
   position: fixed;
   left: 50%;
-  bottom: 70px;
+  bottom: 40px;
   transform: translate(-50%, 6px);
   box-sizing: border-box;
   max-width: min(calc(788px * var(--ts, 1)), 80vw);
   pointer-events: none;
   font-family: var(--font-mono);
-  font-size: calc(14px * var(--ts, 1)); /* (it tells you what to do: it was 11 px, grey and all in capitals) */
+  font-size: calc(13px * var(--ts, 1));
   font-weight: 600;
   letter-spacing: 0.01em;
   line-height: 1.45;
@@ -1764,6 +1726,28 @@ body[data-st='cine'] #radio {
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: #e8b25a;
+}
+#kitPanel button {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #a99f8c;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+#kitPanel.in button {
+  pointer-events: auto;
+}
+#kitPanel button:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
 }
 #kitPanel ul {
   list-style: none;

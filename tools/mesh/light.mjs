@@ -22,7 +22,7 @@ const MID = { err: 0.16, bend: 0.2, edge: 3.2, from: 2400 },
 const LIGHT = /@[ms]$/,
   CLOSE = /^(hero|hand)(\+|$)/, // seen both in play and close
   CAST = /^(st_|v_|hero|hand|pk_|heli|tyre)/, // (the dead have a light mesh already)
-  STREET = /^st_/;
+  STREET = /^(st_|v_burnt)/; // (and the burnt-out cars)
 
 function open(m) {
   const { vb, nv } = { vb: m.vb, nv: m.vb.length / 16 },

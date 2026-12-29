@@ -20,7 +20,6 @@ import { saveMeta } from '../core/settings.js';
 import { chalDone } from './challenges.js';
 import { mouse, moveInput } from '../core/input.js';
 import { makeNoise } from './noise.js';
-import { VAULT, vault } from './windows.js';
 import { stoneShove } from './headstones.js';
 export const AB_DEF = {
   ranger: {
@@ -197,7 +196,16 @@ export function useAbility() {
       n = 3 + 2 * S.abLv;
     sfx.radio(GS.P.x, GS.P.y);
     floatText(GS.P.x, GS.P.y - 44, 'Fire mission', '#bff4ff', 15);
-    GS.warns.push({ t: 0, k: 'friend', x: tx, y: ty, r: 130 * GK, dur: 1.5 + (n - 1) * 0.42, owner: null });
+    GS.warns.push({
+      t: 0,
+      k: 'friend',
+      x: tx,
+      y: ty,
+      r: 130 * GK,
+      dur: 1.5 + (n - 1) * 0.42,
+      owner: null,
+    });
+    thrown(GS.P, a); // (the flare that marks it: roadflares.js)
     for (let i = 0; i < n; i++) {
       const ox = i ? rand(-35, 35) * GK : 0,
         oy = i ? rand(-35, 35) * GK : 0;
@@ -398,11 +406,11 @@ export function tryDash() {
     D = back ? DASH.behind : DASH;
   GS.P.vx = (mx / l) * D.sp;
   GS.P.vy = (my / l) * D.sp;
-  GS.P.dashT = vault(GS.P, mx / l, my / l) ? VAULT.t : D.t; // (at a window, through it: windows.js)
-  GS.P.dashBack = back && !GS.P.vault;
-  GS.P.tumble = GS.P.vault ? 0 : DASH.over;
+  GS.P.dashT = D.t;
+  GS.P.dashBack = back;
+  GS.P.tumble = DASH.over;
   GS.P.dashCd = S.dashCd * (GS.P.dashBack ? D.cd : 1);
-  GS.P.inv = Math.max(GS.P.inv, GS.P.vault ? 0.55 : 0.3);
+  GS.P.inv = Math.max(GS.P.inv, 0.3);
   if (GS.RUN && GS.RUN.metrics) GS.RUN.metrics.rolls++;
   rollLoad(GS.P);
   sfx.dash();

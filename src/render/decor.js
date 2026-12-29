@@ -960,12 +960,16 @@ export function decorLights() {
     if (c.police) {
       // its two lamps turn, one red, one blue, and what they throw goes round over the street (they flicked on and off
       // together, and four cars of it flooded a whole crossing in blue)
-      const a = GS.time * 5.2 + c.x * 0.37;
-      addLight(c.x, c.y, 430, 1.2, 0.13, 0.12, a, 0.83);
-      addLight(c.x, c.y, 430, 0.16, 0.3, 1.15, a + Math.PI, 0.83);
-      addLight(c.x, c.y, 110, 0.26, 0.06, 0.3);
+      const a = GS.time * 5.2 + c.x * 0.37,
+        k = clamp(1.8 - 4 * (c.char || 0), 0, 1); // (dying as it burns, with the bar on its roof: cars.js)
+      if (k > 0) {
+        addLight(c.x, c.y, 430, 1.2 * k, 0.13 * k, 0.12 * k, a, 0.83);
+        addLight(c.x, c.y, 430, 0.16 * k, 0.3 * k, 1.15 * k, a + Math.PI, 0.83);
+        addLight(c.x, c.y, 110, 0.26 * k, 0.06 * k, 0.3 * k);
+      }
     }
-    if (c.lights) headBeams(c, 1.0, 0.95, 0.8, 0);
+    const k = clamp(1.4 - 4 * (c.char || 0), 0, 1); // (its lamps go as the fire gets into them: fig3d.js poseCar)
+    if (c.lights && k > 0) headBeams(c, k, 0.95 * k, 0.8 * k, 0);
   }
   for (let i = 0; i < GS.grassFire.length; i += 5) {
     const g = GS.grassFire[i],

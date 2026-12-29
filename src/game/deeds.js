@@ -79,7 +79,7 @@ export function deedsReset() {
   const h = LAYOUT === 'main' && houses.find(o => o.shop === 'pharmacy'),
     door = h && doorOf(h);
   if (door && (did().insulin || 'asked') === 'asked') {
-    // shut since the first morning. (From in there, through a window, you can open it)
+    // shut since the first morning. (The dead can get in there by a window; you can't)
     door.locked = door.chained = true;
     door.key = 'shop';
     GS.deed = { k: 'shop', h, door, wins: winsOf(h), hp: DEED.lock, st: 'shut' };

@@ -40,7 +40,9 @@ async function line(b) {
       return setTimeout(() => res.destroy(), 300);
     }
     res.write(d.subarray(0, lead));
-    held = () => res.end(d.subarray(lead));
+    let p2 = lead; // (still coming, a little at a time: a line gone quiet is given up)
+    const drip = setInterval(() => res.write(d.subarray(p2, (p2 += 100))), 3000);
+    held = () => (clearInterval(drip), res.end(d.subarray(p2)));
   });
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok));
   const cx = await b.newContext({ viewport: { width: 640, height: 400 } }),
@@ -84,6 +86,8 @@ async function title(b) {
     await ev(`(() => { const on = fig3dOn(), used = new Set(), M = FIG.models;
     FIG.models = new Proxy(M, { get: (t, k) => (typeof k === 'string' && k in t && used.add(k), t[k]) });
     for (let g = 0; g < 4; g++) { menuInit(); for (let i = 0; i < 300; i++) { menuUpdate(1 / 30); tickWorld(1 / 30); if (i % 10 === 0) render(); } }
+    // (the street's cars are drawn by lot: every body it could have been, driven and burnt out)
+    for (const body of ['', 'hatchback', 'wagon', 'pickup', 'suv']) for (const police of [false, true]) for (const burnt of [false, true]) used.add(vehOf({ body, police, burnt, hp: 1 }));
     FIG.models = M; return JSON.stringify({ on, used: [...used] }); })()`)
   );
   await pg.close();

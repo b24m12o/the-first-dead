@@ -26,6 +26,10 @@ export async function run(b) {
     const kp = $('kitPanel'); out.panel = !kp.hidden && kp.classList.contains('in'); out.rows = kp.querySelectorAll('li').length;
     out.lit = $('trapPill').classList.contains('lit');
     GS.RUN.trapSel = 'mine'; trapDown(); fr(5); out.litAfter = $('trapPill').classList.contains('lit');
+    // the next kit of the same: only counted into your belt, no panel. Something new in it: that alone is explained; closed by hand
+    out.gone = !GS.kitT; trapKitShow({ mine: 2, drum: 1 }); out.again = GS.kitT > 0; delete GS.meta.tips.trap_rig;
+    trapKitShow({ mine: 1, rig: 1 }); out.fresh = kp.querySelectorAll('li').length; kp.querySelector('button').click(); out.shut = !GS.kitT && !kp.classList.contains('in');
+    delete GS.meta.tips.trap_rig; trapKitShow({ rig: 1 }); dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); out.esc = !GS.kitT && GS.state === 'play';
     const x0 = GS.P.x, y0 = GS.P.y; out.cans = [];
     for (const k of ['', 'w', 's', 'a', 'd']) { // (how unevenly you moved while you put one down, at worst, from one frame to the next, px)
       GS.barrels = []; GS.opened = []; GS.P.x = x0; GS.P.y = y0; keys.clear(); if (k) keys.add(k); GS.enemies.length = 0; fr(20);
@@ -46,6 +50,10 @@ export async function run(b) {
     `the panel should show what came: ${o.panel}, ${o.rows} rows`
   );
   check(o.lit && !o.litAfter, `the belt should glow until the first trap is set: ${o.lit} → ${o.litAfter}`);
+  check(o.gone, 'setting a trap should put the panel away');
+  check(!o.again, 'a kit of what you know already should not be explained again');
+  check(o.fresh === 1 && o.shut, `only the new one explained, and ✕ closes it: ${o.fresh}, ${o.shut}`);
+  check(o.esc, 'Escape should close the panel, not pause the game');
   check(
     o.cans.every(([n, far]) => n === 1 && far < 1.5),
     `a can set down should not shove you (standing, up, down, left, right): ${JSON.stringify(o.cans)}`
