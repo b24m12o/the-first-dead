@@ -21,7 +21,7 @@ import { GROUND } from './ground.js';
 import { drawPosts } from '../world/planks.js';
 import { TAU, angDiff, clamp, d2, lerp } from '../core/util.js';
 import { lineQ, quad, scaled, setH, viewH, viewW, scaleNow } from './sprites.js';
-import { BARREL, BOX, CRATE, GEAR, GEN, JERRY, MANHOLE, TILT, WCASE } from '../core/scale.js';
+import { BARREL, BOX, CAN_K, CRATE, GEAR, GEN, JERRY, MANHOLE, TILT, WCASE } from '../core/scale.js';
 import { R } from './atlas.js';
 import { drawMuzzles } from './muzzle3d.js';
 import { MH, MW, TILE, cars, crystals, fires, lamps, roofs, trees, ttype } from '../world/map.js';
@@ -32,7 +32,6 @@ import { crows, drawCrow, drawFlies, drawRat, drawSheet, lying, rats, sheets } f
 import { victims } from '../actors/feeding.js';
 import { topAt } from '../actors/climb.js';
 import {
-  FIG,
   FIGK,
   drawCar3D,
   drawHero3D,
@@ -60,7 +59,7 @@ import { drawFell, drawLeaves, fellKey } from '../world/leaf.js';
 import { drawFlat } from '../world/trample.js';
 import { box3dOn, drawBox, drawBoxDoor } from '../world/powerbox.js';
 import { drawAloft, drawFallen, overhead } from './canopy.js';
-import { carTop } from './fig3d.js';
+import { CAN_MID, carTop } from './fig3d.js';
 import { tongue } from './flames.js';
 import { carKey, drawCar, drawWreck } from './cars.js';
 import {
@@ -329,14 +328,17 @@ const drawClinger = e => drawOnTruck(drawEnemy, e);
 const cabKey = o => (o.getIn && o.getIn.under ? Math.min(o.y, carKey(GS.truck) - 0.5) : o.y);
 // a can standing by the truck, full or empty, or on its way down to there off his back (journey.js: fuelRow)
 function drawRowCan(q) {
-  const s = FIG.figk;
-  drawPick3D(q, 'jerry', pickTurn(q.yaw, 0, 0), q.x, q.y, q.z, s, s, 1, 99);
+  drawPick3D(q, 'jerry', q.R, q.x, q.y, q.z, CAN_K, CAN_K, 1, 99, CAN_MID);
+  if (q.eye === undefined || q.t !== undefined) return;
+  const L = q.lash || (q.lash = {}); // (still lashed on)
+  L.eye = q.eye;
+  drawPick3D(L, 'canlash', q.R, q.x, q.y, q.z, CAN_K, CAN_K, 1, 99, CAN_MID);
 }
 function drawCan(c) {
   // a jerrycan of fuel lying on its side on the road, in 3D (its X up), a shine running over it now and then
   if (!c.reg && pick3dOn('jerry')) {
     if (c._yaw === undefined) c._yaw = (Math.sin(c.x * 12.9898 + c.y * 78.233) * 43758.5453) % TAU;
-    const s = FIG.figk * 1.15,
+    const s = CAN_K,
       u = (GS.time + (c.t || 0)) % 2.6;
     return drawPick3D(
       c,
@@ -349,7 +351,7 @@ function drawCan(c) {
       s,
       1,
       u < 0.5 ? -10 + u * 40 : 99,
-      [0, 0, 7.2]
+      CAN_MID
     );
   }
   return scaled(c.x, c.y, JERRY, drawCan0, c);

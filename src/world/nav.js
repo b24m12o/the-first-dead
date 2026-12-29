@@ -4,7 +4,7 @@ import { GK } from '../core/scale.js';
 import { clamp, d2 } from '../core/util.js';
 import { gl } from '../render/gl.js';
 import { rigNose } from '../game/truck-dims.js';
-import { SPAN, riverAt } from './layouts.js';
+import { SPAN, riverAt, isFace } from './layouts.js';
 import { MH, MW, TILE, TRAD, WH, WW, cars, grid, isWall, ttype } from './map.js';
 export function texFromCanvas(c, mip, premul = true) {
   const t = gl.createTexture();
@@ -66,6 +66,9 @@ const FENCE_W = 4; // half its thickness: posts and wire
 // the box that is drawn, turned as it sits (render/cars.js: 78 by 38, a truck 118 by 44), its overhang past its own
 // tiles included; a wreck stays where it burnt.
 export const SQUARE = t => t === 1 || t === 5 || t === 13 || t === 14; // (13, 14: a building's furniture, world/buildings.js)
+// a tile that's a square block: a wall, or the quarry's rock face (the same kind as a heap of rubble, which is round: between
+// two round ones you stood half in the rock)
+const block = i => SQUARE(ttype[i]) || isFace(i);
 export const carHalf = c => (c.truck ? [59, 22] : [39, 19]);
 let CM = null,
   CMfor = null,
@@ -199,6 +202,13 @@ function bankOut(o, r) {
   return true;
 }
 const onDeck = ty => ty >= SPAN.y0 && ty < SPAN.y1; // the rows the bridge takes
+// a tile between the river's banks, at the bridge: the waist-high counters in the bait shop are the same kind of tile as
+// its water, and you were let walk through them as if they were left to bankOut
+const inBanks = (tx, ty) => {
+  if (!SPAN.on) return false;
+  const [l, r] = riverAt(ty + 0.5);
+  return tx + 0.5 > l && tx + 0.5 < r;
+};
 export function collide(o, r = o.cr || o.r, only = null) {
   let hit = false;
   {
@@ -210,8 +220,8 @@ export function collide(o, r = o.cr || o.r, only = null) {
         cy < 0 ||
         cx >= MW ||
         cy >= MH ||
-        SQUARE(ttype[cy * MW + cx]) ||
-        (ttype[cy * MW + cx] === 11 && (!SPAN.on || onDeck(cy))))
+        block(cy * MW + cx) ||
+        (ttype[cy * MW + cx] === 11 && (onDeck(cy) || !inBanks(cx, cy))))
     )
       return unstick(o);
   } // the centre is inside solid wall (or off the map): back to open ground, not on through the wall
@@ -243,7 +253,7 @@ export function collide(o, r = o.cr || o.r, only = null) {
       const inside = tx >= 0 && ty >= 0 && tx < MW && ty < MH,
         t = inside ? ttype[ty * MW + tx] : 1;
       if (only && !only(t)) continue;
-      if (t === 11 && SPAN.on && !onDeck(Math.floor(o.y / TILE))) continue; // (the bank, below)
+      if (t === 11 && !onDeck(Math.floor(o.y / TILE)) && inBanks(tx, ty)) continue; // (the bank, below)
       if (t === 9 && fenceRun(tx, ty)) {
         // a run of fence is a line along the tile, edge to edge: the posts used to be round blocks with gaps between
         // them a person at life size could slip through
@@ -280,7 +290,7 @@ export function collide(o, r = o.cr || o.r, only = null) {
         continue;
       }
       if (t === 6 && carsNear(tx, ty)) continue; // (its car's box, above)
-      if (!SQUARE(t) && t !== 11) {
+      if (inside && !block(ty * MW + tx) && t !== 11) {
         const cx = (tx + 0.5) * TILE,
           cy = (ty + 0.5) * TILE,
           dx = o.x - cx,
@@ -338,7 +348,7 @@ export function solidPt(x, y) {
   if (!isWall(tx, ty)) return inCarPt(x, y, 1); // (a turned car's end, over the next tile)
   if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) return true;
   const t = ttype[ty * MW + tx];
-  if (SQUARE(t)) return true;
+  if (block(ty * MW + tx)) return true;
   if (t === 11) return false; // water: you can't wade it, but shots and sight go over it
   if (t === 6 && carsNear(tx, ty)) return inCarPt(x, y, 1);
   return Math.hypot(x - (tx + 0.5) * TILE, y - (ty + 0.5) * TILE) < TRAD(t) + 1 || inCarPt(x, y, 1); // (or a wreck shoved over it)
@@ -359,7 +369,7 @@ export function blockPt(x, y) {
 // Along a straight line, the first point that's solid, or where it would squeeze between two square blocks that
 // meet corner to corner (no gap there, though no one point on the line is inside either): { x, y, pinch }, or null.
 // Ends left out with skip (a body touching a wall at either end still sees past it)
-const sq = (tx, ty) => tx < 0 || ty < 0 || tx >= MW || ty >= MH || (isWall(tx, ty) && SQUARE(ttype[ty * MW + tx]));
+const sq = (tx, ty) => tx < 0 || ty < 0 || tx >= MW || ty >= MH || (isWall(tx, ty) && block(ty * MW + tx));
 export function firstSolid(x0, y0, x1, y1, step = 6, skip = false) {
   const dx = x1 - x0,
     dy = y1 - y0,
@@ -498,7 +508,7 @@ export function buildFlow(px, py) {
         gblk[i] = gblk[i + 1] = gblk[i + MW] = gblk[i + MW + 1] = 0;
       }
     // and round whatever it can't stand in the middle of: a dumpster, a wardrobe, water, an open grave (collide, below)
-    for (let i = 0; i < MW * MH; i++) if (grid[i] && (SQUARE(ttype[i]) || ttype[i] === 11)) gblk[i] = 1;
+    for (let i = 0; i < MW * MH; i++) if (grid[i] && (block(i) || ttype[i] === 11)) gblk[i] = 1;
     for (let y = 1; y < MH - 1; y++)
       for (let x = 1; x < MW - 1; x++) {
         const i = y * MW + x;
