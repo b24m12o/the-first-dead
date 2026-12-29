@@ -34,7 +34,7 @@ import { bossSlam, toWorld } from './projectiles.js';
 import { queenTail, tailUp } from './queen-tail.js';
 import { BILE, BLOOD } from '../render/draw-enemies.js';
 import { hsh } from '../render/blocks.js';
-import { carAt, damageCar, firePool, flame, ignite, smoke } from '../world/fire.js';
+import { carAt, damageCar, ember, firePool, ignite, smoke } from '../world/fire.js';
 import { makeNoise, startAlarm } from '../game/noise.js';
 import { chiefOut } from '../game/hose.js';
 import { radarTile } from '../ui/radar.js';
@@ -64,15 +64,15 @@ export function bossVoice(e, dt) {
       if (ph >= 2) smoke(x, y - 20, 1, 50);
     }
   }
-  // the Chief never went out: his right shoulder and arm still burn, and what comes off them streams away behind him
+  // the Chief never went out: his right shoulder and arm still burn, and the flames stream away behind him
   // (where they are: fig3d.js giantFK); the more he's hurt the more of him is alight
   if (bt === 'chief' && chiefOut(e)) {
     if (Math.random() < dt * 9) smoke(e.x + rand(-24, 24) * GK, e.y - 50 * GK, 1, 40); // (hosed down: he steams)
-  } else if (bt === 'chief' && e._burn && Math.random() < dt * (34 + 14 * ph)) {
+  } else if (bt === 'chief' && e._burn && Math.random() < dt * (4 + 2 * ph)) {
     const [bx, by] = e._burn[Math.floor(Math.random() * Math.min(e._burn.length, 2 + ph))];
-    flame(bx, by, 1, 3, 1 + 0.15 * ph);
-    if (Math.random() < 0.05) smoke(bx, by - 6, 1, 24);
-  }
+    ember(bx, by - 8);
+    if (Math.random() < 0.4) smoke(bx, by - 12, 1, 24);
+  } // (the flames themselves: render/flames.js)
   if (bt === 'pz') {
     e.hbT = (e.hbT || 0) - dt;
     if (e.hbT <= 0) {

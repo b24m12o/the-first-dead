@@ -12,6 +12,7 @@ import { WINDX } from '../world/physics.js';
 import { cars, fires, houses } from '../world/map.js';
 import { fromAbove } from '../world/roofs.js';
 import { drumLit, throughRoof } from '../world/fire.js';
+import { chiefOut } from '../game/hose.js';
 import { R, region } from './atlas.js';
 import { atHalf, quad, viewH, viewW } from './sprites.js';
 
@@ -41,12 +42,12 @@ function noise(x, y, p, s) {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 const RAMP = [
-  // heat -> light: a dark red edge, red, orange, yellow, and the pale heart
-  [0.0, 0.2, 0.015, 0.0],
-  [0.22, 0.75, 0.12, 0.012],
-  [0.48, 1.15, 0.36, 0.035],
-  [0.76, 1.45, 0.72, 0.13],
-  [1.05, 1.7, 1.15, 0.42],
+  // heat -> light: a dark red edge, orange, yellow, and the pale heart (as fire is seen: fireball.js FILM)
+  [0.0, 0.4, 0.09, 0.01],
+  [0.22, 0.95, 0.33, 0.04],
+  [0.48, 1.35, 0.7, 0.16],
+  [0.76, 1.6, 1.08, 0.38],
+  [1.05, 1.7, 1.38, 0.72],
 ];
 function light(h) {
   let i = 1;
@@ -85,46 +86,6 @@ function film(f, w, h) {
       im.data[i + 1] = gr;
       im.data[i + 2] = b;
       im.data[i + 3] = 255 * step(0.02, 0.34, heat) * step(-1.02, -0.8, u) * step(1.02, 0.8, u) * step(1, 0.92, v);
-    }
-  g.putImageData(im, 0, 0);
-  return c;
-}
-// a front of fire, as fuel burns on the ground: one body of it along the foot, its top torn into tongues that climb, lean
-// into each other and break off
-const FRONT = { n: 16, fps: 20, w: 58, h: 40 };
-function frontFilm(f, w, h) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d'),
-    im = g.createImageData(w, h),
-    s = f / FRONT.n;
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const v = 1 - (y + 0.5) / h,
-        u0 = ((x + 0.5) / w) * 2 - 1,
-        u =
-          u0 +
-          ((noise(u0 * 2 + 5, v * 3 - s * 3, 3, 11) - 0.5) * 0.42 +
-            (noise(u0 * 5 + 9, v * 6 - s * 6, 6, 12) - 0.5) * 0.2) *
-            Math.min(1, v * 1.6),
-        side = Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(u), 2.4))), // (low at its two ends)
-        // how high it stands here: a few tall tongues, moving, over a low wall of it
-        a = noise(u * 3.8 + 30, s * 4, 4, 13),
-        b = noise(u * 9 + 60, s * 7, 7, 14),
-        top = side * (0.16 + 1.15 * Math.pow(a, 1.9) + 0.3 * (b - 0.4)),
-        n = noise(u * 7 + 20, v * 3 - s * 3, 3, 15) * 0.6 + noise(u * 15 + 40, v * 6 - s * 6, 6, 16) * 0.4,
-        // (its foot runs with the ground it's on: bowed, ragged, and it fades into its own glow)
-        lift = 0.2 * u0 * u0 + 0.16 * (noise(u0 * 4 + 80, s * 2, 2, 17) - 0.35),
-        foot = step(0, 0.17, v - lift),
-        up = Math.max(0, v - lift * 0.8),
-        heat = (1.12 - up / Math.max(0.04, top)) * 0.95 + (n - 0.5) * (0.55 + 1.5 * v) + 0.1 - 0.35 * (1 - side),
-        [r, gr, bl] = light(heat),
-        i = (y * w + x) * 4;
-      im.data[i] = r;
-      im.data[i + 1] = gr;
-      im.data[i + 2] = bl;
-      im.data[i + 3] = 255 * step(0.02, 0.4, heat) * foot * step(1, 0.9, Math.abs(u0)) * step(1, 0.92, v);
     }
   g.putImageData(im, 0, 0);
   return c;
@@ -186,25 +147,6 @@ export function paintFlames() {
       0.6
     );
 
-  for (let f = 0; f < FRONT.n; f++)
-    region(
-      'blaze' + f,
-      FRONT.w,
-      FRONT.h,
-      (a, e, w, h) => {
-        const c = frontFilm(f, FRONT.w * 2, FRONT.h * 2);
-        e.drawImage(c, -w / 2, -h / 2, w, h);
-        a.globalAlpha = 0.86; // (thick: what's behind it doesn't show through, or a deep fire goes flat and white)
-        a.drawImage(c, -w / 2, -h / 2, w, h);
-        a.globalAlpha = 1;
-        a.globalCompositeOperation = 'source-atop';
-        a.fillStyle = '#000';
-        a.fillRect(-w / 2, -h / 2, w, h);
-      },
-      0,
-      1,
-      0
-    );
   for (let f = 0; f < N; f++)
     region(
       'flame' + f,
@@ -335,40 +277,24 @@ export function tongue(x, y, sc, lean, ph, al, hot = 1) {
     0
   );
 }
-// out of a window: a front of it over the sill, hw half as wide as the window, up the wall as far as h
+// out of a window: over the sill, hw half as wide as the window, up the wall as far as h. The walls ask for it as they're
+// drawn; it burns with the rest of the fire (drawBlazes), leaning out from the wall and up it
+const WINDOWS = [];
 export function windowFire(x, y, hw, h, i) {
-  for (let k = 0; k < 2; k++)
-    blaze(
-      x + (k ? 0.3 : -0.3) * hw,
-      y + 1 - k * 2,
-      (hw * 1.7) / FRONT.w,
-      (h * (1.05 + 0.25 * Math.sin(GS.time * (3.1 + k) + i * 1.7 + k * 2))) / FRONT.h,
-      0.05 * Math.sin(GS.time * 2.7 + i + k),
-      (i * 0.37 + k * 0.45) % 1,
-      0.95,
-      0.75
-    );
-}
-// one front of it: its foot at x, y
-function blaze(x, y, sx, sy, lean, ph, al, hot) {
-  const f = Math.floor(((GS.time * FRONT.fps) / FRONT.n + ph) * FRONT.n) % FRONT.n,
-    k = HOT * hot;
-  quad(
-    R['blaze' + f],
-    x + Math.sin(lean) * FRONT.h * 0.44 * sy,
-    y - Math.cos(lean) * FRONT.h * 0.44 * sy,
-    lean,
-    (ph * 97) % 1 < 0.5 ? -sx : sx,
-    sy,
-    0,
-    0,
-    0,
-    al,
-    k,
-    k,
-    k,
-    0
-  );
+  if (!GS.SHMODE)
+    WINDOWS.push({
+      x,
+      y: y + 2,
+      z: 0,
+      a: hw * 1.12,
+      b: 5.5,
+      h: h * 1.35,
+      f: 1.9,
+      k: 1,
+      al: GS.gA,
+      ph: (i * 0.37) % 9,
+      small: true,
+    });
 }
 // ---- fires that stay where they are: what each one is, for blaze3d.js to burn
 // a drum burning at a street corner: the fire stands in its mouth, licking over the rim
@@ -395,7 +321,7 @@ function thinFor(o, r, h) {
   o.thru = (o.thru ?? 1) + ((in_(GS.boss) || in_(GS.P) ? 0.45 : 1) - (o.thru ?? 1)) * (GS.fadeK || 0.15);
   return o.thru;
 }
-function onCar(all, c, K, t, k) {
+function onCar(all, c, K, t, k, al = 1) {
   const s = clamp(t / 2.2, 0, 1),
     u = (24 - 22 * s) * K;
   all.push({
@@ -408,7 +334,7 @@ function onCar(all, c, K, t, k) {
     h: (30 + 22 * s) * K,
     f: 1.25,
     k: k * clamp(t * 1.6, 0, 1),
-    al: thinFor(c, 40 * K, 50 * K),
+    al: al * thinFor(c, 40 * K, 50 * K),
   });
 }
 // the patches it runs into, the three nearest: worked out again only when one more is lit
@@ -458,13 +384,29 @@ function grassAlight(all) {
         z: 0,
         a: c.a,
         b: c.a * 0.85,
-        h: 16 + c.a * 0.6,
-        f: 1.8,
+        h: 24 + c.a * 0.9,
+        f: 1.7,
         k: c.k * 0.85,
-        small: true,
+        al: Math.min(1, c.k * 1.6), // (as it burns out it thins)
       });
   }
 }
+// how a fire's light goes, about 1: never the same twice, quick shivers on a slower swell, and now and then it sinks (it
+// went up and down like a pump). s: which fire
+const still = x => {
+  const v = Math.sin(x * 127.1) * 43758.5453;
+  return v - Math.floor(v);
+};
+const sway = (t, s) => {
+  const i = Math.floor(t),
+    f = t - i,
+    u = f * f * (3 - 2 * f);
+  return still(i + s) * (1 - u) + still(i + 1 + s) * u;
+};
+export const flicker = s => {
+  const t = GS.time % 4096;
+  return 0.74 + 0.28 * sway(t * 11, (s % 97) * 13) + 0.24 * sway(t * 3.7, (s % 89) * 17);
+};
 const ALIGHT = new Map(),
   BIG_R = 20 * GK; // from this size up
 let fireReady = false;
@@ -472,7 +414,13 @@ function drawBlazes() {
   const all = [];
   drums(all);
   for (const c of cars) if (c.fire && !c.dead) onCar(all, c, c.truck ? 1.4 : 1, GS.time - (c.litAt ??= GS.time), 1);
-  for (const w of GS.wrecks) if (w.burn > 0) onCar(all, w, w.s > 1 ? 1.35 : 0.95, 9, 0.8 * Math.min(1, w.burn / 6));
+  for (const w of GS.wrecks)
+    if (w.burn > 0) {
+      // (while the fuel burns all round it, that's most of what you see; then it's the wreck by itself)
+      const round = GS.firePools.some(f => f.life > 0 && Math.hypot(f.x - w.x, f.y - w.y) < 30);
+      w.own = (w.own ?? 0.35) + ((round ? 0.35 : 1) - (w.own ?? 0.35)) * (GS.fadeK || 0.15) * 0.3;
+      onCar(all, w, w.s > 1 ? 1.35 : 0.95, 9, 0.8 * Math.min(1, w.burn / 6), w.own);
+    }
   const last = GS.firePools[GS.firePools.length - 1];
   if (last && !last.seenLit) {
     last.seenLit = true;
@@ -487,7 +435,7 @@ function drawBlazes() {
       y: fp.y,
       z: 0,
       a: fp.r,
-      b: fp.r * 0.74,
+      b: fp.r * 0.86,
       h: 26 + fp.r * 0.75,
       k: poolLit(fp),
       al: fromAbove(fp.x, fp.y) * thinFor(fp, fp.r, 26 + fp.r * 0.75),
@@ -500,6 +448,27 @@ function drawBlazes() {
     for (const q of throughRoof(o))
       all.push({ x: q.x, y: q.y, z: 0, a: q.r * 1.1, b: q.r * 0.8, h: 34 + q.r, k: 1, al: o.fade }); // (thinner as the roof goes, not smaller)
   }
+  all.push(...WINDOWS.splice(0));
+  // the Fire Chief never went out: his right shoulder and arm, and more of him the more he's hurt (where: fig3d.js giantFK)
+  for (const e of GS.enemies)
+    if (e.btype === 'chief' && e._burn && !e.dead && !chiefOut(e))
+      e._burn.slice(0, 2 + (e.ph || 0)).forEach(([x, y], i) =>
+        all.push({
+          x,
+          y: y + 3,
+          z: 0,
+          a: 8 - i * 0.7,
+          b: 6.5,
+          h: 34 - i * 3 + 4 * (e.ph || 0),
+          f: 2.2,
+          k: 0.9,
+          al: 0.9,
+          ph: i * 2.3,
+          vx: clamp((e.vx || 0) / 26, -7, 7),
+          vy: clamp((e.vy || 0) / 26, -7, 7),
+          small: true,
+        })
+      );
   for (const e of GS.enemies) {
     if (!(e.burnV > 0) || e.dead) continue;
     const big = e.r > BIG_R,
@@ -514,10 +483,11 @@ function drawBlazes() {
         x: e.x + Math.cos(a) * d,
         y: e.y + 1 + Math.sin(a) * d * 0.8,
         z: (e.z || 0) + (big ? 6 + e.r * 0.8 : 8 + R0 * 0.9),
-        a: R0 * 1.1,
-        b: R0 * 0.95,
-        h: big ? 16 + R0 * 1.7 : 24 + R0 * 1.5,
-        f: 2,
+        a: R0 * (big ? 1.1 : 0.95),
+        b: R0 * (big ? 0.95 : 0.8),
+        h: big ? 20 + R0 * 2 : 28 + R0 * 2,
+        f: 2.4,
+        ph: (e.id || 0) * 3.7 + i * 1.9,
         k: e.burnV * clamp(e.burn / 0.5, 0, 1),
         al: (big ? 0.85 : 0.8) * fromAbove(e.x, e.y),
         vx: clamp((e.vx || 0) / 26, -7, 7),

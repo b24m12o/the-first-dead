@@ -23,6 +23,7 @@ import { noise, playS } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
 import { cam } from '../game/state.js';
 import { chips, decal, part, sparks } from './effects.js';
+import { flicker } from './flames.js';
 import { propShot } from '../world/physics.js';
 import { WST, WSTN, hsh, windows } from './blocks.js';
 import { O_SIZES, O_TURNS, RF_SIZES } from './bake.js';
@@ -969,8 +970,8 @@ export function decorLights() {
   }
   for (let i = 0; i < GS.grassFire.length; i += 5) {
     const g = GS.grassFire[i],
-      fk = 0.75 + Math.sin(GS.time * 11 + g.ph) * 0.25;
-    addLight(g.x, g.y, 150, 0.9 * fk, 0.42 * fk, 0.1 * fk);
+      fk = flicker(g.ph * 11) / (1 + GS.grassFire.length / 60); // (a lawn of it is one fire: they share its light)
+    addLight(g.x, g.y, 160, 0.95 * fk, 0.48 * fk, 0.16 * fk);
   }
   edgeLights();
   for (const d of GS.decor)

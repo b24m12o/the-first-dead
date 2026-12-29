@@ -5,7 +5,7 @@ import { spread } from './canopy.js';
 import { deedPicks } from '../game/deeds.js';
 import { canopyK } from '../game/moments.js';
 import { BARREL, BOSS, CRATE, GK, PEOPLE, TILT, WCASE, figK } from '../core/scale.js';
-import { drawFlames, drawPuff } from './flames.js';
+import { drawFlames, drawPuff, flicker } from './flames.js';
 import { drawMuzzles } from './muzzle3d.js';
 import { boonBlink } from '../game/boons.js';
 import { GS } from '../core/gs.js';
@@ -865,9 +865,9 @@ export function render() {
       }
     }
   for (const f of fires) {
-    const fk = (0.75 + Math.sin(GS.time * 17 + f.ph) * 0.15 + Math.sin(GS.time * 7.3 + f.ph) * 0.1) * drumLit(f);
+    const fk = flicker(f.ph * 9) * drumLit(f);
     if (fk <= 0) continue;
-    quad(R.glow, f.x, f.y - 30 * BARREL, 0, 0.5 * fk, 0.62 * fk, 0, 0, 0, 1, 0.3 * fk, 0.13 * fk, 0.035, 0); // over a drum's mouth
+    quad(R.glow, f.x, f.y - 30 * BARREL, 0, 0.5 * fk, 0.62 * fk, 0, 0, 0, 1, 0.3 * fk, 0.15 * fk, 0.045, 0); // over a drum's mouth
   }
   for (const m of GS.mortars)
     if (m.flare) {
@@ -1157,9 +1157,9 @@ export function render() {
   decorLights();
   atmosLights();
   for (const f of fires) {
-    const fk = (0.8 + Math.sin(GS.time * 17 + f.ph) * 0.12 + Math.sin(GS.time * 7.3 + f.ph) * 0.08) * drumLit(f);
+    const fk = flicker(f.ph * 9) * drumLit(f);
     if (fk <= 0) continue;
-    addLight(f.x, f.y, 300 * fk, 1.25 * fk, 0.6 * fk, 0.2 * fk);
+    addLight(f.x, f.y, 250 + 50 * fk, 1.3 * fk, 0.68 * fk, 0.24 * fk);
   }
   // the Guard's gun, and the truck's, have a searchlight on them: a long narrow beam down the barrel, as far as the gun
   // is any use
@@ -1222,8 +1222,8 @@ export function render() {
       } else if (e.btype === 'chief' && e.dying === undefined) {
         addLight(e.x + Math.cos(e.a) * 110, e.y + Math.sin(e.a) * 110, 170, 0.5, 0.46, 0.36);
         if (e._burn && !chiefOut(e)) {
-          const k = 0.8 + 0.2 * Math.sin(GS.time * 21) * Math.sin(GS.time * 7);
-          addLight(e._burn[0][0], e._burn[0][1], 120 + 20 * (e.ph || 0), 0.95 * k, 0.42 * k, 0.1 * k);
+          const k = flicker(5);
+          addLight(e._burn[0][0], e._burn[0][1], 150 + 25 * (e.ph || 0), 1.1 * k, 0.56 * k, 0.19 * k);
         } // (his shoulder, alight)
         if (e.ph >= 1 && !chiefOut(e)) {
           const fk = 0.75 + Math.sin(GS.time * 11 + e.id) * 0.15 + Math.sin(GS.time * 4.3) * 0.1;
@@ -1248,18 +1248,36 @@ export function render() {
   for (const fp of GS.firePools) {
     // (several burning side by side are one fire: they share its light, or the road under a wall of it goes white)
     const n = GS.firePools.filter(o => d2(o.x, o.y, fp.x, fp.y) < (fp.r * 2.2) ** 2).length,
-      k = (Math.min(1, fp.life / 1.5) * (0.85 + Math.sin(GS.time * 19 + fp.x) * 0.15)) / (0.75 + 0.35 * n);
-    addLight(fp.x, fp.y, fp.r * 3, 0.85 * k, 0.38 * k, 0.1 * k);
+      s = fp.x + fp.y,
+      k = (Math.min(1, fp.life / 1.5, (fp.max - fp.life) * 4) * flicker(s)) / (0.6 + 0.4 * n);
+    // (it lights the street round it, well past its own edge, and the light shifts about as the flames do)
+    addLight(
+      fp.x + 9 * (flicker(s + 31) - 1),
+      fp.y - 6 + 9 * (flicker(s + 57) - 1),
+      110 + fp.r * 2.6,
+      1.05 * k,
+      0.48 * k,
+      0.14 * k
+    );
   }
   {
     let nb = 0;
     for (const e of GS.enemies)
       if (e.burn > 0 && nb < 12 && (e.sv ?? 1) > 0.3) {
-        const k = (e.burnV || 0) * 0.8 ** nb++;
-        addLight(e.x, e.y, 140, 0.5 * k, 0.22 * k, 0.055 * k);
+        const k = (e.burnV || 0) * 0.8 ** nb++ * flicker((e.id || 0) * 7);
+        addLight(e.x, e.y, 150, 0.55 * k, 0.26 * k, 0.075 * k);
       }
   }
-  for (const c of cars) if (c.fire && !c.dead) addLight(c.x, c.y - 20, 280, 1.05, 0.46, 0.12);
+  for (const c of cars)
+    if (c.fire && !c.dead) {
+      const k = flicker(c.x) * clamp((GS.time - (c.litAt ?? GS.time)) / 1.6, 0.15, 1); // (it grows with the fire)
+      addLight(c.x, c.y - 14, 200 + 120 * k, 1.2 * k, 0.56 * k, 0.17 * k);
+    }
+  for (const w of GS.wrecks)
+    if (w.burn > 0) {
+      const k = flicker(w.x) * Math.min(1, w.burn / 6);
+      addLight(w.x, w.y - 14, 300, 0.75 * k, 0.35 * k, 0.1 * k);
+    } // (and the wreck of it, as long as it burns)
   // a pickup's glint: a small faint light in its own colour on the ground under it, slowly breathing (the colour a
   // sprite can't give itself: render.js pick), so you find it in the dark and know what it is: brass for rounds,
   // green for a medkit, khaki for a pouch, gold for what the ones in uniform drop. Only the ones near you
