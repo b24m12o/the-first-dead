@@ -15,7 +15,7 @@ import { GS } from '../core/gs.js';
 import { opt } from '../core/settings.js';
 import { angDiff, orNum, clamp, lerp } from '../core/util.js';
 import { gl, progFinish } from './gl.js';
-import { RW, SUNV, flush, inking, lampNow, viewH, viewW } from './sprites.js';
+import { RW, SUNV, figsFirst, flush, inking, lampNow, viewH, viewW } from './sprites.js';
 import { DOWN_T, downEl, downReal, lyState, pantsOf, supOK } from './draw-bodies.js';
 import { GK, HEROIC, PER_M, TILT, gaitOfSpeed, strideLen } from '../core/scale.js';
 import { FK, MOTION } from './motion.js';
@@ -534,8 +534,8 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
     if(R==58&&p.x>60.0) c=mix(c,vec3(0.13,0.016,0.012),0.85*smoothstep(0.5,0.66,v3(p*0.24+w*2.0)*0.6+n2*0.4)); // what its ram has been through
     sp=mix(0.66,0.12,max(max(rust,leaf),low*0.6))*(1.0-0.6*gv); rk=0.3; return; }
   if(car==1&&uCd.w>0.5&&(R==34||R==35)&&uCc.x>20.0){ // a lamp: a clear lens, its bright bowls in it; or a red one, ribbed
-    if(R==34){ float bw=min(length(vec2(gl.x-2.0,gl.y-uCb.z+4.2)),length(vec2(gl.x-1.8,gl.y-uCb.z+7.6))); c=mix(vec3(0.17,0.18,0.185),vec3(0.62,0.63,0.6),smoothstep(1.5,1.1,bw)); c=mix(c,vec3(0.2),smoothstep(0.7,0.4,bw)*0.6); c*=0.85+0.25*v3(p*0.9+w); }
-    else { c=mix(c,vec3(0.34,0.15,0.03),step(uCb.z-4.6,gl.y)*step(gl.y,uCb.z-2.4)); c*=0.75+0.35*step(0.35,fract(gl.y*0.9))*fd(0.9,px)+0.2*v3(p*0.9+w); }
+    if(R==34){ float bw=min(length(vec2(gl.x-2.0,gl.y-uCb.z+4.2)),length(vec2(gl.x-1.8,gl.y-uCb.z+7.6))); c=mix(vec3(0.17,0.18,0.185),vec3(0.62,0.63,0.6),smoothstep(1.5,1.1,bw)); c=mix(c,vec3(0.2),smoothstep(0.7,0.4,bw)*0.6); c*=0.85+0.25*v3(p*0.9+w); gE+=max(vE,vec3(0.0))*(0.14+0.95*smoothstep(1.7,0.2,bw)); }
+    else { gE+=vec3(0.62,0.035,0.02)*max(vE.x,0.0)*(0.45+0.55*step(0.35,fract(gl.y*0.9))*fd(0.9,px)); c=mix(c,vec3(0.34,0.15,0.03),step(uCb.z-4.6,gl.y)*step(gl.y,uCb.z-2.4)); c*=0.75+0.35*step(0.35,fract(gl.y*0.9))*fd(0.9,px)+0.2*v3(p*0.9+w); }
     c=mix(c,vec3(0.1,0.09,0.07),0.3*v3(p*0.4+w)); sp=0.9; rk=0.2; return; }
   if(R==31){ // glass, dusty at its edges, a crack across it now and then
     float d=fbm(p.xy*0.16+seed); c=mix(c,vec3(0.22,0.21,0.19),smoothstep(0.5,0.95,d)*(uCd.w>0.5?0.2:0.28));
@@ -545,16 +545,17 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
   if(R==33||R==28||(R==32&&car==1)){ float t=step(0.5,fract(atan(p.z-5.4,p.x)*0.0+(p.y+p.x*0.35)*0.9)); if(R==32){ c*=0.8+0.4*v3(p*0.9+w); sp=0.3; return; } c*=0.8+0.4*v3(p*1.1+w); c=mix(c,vec3(0.16,0.145,0.12),smoothstep(0.55,0.75,v3(p*0.4+w))*0.4); h=t*0.08*fd(1.0,px); sp=0.12; return; }
   if(cloth&&!skin){ // cloth: it hangs in folds, deeper where it bunches; the weave close up; hard wear on the knees and cuffs
     float lie=v3(p*vec3(0.2,0.2,0.13)+w);
-    float f1=rdg(vec3(p.x*0.3,p.y*0.3,p.z*0.2+lie*1.4)+w), f2=rdg(vec3(p.x*0.55+lie,p.y*0.5,p.z*0.62)+w*1.7);
-    float fo=f1*f1*0.65+f2*f2*0.35; h=fo*0.95; c*=0.74+0.6*fo;
+    // (long and soft, down from the shoulders, with a few short ones pulled across them. As round dents with sharp rims, all of a size, it was hammered clay)
+    float wa=v3(p*0.12+w); vec3 q=p+(vec3(wa,1.0-lie,lie)-0.5)*vec3(4.0,5.0,4.0); float f1=2.0*v3(vec3(q.x*0.035,q.y*0.42,q.z*0.04)+w)-1.0, f2=2.0*v3(vec3(q.x*0.26+q.y*0.2,q.y*0.04-q.x*0.05,q.z*0.3)+w*1.7)-1.0;
+    float fo=0.62*exp(-f1*f1*9.0)+0.38*exp(-f2*f2*9.0); h=fo*1.5; c*=0.72+0.62*fo;
     float wk=uLive==1?2.6:1.0, wv=sin((p.y*17.0+p.x*13.0)*wk)*sin(p.z*17.0*wk); h+=wv*0.02/wk*fd(2.8*wk,px); c*=1.0+wv*0.07*fd(2.8*wk,px); // (the living's a finer weave)
     c*=0.98+0.32*fbm(p.yz*0.42+p.x*0.3+seed);
-    c=mix(c,c*0.6+vec3(0.03,0.025,0.015),smoothstep(0.5,0.8,v3(p*0.22+w*3.0))*0.55*(uLive==1?0.45:1.0)); // grime
+    c=mix(c,c*0.6+vec3(0.03,0.025,0.015),smoothstep(0.5,0.8,1.0-lie)*0.55*(uLive==1?0.45:1.0)); // grime
     c=mix(c,c*1.3+0.02,edge*0.4);
     if(R==5) c*=1.0-0.35*exp(-pow((p.z-uB.z-30.4)/0.5,2.0));
     sp=0.05; rk=0.17;
     if(uLive==0&&uKit==0){ // the dead's are torn, and what they were torn on shows through
-      vec3 tp=vec3(p.x*0.16,p.y*0.16,p.z*0.1)+w*2.3+vec3(v3(p*0.4+w))*0.35; float tn=v3(tp)*0.8+v3(p*0.9+w)*0.2, t=smoothstep(0.7,0.715,tn), fr=smoothstep(0.655,0.7,tn)*(1.0-t);
+      vec3 tp=vec3(p.x*0.16,p.y*0.16,p.z*0.1)+w*2.3+vec3(f1)*0.09; float tn=v3(tp)*0.8+v3(p*0.9+w)*0.2, t=smoothstep(0.7,0.715,tn), fr=smoothstep(0.655,0.7,tn)*(1.0-t);
       c=mix(c,c*0.45,fr*0.8); h=mix(h,v3(p*0.9+w)*0.5-0.2,t);
       if(t>0.0){ float g1=v3(p*0.9), g2=v3(p*vec3(2.2,2.2,0.9)+w), in1=smoothstep(0.735,0.80,tn+(g2-0.5)*0.05), in2=smoothstep(0.79,0.87,tn+(g1-0.5)*0.05); vec3 fl=mix(vSk*vec3(0.60,0.50,0.50),vec3(0.23,0.040,0.032),in1); fl=mix(fl,vec3(0.085,0.014,0.013),in2*0.85); fl*=0.6+0.65*g1; fl+=vec3(0.14,0.035,0.028)*smoothstep(0.62,0.85,g2)*in1*(1.0-in2); // (skin bruised round it, raw flesh, and the middle of it gone dark: it was one flat bright red with a pale line round it)
         c=mix(c,fl,t); h=mix(h,h-0.35*in1+g2*0.12*in1,t); sp=mix(sp,0.5,t*in1); } }
@@ -578,7 +579,8 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
     if(R!=12&&R!=13){ c=mix(c,vSk*vec3(0.62,0.44,0.46),smoothstep(0.62,0.70,wn)*(1.0-wd)*0.7); c=mix(c,mix(vec3(0.27,0.042,0.034),vec3(0.085,0.013,0.013),smoothstep(0.74,0.82,wn))*(0.75+0.5*m2),wd); h-=wd*0.55; sp=mix(sp,0.62,wd); }
     c=mix(c,vec3(0.2,0.022,0.018),bl*0.92); sp=mix(sp,0.6,bl); return; }
   if(R==55){ // a blister of bile: skin stretched thin over it, the veins in it dark, wet
-    float m1=v3(p*0.4+w), ve=smoothstep(0.8,0.95,rdg(p*0.42+vec3(m1*1.5)+w)); c*=0.55+0.75*m1; c=mix(c,vSk*0.6,0.35*smoothstep(0.45,0.7,v3(p*0.25+w*2.0))); c=mix(c,vec3(0.16,0.05,0.05),ve*0.6*fd(0.7,px)); h=ve*0.18+(m1-0.5)*0.3; sp=0.85; rk=0.3; return; }
+    float m1=v3(p*0.4+w), m2=v3(p*1.1+w*1.3), ve=smoothstep(0.72,0.93,rdg(p*0.42+vec3(m1*1.5)+w)), v2=smoothstep(0.8,0.95,rdg(p*1.05+vec3(m1*2.2)+w*2.0));
+    c*=(0.4+0.8*m1)*(0.72+0.56*m2); c=mix(c,vSk*0.6,0.45*smoothstep(0.42,0.7,v3(p*0.25+w*2.0))); c=mix(c,vec3(0.13,0.035,0.035),max(ve*0.85*fd(0.5,px),v2*0.5*fd(1.1,px))); h=ve*0.3+v2*0.1+(m1-0.5)*0.5+(m2-0.5)*0.2; sp=0.9; rk=0.4; return; }
   if(R==56){ // bone and horn: grown in rings, pitted, stained in its hollows, worn pale at its edges
     float n1=v3(p*0.42+w), n2=v3(p*1.7+w), gr=rdg(vec3(p.x*0.75,p.y*0.16,p.z*0.3)+w+n1*0.8); c*=0.66+0.4*n1+0.22*gr; c=mix(c,c*1.55+0.04,edge*0.55);
     c=mix(c,vec3(0.12,0.05,0.035),smoothstep(0.62,0.8,n1*0.6+(1.0-gr)*0.4)*0.55); c=mix(c,vec3(0.2,0.025,0.02),smoothstep(0.66,0.74,v3(p*0.2+w*1.7)*0.75+n2*0.25)*0.7);
@@ -626,7 +628,11 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
     h=((n1-0.5)*0.12+(n2-0.5)*0.1*fd(3.1,px))*(1.0+mo); sp=0.1; rk=0.16; return; }
   if(car==1&&R==37){ // a pickup's bed: a ribbed liner, scuffed grey where things were dragged over it, dirt and leaves blown into its corners
     float rb=smoothstep(0.3,0.5,abs(fract(p.y*0.3)-0.5))*fd(0.3,px), n1=v3(p*0.5+w), up=step(0.6,normalize(vN).z); c=vec3(0.13,0.13,0.128)*(0.75+0.35*n1)*(1.0-0.45*rb*up); c=mix(c,vec3(0.2,0.2,0.195),smoothstep(0.6,0.8,v3(vec3(p.x*0.06,p.y*0.9,1.0)+w))*0.6*up); c=mix(c,vec3(0.17,0.13,0.08),up*smoothstep(0.5,0.75,v3(p*0.2+w*2.0)*0.6+v3(p*1.9+w)*0.4)*0.8); h=rb*up*0.2; sp=0.2; rk=0.15; return; }
-  if(car==1&&(R==99||R==97)){ // a thing painted corner by corner (what you pick up, the street's own furniture): scuffed, chipped at its edges
+  if(car==1&&R==97){ // a door: brushed paint, worn off it to the wood along its edges and its foot and in chips (told corner by corner, a whole width of its edge was one or the other: it was striped like a barrier)
+    if(abs(p.y)<1.5){ vec3 wd=vec3(0.215,0.125,0.062)*(0.62+0.6*v3(vec3(p.x*1.9,p.y*1.9,p.z*0.13)+w)); float nn=v3(vec3(p.x*0.42,p.y*0.6,p.z*0.2)+w)*0.58+v3(p*1.3+w)*0.30+v3(p*3.1+w)*0.12, wr=nn+edge*0.13+0.16*smoothstep(9.0,0.5,p.z)+0.05*smoothstep(50.5,52.4,p.z);
+      float ba=smoothstep(0.655,0.675,wr), lp=smoothstep(0.62,0.655,wr)*(1.0-ba); c*=0.86+0.16*v3(vec3(p.x*2.6,p.y,p.z*0.2)+w)+0.1*v3(p*0.3+w); c=mix(c,c*0.66+vec3(0.02,0.016,0.01),0.55*smoothstep(0.5,0.75,v3(p*0.14+w*2.0))); if(abs(p.y)<1.05&&p.z<51.0&&p.x>3.0) c*=mix(1.0,0.72,smoothstep(1.05,0.7,abs(p.y))); c=mix(c,c*1.25+0.02,lp*0.6); c=mix(c,wd,ba); h=-ba*0.12; sp=mix(0.24,0.06,ba); rk=0.2; return; }
+    c*=0.8+0.3*v3(p*1.1+w); c=mix(c,c*1.4+0.04,edge*0.4); sp=0.5; rk=0.25; return; }
+  if(car==1&&R==99){ // a thing painted corner by corner (what you pick up, the street's own furniture): scuffed, chipped at its edges
     float n1=v3(p*0.8+w), n2=v3(p*2.6+w); c*=0.84+0.2*n1+0.14*n2*fd(2.0,px); c=mix(c,c*1.35+0.04,edge*0.45); h=(n2-0.5)*0.05*fd(2.0,px); sp=0.3; rk=0.24; return; }
   c*=0.8+0.34*fbm(p.yz*0.42+p.x*0.3+seed); c=mix(c,vec3(0.17,0.022,0.018),bl*0.9);
 }`;
@@ -641,14 +647,15 @@ void main(){
   float pit=1.0;
   if(vW.z<-0.6){ // under the street (climbing out of it): hidden, but down in a hole of its own (uHole: where, how wide, how deep), and there it's dark
     if(uHole.z<1.0) discard;
-    vec2 q=vW.xy-vec2(0.0,vW.z*uTl)-uHole.xy; float an=atan(q.y,q.x); if(length(q)>uHole.z*(1.0+0.05*sin(an*7.0)+0.05*sin(an*11.0+2.0))) discard;
-    pit=mix(0.05,0.8,smoothstep(-uHole.w,0.0,vW.z)); }
+    vec2 q=vW.xy-vec2(0.0,vW.z*uTl)-uHole.xy; float an=atan(q.y,q.x); if(uHole.w<0.0?abs(q.x)>17.5||abs(q.y)>37.0:length(q)>uHole.z*(1.0+0.05*sin(an*7.0)+0.05*sin(an*11.0+2.0))) discard; // (uHole.w under nothing: an open grave, ground.js)
+    pit=mix(0.05,0.8,smoothstep(-abs(uHole.w),0.0,vW.z)); }
   float a=vK.x;
   ${
     shadow
       ? 'o0=vec4(uShA*a*(1.0-0.7*smoothstep(0.2,1.0,vS)));' // (a lamp's shadow pales as it runs out from the figure: the lamp's head isn't a point, and a long one is mostly penumbra. Hard to its tip, every body in a crowd under a lamp threw a long dark spoke, and the street between them came up as bands of light)
       : `if(uInk==1){ float s=a*uShA; o0=vec4(0.0,0.0,0.0,s); o1=vec4(0.0); o2=vec4(0.5*s,0.5*s,0.1*s,s); return; }
-  vec3 n=vN*inversesqrt(max(dot(vN,vN),1e-8)); float nz=max(n.z,0.0), seed=(vK.w<-0.5&&vK.w>-1.5&&uCd.w>0.5?vH.z:vK.z)*61.0; // (a car's is its own, by the way it faces: poseCar)
+  vec3 n=vN*inversesqrt(max(dot(vN,vN),1e-8)); if(int(vF.z)==97){ vec3 fn=cross(dFdx(vW),dFdy(vW)); float fl=length(fn); if(fl>1e-9){ fn/=fl; n=dot(fn,n)<0.0?-fn:fn; } } // (a door's flat: lit by its corners, it had pale triangles across its ends)
+  vec3 N0=n; float nz=max(n.z,0.0), seed=(vK.w<-0.5&&vK.w>-1.5&&uCd.w>0.5?vH.z:vK.z)*61.0; // (a car's is its own, by the way it faces: poseCar)
   vec3 c=vC;
   // the shirt's pattern, on the body as it was cut: plaid, stripes, an open jacket or vest over it, or plain
   int pat=int(vF.x+0.5);
@@ -685,7 +692,9 @@ void main(){
     if(abs(dt)>1e-9) n=normalize(abs(dt)*n-g); nz=max(n.z,0.0); }
   // (pale stone holds what light there is on its upright faces too: at night the graves are what you see first) (a door too: it stands in the light of your torch)
   float sh=(int(vF.z)==98||int(vF.z)==97?0.66+0.34*nz:0.4+0.6*pow(nz,1.2))*mix(1.0,vAO,0.8)*(pk?mix(0.8,1.0,smoothstep(0.0,5.0,vW.z)):mix(0.62,1.0,smoothstep(0.0,26.0,vW.z)));
-  vec3 em=vec3(0.5,0.64,0.82)*pow(1.0-clamp(dot(normalize(vN),vec3(0.0,0.41,0.912)),0.0,1.0),2.2)*(int(vF.z)==96?0.0:rimK)+vec3(pk?0.0:max(vK.y,0.0))+vE*vM.w+gE;
+  vec3 em=vec3(0.5,0.64,0.82)*pow(1.0-clamp(dot(N0,vec3(0.0,0.41,0.912)),0.0,1.0),2.2)*(int(vF.z)==96?0.0:rimK)+vec3(pk?0.0:max(vK.y,0.0))+vE*vM.w*(vK.w<-0.5&&(int(vF.z)==34||int(vF.z)==35)?uCd.w>0.5&&uCc.x>20.0?vec3(0.0):int(vF.z)==35?vec3(1.3,0.08,0.05):vec3(0.8):vec3(1.0))+gE; // (a car's own lamps, lit: matter(). All the lens shone alike, front and back, and it was a jagged cream line round its corners)
+  if(int(vF.z)==55){ float ly=max(dot(normalize(vN),vec3(0.0,0.41,0.912)),0.0); // (the bile's own light comes from deep in the sac: through the middle of it, less by its edges where the skin's thicker, none through a vein)
+    em-=vE*vM.w*(1.0-clamp((0.12+1.0*ly*ly*ly)*(0.25+2.6*dot(c,vec3(0.6,0.5,0.0)))*(1.0+1.2*vM.w),0.05,1.4))*vec3(0.86,1.0,1.0); }
   if(!pk&&vK.y<0.0){ // moonlight (moonLit): on what of it is turned to the moon, up and to the left as the shadows have it
     float ml=max(dot(n,vec3(-0.52,-0.42,0.744)),0.0), edge=smoothstep(0.1,0.9,dot(normalize(vN),vec3(-0.78,-0.62,0.0)));
     em-=vK.y*vec3(0.62,0.78,1.0)*(ml*ml*(0.05+c*0.42)+(int(vF.z)==96?0.0:edge*0.16)); }
@@ -5891,6 +5900,7 @@ function poseZombie22(e, D, o) {
     e.kind !== 'climb' &&
     e.type !== 'hopper' &&
     !(e.z > 2) &&
+    !(e.z < -2) && // (down in a grave they hang below it: planted on the grass, he knelt over it)
     !e.cling &&
     !(m14 & LEGS14);
   if (legs) fkLegs(e, D, o, MM);
@@ -7604,6 +7614,25 @@ export function figHold(on) {
   held = on;
   if (!on) figFlush();
 }
+// f(a) draws something among the figures, the ones queued before it held back until it lays down a picture (sprites.js),
+// if it does: most of the street is in 3D itself, and in the one depth with them
+let waiting = 0;
+const figsSoFar = () => {
+  const rest = queue.splice(waiting),
+    rows = qRow.splice(waiting);
+  figFlush();
+  queue.push(...rest);
+  qRow.push(...rows);
+};
+export function figWait(f, a) {
+  if (held || !queue.length || queue.length > 200) figFlush();
+  else {
+    waiting = queue.length;
+    figsFirst(figsSoFar);
+  }
+  f(a);
+  figsFirst(null);
+}
 export const figClear = () => void (CLR = true);
 let CLR = false; // a car: its depth (and the next figures') afresh, since each figure's depth is its own (see VS)
 const depths = {}, // depth buffers by size (the remains pass's, a picture's), and the frame each was last cleared in
@@ -7623,6 +7652,16 @@ export function drawFig3D(e) {
     queue.push(e);
     qRow.push(e._r3);
     figFlush();
+    return true;
+  }
+  if (e.pit) {
+    // (down in an open grave: on his own, with it round him)
+    figFlush();
+    HOLE = [e.pit.x, e.pit.y, 1, -46];
+    queue.push(e);
+    qRow.push(e._r3);
+    figFlush();
+    HOLE = null;
     return true;
   }
   queue.push(e);
@@ -7755,6 +7794,7 @@ export function behindGlass(e, x0, y0, x1, y1, haze) {
 }
 export function figFlush() {
   if (!queue.length || (held && queue.length < 300)) return;
+  figsFirst(null);
   flush();
   const m = mode(),
     ink = m === 1 && inking(), // painting a body's shadow into the street: dark, in the body's own shape

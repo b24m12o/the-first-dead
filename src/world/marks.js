@@ -15,37 +15,101 @@ export const MARKS = {
   hospital: ['FULL GO EAST', 'HELIPAD THIS WAY', 'GOD HELP US'],
 };
 const INK = ['#b23a2c', '#ded6c2', '#1c1c1e', '#cf7a2a']; // red, white, black and orange cans
-// one message, sprayed by hand: a soft edge of overspray, a second pass that doesn't quite line up, specks round it
+// How a hand with a can writes a letter: its strokes, on a grid 4 wide and 6 high (a run of more than four points is a
+// curve through them). In a printer's heavy capitals, one laid on the other, it was a sticker on the road
+// prettier-ignore
+const HAND = {
+  A: [[0, 6, 2.1, 0, 4, 6], [0.8, 3.9, 3.4, 3.8]],
+  B: [[0.3, 6, 0.3, 0], [0.3, 0.1, 2.4, 0, 3.3, 1.2, 2.6, 2.6, 0.5, 2.9], [0.5, 2.9, 3, 3, 3.9, 4.4, 2.8, 5.9, 0.3, 6]],
+  C: [[3.9, 1, 2.6, 0, 0.8, 0.8, 0.1, 3, 0.8, 5.3, 2.5, 6.1, 4, 5.1]],
+  D: [[0.4, 6, 0.4, 0], [0.2, 0, 2.6, 0.2, 4, 2.6, 3.2, 5.2, 0.4, 6]],
+  E: [[3.7, 0.1, 0.3, 0, 0.2, 6, 3.9, 5.9], [0.3, 3, 3, 2.9]],
+  F: [[3.8, 0, 0.3, 0.1, 0.2, 6.2], [0.3, 3, 3, 2.9]],
+  G: [[3.9, 1, 2.6, 0, 0.8, 0.8, 0.1, 3, 0.8, 5.3, 2.4, 6.1, 3.9, 5.2, 4, 3.5], [4.2, 3.4, 2.4, 3.4]],
+  H: [[0.2, 0, 0.3, 6], [3.8, 0, 3.8, 6.1], [0.2, 3.1, 3.8, 2.9]],
+  I: [[1, 0, 1.1, 6]],
+  J: [[3.4, 0, 3.5, 2.5, 3.3, 5, 2, 6.1, 0.6, 5.6, 0.2, 4.4]],
+  K: [[0.3, 0, 0.3, 6.1], [3.8, 0, 0.4, 3.5], [1.4, 2.7, 4, 6.1]],
+  L: [[0.3, 0, 0.3, 6, 3.8, 5.9]],
+  M: [[0, 6.1, 0.4, 0, 2.2, 3.8], [2.2, 3.8, 4.1, 0, 4.5, 6.1]],
+  N: [[0.2, 6.1, 0.3, 0, 3.7, 6], [3.7, 6, 3.8, -0.1]],
+  O: [[2.2, 0, 0.6, 0.9, 0, 3.1, 0.7, 5.3, 2.2, 6, 3.7, 5.1, 4.1, 2.9, 3.4, 0.7, 1.9, 0]],
+  P: [[0.3, 6.2, 0.3, 0], [0.1, 0.1, 2.6, 0, 3.8, 1.5, 2.8, 3.2, 0.3, 3.4]],
+  Q: [[2.2, 0, 0.6, 0.9, 0, 3.1, 0.7, 5.3, 2.2, 6, 3.7, 5.1, 4.1, 2.9, 3.4, 0.7, 1.9, 0], [2.5, 4.4, 4.2, 6.5]],
+  R: [[0.3, 6.1, 0.3, 0], [0.1, 0.1, 2.6, 0, 3.7, 1.5, 2.7, 3, 0.4, 3.2], [1.6, 3.2, 4, 6.1]],
+  S: [[3.7, 0.9, 2.3, -0.1, 0.6, 0.7, 0.6, 2.2, 2.2, 3, 3.7, 4, 3.5, 5.5, 1.9, 6.1, 0.1, 5.2]],
+  T: [[-0.1, 0.1, 4.1, 0], [2, 0, 2.1, 6.2]],
+  U: [[0.2, 0, 0.2, 2.6, 0.5, 5.1, 2, 6.1, 3.5, 5.1, 3.8, 2.6, 3.8, 0]],
+  V: [[0, 0, 2, 6.1, 4, 0]],
+  W: [[0, 0, 1.2, 6.1, 2.4, 2], [2.4, 2, 3.6, 6.1, 4.9, 0]],
+  X: [[0.1, 0, 3.9, 6.1], [3.9, 0, 0, 6.1]],
+  Y: [[0, 0, 2, 3.1, 4, 0], [2, 3.1, 1.9, 6.2]],
+  Z: [[0.1, 0.1, 3.8, 0, 0.1, 6, 4, 5.9]],
+  0: [[2, 0, 0.6, 1, 0.2, 3.1, 0.7, 5.3, 2, 6, 3.4, 5.1, 3.8, 2.9, 3.2, 0.7, 1.8, 0]],
+  1: [[0.4, 1.3, 1.7, 0, 1.7, 6.1]],
+  2: [[0.3, 1.3, 1.4, 0, 3.2, 0.4, 3.4, 2.1, 1.8, 4.2, 0.1, 6], [0.1, 6, 4, 5.9]],
+  3: [[0.3, 0.6, 2, -0.1, 3.5, 1, 2.9, 2.5, 1.4, 2.9], [1.4, 2.9, 3.3, 3.2, 3.9, 4.7, 2.5, 6.1, 0.1, 5.4]],
+  4: [[2.9, 6.1, 2.9, 0, 0, 4, 4.1, 3.9]],
+  5: [[3.6, 0, 0.6, 0.1, 0.4, 2.7], [0.4, 2.7, 2.4, 2.3, 3.8, 3.6, 3.3, 5.4, 1.7, 6.1, 0.1, 5.4]],
+  6: [[3.2, 0, 1.2, 1.4, 0.2, 3.8, 0.9, 5.7, 2.6, 6, 3.7, 4.6, 2.8, 3.1, 1.2, 3.2, 0.4, 4.2]],
+  7: [[0.1, 0.1, 3.9, 0, 1.4, 6.1]],
+  8: [[2, 2.9, 0.5, 1.9, 0.9, 0.3, 2.2, -0.1, 3.4, 0.9, 2.9, 2.3, 1, 3.5, 0.2, 4.9, 1.4, 6.1, 3.2, 5.8, 3.7, 4.4, 2, 2.9]],
+  9: [[3.5, 1.9, 2.3, 3.2, 0.6, 2.7, 0.4, 0.9, 1.9, -0.1, 3.4, 0.7, 3.5, 2.4, 3, 6.1]],
+};
+const wideOf = ch => (ch === ' ' ? 2.6 : ch === 'I' || ch === '1' ? 2 : ch === 'M' || ch === 'W' ? 4.8 : 4);
+// one message, sprayed by hand: the line soft at its edges, a fatter spot where the can started, thin where the hand ran
+// quick, a haze of overspray and specks round it
 export function spray(a, sc, x, y, txt, rot, col, size) {
+  const u = size * 0.135,
+    gap = u * 1.45,
+    w = [...txt].reduce((n, ch) => n + wideOf(ch) * u + gap, -gap);
   a.save();
   a.translate(x, y);
   a.rotate(rot);
-  a.font = `900 ${size}px Kanit, Impact, sans-serif`;
-  a.textAlign = 'center';
-  a.textBaseline = 'middle';
-  a.fillStyle = col;
-  a.shadowColor = col;
-  // (a gap between words is wider than the font's own: the letters wander, and it read as one word)
-  const gap = size * 0.2,
-    w = a.measureText(txt).width + gap * (txt.split(' ').length - 1);
-  let x0 = -w / 2;
+  a.fillStyle = a.strokeStyle = a.shadowColor = col;
+  a.lineCap = a.lineJoin = 'round';
+  let x0 = -w / 2,
+    rise = 0;
   for (const ch of txt) {
-    const cw = a.measureText(ch).width,
-      dy = rand(-1.6, 1.6),
-      r = rand(-0.07, 0.07),
-      k = rand(0.9, 1.08); // each letter by hand: a little off its line, its own tilt and size
+    rise = rise * 0.6 + rand(-0.5, 0.5) * u; // (the line of it wanders: written walking backwards)
+    const k = rand(0.92, 1.1),
+      r = rand(-0.06, 0.06),
+      q = p => [p[0] + rand(-0.13, 0.13), p[1] + rand(-0.13, 0.13)];
     a.save();
-    a.translate(x0 + cw / 2, dy);
+    a.translate(x0, rise);
     a.rotate(r);
-    a.scale(k, k);
-    a.shadowBlur = size * 0.16 * sc;
-    a.globalAlpha = rand(0.36, 0.48);
-    a.fillText(ch, 0, 0);
-    a.shadowBlur = 0;
-    a.globalAlpha = 0.24;
-    a.fillText(ch, rand(-1.2, 1.2), rand(-1.2, 1.2));
+    a.scale(u * k, u * k);
+    a.translate(0, -3);
+    for (const st of HAND[ch] || []) {
+      const P = [];
+      for (let i = 0; i < st.length; i += 2) P.push(q([st[i], st[i + 1]]));
+      const path = () => {
+        a.beginPath();
+        a.moveTo(...P[0]);
+        if (P.length < 5) for (const p of P.slice(1)) a.lineTo(...p);
+        else {
+          for (let i = 1; i < P.length - 2; i++)
+            a.quadraticCurveTo(...P[i], (P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2);
+          a.quadraticCurveTo(...P[P.length - 2], ...P[P.length - 1]);
+        }
+        a.stroke();
+      };
+      a.shadowBlur = size * 0.2 * sc;
+      a.globalAlpha = 0.2;
+      a.lineWidth = 1.35;
+      path();
+      a.shadowBlur = size * 0.05 * sc;
+      a.globalAlpha = rand(0.62, 0.78);
+      a.lineWidth = rand(0.88, 1.1);
+      path();
+      a.shadowBlur = 0;
+      a.globalAlpha = 0.45;
+      a.beginPath();
+      a.arc(...P[0], rand(0.55, 0.75), 0, TAU);
+      a.fill();
+    }
     a.restore();
-    x0 += cw * rand(0.98, 1.06) + (ch === ' ' ? gap : 0);
+    x0 += wideOf(ch) * u + gap * rand(0.8, 1.2);
   }
   for (let i = 0; i < w * 0.7; i++) {
     a.globalAlpha = rand(0.12, 0.38);
@@ -65,7 +129,7 @@ export function paintMarks(a, { id, sc, ROAD, at, MW, MH, TILE, isWall, avoid })
   };
   for (const txt of words) {
     const size = rand(22, 30),
-      wT = Math.ceil((txt.length * size * 0.66) / TILE) + 1,
+      wT = Math.ceil((txt.length * size * 0.74) / TILE) + 1,
       hT = 2;
     for (let t = 0; t < 600; t++) {
       const tx = randi(3, MW - 4 - wT),

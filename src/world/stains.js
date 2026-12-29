@@ -125,6 +125,8 @@ export function puddlePicture(a, v) {
 // the edges of the ones they ran into, so that pools that meet are one pool with one edge
 // soak: on grass or earth, which drink it: no edge to it, no clot and no shine, it goes down between the blades and the
 // clods and leaves them standing in it
+// Gives back how high it stands off the ground (for region(), render/atlas.js): a bead all round where it stops, as
+// anything thick and wet has, which is where the lamps and your torch find it, and a slack, uneven top
 export function bloodPicture(a, size, sc, seed, run, core, soak) {
   const r = dice(seed * 31 + 5, run ? 11 : 3),
     W = Math.ceil(size * sc),
@@ -168,6 +170,7 @@ export function bloodPicture(a, size, sc, seed, run, core, soak) {
   const c = pix.getContext('2d'),
     im = c.createImageData(W, W),
     o = im.data,
+    hm = new Float32Array((W + 8) ** 2),
     soft = run ? 3.2 : 1.6;
   for (let j = 0; j < W; j++)
     for (let i = 0; i < W; i++) {
@@ -206,6 +209,11 @@ export function bloodPicture(a, size, sc, seed, run, core, soak) {
         continue;
       }
       if (f < -0.3) continue;
+      const bead = core ? 1 : clamp(f / 2.4, 0, 1);
+      hm[(j + 4) * (W + 8) + i + 4] =
+        0.95 * (1 - (1 - bead) ** 2) +
+        1.2 * noise(x * 0.14, y * 0.14, seed + 17) +
+        0.22 * noise(x * 0.36, y * 0.36, seed + 18);
       if (core && f < 0.9) continue;
       const deep = step(0.4, run ? 9 : 6, f + (noise(x * 0.24, y * 0.24, seed + 9) - 0.5) * 3),
         clot = core ? 0 : step(0.1, 0.7, f) * (1 - step(0.9, 2.4, f)),
@@ -220,6 +228,7 @@ export function bloodPicture(a, size, sc, seed, run, core, soak) {
     }
   c.putImageData(im, 0, 0);
   a.drawImage(pix, -size / 2, -size / 2, size, size);
+  return soak ? null : hm;
 }
 
 // the same long dry, twelve of them, turned and sized as they are laid on the ground (world/map.js): near black where it

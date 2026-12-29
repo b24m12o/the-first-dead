@@ -68,6 +68,7 @@ export function region(name, w, h, paint, spec = 0.3, soft = 1, det = 1) {
     c.lineJoin = 'round';
     c.lineCap = 'round';
   }
+  let own = null; // (its heights, if the painter knows them)
   const BK = BAKE.parts[name] ? bakeRun(name, Math.ceil(w * AS), Math.ceil(h * AS), w, h) : null;
   CHARK = /^(z_|hb\d|hh\d|h_(upper|fore|hand|foot|elbow))/.test(name);
   if (BK) {
@@ -91,7 +92,7 @@ export function region(name, w, h, paint, spec = 0.3, soft = 1, det = 1) {
     paint(sc, BAKE.parts[name].ne ? sc : xe, w, h);
     sc.restore();
   } // the baked photo goes in; the painter still runs for its glow (eyes), its paint thrown away
-  else paint(xa, xe, w, h);
+  else own = paint(xa, xe, w, h);
   CHARK = false;
   xa.restore();
   xe.restore();
@@ -118,6 +119,7 @@ export function region(name, w, h, paint, spec = 0.3, soft = 1, det = 1) {
     soft,
     det,
   });
+  if (own instanceof Float32Array) META[META.length - 1].hm = own;
   if (BK) {
     const W = BK.W,
       Hh = BK.H,

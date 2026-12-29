@@ -16,7 +16,22 @@ import { DLOOK } from '../core/profile.js';
 import { FS_VS } from './bake.js';
 import { gl, program } from './gl.js';
 import { RW, bset, emptyVAO, flush, gfxPreset, quad, setH, viewH, viewW } from './sprites.js';
-import { LAYOUT, MH, MW, ROAD, TILE, WH, WW, grid, houses, texMapA, texMapE, texMapN, ttype } from '../world/map.js';
+import {
+  LAYOUT,
+  MH,
+  MOUNDS,
+  MW,
+  ROAD,
+  TILE,
+  WH,
+  WW,
+  grid,
+  houses,
+  texMapA,
+  texMapE,
+  texMapN,
+  ttype,
+} from '../world/map.js';
 import { PIT, POOL, SPAN, onSpanT, riverPh } from '../world/layouts.js';
 import { spanOpen } from '../game/drawbridge.js';
 import { poolState } from '../game/pool.js';
@@ -44,7 +59,7 @@ let RUB = [];
 const FS = () => `#version 300 es
 precision highp float; precision highp sampler2DArray;
 uniform sampler2D uAlb; uniform sampler2D uEmi; uniform sampler2D uNrm; uniform sampler2DArray uM; uniform sampler2D uId;
-uniform vec4 uCam; uniform vec2 uW; uniform vec3 uGr; uniform vec2 uDry; uniform float uK[5]; uniform float uHi; uniform float uRW; uniform vec4 uRiv; uniform vec4 uSpn; uniform vec4 uPol; uniform vec4 uPoS; uniform vec2 uPoW; uniform vec4 uSk; uniform sampler2D uDip; uniform sampler2D uNz; uniform vec2 uPud;
+uniform vec4 uCam; uniform vec2 uW; uniform vec3 uGr; uniform vec2 uDry; uniform float uK[5]; uniform float uHi; uniform float uRW; uniform vec4 uRiv; uniform vec4 uSpn; uniform vec4 uPol; uniform vec4 uPoS; uniform vec2 uPoW; uniform vec4 uSk; uniform sampler2D uDip; uniform sampler2D uNz; uniform vec2 uPud; uniform vec4 uGrv[12]; uniform int uGn;
 in vec2 vUv; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
 float hs(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 // (soft noise: the four corners of a cell in one look at a small picture of them, worked out once. Six to thirty of these to a pixel)
@@ -110,12 +125,42 @@ bool pool(vec2 w, out vec3 c, out vec2 n, out vec3 em){
     float near=exp(-length((w-uPoW)*vec2(0.8,1.0))/95.0), on=smoothstep(0.50,0.74,vn(w*0.017+j*1.7)+0.45*near);
     em=(vec3(0.85,1.25,2.0)*smoothstep(0.0055,0.0,v)*on+vec3(0.06,0.12,0.24)*smoothstep(0.05,0.0,v)*on+vec3(0.016,0.03,0.052)+vec3(0.12,0.19,0.32)*near*near*(0.5+a))*uPoS.z*fl; }
   return true; }
+// Graves (graves(), below): dug open, caved in, burst from under, or lately filled. Dug, one's a hole and not a dark patch:
+// the camera leans, so its far wall shows, spade-cut, topsoil over clay with the grass's roots hanging from it, and the
+// bottom's well down in the dark. uGrv: where, k: 0 open, to 1 as it caves in, 3 a fresh mound, 4 and up burst (4+ how far, its turn in z's fraction)
+void grave(vec2 w, vec4 g, float lod, float n1, float n2, float n3, float raw, inout vec3 p, inout vec2 n, inout float sp){
+  vec2 q=w-g.xy; if(abs(q.x)>40.0||abs(q.y)>60.0) return;
+  float wob=(n2-0.5)*3.0+(n3-0.5)*1.4; S b=surf(4,w*1.3+19.0,lod,0.0);
+  vec3 md=vec3(0.30,0.225,0.145)*(0.5+0.95*b.h)*(0.8+0.4*n1); vec2 mn=-b.g*1.3+vec2(n3-0.5,vn(w*0.9+40.0)-0.5)*0.5;
+  float d, dp=0.0, wall=0.0, yn=0.0, side; vec2 u=vec2(0.0);
+  if(g.z>2.5&&g.z<3.5){ // a fresh mound: heaped higher along its middle, slumping at the edges
+    vec2 a=abs(q)-vec2(4.0,13.0); d=length(max(a,0.0))+min(max(a.x,a.y),0.0)-7.5+wob*0.9; float on=smoothstep(1.2,-1.2,d)*raw, up=clamp(-d/8.0,0.0,1.0);
+    vec2 o=vec2(q.x,sign(q.y)*max(abs(q.y)-13.0,0.0)); p*=1.0-0.35*smoothstep(7.0,0.0,length(max(abs(q-vec2(2.5,2.0))-vec2(10.0,19.0),0.0))); // (its shade)
+    p=mix(p,md*(0.72+0.45*up),on); n=mix(n,o/9.0*(1.0-0.55*up)+mn,on); sp=mix(sp,0.05,on); return; }
+  if(g.z<1.5){ d=max(abs(q.x)-17.0,abs(q.y)-37.0)+wob*0.7; yn=q.y+37.0-wob*0.7; side=17.0-abs(q.x); wall=23.0*(1.0-g.z)+0.01; }
+  else { float an=atan(q.y,q.x)+g.w*3.0, r=length(q*vec2(1.0,0.88)), R=(12.5+3.0*sin(an*3.0+g.x)+2.2*sin(an*5.0+g.y)+wob)*(g.z-4.0); d=r-R; side=-d; wall=9.0*(g.z-4.0); yn=1e3;
+    if(d<0.0){ vec2 v=q-vec2(0.0,wall); float a2=atan(v.y,v.x)+g.w*3.0; yn=length(v*vec2(1.0,0.88))>(12.5+3.0*sin(a2*3.0+g.x)+2.2*sin(a2*5.0+g.y)+wob)*(g.z-4.0)&&q.y<4.0?wall*0.5+d*0.4:wall+6.0; }
+    u=q/max(r,1.0); }
+  if(d>0.0){ // round it: the turf trodden off and earth spilt; burst, a ring of it thrown up
+    float w0=g.z>3.5?8.0*(g.z-4.0):5.0, on=smoothstep(w0+5.0,w0-2.0,d+6.0*(n1-0.5)+4.0*(n2-0.5))*raw; vec3 c=md*0.85; vec2 k=mn;
+    if(g.z>3.5){ float h=clamp(d/w0,0.0,1.0); k+=u*(h-0.35)*1.3; c*=1.05+0.25*h; }
+    p=mix(p,c,on); n=mix(n,k,on); sp=mix(sp,0.05,on); return; }
+  float z=clamp(yn/wall,0.0,1.0);
+  if(yn<wall){ // the far wall
+    float st=z*9.0+1.6*(vn(vec2(w.x*0.09,z*2.0))-0.5), sc=vn(vec2(w.x*0.36,yn*0.05+g.x)); vec3 c=mix(vec3(0.36,0.255,0.155),vec3(0.25,0.19,0.135),smoothstep(0.35,0.65,vn(vec2(w.x*0.03,st)))); // clay, in beds
+    c=mix(vec3(0.12,0.09,0.06),c,smoothstep(0.16,0.34,z+0.12*(n2-0.5))); c*=(0.55+0.9*b.h)*(0.78+0.44*sc);
+    float rt=smoothstep(0.80,0.90,vn(vec2(w.x*0.75+0.12*yn,yn*0.06+g.y)))*smoothstep(0.62,0.25,z+0.4*n1); c=mix(c,vec3(0.30,0.25,0.17),rt*0.7); // roots
+    p=c*mix(0.95,0.13,pow(z,0.7))*mix(0.55,1.0,smoothstep(0.0,4.0,side)); n=vec2((sc-vn(vec2(w.x*0.36+0.35,yn*0.05+g.x)))*2.2,0.42)+mn*0.5; }
+  else { p=md*mix(0.05,0.2,smoothstep(0.38,0.72,0.55*b.h+0.6*vn(w*0.2+70.0)))*mix(0.3,1.0,smoothstep(0.0,8.0,side))*mix(0.6,1.0,smoothstep(0.0,9.0,yn-wall)); n=mn*0.5; // the bottom
+    if(g.z>0.0&&g.z<1.5){ float v=vn(w*0.16+60.0); p=mix(p,md*0.85*mix(0.8,1.05,smoothstep(0.0,-7.0,d))*(0.7+0.6*v),g.z); n=mix(n,mn+vec2(v-vn(w*0.16+vec2(60.3,60.0)),v-vn(w*0.16+vec2(60.0,60.3)))*3.0,g.z); } } // (its sides coming in, it fills)
+  p*=mix(smoothstep(0.0,1.6,min(side,-d)+0.35),1.0,g.z<1.5?g.z:0.0); sp=0.06; }
 void main(){
   vec2 w=uCam.xy+vec2(vUv.x,1.0-vUv.y)*uCam.zw, uv=w/uW; float pw=uCam.z/uRW, lod=max(0.0,log2(pw*4.0)-0.25); // (seen square on, at one size: one level of detail for all of it)
   vec4 p4=texture(uAlb,uv); vec3 p=p4.rgb; float raw=p4.a; // (alpha: how much of the bare ground still shows; a body baked in covers it)
   vec4 nb=texture(uNrm,uv); vec2 n=nb.rg*2.0-1.0; float sp=nb.b;
   { vec3 rc; vec2 rn; if(river(w,rc,rn)){ float l=length(rn); if(l>0.8) rn*=0.8/l; o0=vec4(rc,1.0); o1=vec4(0.0,0.0,0.0,1.0); o2=vec4(rn*0.5+0.5,0.72,1.0); return; } }
   { vec3 rc, re; vec2 rn; if(pool(w,rc,rn,re)){ float l=length(rn); if(l>0.8) rn*=0.8/l; o0=vec4(rc,1.0); o1=vec4(re,1.0); o2=vec4(rn*0.5+0.5,0.78,1.0); return; } }
+  vec2 gx=dFdx(uv), gy=dFdy(uv); // (for what's read beside where it's shown: at the seam between the two it was a pale line)
   int k=id(w); bool hard=(k>=1&&k<=3)||k==7; // (7: the bridge that lifts. Left out, it was the river bank to what comes below, and lay under its mud and stones)
   float n1=vn(w*0.06), n2=vn(w*0.21+7.0), n3=vn(w*0.9+3.0);
   // Where grass meets a road or a lot there is no ruled line: the edge wanders, the corners are broken off, and the
@@ -127,13 +172,16 @@ void main(){
       float e=q.g-0.5+may*((n1-0.5)*0.62+(n2-0.5)*0.34+(n3-0.5)*0.10);
       vec2 g=vec2(texture(uId,iu+vec2(ie.x,0)).g-texture(uId,iu-vec2(ie.x,0)).g,texture(uId,iu+vec2(0,ie.y)).g-texture(uId,iu-vec2(0,ie.y)).g); float gl=length(g); g=gl>0.001?g/gl:vec2(0);
       if(may>0.02){ if(e>0.0&&k!=0){ k=0; p=mix(uGr*(0.78+0.3*n1),p,mix(1.0,0.25,raw)); }
-        else if(e<0.0&&k==0){ vec2 a=w-g*(6.0+34.0*q.g); int ka=id(a); if(ka==0){ a-=g*14.0; ka=id(a); } if(ka==1||ka==3){ k=ka; p=mix(p,texture(uAlb,a/uW).rgb,raw); } }
+        else if(e<0.0&&k==0){ vec2 a=w-g*(6.0+34.0*q.g); int ka=id(a); if(ka==0){ a-=g*14.0; ka=id(a); } if(ka==1||ka==3){ k=ka; p=mix(p,textureGrad(uAlb,a/uW,gx,gy).rgb,raw); } }
         hard=k!=0; float d=e*${TILE}.0; crumb=hard?smoothstep(-7.0,-0.5,d+n3*3.0-1.5)*may:0.0; lip=g*(smoothstep(-3.5,-0.6,d)*smoothstep(1.6,0.2,d))*may*(k==3?0.25:0.6);
         if(!hard) p*=mix(1.0,0.80,smoothstep(9.0,0.0,d)*may); } } }
   if(k==2){ // the grass comes in over the edge of the walks, in tongues
     float r=(k==1?2.0:3.4)*n2+(n1>0.5?22.0*(n1-0.5)*(0.35+n2):0.0)+n3*1.6-0.7; if(k==3) r=r*1.7+7.0*n1;
-    if(r>0.0 && (id(w+vec2(r,0))==0||id(w-vec2(r,0))==0||id(w+vec2(0,r))==0||id(w-vec2(0,r))==0)){ k=0; p=mix(uGr*(0.78+0.3*n1),p,mix(1.0,0.25,raw)); }
+    if(r>0.0){ vec2 to=id(w+vec2(r,0))==0?vec2(1,0):id(w-vec2(r,0))==0?vec2(-1,0):id(w+vec2(0,r))==0?vec2(0,1):id(w-vec2(0,r))==0?vec2(0,-1):vec2(0);
+      if(to!=vec2(0)){ k=0; p=mix(p,textureGrad(uAlb,(w+to*(r+7.0))/uW,gx,gy).rgb,raw); } } // (the very lawn it grows from: in the lawns' common green it met its own along a ruled line)
   }
+  else if(k==0){ vec2 tl=fract(w/${TILE}.0)*${TILE}.0, d=vec2(tl.x<3.0?-1.0:tl.x>${TILE}.0-3.0?1.0:0.0,tl.y<3.0?-1.0:tl.y>${TILE}.0-3.0?1.0:0.0); // (and where it meets a walk, none of the walk's own edge on it)
+    if(d.x!=0.0&&id(w+vec2(d.x*3.0,0))==2) p=mix(p,textureGrad(uAlb,(w-vec2(d.x*6.0,0))/uW,gx,gy).rgb,raw); else if(d.y!=0.0&&id(w+vec2(0,d.y*3.0))==2) p=mix(p,textureGrad(uAlb,(w-vec2(0,d.y*6.0))/uW,gx,gy).rgb,raw); }
   float pat=smoothstep(0.42,0.58,vn(w*0.011+20.0)+(n2-0.5)*0.25);
   S s; float str, bump; vec2 ring=vec2(0.0);
   if(k==0){
@@ -183,6 +231,8 @@ void main(){
   if(wet>0.0){ // what stands in the road mirrors the night: clouds going over, darker where it's deep, and a breath of wind on it
     float dp=smoothstep(0.55,0.86,sp), cl=vn(w*0.021+uSk.w*vec2(0.10,0.05))*0.65+vn(w*0.05-uSk.w*vec2(0.07,0.12)+5.0)*0.35;
     em+=uSk.rgb*dp*(-0.06+0.55*smoothstep(0.30,0.80,cl)); n+=vec2(vn(w*vec2(0.10,0.23)+uSk.w*0.7)-0.5,vn(w*vec2(0.10,0.23)-uSk.w*0.6+9.0)-0.5)*0.10*dp; sp=mix(sp,1.0,dp); }
+  for(int i=0;i<uGn;i++) grave(w,uGrv[i],lod,n1,n2,n3,raw,p,n,sp);
+  { float l=length(n); if(l>0.95) n*=0.95/l; }
   o0=vec4(p,1.0); o1=vec4(em,1.0); o2=vec4(n*0.5+0.5,sp,1.0);
 }`;
 
@@ -387,6 +437,22 @@ export function wetAt(x, y) {
 }
 const DRY = { town: [0.5, 0.66], highway: [0.34, 0.56], cemetery: [0.56, 0.72] }; // where the grass gives way to dirt, less and less of it
 // the whole of the ground in view, in one go, into the scene's three pictures
+// the graves on the screen, told to the ground: the Gravekeeper's (actors/grave-pits.js), those something got up out of
+// (game/ways-up.js: it opens as it comes), and the lately filled ones about the hill (world/map.js)
+const GRV = new Float32Array(48);
+function graves(U) {
+  let k = 0;
+  const put = (x, y, t, a) => {
+    if (k > 11 || Math.abs(x - GS.camX - viewW / 2) > viewW / 2 + 40) return;
+    if (Math.abs(y - GS.camY - viewH / 2) > viewH / 2 + 60) return;
+    GRV.set([x, y, t, a], k++ * 4);
+  };
+  for (const p of GS.pits || []) put(p.x, p.y, p.filled ? 1 : p.fill || 0, 0);
+  for (const b of GS.burst || []) put(b.x, b.y, 4 + clamp((GS.time - b.t) / 0.45, 0.02, 1), b.a);
+  for (const m of MOUNDS) put(m[0], m[1], 3, 0);
+  gl.uniform1i(U.uGn, k);
+  if (k) gl.uniform4fv(U.uGrv, GRV);
+}
 export function drawGround() {
   if (!GROUND.on || !texMapA) return false;
   flush();
@@ -424,6 +490,7 @@ export function drawGround() {
   gl.uniform2f(U.uPoW, POOL.sign[0], POOL.sign[1] + 84);
   gl.uniform4f(U.uSk, ...NIGHT.sky, GS.time % 4096);
   gl.uniform2f(U.uPud, GS.puddles ? GS.pud || 0 : 0, GS.ev === 'storm' ? 1 : 0);
+  graves(U);
   gl.uniform1f(U.uHi, gfxPreset().cav ? 1 : 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.enable(gl.BLEND);

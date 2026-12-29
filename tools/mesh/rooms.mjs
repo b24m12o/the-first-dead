@@ -155,9 +155,9 @@ void attrs(vec3 p){ gPart=0; gU=0.6; gReg=99; float m=model(p)+0.04, f=fbm(vec2(
   [19.0, 14.0, 38.4],
   0.4
 );
-// a door's leaf (src/world/leaf.js): hinged at x 0, two panels sunk in each face, brass at the far edge; its paint (a, over
-// the wood under it, b) gone at the edges and along the foot. w: how wide it is
-const leaf = (a, w = 38, b = '0x745538') => ({
+// a door's leaf (src/world/leaf.js): hinged at x 0, two panels sunk in each face, brass at the far edge. a: its paint
+// (where that's worn off it: fig3d.js, the 97s), w: how wide it is
+const leaf = (a, w = 38) => ({
   ...of(
     HEAD +
       `
@@ -165,9 +165,8 @@ float slab(vec3 p){ vec3 q=vec3(p.x-${(1 + w / 2).toFixed(1)},abs(p.y),p.z); flo
 float brass(vec3 p){ vec3 q=vec3(p.x-${(w - 1.9).toFixed(1)},abs(p.y),p.z-25.4); float d=sdBox(q,vec3(0.0,1.3,0.0),vec3(0.9,0.2,2.6),0.1); d=min(d,sdCap(q,vec3(0.0,1.2,0.6),vec3(0.0,2.7,0.6),0.4,0.4)); return min(d,length(q-vec3(0.0,3.0,0.6))-1.05); }
 float iron(vec3 p){ return min(cylZ(p,vec2(0.7,0.0),0.8,6.0,11.0,0.1),cylZ(p,vec2(0.7,0.0),0.8,42.0,47.0,0.1)); }
 float model(vec3 p){ return min(min(slab(p),brass(p)),iron(p)); }
-void attrs(vec3 p){ gPart=0; gU=0.6; gReg=97; float m=model(p)+0.04, X=p.x-${(1 + w / 2).toFixed(1)}, n=fbm(vec2(p.x*0.5,p.z*0.14)+p.y*0.3), e=min(${(w / 2).toFixed(1)}-abs(X),min(p.z,52.6-p.z));
-  float bare=fbm(vec2(p.x*0.3,p.z*0.13)+${(w + (parseInt(a.slice(4), 16) % 37)).toFixed(1)})+0.2*(1.0-smoothstep(0.0,2.2,e))+0.12*(1.0-smoothstep(2.0,9.0,p.z)); bool under=bare>0.7;
-  gCol=under?hx(${b}):hx(${a}); if(abs(p.y)<1.0&&e>1.0) gCol*=0.68;
+void attrs(vec3 p){ gPart=0; gU=0.6; gReg=97; float m=model(p)+0.04;
+  gCol=hx(${a});
   if(brass(p)<=m) gCol=hx(0x9a7a3a); else if(iron(p)<=m) gCol=hx(0x4b4038); }
 `,
     [-0.4, -4.4, -0.1],
@@ -272,8 +271,8 @@ export const ROOMS = {
   st_door0: leaf('0xc2b797'),
   st_door1: leaf('0x8fab93'),
   st_door2: leaf('0x8aa3bf'),
-  st_door3: leaf('0xb85e49', 38, '0xc4aa80'),
-  st_door4: leaf('0xab8357', 38, '0x6b4c33'),
+  st_door3: leaf('0xb85e49'),
+  st_door4: leaf('0xab8357'),
   st_door5: leaf('0x7f9f8c', 58),
   st_chair0: chair('0xa9824f', '0x82602f'),
   st_chair1: chair('0x4d6f78', '0x3a555d'),

@@ -2,6 +2,7 @@
 // What's on the floor of a house: a woven rug, lying a little askew where it was walked on last, its fringe at either
 // end, trodden thin down the middle; and the motel rooms' carpet, wall to wall, worn from the door to the bed and
 // come away from the boards where the wet got under it. (A rug was a rectangle drawn in outline on the boards.)
+import { TAU } from '../core/util.js';
 import { dice } from './stains.js';
 
 const DYES = [
@@ -46,29 +47,107 @@ export function paintRug(a, x, y, w, h, seed) {
   band(3.2, 1, cream);
   band(6.4, 4.6, mid);
   band(9.6, 1, cream);
-  // along the border, a row of small lozenges; in the field, three big ones, each inside the last
-  const gem = (cx, cy, rx, ry, col) => {
-    a.fillStyle = col;
+  // As they were knotted: a vine winding along the border with a flower in each bend; small flowers sown over the field; a
+  // lobed medallion in the middle with a drop hung at either end, and a quarter of it in each corner. (Three big lozenges
+  // one inside another, it was the back of a playing card)
+  const flower = (cx, cy, r, petal, eye) => {
+    a.fillStyle = petal;
+    for (let k = 0; k < 5; k++) {
+      const g = (k / 5) * TAU + cx;
+      a.beginPath();
+      a.arc(cx + Math.cos(g) * r * 0.62, cy + Math.sin(g) * r * 0.62, r * 0.46, 0, TAU);
+      a.fill();
+    }
+    a.fillStyle = eye;
     a.beginPath();
-    a.moveTo(cx - rx, cy);
-    a.lineTo(cx, cy - ry);
-    a.lineTo(cx + rx, cy);
-    a.lineTo(cx, cy + ry);
+    a.arc(cx, cy, r * 0.42, 0, TAU);
     a.fill();
   };
-  for (let u = 10 - W; u <= W - 10; u += (w - 20) / Math.round((w - 20) / 7))
-    for (const s of [-1, 1]) gem(u, s * (H - 6.4), 2, 1.5, cream);
-  for (let v = 10 - H; v <= H - 10; v += (h - 20) / Math.round((h - 20) / 7))
-    for (const s of [-1, 1]) gem(s * (W - 6.4), v, 1.5, 2, cream);
-  const n = Math.max(1, Math.round((w - 24) / 26)),
-    st = (w - 24) / n;
-  for (let i = 0; i < n; i++) {
-    const cx = 12 - W + st * (i + 0.5),
-      R = Math.min(H - 12, st * 0.62);
-    gem(cx, 0, st * 0.48, R, dark);
-    gem(cx, 0, st * 0.38, R * 0.78, cream);
-    gem(cx, 0, st * 0.32, R * 0.66, mid);
-    gem(cx, 0, st * 0.14, R * 0.3, dark);
+  const lobed = (cx, cy, rx, ry, n, col, t) => {
+    a.beginPath();
+    for (let k = 0; k <= 96; k++) {
+      const g = (k / 96) * TAU,
+        q = 0.86 + 0.14 * Math.abs(Math.sin((g * n) / 2));
+      a[k ? 'lineTo' : 'moveTo'](cx + Math.cos(g) * rx * q, cy + Math.sin(g) * ry * q);
+    }
+    a.closePath();
+    a[t ? 'strokeStyle' : 'fillStyle'] = col;
+    a.lineWidth = t || 1;
+    t ? a.stroke() : a.fill();
+  };
+  // (one side of the border, its vine and its flowers: along u, at v)
+  const side = (L, put) => {
+    const n = Math.max(2, Math.round((L - 14) / 11)),
+      st = (L - 14) / n;
+    a.strokeStyle = dark;
+    a.lineWidth = 0.8;
+    a.beginPath();
+    for (let u = 0; u <= L - 14; u += 1)
+      a[u ? 'lineTo' : 'moveTo'](...put(u + 7 - L / 2, Math.sin((u / st) * Math.PI) * 1.5));
+    a.stroke();
+    for (let i = 0; i < n; i++)
+      flower(
+        ...put(7 - L / 2 + st * (i + 0.5), (i % 2 ? 1 : -1) * -0.7),
+        2,
+        i % 2 ? cream : field,
+        i % 2 ? dark : cream
+      );
+  };
+  for (const s of [-1, 1]) {
+    side(w, (u, v) => [u, s * (H - 6.4) + v]);
+    side(h, (u, v) => [s * (W - 6.4) + v, u]);
+  }
+  const iw = W - 10.5,
+    ih = H - 10.5; // (the field, half its size)
+  a.save();
+  a.beginPath();
+  a.rect(-iw, -ih, iw * 2, ih * 2);
+  a.clip();
+  for (let j = -Math.ceil(ih / 7); j <= ih / 7; j++)
+    for (let i = -Math.ceil(iw / 9); i <= iw / 9; i++)
+      flower((i + (j & 1) / 2) * 9, j * 7, 1.5, (i + j) & 1 ? mid : cream, dark);
+  const mr = Math.min(iw * 0.6, ih * 1.15),
+    mh = ih * 0.74;
+  for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    lobed(i * iw, j * ih, mr * 0.62, mh * 0.7, 12, dark);
+    lobed(i * iw, j * ih, mr * 0.56, mh * 0.63, 12, cream, 0.8);
+    lobed(i * iw, j * ih, mr * 0.36, mh * 0.4, 8, mid);
+  } // prettier-ignore
+  for (const s of [-1, 1]) {
+    lobed(s * mr * 1.16, 0, mr * 0.2, mh * 0.2, 6, dark);
+    lobed(s * mr * 1.16, 0, mr * 0.12, mh * 0.12, 6, cream);
+  }
+  lobed(0, 0, mr, mh, 16, dark);
+  lobed(0, 0, mr * 0.93, mh * 0.92, 16, cream, 0.9);
+  lobed(0, 0, mr * 0.78, mh * 0.77, 16, mid);
+  for (let k = 0; k < 10; k++)
+    flower(Math.cos((k / 10) * TAU) * mr * 0.56, Math.sin((k / 10) * TAU) * mh * 0.55, 1.9, cream, field);
+  lobed(0, 0, mr * 0.38, mh * 0.38, 8, field);
+  lobed(0, 0, mr * 0.33, mh * 0.33, 8, cream, 0.7);
+  flower(0, 0, Math.min(mr, mh) * 0.2, cream, dark);
+  a.restore();
+  // the sun's had one side of it, and something was spilled on it once
+  {
+    const g = a.createLinearGradient(-W, 0, W, 0),
+      s = d() < 0.5;
+    g.addColorStop(s ? 0 : 1, 'rgba(190,176,146,0.26)');
+    g.addColorStop(s ? 0.6 : 0.4, 'rgba(190,176,146,0)');
+    a.fillStyle = g;
+    a.fillRect(-W, -H, w, h);
+    const sx = (d() - 0.5) * w * 0.7,
+      sy = (d() - 0.5) * h * 0.6,
+      sr = 7 + d() * 7,
+      q = a.createRadialGradient(sx, sy, 0, sx, sy, sr);
+    q.addColorStop(0, 'rgba(24,17,12,0.34)');
+    q.addColorStop(0.82, 'rgba(24,17,12,0.42)');
+    q.addColorStop(1, 'rgba(24,17,12,0)');
+    a.fillStyle = q;
+    a.save();
+    a.beginPath();
+    a.rect(-W, -H, w, h);
+    a.clip();
+    a.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
+    a.restore();
   }
   yarn(a, -W, -H, w, h, d);
   // trodden thin along the middle, to the warp

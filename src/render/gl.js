@@ -77,7 +77,7 @@ export function init() {
     if(vEmit.a<0.0){ float nz=sqrt(max(0.0,1.0-dot(ln,ln))); o1.rgb+=vec3(0.5,0.64,0.82)*pow(1.0-nz,1.7)*(-vEmit.a)*al; } // a figure's edge catches the night: it reads against a dark street
     ln*=vRot.zw;
     vec2 wn=vec2(vRot.x*ln.x-vRot.y*ln.y, vRot.y*ln.x+vRot.x*ln.y);
-    float sp=nm.a>0.004 ? nm.b/nm.a : 0.0;
+    float sp=nm.a>0.004 ? nm.b/nm.a*min(1.0,abs(vRot.z)) : 0.0; // (vRot.z: how wet it still is, sprites.js setDamp)
     o2=vec4((wn*0.5+0.5)*al, sp*al, al);
   }`;
   SHADOW_FS = `#version 300 es
@@ -102,8 +102,8 @@ export function init() {
     vec4 nb=texture(uNrm,gl_FragCoord.xy/uRes); vec2 n2=nb.rg*2.0-1.0; n2/=max(1.0,length(n2)); if(L0.w<=0.5&&L0.w>-0.5||L1.w>0.0) att*=0.08+0.92*nb.a; // (nb.a: nothing where a roof is, up above whatever burns or shines down on the ground: sprites.js onRoof. A light with its row at -1 is up there itself)
    
     vec3 N=vec3(n2,sqrt(max(0.0,1.0-dot(n2,n2)))); vec3 Ld=normalize(vec3(L0.xy-vW,70.0));
-    float sp0=clamp(nb.b,0.0,1.0); float sp=max(sp0,uWet*0.52); float lum=max(L1.r,max(L1.g,L1.b)); // roughness-aware response: painted cloth stays soft, metal catches a sharper point highlight
-    vec3 Hh=normalize(Ld+vec3(0.0,0.0,1.0)); float gloss=mix(13.0,74.0,sp0); float wl=L1.w>0.0?0.25:L0.w>0.5?1.0:0.0; float spc=pow(max(dot(N,Hh),0.0),gloss)*att*(sp0*0.55+uWet*0.24*wl);
+    float sp0=clamp(nb.b,0.0,1.0); float sp=max(sp0,uWet*0.52); float lum=max(L1.r,max(L1.g,L1.b)); // roughness-aware response: painted cloth stays soft, metal catches a sharper point highlight. Fresh blood (0.79: render/paint/basics.js) is the wettest thing there is, and glints
+    vec3 Hh=normalize(Ld+vec3(0.0,0.0,1.0)); float gloss=mix(13.0,74.0,sp0); float wl=L1.w>0.0?0.25:L0.w>0.5?1.0:0.0; float spc=pow(max(dot(N,Hh),0.0),gloss)*att*(sp0*0.55+uWet*0.24*wl+smoothstep(0.76,0.78,sp0)*smoothstep(0.82,0.8,sp0)*0.85);
     if(L1.w<=0.0 && L0.w>0.5){ vec2 dv=(vW-L0.xy)/L0.z; vec2 q=vec2(dv.x*4.0,(dv.y-0.24)*1.05); float rp=0.84+0.16*sin(vW.y*0.21+vW.x*0.05); float reflected=pow(clamp(1.0-length(q),0.0,1.0),1.75); spc+=reflected*sp*uWet*0.55*rp; float pud=smoothstep(0.34,0.7,sp0); if(pud>0.0){ // in standing water you see the lamp itself: its head, bright and small, and a short glow run out from it toward you, shivering a little (it was a wide pale patch cut into stripes, like a hand)
         float yy=dv.y-0.26, x=dv.x+(sin(vW.y*0.34+sin(vW.x*0.11)*1.7)*0.006+sin(vW.y*0.83+vW.x*0.05)*0.003)*(0.4+abs(yy)*7.0);
         float st=exp(-x*x*3600.0-yy*yy*380.0)+exp(-x*x*1500.0-yy*yy*48.0)*0.32, gl=exp(-dv.x*dv.x*90.0-yy*yy*30.0)*0.09;

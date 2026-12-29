@@ -1,6 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { fig3dOn } from '../render/fig3d.js';
 import { clothPrep } from '../render/canopy.js';
+import { visPrep } from '../render/visgpu.js';
 import { picAhead } from '../ui/gunpics.js';
 import { cinePad } from '../game/cine.js';
 import { savedRun } from '../game/save.js';
@@ -236,6 +237,7 @@ async function boot() {
     blazePrep();
     muzzlePrep();
     clothPrep();
+    visPrep();
     await groundPrep();
   } catch (err) {
     BAKE.ok = false;

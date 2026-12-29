@@ -17,6 +17,7 @@ import { doorFrames, doorSet, drawWall } from './masonry.js';
 import { youRing } from './render.js';
 import { gunPose, rideCiv } from '../game/evac-ride.js';
 import { GS } from '../core/gs.js';
+import { GROUND } from './ground.js';
 import { drawPosts } from '../world/planks.js';
 import { TAU, angDiff, clamp, d2, lerp } from '../core/util.js';
 import { lineQ, quad, scaled, setH, viewH, viewW, scaleNow } from './sprites.js';
@@ -41,6 +42,7 @@ import {
   drawOver,
   drawFig3D,
   figFlush,
+  figWait,
   figHold,
   onTruck,
   drawOnTruck,
@@ -91,6 +93,8 @@ function drawCrate(c) {
 // the things to pick up, in 3D among the street's things (pickups3d.js); their pictures draw on the street (render.js)
 const drawPick = k => drawPickup(k);
 const drawBoonPick = k => drawPickup(k, true, boonBlink(k));
+// what stands about the street in 3D, as a rule, and may have a picture or two of its own to lay down
+const MOSTLY3D = new Set([drawBlock, drawLampPole, drawDecor, drawPick, drawBoonPick, drawBarrel, drawBurnBarrel]);
 function drawCrate0(c) {
   if (GS.SHMODE && !c.landed) return;
   setH(c.landed ? 10 : 0);
@@ -510,8 +514,13 @@ export function drawCasters() {
   const stones = graves3D();
   if (GS.SHMODE) figHold(true); // (shadows: the order is no matter)
   for (const q of DQ) {
-    if (q.f !== drawEnemy && q.f !== drawWeed && !(stones && q.f === drawGrave)) figFlush(); // a run of 3D figures (and the graves among them) goes down before whatever stands in front of them
-    q.f(q.a);
+    // a run of 3D figures (and the graves among them) goes down before whatever comes next that isn't one
+    if (q.f === drawEnemy || q.f === drawWeed || (stones && q.f === drawGrave)) q.f(q.a);
+    else if (MOSTLY3D.has(q.f)) figWait(q.f, q.a);
+    else {
+      figFlush();
+      q.f(q.a);
+    }
   }
   figHold(false);
   if (!GS.SHMODE && GS.P && !GS.NOHERO && GS.state !== 'over') {
@@ -944,33 +953,12 @@ export function heliRotor(e) {
 export const PREG = () => [null, null, null, R.chip, R.rockchip, R.leafbit, R.petalbit, R.brass, R.drop, R.g_meat0];
 GS.PARTREG = null;
 GS.WETV = 0.42;
-// the Gravekeeper's open graves (actors/grave-pits.js), flat in the ground with the street: the trodden lip, the cut
-// sides, the dark at the bottom (the far wall seen more than the near one, as the camera looks down from the south);
-// once he's hauled himself out of one, the caved-in earth in it
+// the shade under the ground the Gravekeeper heaves up; and his open graves, where the ground has no surfaces of its own
 export function drawFlatPits() {
   if (GS.SHMODE) return;
   setH(0);
-  // graves something got up out of (game/ways-up.js): the plot broken open from below, earth thrown up round a ragged hole
-  if (GS.burst)
-    for (const b of GS.burst) {
-      if (Math.abs(b.x - GS.camX - viewW / 2) > viewW || Math.abs(b.y - GS.camY - viewH / 2) > viewH) continue;
-      const k = Math.min(1, (GS.time - b.t) / 0.45),
-        q = (x, y, a, w, h, r, g, bl) =>
-          quad(R.pixel, b.x + x * k, b.y + y * k, a, w * k, h * k, r, g, bl, 1, 0, 0, 0, 0);
-      q(0, 0, b.a, 6, 7.2, 0.24, 0.18, 0.12);
-      q(-1, 1, b.a + 0.6, 5.6, 5.4, 0.27, 0.2, 0.135);
-      q(1, 0, b.a - 0.4, 5.2, 6.6, 0.22, 0.165, 0.11);
-      q(0, 0.5, b.a + 0.1, 4.2, 5.4, 0.1, 0.075, 0.055);
-      q(0.6, 0.5, b.a - 0.5, 3.8, 4.4, 0.085, 0.065, 0.05);
-      q(0, 1.8, b.a + 0.05, 3.3, 4.2, 0.025, 0.022, 0.02);
-      q(-0.6, 1.8, b.a + 0.7, 2.9, 3.2, 0.025, 0.022, 0.02);
-      for (let c = 0; c < 6; c++) {
-        const an = b.a * 9 + c * 1.05,
-          d = 13 + ((c * 37) % 5);
-        q(Math.cos(an) * d, Math.sin(an) * d * 0.95, an, 0.9 + (c % 3) * 0.35, 0.8, 0.25, 0.19, 0.13); // clods
-      }
-    }
   drawFlatHeave();
+  if (GROUND.on) return; // (the ground's own holes: ground.js)
   if (!GS.pits || !GS.pits.length) return;
   for (const p of GS.pits) {
     if (Math.abs(p.x - GS.camX - viewW / 2) > viewW || Math.abs(p.y - GS.camY - viewH / 2) > viewH) continue;

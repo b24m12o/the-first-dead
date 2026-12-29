@@ -27,6 +27,10 @@ export let visTex = null,
   visW = 1,
   visH = 1;
 const opaque = i => grid[i] === 1 && ((ttype[i] === 5 && !isBarrier(i)) || ttype[i] === 13); // (13: a building's tall furniture: shelves, a fridge, a rack) // walls and the map's edge; fences, cars and trees don't block the view
+// (built while the game loads: the first picture of the night waited on it)
+export function visPrep() {
+  if (!P) setup();
+}
 function setup() {
   P = program(VS, FS);
   vao = gl.createVertexArray();

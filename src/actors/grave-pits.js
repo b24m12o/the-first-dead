@@ -12,7 +12,7 @@
 import { GS } from '../core/gs.js';
 import { GK } from '../core/scale.js';
 import { TAU, angDiff, clamp, rand } from '../core/util.js';
-import { MH, MW, ROAD, TILE, grid, ttype } from '../world/map.js';
+import { MH, MW, ROAD, TILE, grassCells, grid, ttype } from '../world/map.js';
 import { reachPt } from '../world/nav.js';
 import { sfx } from '../audio/sfx.js';
 import { showStreak } from '../ui/callouts.js';
@@ -29,10 +29,13 @@ import { thr } from '../audio/audio.js';
 // n: graves dug; near: how far from you they're dug (px, life size); hold: how long he's stuck in one (by phase);
 // out: how long he takes to haul himself out; sink: how far down he stands in it (his figure's units: waist-deep);
 // dmg: how much harder he's hit down there
-export const PIT = { n: 3, near: [170, 720], gap: 4, hold: [4.6, 4.1, 3.6], out: 0.9, sink: -30, dmg: 1.35 };
+export const PIT = { n: 3, near: [170, 720], gap: 4, hold: [4.6, 4.1, 3.6], out: 0.9, sink: -42, dmg: 1.35 };
 
 export function resetPits() {
-  for (const p of GS.pits || []) if (!p.filled) openTiles(p, false);
+  for (const p of GS.pits || []) {
+    if (!p.filled) openTiles(p, false);
+    for (const [i, g] of p.turf || []) grassCells[i].push(g);
+  }
   GS.pits = [];
 }
 function openTiles(p, solid) {
@@ -42,6 +45,19 @@ function openTiles(p, solid) {
     radarTile(i);
   }
   GS.flowTile = -1;
+}
+// (the grass that grew where it's dug, and where the spoil's heaped: gone with the turf)
+function cutTurf(p) {
+  p.turf = [];
+  for (let y = p.ty - 1; y <= p.ty + 2; y++)
+    for (let x = p.tx - 1; x <= p.tx + 1; x++) {
+      const i = y * MW + x;
+      grassCells[i] = grassCells[i].filter(g => {
+        const keep = g.x < p.x - 23 || g.x > p.x + TILE * 0.9 + 14 || g.y < p.y - 40 || g.y > p.y + 46;
+        if (!keep) p.turf.push([i, g]);
+        return keep;
+      });
+    }
 }
 const freeT = (x, y) => x > 2 && y > 2 && x < MW - 3 && y < MH - 3 && !grid[y * MW + x] && !ROAD[y * MW + x];
 // three graves dug below their headstones round where you stand as his night falls: one tile wide, two long
@@ -88,6 +104,7 @@ export function digPits(cx = GS.P.x, cy = GS.P.y) {
     };
     stoneAt((s.ty - 1) * MW + s.tx).kerb = false; // (dug up with it)
     openTiles(p, true);
+    cutTurf(p);
     GS.pits.push(p);
   }
   return GS.pits.length;
@@ -155,6 +172,7 @@ export function tickPit(e, dt) {
   const up = e.stT < PIT.out ? 1 - e.stT / PIT.out : 0;
   e.pitZ = Math.min(1, (e.pitZ || 0) + dt * 6) * (1 - up);
   e.z = PIT.sink * e.pitZ;
+  p.fill = up; // (the sides come in under him as he climbs: render/ground.js)
   if (Math.random() < dt * 5) dust(p.x + rand(-16, 16), p.y + rand(-30, 30), 1, 40, 1, 0.7);
   if (Math.random() < dt * 1.5) sfx.dig(p.x, p.y);
   if (e.stT <= 0) {

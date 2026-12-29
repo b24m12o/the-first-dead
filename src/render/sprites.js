@@ -187,7 +187,13 @@ export function hole(x, y, r, k) {
   const px = RW / viewW;
   gl.uniform4f(P_SPRITE.u.uHole, (x - GS.camX) * px, RH - ((y - GS.camY) * RH) / viewH, r * px, k);
 }
+// the 3D figures waiting to be drawn go down before the next picture does, and not before: something that turns out to
+// draw no picture at all (a wall that is part of a house, a lamp post in 3D) leaves them waiting, for one call to draw
+// the lot (fig3d.js: figWait)
+let figs = null;
+export const figsFirst = f => void (figs = f);
 export function flush() {
+  if (figs) figs();
   if (!GS.qn) return;
   gl.bindVertexArray(sVAO);
   gl.bindBuffer(gl.ARRAY_BUFFER, sVBO);
@@ -321,6 +327,9 @@ let FT = 0;
 export const figTilt = on => (FT = on ? TILT / 0.3 : 0);
 export let RIM = 0;
 export const setRim = k => (RIM = k);
+// how wet what's drawn is, 1 as painted: drying, it shines less and lies flatter (blood: remains.js)
+let DAMP = 1;
+export const setDamp = k => void (DAMP = k);
 const GLOWA = 1 / 256;
 export function quad(r, x, y, rot, sx, sy, tr, tg, tb, ta, er, eg, eb, ef) {
   if (PK !== 1 && !inPK) {
@@ -419,11 +428,12 @@ export function quad(r, x, y, rot, sx, sy, tr, tg, tb, ta, er, eg, eb, ef) {
   if (CULL) {
     if (x + ext < CULL[0] || x - ext > CULL[2] || y + ext < CULL[1] || y - ext > CULL[3]) return;
   } else if (x + ext < GS.camX || x - ext > GS.camX + viewW || y + ext < GS.camY || y - ext > GS.camY + viewH) return;
+  if (figs) figs();
   if (GS.qn >= MAXQ) flush();
   const c = Math.cos(rot),
     s = Math.sin(rot),
-    fx = sx < 0 ? -1 : 1,
-    fy = sy < 0 ? -1 : 1;
+    fx = sx < 0 ? -DAMP : DAMP,
+    fy = sy < 0 ? -DAMP : DAMP;
   let o = GS.qn * 4 * FPV;
   for (let i = 0; i < 4; i++) {
     const lx = CX[i] * hw,
@@ -467,6 +477,7 @@ export function slabShadow(x0, y0, x1, y1, h) {
         hy = Math.max(hy, y);
       }
       if (hx < GS.camX || lx > GS.camX + viewW || hy < GS.camY || ly > GS.camY + viewH) return;
+      if (figs) figs();
       if (GS.qn >= MAXQ) flush();
       const r = R.pixel,
         u = (r.u0 + r.u1) / 2,

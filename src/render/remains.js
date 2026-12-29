@@ -6,9 +6,9 @@
 // there by the same sprite shader that drew them alive. Nothing is painted while no frame is being drawn (a
 // stepped test, a hidden tab): then bodies and marks simply run out as they always did.
 import { GS } from '../core/gs.js';
-import { d2 } from '../core/util.js';
+import { clamp, d2 } from '../core/util.js';
 import { gl } from './gl.js';
-import { P_SPRITE, bset, cullBox, flush, inkMode, makeRT, makeTex, quad, setH } from './sprites.js';
+import { P_SPRITE, bset, cullBox, flush, inkMode, makeRT, makeTex, quad, setDamp, setH } from './sprites.js';
 import { R } from './atlas.js';
 import { MAPREG, MH, MW, NM, TILE, WH, WW, grassCells, mapA, texMapA, texMapE, texMapN } from '../world/map.js';
 import { HUMAN } from './effects.js';
@@ -174,6 +174,9 @@ function drawMark(d, reg = d.reg, al = d.tint[3], g = 0) {
 }
 // blood lies on the ground itself, under whatever else is on it: its pools and splashes first, then the pools' deep
 // middles over all of them (world/stains.js), so that pools that ran into each other are one
+// (wet when it's spilled, and dry within the half minute: by the time it is painted into the ground there is no shine
+// left on it to go)
+const damp = d => 1 - 0.9 * clamp((d.max - d.life - 9) / 26, 0, 1);
 let deeps = null;
 export function drawMarks(list, live) {
   deeps =
@@ -186,6 +189,7 @@ export function drawMarks(list, live) {
     for (const d of list) {
       const deep = deeps.get(d.reg); // (undefined: not blood)
       if (pass < 2 ? deep === undefined || (pass && !deep) : deep !== undefined) continue;
+      setDamp(pass < 2 ? damp(d) : 1);
       drawMark(
         d,
         pass === 1 ? deep : d.reg,
@@ -193,6 +197,7 @@ export function drawMarks(list, live) {
         live ? d.life / d.max : 0
       );
     }
+  setDamp(1);
 }
 // the lie of the ground as it is, pixel for pixel. (Drawn, it was drawn only where the ground's colour still showed: the
 // lie of every body already there was wiped out as the next one near it went in)

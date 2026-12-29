@@ -135,9 +135,9 @@ export function paintBasics() {
   );
   // blood on the ground: what's flung from a wound, and what runs out of a body that lies still (world/stains.js)
   for (let k = 0; k < 4; k++) {
-    region('splat' + k, 76, 76, a => bloodPicture(a, 76, 2, k, false), 0.6, 0.12, 0);
-    region('pool' + k, 76, 76, a => bloodPicture(a, 76, 2, k + 20, true), 0.62, 0.12, 0);
-    region('poolc' + k, 76, 76, a => bloodPicture(a, 76, 2, k + 20, true, true), 0.62, 0.12, 0);
+    region('splat' + k, 76, 76, a => bloodPicture(a, 76, 2, k, false), 0.79, 0.12, 0);
+    region('pool' + k, 76, 76, a => bloodPicture(a, 76, 2, k + 20, true), 0.79, 0.12, 0);
+    region('poolc' + k, 76, 76, a => bloodPicture(a, 76, 2, k + 20, true, true), 0.79, 0.12, 0);
     region('soak' + k, 76, 76, a => bloodPicture(a, 76, 2, k + 20, true, false, true), 0.12, 0.12, 0);
     region('soaks' + k, 76, 76, a => bloodPicture(a, 76, 2, k, false, false, true), 0.12, 0.12, 0);
   }

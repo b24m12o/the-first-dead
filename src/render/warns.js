@@ -55,7 +55,7 @@ export function drawWarns() {
     if (w.rot === undefined) w.rot = rand(0, TAU);
     if (K.fall) {
       const q = (w.r / 15) * (1.25 - 0.35 * t);
-      quad(R.blob, x, y, 0, q, q, 0, 0, 0, 0.3 + 0.55 * t, 0, 0, 0, 0);
+      quad(R.blob, x, y, 0, q, q, 0, 0, 0, 0.24 + 0.4 * t, 0, 0, 0, 0);
     } else if (w.k !== 'friend')
       quad(R.blob, x, y, 0, (w.r / 15) * 0.95, (w.r / 15) * 0.95, 0, 0, 0, 0.3 * t, 0, 0, 0, 0);
     quad(R.grit, x, y, w.rot, s * j, s * j, 0, 0, 0, 0.5, K.c[0] * k, K.c[1] * k, K.c[2] * k, 0);

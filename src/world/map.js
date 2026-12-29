@@ -56,6 +56,7 @@ export const mapA = document.createElement('canvas'),
   mapE = document.createElement('canvas');
 let MAPS; // a 3600 px ground map only where the GPU can hold it
 export let NM, mapH;
+export const MOUNDS = []; // graves lately filled, about the hill
 let mapN;
 export let MAPREG;
 export let texMapA, texMapE, texMapN, trees, barrelSpots, crystals, grassCells;
@@ -1543,6 +1544,7 @@ function bakeMap() {
     a.fillText('NO FUEL', 0, 0);
     a.restore();
   }
+  MOUNDS.length = 0;
   if (D === 'cemetery') {
     for (let i = 0; i < MW * MH; i++) {
       if (ttype[i] !== 8 || LAYOUT === 'hospital') continue;
@@ -1576,17 +1578,10 @@ function bakeMap() {
       if (grid[ty * MW + tx] || ROAD[ty * MW + tx]) continue;
       const x = (tx + 0.5) * TILE,
         y = (ty + 0.5) * TILE;
-      a.fillStyle = '#1e1810';
-      rr(a, x - 9, y - 16, 18, 32, 3);
+      MOUNDS.push([x, y]); // (heaped earth: render/ground.js. They were painted black, holes you could walk over)
+      a.fillStyle = '#4a3a28';
+      rr(a, x - 9, y - 18, 18, 36, 7);
       a.fill();
-      a.fillStyle = 'rgba(110,84,56,0.85)';
-      for (let k = 0; k < 7; k++) {
-        circ(a, x + rand(12, 20) * (Math.random() < 0.5 ? -1 : 1), y + rand(-14, 14), rand(3, 6));
-        a.fill();
-      }
-      h.fillStyle = 'rgb(0,0,0)';
-      rr(h, x - 9, y - 16, 18, 32, 3);
-      h.fill();
     }
   }
   // crosswalks

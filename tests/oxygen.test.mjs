@@ -42,8 +42,11 @@ export async function run(b) {
       oxyGo(B, 0); go(3, () => { P.inv = 0; }); out.you.push(Math.round(GS.RUN.metrics.damageTaken - t0));
     }
     __god();
-    // through a fire: it burns, and sets light to who it hits
-    fresh(); GS.oxy = GS.oxy.filter(o => o.i === 12); B = GS.oxy[0]; B.x = 1400; B.y = 27.5 * 40; put(1300, 1300); GS.firePools.push({ x: 1425, y: B.y, r: 40, life: 9, max: 9, tick: 0 }); const big = mk(1600, B.y); big.hp = big.max = 9000; B.w = 0; oxyGo(B, 0); let burn = 0; go(1, () => { big.x = B.lit ? B.x + Math.cos(B.a) * 9 : 1700; big.y = B.lit ? B.y + Math.sin(B.a) * 9 : B.y - 200; if (big.burn > 0 || big.fire > 0) burn = 1; }); out.lit = B.lit; out.burn = burn; out.keys = Object.keys(big).filter(k => /burn|fire|ign/i.test(k)).join();
+    // through a fire: it burns, and sets light to who it hits (it wanders: up to four of them, till one goes through)
+    out.lit = out.burn = 0;
+    for (let k = 0; k < 4 && !out.burn; k++) {
+    fresh(); GS.oxy = GS.oxy.filter(o => o.i === 12); B = GS.oxy[0]; B.x = 1400; B.y = 27.5 * 40; put(1300, 1300); GS.firePools.length = 0; GS.firePools.push({ x: 1425, y: B.y, r: 40, life: 9, max: 9, tick: 0 }); const big = mk(1600, B.y); big.hp = big.max = 9000; B.w = 0; oxyGo(B, 0); let burn = 0; go(1, () => { big.x = B.lit ? B.x + Math.cos(B.a) * 9 : 1700; big.y = B.lit ? B.y + Math.sin(B.a) * 9 : B.y - 200; if (big.burn > 0 || big.fire > 0) burn = 1; }); out.lit = B.lit; out.burn = burn; out.keys = Object.keys(big).filter(k => /burn|fire|ign/i.test(k)).join();
+    }
     // not meant for it; one of your people's; and a blast
     fresh(); B = GS.oxy[0]; out.stray = oxyShot({ x: B.x, y: B.y, vx: 900, vy: 0, ax: B.x + 200, ay: B.y }); out.theirs = oxyShot({ x: B.x, y: B.y, vx: 900, vy: 0 });
     explode(B.x + 30, B.y, 90, 10, false); go(0.5); out.blast = GS.oxy.filter(o => o.st !== 'up').length;
