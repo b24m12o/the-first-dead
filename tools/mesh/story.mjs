@@ -49,6 +49,19 @@ void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; vec3 q=vec3(p.x,p.y,p.z-3.1); floa
   [6, 4, 7],
   0.32
 );
+// (and the tub's lid, upside down by the last letter, paint rolled out in it)
+const LID = of(
+  HEAD +
+    `
+float pan(vec3 p){ float r=length(p.xy); float d=max(r-4.7,abs(p.z-0.35)-0.3); return min(d,max(abs(r-4.75)-0.28,abs(p.z-0.75)-0.7)); }
+float wet(vec3 p){ return max(length(p.xy-vec2(0.3,-0.2))-3.5-0.45*sin(atan(p.y,p.x)*3.0+1.0),abs(p.z-0.62)-0.2-0.07*sin(p.x*3.1+0.6*sin(p.y))); }
+float model(vec3 p){ return min(pan(p),wet(p)); }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float m=model(p)+0.02, f=fbm(p.xy*0.9); gCol=hx(0x55534e)*(0.8+0.35*f); if(wet(p)<=m||(length(p.xy)>3.4&&fbm(p.xy*0.7+3.0)>0.6)) gCol=hx(0xbdb8a6)*(0.8+0.2*f); }
+`,
+  [-5.4, -5.4, -0.2],
+  [5.4, 5.4, 1.8],
+  0.28
+);
 const ROLLER = of(
   HEAD +
     `
@@ -98,6 +111,66 @@ void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float m=model(p)+0.02; gCol=hx(0x8
   [11.4, 1, 2.2],
   0.24
 );
+// what he's joining: two plates, one lapped over the other, up off the floor on a pair of timbers, the seam along x through
+// the origin; the shield he holds before his face (its grip at the origin, its top to +x, its window's side down); the
+// set the current comes from; and one ripple of the bead he lays
+const LAP = of(
+  HEAD +
+    `
+float dent(vec3 p){ return 0.16*(fbm(p.xy*0.8+5.0)-0.5); } /* (hammered flat, not milled; and so its corners stay close enough for its colours) */
+float under(vec3 p){ return sdBox(p,vec3(0.4,-2.9,3.6),vec3(13.6,4.1,0.42),0.08)+dent(p); }
+float over(vec3 p){ return sdBox(p,vec3(-0.5,3.4,4.44),vec3(12.6,3.4,0.42),0.08)+dent(p+7.0); }
+float timber(vec3 p){ vec3 q=vec3(abs(p.x)-8.4,p.y-0.4+0.06*p.x,p.z); return sdBox(q,vec3(0.0,0.0,1.55),vec3(1.55,8.9,1.58),0.16); }
+float clampG(vec3 p){ float d=sdBox(p,vec3(9.6,6.9,4.3),vec3(0.7,0.55,2.3),0.15); d=min(d,sdBox(p,vec3(9.6,5.9,6.3),vec3(0.7,1.5,0.5),0.15)); d=min(d,sdCap(p,vec3(9.6,5.0,4.9),vec3(9.6,5.0,8.2),0.42,0.42)); return min(d,sdCap(p,vec3(8.2,5.0,8.2),vec3(11.0,5.0,8.2),0.24,0.24)); }
+float model(vec3 p){ return min(min(under(p),over(p)),min(timber(p),clampG(p))); }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float m=model(p)+0.03, f=fbm(p.xy*vec2(0.9,0.25)+2.0), w=fbm(p.xy*0.35+6.0);
+  gCol=mix(hx(0xa9aeb0),hx(0x7c8285),f); if(under(p)<=m){ gCol=mix(hx(0x8b9093),hx(0x64696c),f); gCol=mix(gCol,hx(0x6e4027),0.8*smoothstep(0.5,0.66,w)); } else gCol=mix(gCol,hx(0x7a4a2e),0.6*smoothstep(0.62,0.74,w));
+  gCol=mix(gCol,hx(0xc2c6c8),0.6*smoothstep(1.9,1.1,abs(p.y))*step(3.0,p.z)); /* ground bright where it's to be joined */
+  if(timber(p)<=m){ float g=fbm(vec2(p.x*2.2,p.y*0.25)+p.z); gCol=mix(hx(0x9c7d52),hx(0x5f4930),g); } if(clampG(p)<=m) gCol=hx(0x2c3b52)*(0.8+0.4*f); }
+`,
+  [-14.4, -9.2, -0.2],
+  [14.6, 10, 9],
+  0.34
+);
+const SHIELD = of(
+  HEAD +
+    `
+float face(vec3 p){ vec3 q=vec3(p.x-1.2,p.y,p.z+2.2-0.075*p.y*p.y-0.02*p.x*p.x); float w=3.9-0.10*max(0.0,-q.x)*1.4; return max(sdBox(q,vec3(0.0),vec3(5.2,w,0.26),0.2),length(vec2(max(0.0,abs(q.x)-3.4),max(0.0,abs(q.y)-w+1.7)))-1.75)*0.8; }
+float glass(vec3 p){ return sdBox(p,vec3(2.9,0.0,-2.2),vec3(1.15,2.3,0.62),0.12); }
+float grip(vec3 p){ float d=sdCap(p,vec3(-2.2,0.0,0.0),vec3(1.6,0.0,0.0),0.5,0.5); d=min(d,sdCap(p,vec3(-2.6,0.0,-2.0),vec3(-2.2,0.0,0.0),0.4,0.4)); return min(d,sdCap(p,vec3(1.8,0.0,-2.0),vec3(1.6,0.0,0.0),0.4,0.4)); }
+float model(vec3 p){ return min(face(p),min(glass(p),grip(p))); }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float m=model(p)+0.03, f=fbm(p.xy*0.8+p.z); gCol=mix(hx(0x5a2f22),hx(0x33201a),f); gCol=mix(gCol,hx(0x8a7a66),0.5*smoothstep(0.62,0.72,fbm(p.xy*1.7+3.0))); if(glass(p)<=m) gCol=abs(p.x-2.9)<0.8&&abs(p.y)<1.95?hx(0x0c1410):hx(0x77787a); if(grip(p)<=m) gCol=hx(0x2a2420); }
+`,
+  [-5, -4.6, -3],
+  [7, 4.6, 1],
+  0.26
+);
+const WELDSET = of(
+  HEAD +
+    `
+float box(vec3 p){ return sdBox(p,vec3(0.0,0.0,9.4),vec3(6.2,8.2,7.2),0.6)+0.22*(fbm(p.xy*0.5+p.z*0.4)-0.5); }
+float wheel(vec3 p){ vec3 q=vec3(p.x+4.4,abs(p.y)-8.4,p.z-2.3); float d=max(length(q.xz)-2.3,abs(q.y)-0.7); return min(d,sdBox(p,vec3(4.4,0.0,1.1),vec3(0.6,7.0,1.2),0.2)); }
+float bar(vec3 p){ vec3 q=vec3(p.x,abs(p.y),p.z); float d=sdCap(q,vec3(-6.2,6.4,13.0),vec3(-9.6,6.4,18.4),0.5,0.5); return min(d,sdCap(q,vec3(-9.6,0.0,18.4),vec3(-9.6,6.4,18.4),0.5,0.5)); }
+float knobs(vec3 p){ float d=max(length(p.xy-vec2(1.6,0.0))-1.9,abs(p.z-17.0)-0.7); d=min(d,sdCap(p,vec3(1.6,0.0,17.9),vec3(3.2,0.0,17.9),0.35,0.35)); vec3 q=vec3(p.x,abs(p.y)-4.0,p.z); return min(d,sdCap(q,vec3(6.0,0.0,5.4),vec3(7.6,0.0,5.0),0.9,0.7)); }
+float whole(vec3 p){ float d=min(box(p),min(wheel(p),min(bar(p),knobs(p)))); vec3 q=p; float s=abs(fract(q.z*0.62)-0.5)-0.22; if(abs(q.z-10.0)<4.4&&abs(q.x)<4.6) d=max(d,-max(max(s,0.0)+0.0-0.02,8.0-abs(q.y))); return d; }
+float model(vec3 p){ return whole(p/0.78)*0.78; }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; p/=0.78; float m=whole(p)+0.03, f=fbm(p.xy*0.4+p.z*0.5), w=fbm(p.xz*0.5+p.y*0.4+8.0); gCol=mix(hx(0x7d4a30),hx(0x57341f),f); gCol=mix(gCol,hx(0x4a3a30),0.7*smoothstep(0.58,0.7,w)); if(wheel(p)<=m) gCol=hx(0x1d1d1f); if(bar(p)<=m) gCol=hx(0x77787a)*(0.8+0.3*f); if(knobs(p)<=m) gCol=hx(0x202022);
+  if(box(p)<=m&&p.z>16.2&&length(p.xy-vec2(1.6,0.0))<2.9) gCol=hx(0x8d8a7d)*(0.85+0.2*f); }
+`,
+  [-8.4, -7.6, -0.2],
+  [6.8, 7.6, 15.2],
+  0.4
+);
+const BEAD = of(
+  HEAD +
+    `
+float model(vec3 p){ return max(sdEll(p,vec3(0.0),vec3(0.95,0.85+0.1*sin(p.x*4.0),0.62)),-p.z-0.3); }
+void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float f=fbm(p.xy*2.0); gCol=mix(hx(0x5b5e66),hx(0x3a3a40),f); }
+`,
+  [-1.2, -1.2, -0.5],
+  [1.2, 1.2, 1],
+  0.16
+);
 const DUG = of(
   HEAD +
     `
@@ -120,8 +193,13 @@ void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; float m=model(p)+0.03, f=fbm(p.xy*
 export const STORY = {
   st_tgsteel: STEEL,
   st_welder: WELDER,
+  st_lap: { ...LAP, ERR: 0.03 },
+  st_shield: { ...SHIELD, ERR: 0.04 },
+  st_weldset: { ...WELDSET, ERR: 0.04 },
+  st_bead: BEAD,
   st_dug: DUG,
   st_gurney: GURNEY,
   st_painttub: TUB,
   st_roller: ROLLER,
+  st_paintlid: LID,
 };

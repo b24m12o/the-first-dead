@@ -511,6 +511,7 @@ export function genDecor() {
     PIT.props.forEach((q, i) => GS.decor.push({ ...q, v: (i * 2) % 3, fixed: true })); // the pit's walls and machines; the stretcher outside County (clues.js); the bridge's railings and its tender's house; what's round the motel's pool
 }
 export function decorKey(d) {
+  if (d.ord !== undefined) return d.y + d.ord; // (a scene's own things: it knows what's over what)
   if (d.kind === 'tender') return d.y + 38;
   if (d.kind === 'gtent') return d.y + 46;
   if (d.kind === 'minesign') return d.y;
@@ -591,10 +592,15 @@ const ST = {
   sbook: ['sbook', 0],
   painttub: ['painttub', 0], // (what HELP was painted with: game/sign.js)
   roller: ['roller', 0],
+  paintlid: ['paintlid', 0],
   dug: ['dug', 0], // (where their driver's buried: game/story-scenes.js)
   welder: ['welder', 0],
+  lap: ['lap', 0],
+  shield: ['shield', 0],
+  weldset: ['weldset', 0],
+  bead: ['bead', 0],
 };
-const LITTLE = new Set(['satch0', 'satch1', 'lunchbox', 'kshoe', 'sbook', 'painttub', 'roller', 'welder']);
+const LITTLE = new Set(['satch0', 'satch1', 'lunchbox', 'kshoe', 'sbook', 'painttub', 'paintlid', 'roller', 'welder']);
 const FALL = 0.5; // seconds to come down
 function street3D(d) {
   const M = ST[d.kind];
@@ -636,6 +642,12 @@ function street3D(d) {
     quad(R.glow, d.x, y, 0, 0.5 * k, 0.5 * k, 0, 0, 0, 0, 0.35 * k, 0.6 * k, 1.1 * k, 0);
     quad(R.glow, d.x, y, 0, 0.1, 0.1, 0, 0, 0, 0, 4 * k, 5 * k, 6.5 * k, 0);
   }
+  if (d.hot > 0.02) {
+    // (weld just laid: white, then orange, then red, and gone)
+    figFlush();
+    const h = d.hot;
+    quad(R.glow, d.x, d.y - (d.z + 0.5) * TILT, 0, 0.034, 0.028, 0, 0, 0, 0, 5 * h, 2.6 * h * h, 1.6 * h ** 4, 0);
+  }
   if (d.kind === 'horse') horseLamps(d);
   if (d.kind === 'tender') {
     figFlush();
@@ -670,6 +682,33 @@ function street3D(d) {
   }
   return true;
 }
+// a rubber cable through pts ([x, y, z off the ground]): its shadow, itself, and the light along its top
+function drawCable(d) {
+  if (GS.SHMODE) return;
+  figFlush();
+  setH(1);
+  for (const [w, dy, c, a, k] of [[1.9, 0.7, 0.01, 0.5, 0], [1.25, 0, 0.05, 1, TILT], [0.4, -0.3, 0.2, 1, TILT]]) // prettier-ignore
+    for (let i = 1; i < d.pts.length; i++) {
+      const p = d.pts[i - 1],
+        q = d.pts[i];
+      lineQ(
+        p[0],
+        p[1] - p[2] * k + dy,
+        q[0],
+        q[1] - q[2] * k + dy,
+        w,
+        c,
+        c,
+        c * 1.05,
+        k ? a : a * Math.max(0, 1 - q[2] / 2.5),
+        0,
+        0,
+        0,
+        0,
+        R.pixel
+      );
+    }
+}
 // each at its size in life (scale.js)
 export function drawDecor(d) {
   return scaled(d.x, d.y, PROP_K[d.kind] || 1, drawDecor0, d);
@@ -678,6 +717,7 @@ function drawDecor0(d) {
   const k = d.kind;
   if (d.gone || (d.tile !== undefined && !grid[d.tile])) return; // (a barricade the truck went through: world/edge.js)
   if ((k === 'bags' || k === 'wlamp') && GS.SHMODE === 2) return; // (sandbags are waist high: a torch looks over them)
+  if (k === 'cable') return drawCable(d);
   if (street3D(d) || d.fixed || LITTLE.has(k)) return;
   if (k === 'jersey' || k === 'horse') {
     // (without the models: a plain block of it)

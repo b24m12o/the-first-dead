@@ -13,12 +13,12 @@ import { angDiff, clamp, d2, lerp, rand } from '../core/util.js';
 import { GARAGE, TILE, WH, WW, houses } from '../world/map.js';
 import { solidPt } from '../world/nav.js';
 import { R } from '../render/atlas.js';
-import { GK, TILT } from '../core/scale.js';
-import { sparks } from '../render/effects.js';
+import { GK } from '../core/scale.js';
+import { dust, sparks } from '../render/effects.js';
 import { cam } from './state.js';
 import { CINE, cinePlay, cutTo } from './cine.js';
 import { SEARCH, heliVolume, startHeli, stopHeli } from './evac.js';
-import { workHand } from './hands.js';
+import { atTask } from './hands.js';
 import { callTruck, tellTruck } from './journey.js';
 import { onP, theRoller } from './sign.js';
 import { RADIO, radio } from '../audio/radio.js';
@@ -44,47 +44,101 @@ function fromBlack() {
 
 export const openingDue = () => !!GS.RUN.journey && !GS.RUN.practice && !GS.RUN.resumed && !GS.meta.opened;
 // seconds: the roller down, the helicopter from and to, what it has to say, the dead, and yours again
-const OPEN = { up: 4.3, heli: [3, 10.6], say: 6.4, dead: 9.8, end: 14.6 };
+const OPEN = { up: 5.8, heli: [4.5, 12.1], say: 7.9, dead: 11.3, end: 16.1 };
+// the roller's way, by the second: across the stem and down it (as onP), and how high it's carried. Down one side of the
+// stem and back, down the other; loaded again in the lid; and the last of it
+const ROLL = [[0, 0.036, 0.6, 0], [0.62, 0.036, 0.78, 0], [1.16, 0.03, 0.57, 0], [1.76, -0.036, 0.8, 0], [2.26, -0.036, 0.62, 0], [2.52, 0.12, 0.68, 1], [2.78, 0.31, 0.75, 0], [3.08, 0.31, 0.82, 0], [3.36, 0.31, 0.75, 0], [3.6, 0.17, 0.74, 1], [3.86, 0.036, 0.74, 0], [4.36, 0.036, 0.9, 0], [4.78, 0.02, 0.72, 0], [5.3, -0.036, 0.9, 0], [5.75, -0.036, 0.79, 0]]; // prettier-ignore
 export function openingScene(after) {
   const P = GS.P,
     [px, py] = onP(0, 1),
     rl = theRoller(),
+    A = Math.PI / 2 + 0.16, // (the way you face, over it: down the picture, so your hands are in the open)
+    f = [Math.cos(A), Math.sin(A)],
+    r = [-f[1], f[0]],
     come = []; // who heard it
-  P.x = px + 11;
-  P.y = py + 7;
-  P.aimA = P.bodyA = P.moveA = -Math.PI / 2;
+  [P.x, P.y] = onP(0.25, 0.42);
+  P.aimA = P.bodyA = P.moveA = A;
   P.kneel = 1;
+  P.walks = true; // (on your own feet in this one: fig3d.js)
   P._slg = 1; // (the gun's away on your back)
   GS.RUN.opened = true; // (the first night's own line on the radio is said here)
   $('hint').classList.remove('show');
   fromBlack();
-  P._wk = { fr: 1, off: 0, z: 0 }; // (and a hand at it already)
-  // the stem of the P gone over again, the foot of it done and the rest coming down to meet it: wet, and whiter than the
-  // coat under it
-  const dab = v => {
-    const [x, y] = onP(0, v);
-    GS.decals.push({ reg: R.painted, x, y, rot: -0.07 + (Math.round(v * 97) % 2) * Math.PI, s: 0.34, tint: [0.7, 0.68, 0.6, 0.42], emit: [0, 0, 0], life: 900, max: 900 }); // prettier-ignore
-  };
-  for (let v = 0.86; v < 0.98; v += 0.03) dab(v);
-  let laid = 0;
-  const DABS = 13,
-    lay = n => {
-      for (; laid < n; laid++) dab(0.48 + 0.03 * laid);
+  // the stem of the P gone over again, down to its foot: wet, and whiter than the
+  // coat under it. Laid where the roller's been, as it gets there, a sleeve's width at a time
+  const dab = (u, v, s) => {
+      const [x, y] = onP(u, v);
+      GS.decals.push({ reg: R.painted, x, y, rot: -0.07 + (Math.round(v * 97) % 2) * Math.PI, s, tint: [0.7, 0.68, 0.6, 0.42], emit: [0, 0, 0], life: 900, max: 900 }); // prettier-ignore
     },
-    roll = (t, dt) => {
+    side = [0.55, 0.55], // (how far down each side of it is done)
+    lay = (i, v) => {
+      for (; side[i] < v - 0.03; side[i] += 0.03) dab(i ? 0.036 : -0.036, side[i] + 0.03, 0.25);
+    };
+  for (const v of [0.44, 0.47, 0.5, 0.53, 0.93, 0.96]) dab(0, v, 0.34);
+  const roll = (t, dt) => {
       if (!rl) return;
-      const on = t < OPEN.up,
-        k = clamp((t - 0.2) / (OPEN.up - 0.9), 0, 1);
+      const n = ROLL.length - 1,
+        on = t < OPEN.up,
+        i = Math.max(
+          0,
+          ROLL.findIndex((q, k) => k === n || t < ROLL[k + 1][0])
+        ),
+        a = ROLL[Math.min(i, n - 1)],
+        b = ROLL[Math.min(i + 1, n)],
+        k = ease(a[0], b[0], t),
+        up = lerp(a[3], b[3], k),
+        // letting go of it, off your knees
+        go = ease(OPEN.up, OPEN.up + 0.35, t),
+        rise = ease(OPEN.up + 0.15, OPEN.up + 0.95, t);
       if (on) {
-        // up and down, a little nearer you each time
-        const v = 0.58 + 0.11 * k + 0.1 * Math.sin(t * 4.6) * (1 - ease(OPEN.up - 0.7, OPEN.up - 0.2, t));
-        [rl.x, rl.y] = onP(0.03 * Math.sin(t * 1.7), v);
-        rl.a = Math.atan2(P.y - 4 - rl.y, P.x - 7 - rl.x); // (its handle toward your shoulder)
-        workHand(rl.x + Math.cos(rl.a) * 6.2, rl.y + Math.sin(rl.a) * 6.2, 4.4);
+        const u = lerp(a[1], b[1], k),
+          v = lerp(a[2], b[2], k);
+        [rl.x, rl.y] = onP(u, v);
+        if (up < 0.02 && u < 0.05) lay(u > 0 ? 1 : 0, v);
       }
-      rl.lift = lerp(rl.lift, on ? 0.5 : 0, on ? 1 : Math.min(1, dt * 9)); // let go of, it drops flat
-      if (rl.lift < 0.01) rl.lift = 0;
-      lay(Math.round(k * DABS));
+      // its handle toward your shoulder, flatter the further off it is
+      const ahead = (rl.x - P.x) * f[0] + (rl.y - P.y) * f[1],
+        across = (rl.x - P.x) * r[0] + (rl.y - P.y) * r[1],
+        far = clamp((ahead - 6) / 15, 0, 1),
+        sh = [P.x + r[0] * 7 + f[0] * (3 + 6 * far), P.y + r[1] * 7 + f[1] * (3 + 6 * far)],
+        d = Math.hypot(sh[0] - rl.x, sh[1] - rl.y);
+      if (on) rl.a += angDiff(rl.a, Math.atan2(sh[1] - rl.y, sh[0] - rl.x)) * (t > 0.02 ? Math.min(1, dt * 16) : 1);
+      rl.lift = on ? clamp(Math.atan2(13, d), 0.3, 0.85) : Math.max(0, rl.lift - dt * 3.2); // (let go of, it drops flat)
+      rl.z = on ? 3.2 * up : 0;
+      const c = Math.cos(rl.lift),
+        ax = [Math.cos(rl.a) * c, Math.sin(rl.a) * c, Math.sin(rl.lift)],
+        hand = [rl.x + ax[0] * 7, rl.y + ax[1] * 7, rl.z + 1 + ax[2] * 7];
+      if (rise >= 1) return void (P.task = null);
+      // your weight goes out over it with each push and comes back with the pull, on the hand you've planted
+      atTask(P, {
+        R: hand,
+        L: [P.x + f[0] * 11 - r[0] * 11, P.y + f[1] * 11 - r[1] * 11, 0.9],
+        onR: { k: go > 0.3 ? 'open' : 'bar', b: ax.map(v => -v), a: [f[0] - 0.3 * r[0], f[1] - 0.3 * r[1], -0.3], wa: 0.5 },
+        onL: { k: 'flat', b: [r[0], r[1], 0], a: [f[0] - 0.3 * r[0], f[1] - 0.3 * r[1], 0], wa: 0.1 },
+        kr: 1 - go,
+        kl: 1 - ease(OPEN.up + 0.2, OPEN.up + 0.6, t),
+        lean: lerp(0.1, 0.62, far) * (1 - rise),
+        side: 0.05 * clamp(across / 12, -1, 1) * (1 - rise),
+        turn: (0.12 - 0.34 * far) * (1 - rise),
+        look: (0.5 * Math.atan2(across, Math.max(8, ahead)) - 0.12 + 0.34 * far) * (1 - rise),
+        nod: 0.75 - 0.6 * ease(OPEN.up - 0.3, OPEN.up + 0.4, t),
+        out: 0.5,
+      }); // prettier-ignore
+      P.task.w = 1;
+    },
+    // up off it, and a few steps clear: the word's to be read, and you were standing on it
+    [ox, oy] = onP(1.42, 0.56),
+    stepOff = (t, dt) => {
+      const dx = ox - P.x,
+        dy = oy - P.y,
+        d = Math.hypot(dx, dy),
+        go = t > OPEN.up + 0.75 && d > 0.6;
+      if (go) look(Math.atan2(dy, dx), dt * 2);
+      const v = go ? Math.min(62, 9 * d, 150 * (t - OPEN.up - 0.7)) : 0;
+      P.vx = d > 0.01 ? (dx / d) * v : 0;
+      P.vy = d > 0.01 ? (dy / d) * v : 0;
+      P.x += P.vx * dt;
+      P.y += P.vy * dt;
     },
     look = (a, dt) => {
       P.aimA += angDiff(P.aimA, a) * Math.min(1, dt * 3.5);
@@ -93,7 +147,7 @@ export function openingScene(after) {
   let was = 0;
   cinePlay({
     x: px + 6,
-    y: py,
+    y: py - 12,
     whole: true,
     zoom: 2.3,
     key: 'opening',
@@ -123,6 +177,7 @@ export function openingScene(after) {
       was = t;
       P.kneel = 1 - ease(OPEN.up + 0.1, OPEN.up + 0.9, t);
       roll(t, dt);
+      stepOff(t, dt);
       const H = GS.flyby;
       if (H) {
         // over the crossroads, west to east: slower over the sign, and on. It can't put down with the dead all round
@@ -141,22 +196,26 @@ export function openingScene(after) {
           stopHeli();
           GS.flyby = GS.sceneLit = null;
         }
-        if (t > OPEN.up + 0.4 && !come.length) look(Math.atan2(H.hy - 84 - P.y, H.hx - P.x), dt);
+        if (t > OPEN.up + 2.2 && !come.length) look(Math.atan2(H.hy - 84 - P.y, H.hx - P.x), dt);
       }
       if (come.length) look(Math.atan2(come[0].y - P.y, come[0].x - P.x), dt);
       for (const e of come) updateEnemy(e, dt, P);
       // from over your shoulder, up and out till the whole word can be read; then to what's coming down the street
-      const out = ease(4.1, 7, t),
+      const out = ease(OPEN.up - 0.2, OPEN.up + 2.7, t),
         far = ease(OPEN.dead - 0.5, OPEN.dead + 1.5, t) - ease(OPEN.end - 1.3, OPEN.end, t);
       CINE.zoom = lerp(2.3, 1, out) + 0.15 * far;
       cam.cine.x = lerp(px + 6, WW / 2 + 12, out) + far * 150;
-      cam.cine.y = lerp(py, WH / 2 - 14, out) + far * 20;
+      cam.cine.y = lerp(py - 12, WH / 2 - 14, out) + far * 20;
     },
     onEnd: () => {
+      P.walks = false;
+      P.vx = P.vy = 0;
       stopHeli();
       GS.flyby = GS.sceneLit = null;
-      lay(DABS);
-      if (rl) rl.lift = 0;
+      lay(0, 0.92);
+      lay(1, 0.92);
+      if (rl) rl.lift = rl.z = 0;
+      P.task = null;
       GS.meta.opened = 1;
       after();
     },
@@ -253,23 +312,139 @@ const said = line => {
 };
 // (the garage's roof, off or on at once: it's black between)
 const roofed = k => houses.forEach(o => o.garage && (o.fade = k));
+// two plates on a pair of timbers beside the truck, and him down on a knee over them: the rod in his right hand, and in his
+// left the shield he holds before his face while it's struck. A run of it, the shield down to look it over, the rest of
+// the seam, and then he sits up off it
+const WELD = {
+  run: [[-9, 2.6, 0.08, 0.52], [5.1, 7.9, 0.52, 1]], // when the arc's struck, till when, and how far along the seam it goes
+  seam: 20,
+  end: 11.8,
+}; // prettier-ignore
 function weldScene(line) {
   const G = GARAGE,
-    rod = { kind: 'welder', x: 0, y: 0, a: 0, lift: 0, z: 0, fixed: true };
+    at = [G.tx + 55, G.ty + 2], // where he is
+    A = Math.PI / 2 + 0.06, // facing down the picture: his hands and the seam are in the open
+    f = [Math.cos(A), Math.sin(A)],
+    r = [-f[1], f[0]],
+    // a place from him: ahead, to his right, up
+    W = (a, b, z) => [at[0] + f[0] * a + r[0] * b, at[1] + f[1] * a + r[1] * b, z],
+    mix = (a, b, k) => [0, 1, 2].map(i => lerp(a[i], b[i], k)),
+    [lx, ly] = W(19, -2.5, 0),
+    // along the seam, 0 at his left to 1 at his right (he draws it toward him, and so it's in sight behind the rod)
+    seam = k => {
+      const u = (0.5 - k) * WELD.seam;
+      return [lx + Math.cos(A - Math.PI / 2) * u, ly + Math.sin(A - Math.PI / 2) * u, 4.35];
+    },
+    lap = { kind: 'lap', x: lx, y: ly, a: A - Math.PI / 2, fixed: true, ord: -30 },
+    set = { kind: 'weldset', x: G.tx + 38, y: G.ty - 36, a: 1.15, fixed: true, ord: 0 },
+    rod = { kind: 'welder', x: 0, y: 0, a: 0, lift: 0.8, z: 5, fixed: true, ord: 1 },
+    shield = { kind: 'shield', x: 0, y: 0, a: A, lift: 0.8, z: 20, fixed: true, ord: 8 },
+    cable = { kind: 'cable', x: lx, y: ly, pts: [], fixed: true, ord: -28 },
+    beads = [],
+    gear = [lap, set, cable, rod, shield],
+    // the cable's way over the floor, from the set to by his right knee
+    way = [[set.x + 5, set.y + 4, 4], [set.x + 8, set.y + 10, 0], [set.x + 1, set.y + 20, 0], [at[0] - 23, at[1] - 9, 0], [at[0] - 25, at[1] + 2, 0]], // prettier-ignore
+    laid = [];
+  for (let i = 0; i + 1 < way.length; i++)
+    for (let u = 0; u < 1; u += 0.125) {
+      const q = [way[Math.max(0, i - 1)], way[i], way[i + 1], way[Math.min(way.length - 1, i + 2)]];
+      laid.push([0, 1, 2].map(j => Math.max(0, 0.5 * (2 * q[1][j] + (q[2][j] - q[0][j]) * u + (2 * q[0][j] - 5 * q[1][j] + 4 * q[2][j] - q[3][j]) * u * u + (3 * q[1][j] - q[0][j] - 3 * q[2][j] + q[3][j]) * u * u * u)))); // prettier-ignore
+    }
   let next = 0,
     arc = 0;
-  away([G.tx + 22, G.ty + 12], {
-    zoom: 1.9,
+  const bead = (k, hot) => {
+      for (let u; (u = beads.length * 0.042) <= k; ) {
+        const [x, y, z] = seam(u),
+          b = { kind: 'bead', x, y, z: z - 0.1, a: A - Math.PI / 2, hot, fixed: true, ord: -29 };
+        beads.push(b);
+        GS.decor.push(b);
+      }
+    },
+    pose = (t, dt, D) => {
+      const run = WELD.run.find(q => t >= q[0] && t < q[1]),
+        k = run
+          ? lerp(run[2], run[3], (t - Math.max(0, run[0])) / (run[1] - Math.max(0, run[0])))
+          : t < WELD.run[1][0]
+            ? 0.52
+            : 1,
+        // the shield: down to look, up again, and down for good; the look at it; and sat up off it
+        up = 1 - ease(2.95, 3.5, t) * (1 - ease(4.2, 4.75, t)) - ease(8.2, 8.8, t),
+        see = ease(3.1, 3.7, t) * (1 - ease(4.1, 4.6, t)) + 0.7 * ease(8.3, 8.8, t) * (1 - ease(9.2, 9.8, t)),
+        rest = ease(9, 9.9, t),
+        // the rod off the work: lifted clear while he looks, tapped to strike it again
+        off = ease(2.6, 2.85, t) * (1 - ease(4.6, 4.95, t)) + ease(7.9, 8.2, t),
+        tap = Math.exp(-(((t - 5) / 0.05) ** 2)),
+        wv = run ? 1 : 0,
+        S = seam(k),
+        along = 0.5 - k; // (how far to his left)
+      D.x = at[0];
+      D.y = at[1];
+      D.bodyA = A;
+      D.kneel = 1;
+      D._slg = 1; // (nothing else in their hands)
+      // the rod, leant over the way it's going, its tip worked from side to side across the joint
+      const w = 0.35 * Math.sin(t * 17) * wv,
+        tip = mix([S[0] + f[0] * w, S[1] + f[1] * w, S[2] + 0.5 + 0.8 * tap], W(15 - 2 * rest, 4, 9 + 2 * rest), off);
+      [rod.x, rod.y, rod.z] = tip;
+      rod.a = A + lerp(2.25, 2.0, off) + 0.25 * along;
+      rod.lift = lerp(0.85, 0.5, off) + 0.02 * Math.sin(t * 5);
+      const c = Math.cos(rod.lift),
+        ax = [Math.cos(rod.a) * c, Math.sin(rod.a) * c, Math.sin(rod.lift)], // (from its tip to its grip)
+        gr = [0, 1, 2].map(i => rod[i ? (i > 1 ? 'z' : 'y') : 'x'] + ax[i] * 8.4);
+      // the shield, square before his face and tipped as his head is; or down by his left knee
+      const nod = 0.72 - 0.12 * see - 0.35 * rest,
+        H = D._head || W(9, 0, 30),
+        held = [H[0] + f[0] * 6.4 - r[0] * 0.6, H[1] + f[1] * 6.4 - r[1] * 0.6, H[2] - 3.2],
+        low = W(11, -11, 10),
+        g = mix(low, held, up),
+        out = Math.sin(Math.PI * up) * 2.5;
+      shield.x = g[0] - r[0] * out + f[0] * out;
+      shield.y = g[1] - r[1] * out + f[1] * out;
+      shield.z = g[2];
+      shield.a = A - 0.75 * (1 - up);
+      shield.lift = lerp(0.3, Math.PI / 2 - nod, up);
+      const sc = Math.cos(shield.lift),
+        sx = [Math.cos(shield.a) * sc, Math.sin(shield.a) * sc, Math.sin(shield.lift)];
+      atTask(D, {
+        R: gr,
+        L: [shield.x, shield.y, shield.z],
+        onR: { k: 'bar', b: ax.map(v => -v), a: [f[0] - 0.4 * r[0], f[1] - 0.4 * r[1], -0.2], wa: 0.5 },
+        onL: { k: 'bar', b: sx, a: [f[0] * 0.7 + r[0] * 0.7, f[1] * 0.7 + r[1] * 0.7, 0], wa: 0.4 },
+        lean: 0.22 + 0.12 * see - 0.3 * rest + 0.012 * Math.sin(t * 1.9),
+        side: -0.06 * along,
+        turn: -0.12 * along,
+        look: -0.35 * along + see * 0.25 * Math.sin((t - 3.2) * 2.6) + 0.95 * ease(9.9, 10.5, t),
+        nod,
+        out: 0.45 - 0.35 * off,
+      });
+      D.task.w = 1;
+      if (run || t < 0) bead(k, 1);
+      for (const b of beads) b.hot *= Math.exp(-dt * (b.hot > 0.5 ? 1.5 : 0.8));
+      // (off the floor by his knee, up to the holder's end)
+      const e = [0, 1, 2].map(i => gr[i] + ax[i] * 2.4),
+        z0 = way[way.length - 1];
+      const c1 = [z0[0] - 1, z0[1] + 11, 0],
+        c2 = [e[0] + ax[0] * 1.5 - 3, e[1] + 8, 1]; // (hanging from it, and so round on to the floor)
+      cable.pts = laid.concat(Array.from({ length: 13 }, (_, n) => {
+        const u = n / 12,
+          v = 1 - u;
+        return [0, 1, 2].map(i => Math.max(0, v ** 3 * z0[i] + 3 * v * v * u * c1[i] + 3 * v * u * u * c2[i] + u ** 3 * e[i]));
+      })); // prettier-ignore
+      return { on: !!run || tap > 0.5, tip };
+    };
+  away([G.tx + 44, G.ty + 14], {
+    zoom: 2.3,
     name: 'The driver lived',
     sub: 'You brought him his medicine',
     reveal: 5.2,
-    end: 11.5,
+    end: WELD.end,
     steps: D => [
       [
         CUT,
         () => {
-          GS.decor.push(rod);
-          D._wk = { fr: 1, off: 0, z: 0 };
+          GS.decor.push(...gear);
+          bead(WELD.run[0][2], 0);
+          pose(0, 0, D);
           GS.seeIn = 1;
           roofed(0);
         },
@@ -277,42 +452,26 @@ function weldScene(line) {
       [3, () => said(line)],
     ],
     onTick: (t, dt, D) => {
-      // down the seam between two plates on the side by you, a run at a time and a look at it between; then a step back
-      const T = GS.truck,
-        run = t % 2.7,
-        on = t < 7.6 && run < 2.1,
-        x = T.x + 25,
-        y = T.y + 7.5,
-        done = ease(7.9, 8.9, t);
-      D.x = x + 17 + 9 * done;
-      D.y = y + 6 + 3 * done;
-      D._slg = 1; // (nothing else in their hands)
-      const a = Math.atan2(y - D.y, x - D.x);
-      D.bodyA += angDiff(D.bodyA, a) * Math.min(1, dt * 4);
-      const back = Math.max(done, on ? 0 : 0.35 * ease(2.1, 2.3, run) * (1 - ease(2.5, 2.7, run)));
-      rod.x = lerp(x + 0.8, D.x + Math.cos(a - 0.5) * 21, back);
-      rod.y = lerp(y + 0.4, D.y + Math.sin(a - 0.5) * 21, back);
-      rod.z = lerp(52 - 6 * Math.min(1, run / 2.1), 20, back);
-      rod.a = Math.atan2(D.y - 5 - rod.y, D.x - 3 - rod.x); // (its grip toward them)
-      workHand(rod.x + Math.cos(rod.a) * 8.4, rod.y + Math.sin(rod.a) * 8.4, rod.z + 0.8, 0, D);
+      const { on, tip } = pose(t, dt, D);
       if (t >= next) {
         next = t + rand(0.03, 0.07);
         arc = on ? rand(0.5, 1) : 0;
         if (on) {
-          sparks(x + 2, y - rod.z * TILT, [2.6, 1.9, 1], 1, 60, rand(-0.4, 1.2), 0.5);
-          sfx.weld(x, y);
+          sparks(tip[0], tip[1], [2.6, 1.9, 1], 1, 50, rand(0.3, 2.8), 0.7, 5);
+          if (Math.random() < 0.4) dust(tip[0], tip[1] - 4, 1, 9, 0.3, 1.5, [0.42, 0.44, 0.48]); // (its smoke)
+          sfx.weld(tip[0], tip[1]);
         }
       }
       rod.arc = arc;
       // (a lamp hung over the bench; and the arc's own light, on all of it)
       GS.sceneLit = [
-        [T.x + 74, T.y - 30, 190, 0.62, 0.5, 0.34],
-        [x + 8, y + 6, 210, 0.75 * arc, 1.05 * arc, 1.7 * arc],
+        [at[0] + 14, at[1] - 26, 190, 0.62, 0.5, 0.34],
+        [tip[0], tip[1], 210, 0.75 * arc, 1.05 * arc, 1.7 * arc],
       ];
     },
-    onEnd: () => {
-      const i = GS.decor.indexOf(rod);
-      if (i >= 0) GS.decor.splice(i, 1);
+    onEnd: D => {
+      GS.decor = GS.decor.filter(d => !gear.includes(d) && !beads.includes(d));
+      D.task = D._head = null;
       GS.sceneLit = null;
       roofed(1);
     },

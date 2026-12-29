@@ -3713,9 +3713,13 @@ function heroArms(p, D, o, C) {
         : hand(foreP);
   // the head: to the aim; down on the stock behind a long gun
   const cheek = (H.style === 'shoulder' ? 1 : H.style === 'compact' ? 0.5 : 0) * (1 - gw) * (1 - sl),
+    KE = C.task ? C.task.e : 0, // (the head down to what he's at)
     Rh = mm(
-      Rz(aim),
-      mm(Rxb(cheek * (0.16 + (H.cheek ? 0.06 : 0)) * (1 - rl)), Ryb(0.06 + cheek * 0.1 - kick * 0.05 + rl * 0.42))
+      Rz(aim + (KE && C.task.look * KE)),
+      mm(
+        Rxb(cheek * (0.16 + (H.cheek ? 0.06 : 0)) * (1 - rl)),
+        Ryb(0.06 + cheek * 0.1 - kick * 0.05 + rl * 0.42 + (KE && C.task.nod * KE))
+      )
     ),
     Jh = C.Jh;
   D3(C.headB, tuck > 0 && C.Rh0 ? slerpR(Rh, C.Rh0, Math.min(1, tuck * 1.3)) : Rh, Jh);
@@ -3863,6 +3867,14 @@ function heroArms(p, D, o, C) {
     HL = lerp3(HL, C.give.at, lyS(0, 1, C.give.hand));
     if (C.give.hand > 0.25) onL = { k: C.give.hand > 0.85 ? 'bar' : 'open', b: [0, 0, 1], a: af, wa: 1 };
   }
+  if (C.task) {
+    const K = C.task;
+    p._head = [Jh[0], Jh[1], Jh[2]]; // (what's held before his face goes by it)
+    GH = lerp3(GH, K.R, K.e * K.kr);
+    HL = lerp3(HL, K.L, K.e * K.kl);
+    if (K.e * K.kr > 0.4) onR = K.onR;
+    if (K.e * K.kl > 0.4) onL = K.onL;
+  }
   // on the truck's ladder: each hand to its rung, or flat on the roof (ladder.js)
   if (C.lad) {
     HL = lerp3(HL, C.lad.hands[0], C.lad.handK[0]);
@@ -3991,8 +4003,9 @@ function heroArms(p, D, o, C) {
     own = (w, b, side) => {
       if (tuck > 0) w = lerp3(w, mv(Rc, b), tuck);
       if (sl > 0 && !p.pour) {
-        const out = side ? 1 : -1;
-        w = lerp3(w, add(mul(ar, 0.25 * out), add(mul(af, -0.9), [0, 0, -0.5])), sl);
+        const out = side ? 1 : -1,
+          wide = 0.25 + (KE && (C.task.out - 0.25) * KE);
+        w = lerp3(w, add(mul(ar, wide * out), add(mul(af, -0.9), [0, 0, -0.5])), sl);
         w = lerp3(w, add(mul(ar, 0.22 * out), add(mul(af, -0.5), [0, 0, -0.9])), lk(side));
       }
       return w;
@@ -4457,7 +4470,8 @@ function poseHeroFK(p, D, o) {
     gap = t - (p._hipT ?? t),
     dt = clamp(gap, 0, 0.1),
     aid = helping(p, dt) || atWork(p, dt), // (down beside one of your people, getting them up; or a hand at a box, a lever, a board)
-    aim = (p.npc ? (p.aim ?? p.bodyA) : p.bodyA) + (aid ? aid.turn : 0),
+    task = tasked(p, dt),
+    aim = (p.npc ? (p.aim ?? p.bodyA) : p.bodyA) + (aid ? aid.turn : 0) + (task ? task.turn * task.e : 0),
     gm = gunModel(heldGun(p)),
     H = HOLD[gm] || HOLD.rifle,
     kick = clamp((p.recoil || 0) / 8, 0, 1),
@@ -4498,7 +4512,7 @@ function poseHeroFK(p, D, o) {
   }
   // (riding the truck, its speed is yours but your feet are planted on its bed; in a boss's entrance everything holds
   // still: either way you stand, not walk on the spot)
-  const held = !p.npc && (p.ride === 'truck' || GS.state === 'cine'),
+  const held = !p.npc && (p.ride === 'truck' || (GS.state === 'cine' && !p.walks)),
     vx = held ? 0 : p.npc ? (p._mvx ?? 0) : p._climbV ? p._climbV[0] : p.vx || 0,
     vy = held ? 0 : p.npc ? (p._mvy ?? 0) : p._climbV ? p._climbV[1] : p.vy || 0, // (walking round to the truck's ladder: journey.js)
     spd = Math.hypot(vx, vy),
@@ -4816,10 +4830,11 @@ function poseHeroFK(p, D, o) {
         0.4 * hmgK +
         0.62 * pb +
         0.5 * (p.lean || 0) +
-        0.1 * (p.bow || 0)) *
+        0.1 * (p.bow || 0) +
+        (task ? task.lean * task.e : 0)) *
       (1 - allK) *
       (1 - LK),
-    roll = -0.13 * acc[1] * (1 - allK) * (1 - LK), // (into the turn, not out of it)
+    roll = -0.13 * acc[1] * (1 - allK) * (1 - LK) + (task ? task.side * task.e : 0), // (into the turn, not out of it)
     // his weight coming over each foot as he runs: the shoulders turn against the hips and dip to the foot that's down
     beat = 2 * Math.PI * ph,
     swT = 0.075 * wMove * Math.cos(beat) * (1 - allK) * (H.style === 'pistol' ? 0.6 : 1),
@@ -5050,6 +5065,7 @@ function poseHeroFK(p, D, o) {
     rl,
     sw,
     give: aid && aid.hand > 0 ? aid : null,
+    task,
     lad,
     // (his arms' own swing, as recorded: his fingertips, left and right)
     loose:
@@ -5322,6 +5338,15 @@ function atWork(p, dt) {
   WK.at[1] = q.y - ((q.y - p.y) / d) * back;
   WK.at[2] = q.z + back * 0.6;
   return WK;
+}
+// both hands at something, in a scene, and the body with them (game/hands.js atTask): how far into it, a fifth of a second
+// in and out
+function tasked(p, dt) {
+  const K = p.task;
+  if (!K) return null;
+  K.w = clamp(K.w + (GS.time - K.t < 0.12 ? 5 : -4) * dt, 0, 1);
+  K.e = lyS(0, 1, K.w);
+  return K.e > 0 ? K : null;
 }
 // both hands at work in front of them: low, down beside someone hurt; higher, through a car's window, into a bin or
 // seeing to someone on their feet; or together, the head down, by someone who's gone

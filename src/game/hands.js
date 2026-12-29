@@ -12,3 +12,13 @@ export function workHand(x, y, z, beat = 0, P = GS.P) {
   W.beat = beat;
   W.t = GS.time;
 }
+// both hands on something, and all of you at it: asked for each step too, in a scene (fig3d.js tasked draws it). R, L: where
+// each hand is, onR, onL: how it lies on that (render/hands.js), kr, kl: how much each is on it; lean: bent forward to it,
+// side: over to the right, turn: the trunk round from the way you face; nod, look: the head, down and round
+const AT_EASE = { kr: 1, kl: 1, lean: 0, side: 0, turn: 0, nod: 0, look: 0, out: 0.25 };
+export function atTask(P, o) {
+  const K = P.task || (P.task = { w: 0 });
+  Object.assign(K, AT_EASE, o);
+  K.t = GS.time;
+  return K;
+}
