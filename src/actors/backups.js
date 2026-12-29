@@ -1,6 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { GK, PEOPLE } from '../core/scale.js';
 import { GS } from '../core/gs.js';
+import { shutDoorAcross } from '../game/doors.js';
 import { TAU, angDiff, clamp, d2, damp, lerp, pick, rand } from '../core/util.js';
 import { TS } from '../core/settings.js';
 import { ui } from '../render/gl.js';
@@ -254,7 +255,8 @@ export function buddyShoot(s, dt, slow) {
     if (e.lure && e.lure.alarm > 0 && dd > (200 * GK) ** 2) return; // leave the ones pounding on a car alone: that bait is yours
     if (mm) dd /= (e.elite ? 4 : 1) * (e.maxHp > 150 ? 2 : 1); // the marksman picks the big ones
     if (GS.P.trouble && d2(GS.P.x, GS.P.y, e.x, e.y) < (130 * GK) ** 2) dd *= 0.08; // you're badly hurt: what's on you first
-    if (dd < bd && los(s.x, s.y, e.x, e.y)) {
+    // (nor through a shut door: they can't see it, and that door is what's keeping it out)
+    if (dd < bd && los(s.x, s.y, e.x, e.y) && !(GS.doors.length && shutDoorAcross(s.x, s.y, e.x, e.y))) {
       bd = dd;
       tgt = e;
     }

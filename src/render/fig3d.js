@@ -37,7 +37,8 @@ const SH3 = 0.3;
 
 const NB = 29, // bones in a figure's skeleton at most (14 for most: tools/mesh/humanoid.mjs; 22 with recorded motion: fk22.mjs; the Abomination's 29)
   TW = NB * 3 + 8, // texels in a figure's row: three for each bone's matrix, then its looks
-  ROWS = 1024;
+  ROWS = 1024,
+  SHOTX = 46; // where in a door's row its bullet holes are: how many, then each (it has the one bone: the rest are free)
 export const FIG = { models: null, n: 0, drawn: 0, calls: 0, tw: TW, figk: 1 }; // tw: texels in a figure's row; figk: a figure's units to the street's
 
 // ---------- the meshes ----------
@@ -195,7 +196,7 @@ const VS = shadow => `#version 300 es
 precision highp float; precision highp int;
 layout(location=0) in vec3 aP; layout(location=1) in vec2 aN; layout(location=2) in uvec2 aB; layout(location=3) in vec4 aW; layout(location=4) in float aRow; layout(location=5) in uint aC;
 uniform highp sampler2D uBones; uniform uint uHB; uniform float uTilt; uniform vec4 uCam; uniform int uMode; uniform vec2 uSun; uniform vec4 uLight; uniform vec4 uKt; uniform vec3 uKp; uniform int uLive; uniform vec2 uSide;
-out vec3 vC; out vec3 vN; out vec3 vO; out vec3 vW; out float vAO; out float vS; out vec4 vM; flat out vec4 vK; flat out vec3 vF; flat out vec3 vE; flat out vec3 vH; flat out vec3 vSk;
+out vec3 vC; out vec3 vN; out vec3 vO; out vec3 vW; out float vAO; out float vS; out vec4 vM; flat out vec4 vK; flat out vec4 vF; flat out vec3 vE; flat out vec3 vH; flat out vec3 vSk;
 vec4 T(int x, int r){ return texelFetch(uBones,ivec2(x,r),0); }
 const vec3 HAT[16]=vec3[16](vec3(0.55,0.1,0.08),vec3(0.8,0.78,0.72),vec3(0.1,0.12,0.2),vec3(0.06,0.06,0.07),vec3(0.86,0.7,0.1),vec3(0.86,0.38,0.07),vec3(0.82,0.82,0.78),vec3(0.2,0.32,0.2),
   vec3(0.4,0.4,0.42),vec3(0.36,0.1,0.12),vec3(0.6,0.48,0.18),vec3(0.16,0.26,0.48),vec3(0.75,0.6,0.15),vec3(0.5,0.46,0.34),vec3(0.3,0.22,0.16),vec3(0.62,0.12,0.1));
@@ -234,7 +235,7 @@ void main(){
   gl_Position=vec4(s.x*2.0-1.0,1.0-s.y*2.0,clamp(0.5-(W.z+(vK.w<-1.5?-40.0:W.y-E.y)*uTilt)/160.0,-1.0,1.0),1.0); // nearer the camera: higher, or further down the screen (a thing, however long it is, by its height alone: at the same point of the screen the higher is the nearer)
   ${
     shadow
-      ? 'vC=vec3(0.0); vS=shf; vF=vec3(0.0); vM=vec4(0.0); vE=vec3(0.0); vH=vec3(0.0); vSk=vec3(0.0);'
+      ? 'vC=vec3(0.0); vS=shf; vF=vec4(0.0); vM=vec4(0.0); vE=vec3(0.0); vH=vec3(0.0); vSk=vec3(0.0);'
       : `// its colour: what this corner is (region), in this figure's own skin, shirt, trousers, hair and shoes
   int reg=int(aW.y*255.0+0.5); float u=aW.z;
   vec4 SK=T(${NB * 3 + 1},r), SH=T(${NB * 3 + 2},r), PA=T(${NB * 3 + 3},r), HA=T(${NB * 3 + 4},r), TI=T(${NB * 3 + 5},r), X6=T(${NB * 3 + 6},r), X7=T(${NB * 3 + 7},r);
@@ -305,7 +306,7 @@ void main(){
   else if(reg==55) c=vec3(0.36,0.34,0.1); // bile, through skin stretched thin
   else if(reg>=96||reg==56){ c=vec3(float((aC>>11)&31u)/31.0,float((aC>>5)&63u)/63.0,float(aC&31u)/31.0); c*=c; } // its own colour (96, a hole in a roof: tools/mesh/roofgap.mjs; 97, a door: tools/mesh/rooms.mjs; a thing to pick up: tools/mesh/pickups.mjs; 98, old stone: graves.mjs; 56, bone and horn: abomination.mjs)
   else if(reg==17) c=TI.w<-0.5?vec3(0.3,0.1,0.08):SK.rgb*vec3(1.05,0.97,0.90); // raw flesh (on a dog), or swollen, stretched and veined
-  vC=c*TI.rgb; vS=shirt; vF=vec3(TI.w,X6.z,float(reg)+0.5); // (its shirt's pattern, its head's style, what this corner is)
+  vC=c*TI.rgb; vS=shirt; vF=vec4(TI.w,X6.z,float(reg)+0.5,aRow); // (its shirt's pattern, its head's style, what this corner is, which row it's told of in)
   bool hd=aB.x==uHB&&aW.x>0.5; // on the head
   float gloss=reg==31?1.0:reg==30||reg==36||reg==39?0.55:reg==38||reg==41||reg>=57&&reg<=59?0.35:reg==99?0.3:0.0; // a car's paint and glass catch the sky
   if(reg==25) gloss=0.45; // a gun's steel: its edges catch the sky as metal does
@@ -490,6 +491,16 @@ vec3 inCar(vec2 g, float seed, float px, vec3 c){
     float ht=abs(fract(v*0.62)-0.5)*1.6; c+=vec3(0.028,0.016,0.008)*smoothstep(a,0.0,ht-0.07)*fd(0.6,px); } // the heater's wires
   else if(g.y<5.5){ float v=(g.y-4.0)*11.0; c=mix(c,cl,smoothstep(a,-a,max(abs(abs(g.x-uCd.y)-5.0)-2.0,v-7.0)-0.6)*0.8); } // the seats, from the side
   return c; }
+// the holes shot in a door (world/leaf.js leafHole; posePick puts them in its row): dark through the middle, the paint
+// chipped off round it to raw wood; and where the round came out, the wood burst along its grain, pale and long
+void shots(vec3 p, float px, vec3 w, inout vec3 c, inout float h, inout float sp){
+  int r=int(vF.w+0.5), n=int(texelFetch(uBones,ivec2(${SHOTX},r),0).x+0.5);
+  for(int i=0;i<n;i++){ vec4 H=texelFetch(uBones,ivec2(${SHOTX + 1}+i,r),0); vec2 d=p.xz-H.xy; if(abs(d.x)>5.0||abs(d.y)>9.0) continue;
+    float o=p.y*H.w<0.0?1.0:0.0, s=abs(H.w)*37.0, an=atan(d.y,d.x), rag=v3(vec3(an*1.6+s,s,length(d)*0.5))-0.5, e=max(px,0.12);
+    float q=length(d*vec2(1.0,mix(0.6,0.42,o)))/H.z+rag*mix(0.5,1.1,o)+o*0.35*(v3(vec3(p.x*3.4+s,s,p.z*0.3))-0.5), R1=mix(1.4,1.95,o), R0=mix(0.68,0.8,o)*H.z+rag*0.25;
+    float raw=1.0-smoothstep(R1-e/H.z,R1+e/H.z,q), hole=1.0-smoothstep(R0-e,R0+e,length(d*vec2(1.0,0.6)));
+    vec3 wd=mix(1.0,1.25,o)*mix(vec3(0.42,0.3,0.18),vec3(0.66,0.52,0.35),v3(vec3(p.x*2.8,s,p.z*0.35)));
+    c=mix(c,wd,raw*0.92); h-=raw*0.1; c=mix(c,vec3(0.008,0.006,0.005),hole); h-=hole*0.25; sp=mix(sp,0.03,raw); } }
 void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec3 c, inout float h, inout float sp, inout float rk){
   vec3 p=vO, w=vec3(seed*0.37,seed*0.11,seed*0.23);
   float edge=0.0; { vec3 nn=normalize(vN); float cv=(length(dFdx(nn))+length(dFdy(nn)))/max(px,1e-3); edge=smoothstep(0.35,1.3,cv)*fd(0.8,px); } // where it turns sharply: what rubs
@@ -630,7 +641,7 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
     float rb=smoothstep(0.3,0.5,abs(fract(p.y*0.3)-0.5))*fd(0.3,px), n1=v3(p*0.5+w), up=step(0.6,normalize(vN).z); c=vec3(0.13,0.13,0.128)*(0.75+0.35*n1)*(1.0-0.45*rb*up); c=mix(c,vec3(0.2,0.2,0.195),smoothstep(0.6,0.8,v3(vec3(p.x*0.06,p.y*0.9,1.0)+w))*0.6*up); c=mix(c,vec3(0.17,0.13,0.08),up*smoothstep(0.5,0.75,v3(p*0.2+w*2.0)*0.6+v3(p*1.9+w)*0.4)*0.8); h=rb*up*0.2; sp=0.2; rk=0.15; return; }
   if(car==1&&R==97){ // a door: brushed paint, worn off it to the wood along its edges and its foot and in chips (told corner by corner, a whole width of its edge was one or the other: it was striped like a barrier)
     if(abs(p.y)<1.5){ vec3 wd=vec3(0.215,0.125,0.062)*(0.62+0.6*v3(vec3(p.x*1.9,p.y*1.9,p.z*0.13)+w)); float nn=v3(vec3(p.x*0.42,p.y*0.6,p.z*0.2)+w)*0.58+v3(p*1.3+w)*0.30+v3(p*3.1+w)*0.12, wr=nn+edge*0.13+0.16*smoothstep(9.0,0.5,p.z)+0.05*smoothstep(50.5,52.4,p.z);
-      float ba=smoothstep(0.655,0.675,wr), lp=smoothstep(0.62,0.655,wr)*(1.0-ba); c*=0.86+0.16*v3(vec3(p.x*2.6,p.y,p.z*0.2)+w)+0.1*v3(p*0.3+w); c=mix(c,c*0.66+vec3(0.02,0.016,0.01),0.55*smoothstep(0.5,0.75,v3(p*0.14+w*2.0))); if(abs(p.y)<1.05&&p.z<51.0&&p.x>3.0) c*=mix(1.0,0.72,smoothstep(1.05,0.7,abs(p.y))); c=mix(c,c*1.25+0.02,lp*0.6); c=mix(c,wd,ba); h=-ba*0.12; sp=mix(0.24,0.06,ba); rk=0.2; return; }
+      float ba=smoothstep(0.655,0.675,wr), lp=smoothstep(0.62,0.655,wr)*(1.0-ba); c*=0.86+0.16*v3(vec3(p.x*2.6,p.y,p.z*0.2)+w)+0.1*v3(p*0.3+w); c=mix(c,c*0.66+vec3(0.02,0.016,0.01),0.55*smoothstep(0.5,0.75,v3(p*0.14+w*2.0))); if(abs(p.y)<1.05&&p.z<51.0&&p.x>3.0) c*=mix(1.0,0.72,smoothstep(1.05,0.7,abs(p.y))); c=mix(c,c*1.25+0.02,lp*0.6); c=mix(c,wd,ba); h=-ba*0.12; sp=mix(0.24,0.06,ba); rk=0.2; shots(p,px,w,c,h,sp); return; }
     c*=0.8+0.3*v3(p*1.1+w); c=mix(c,c*1.4+0.04,edge*0.4); sp=0.5; rk=0.25; return; }
   if(car==1&&R==99){ // a thing painted corner by corner (what you pick up, the street's own furniture): scuffed, chipped at its edges
     float n1=v3(p*0.8+w), n2=v3(p*2.6+w); c*=0.84+0.2*n1+0.14*n2*fd(2.0,px); c=mix(c,c*1.35+0.04,edge*0.45); h=(n2-0.5)*0.05*fd(2.0,px); sp=0.3; rk=0.24; return; }
@@ -638,8 +649,8 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
 }`;
 const FS = shadow => `#version 300 es
 precision highp float; precision highp int;
-uniform float uShA; uniform int uInk; uniform vec4 uHole; uniform float uTl; uniform vec4 uBack;
-in vec3 vC; in vec3 vN; in vec3 vO; in vec3 vW; in float vAO; in float vS; in vec4 vM; flat in vec4 vK; flat in vec3 vF; flat in vec3 vE; flat in vec3 vH; flat in vec3 vSk;
+uniform highp sampler2D uBones; uniform float uShA; uniform int uInk; uniform vec4 uHole; uniform float uTl; uniform vec4 uBack;
+in vec3 vC; in vec3 vN; in vec3 vO; in vec3 vW; in float vAO; in float vS; in vec4 vM; flat in vec4 vK; flat in vec4 vF; flat in vec3 vE; flat in vec3 vH; flat in vec3 vSk;
 uniform vec4 uB; uniform vec4 uHC; uniform int uKit; uniform int uLive;
 ${shadow ? 'layout(location=0) out vec4 o0;' : 'layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;'}
 ${shadow ? '' : NOISE + DRESS + MATTER}
@@ -5491,6 +5502,10 @@ function posePick(k, D, o) {
     D[i] = D[i + 1] = D[i + 2] = 1; // (its own colours: no tint, no pattern)
     D[i + 3] = 0;
   }
+  const hs = k.holes,
+    h0 = o + SHOTX * 4;
+  D[h0] = hs ? hs.length : 0;
+  if (hs) for (let i = 0; i < hs.length; i++) D.set(hs[i], h0 + 4 + i * 4);
   if (k.tint) D.set(k.tint, q + 20); // (made pale, and dyed)
   if (k.dark) D[q + 20] = D[q + 21] = D[q + 22] = 1 - k.dark; // (burnt black, as far as it's got: weeds.js)
   for (let i = q + 24; i < q + 32; i++) D[i] = 0;

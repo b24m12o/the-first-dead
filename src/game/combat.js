@@ -8,6 +8,7 @@ import { remainsFull } from '../render/remains.js';
 import { stationCatch } from './station.js';
 import { dinerBlast, dinerDoor } from './moments.js';
 import { deedShot } from './deeds.js';
+import { shotSealed } from './doors.js';
 import { boxCut } from '../world/lights.js';
 import { boxBlown } from '../world/powerbox.js';
 import { GS } from '../core/gs.js';
@@ -25,7 +26,7 @@ import { S, ammoNeed, dropAmmo, giveGun, hasAmmo } from './state.js';
 import { offerGuns, offerKits, offerUpgrades } from './upgrades.js';
 import { KITS } from './kits.js';
 import { showStreak } from '../ui/callouts.js';
-import { roundLift } from '../actors/player-weapons.js';
+import { roundLift, seenAt } from '../actors/player-weapons.js';
 import { ET, TRAIT, makeEnemy } from '../actors/enemies.js';
 import {
   HUMAN,
@@ -1329,13 +1330,14 @@ export function impact(x, y, b) {
   const wall = tx >= 0 && ty >= 0 && tx < MW && ty < MH && isBlock(t),
     rap = wall && (garageRap(ty * MW + tx) || spanRap(x, y)); // (the truck's garage, its steel door down; the bridge's box)
   if (wall) wallHit(ty * MW + tx, x, y);
-  if (dinerDoor(tx, ty, x, y, b) || deedShot(tx, ty, b)) return; // the diner's chained door; the pharmacy's
+  const door = shotSealed(tx, ty, x, y, b);
+  if (dinerDoor(tx, ty, x, y, b) || deedShot(tx, ty, b) || door) return; // the diner's chained door; the pharmacy's
   // and what it sounds like where it went in: sheet steel, a wooden post, brick (it was silent, a car the gun's own
   // dry click)
   sfx.impact(x, y, t === 6 || t === 9 || t === 4 || rap ? 'metal' : t === 3 ? 'wood' : 'wall');
   // it shows where the round struck, as high up as it went in (it all came up off the pavement in front)
   const lift = roundLift(b, x, y),
-    H = clamp(-lift[1] / TILT, 2, 40),
+    H = clamp(seenAt(b, x, y), 2, 40),
     X = x + b.vx * 0.01 + lift[0],
     Y = y + b.vy * 0.01;
   if (t === 6) {
