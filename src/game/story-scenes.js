@@ -2,8 +2,9 @@
 // The story, in scenes: the game's own people in the game's own places, a quarter of a minute at most, any key skips
 // them (cine.js), and only where nothing is going on anyway.
 //  - the opening: before the first night, at the crossroads on Main Street. You're on your knees over the last letter of
-//    HELP with a roller. A helicopter comes over, its light finds the word, and it goes on; but the convoy has seen the
-//    sign, and says when it leaves: fifteen nights. And others have heard it too
+//    HELP with a roller. A helicopter comes up the street, its light finds the word, and it stops over it: you're up, back
+//    a few steps off your letter, both arms going. It has seen you, and it can't put down; it turns away, and the convoy
+//    says when it leaves: fifteen nights. You stay where you are, and others have heard it too
 //  - the driver: the dawn you leave the quarry. He was sick at Main Street, and his medicine was behind a chained door
 //    (deeds.js). Brought it: he's at work in the garage, welding steel along the truck. Left without it: he's buried
 //    beside it, and the one who drives for him now is standing there
@@ -14,7 +15,7 @@ import { GARAGE, TILE, WH, WW, houses } from '../world/map.js';
 import { solidPt } from '../world/nav.js';
 import { R } from '../render/atlas.js';
 import { GK } from '../core/scale.js';
-import { dust, sparks } from '../render/effects.js';
+import { dust, part, sparks } from '../render/effects.js';
 import { cam } from './state.js';
 import { CINE, cinePlay, cutTo } from './cine.js';
 import { SEARCH, heliVolume, startHeli, stopHeli } from './evac.js';
@@ -43,8 +44,11 @@ function fromBlack() {
 }
 
 export const openingDue = () => !!GS.RUN.journey && !GS.RUN.practice && !GS.RUN.resumed && !GS.meta.opened;
-// seconds: the roller down, the helicopter from and to, what it has to say, the dead, and yours again
-const OPEN = { up: 5.8, heli: [4.5, 12.1], say: 7.9, dead: 11.3, end: 16.1 };
+// seconds: the roller down; the helicopter from, over the sign, turning away and gone; your arms up and down; what the
+// convoy has to say, the dead, and yours again
+const OPEN = { up: 5.8, heli: [3.2, 8.9, 11.7, 15.2], wave: [7.7, 12.3], say: 10, dead: 13, end: 17.8 },
+  // where it stops, from the crossroads: up and to the left, its nose to the word, so that neither it nor you are under it
+  HOVER = { x: -104, y: -112, z: 215, a: 1.05 };
 // the roller's way, by the second: across the stem and down it (as onP), and how high it's carried. Down one side of the
 // stem and back, down the other; loaded again in the lid; and the last of it
 const ROLL = [[0, 0.036, 0.6, 0], [0.62, 0.036, 0.78, 0], [1.16, 0.03, 0.57, 0], [1.76, -0.036, 0.8, 0], [2.26, -0.036, 0.62, 0], [2.52, 0.12, 0.68, 1], [2.78, 0.31, 0.75, 0], [3.08, 0.31, 0.82, 0], [3.36, 0.31, 0.75, 0], [3.6, 0.17, 0.74, 1], [3.86, 0.036, 0.74, 0], [4.36, 0.036, 0.9, 0], [4.78, 0.02, 0.72, 0], [5.3, -0.036, 0.9, 0], [5.75, -0.036, 0.79, 0]]; // prettier-ignore
@@ -126,25 +130,75 @@ export function openingScene(after) {
       }); // prettier-ignore
       P.task.w = 1;
     },
-    // up off it, and a few steps clear: the word's to be read, and you were standing on it
-    [ox, oy] = onP(1.42, 0.56),
+    // up off it, and back a few steps, your eyes on what's coming: the word's to be read, and you were standing on it
+    [ox, oy] = onP(1.02, 0.5),
     stepOff = (t, dt) => {
       const dx = ox - P.x,
         dy = oy - P.y,
         d = Math.hypot(dx, dy),
-        go = t > OPEN.up + 0.75 && d > 0.6;
-      if (go) look(Math.atan2(dy, dx), dt * 2);
-      const v = go ? Math.min(62, 9 * d, 150 * (t - OPEN.up - 0.7)) : 0;
+        v = t > OPEN.up + 0.8 && d > 0.4 ? Math.min(24, 5 * d, 60 * (t - OPEN.up - 0.75)) : 0;
       P.vx = d > 0.01 ? (dx / d) * v : 0;
       P.vy = d > 0.01 ? (dy / d) * v : 0;
       P.x += P.vx * dt;
       P.y += P.vy * dt;
     },
+    // both arms up over your head, crossed and thrown wide, over and over: anyone can read that from the air. Down
+    // again, slower, once it's plain that it's going
+    wave = t => {
+      const up = ease(OPEN.wave[0], OPEN.wave[0] + 1, t) * (1 - ease(OPEN.wave[1], OPEN.wave[1] + 1.1, t));
+      if (t < OPEN.dead) P._slT = GS.time; // (the gun stays on your back till there's something to point it at)
+      if (up <= 0) return;
+      const c = Math.cos(P.bodyA),
+        n = Math.sin(P.bodyA),
+        beat = 0.5 - 0.5 * Math.cos((t - OPEN.wave[0]) * 5.7),
+        arm = side => {
+          // (from hanging at your side, out and up: 0 down, past PI across the other)
+          const q = up * lerp(2.0, 3.2, beat * ease(0.6, 1, up)),
+            o = side * (6 + 17 * Math.sin(q)),
+            a = 3 * up;
+          return [P.x + c * a - n * o, P.y + n * a + c * o, 38 - 17 * Math.cos(q)];
+        },
+        on = side => ({ k: 'open', b: [c, n, 0], a: [-n * side * 0.2, c * side * 0.2, up > 0.4 ? 1 : -1], wa: 0.9 });
+      atTask(P, { R: arm(1), L: arm(-1), onR: on(1), onL: on(-1), nod: -0.35 * up, lean: -0.06 * up, side: 0.05 * Math.sin((t - OPEN.wave[0]) * 2.85) * up, out: 0.25 + 0.9 * up }); // prettier-ignore
+      P.task.w = 1;
+    },
     look = (a, dt) => {
       P.aimA += angDiff(P.aimA, a) * Math.min(1, dt * 3.5);
       P.bodyA = P.aimA;
     };
-  let was = 0;
+  let was = 0,
+    lx = WW / 2 - 620,
+    ly = WH / 2 + 10;
+  // the helicopter: up the street from the west, slowing, its nose swung round to the word; hung there; and away, on the
+  // way it was going
+  const fly = (t, dt) => {
+    const H = GS.flyby,
+      [t0, t1, t2, t3] = OPEN.heli,
+      far = Math.max(0, 1 - (t - t0) / (t1 - t0)) ** 2.3,
+      off = clamp((t - t2) / (t3 - t2), 0, 1) ** 2.2,
+      hung = ease(t1 - 1, t1, t) * (1 - ease(t2, t2 + 1, t));
+    H.hx = WW / 2 + HOVER.x - 1050 * far + 1050 * off + hung * 5 * Math.sin(t * 1.3);
+    H.hy = WH / 2 + HOVER.y + 150 * far - 620 * off + hung * 4 * Math.sin(t * 1.9);
+    H.z = HOVER.z + 40 * far + 110 * off + hung * 5 * Math.sin(t * 1.6);
+    H.ha = lerp(-0.14, HOVER.a, ease(t1 - 2.4, t1 + 0.3, t)) - (HOVER.a + 0.55) * ease(t2 - 0.4, t2 + 1.9, t);
+    // its light: up the road ahead of it, along the word a letter at a time, and on you; then off with it
+    const [tx, ty] = t < t1 - 2.3 ? [Math.min(H.hx + 300, WW / 2 - 130), WH / 2 + 8] : t < t1 - 0.4 ? [WW / 2 + lerp(-95, 92, ease(t1 - 2.3, t1 - 0.6, t)), WH / 2 + 4] : t < t2 + 0.3 ? [WW / 2 + 28, WH / 2 + 2] : [H.hx + 170, H.hy - 60]; // prettier-ignore
+    lx += (tx - lx) * (1 - Math.exp(-dt * 5));
+    ly += (ty - ly) * (1 - Math.exp(-dt * 5));
+    const k = 1 - ease(t2 + 0.6, t2 + 2.4, t);
+    GS.sceneLit = [[lx, ly, SEARCH.r * GK * (1.3 + 0.55 * hung), 1.9 * k, 1.95 * k, 2.05 * k], [lx, ly, SEARCH.r * GK * (0.7 + 0.4 * hung), 1.1 * k, 1.13 * k, 1.2 * k]]; // prettier-ignore
+    // what it blows up off the street, out from under it
+    if (Math.random() < dt * 34 * hung) {
+      const a = rand(0, 2 * Math.PI),
+        r = rand(20, 120);
+      part({ k: 2, x: H.hx + 45 + Math.cos(a) * r, y: H.hy + 90 + Math.sin(a) * r * 0.7, vx: Math.cos(a) * rand(160, 330), vy: Math.sin(a) * rand(120, 240), life: rand(0.8, 1.5), max: 1.5, size: rand(0.6, 1.1), grow: 1.5, drag: 1.3, rot: rand(0, 6), vr: rand(-2, 2), c: [0.4, 0.39, 0.36], low: true }); // prettier-ignore
+    }
+    heliVolume();
+    if (t >= t3) {
+      stopHeli();
+      GS.flyby = GS.sceneLit = null;
+    }
+  };
   cinePlay({
     x: px + 6,
     y: py - 12,
@@ -156,7 +210,7 @@ export function openingScene(after) {
     reveal: OPEN.dead + 1,
     end: OPEN.end,
     steps: [
-      [OPEN.heli[0], () => ((GS.flyby = { hx: -900, hy: 0, z: 240, ha: 0, t: 0, land: 1e9 }), startHeli())],
+      [OPEN.heli[0], () => ((GS.flyby = { hx: -900, hy: 0, z: 255, ha: 0, t: 0, land: 1e9 }), startHeli())],
       [OPEN.say, () => radio(RADIO.n1, null, 2, { cine: true })],
       [
         OPEN.dead,
@@ -182,34 +236,21 @@ export function openingScene(after) {
       P.kneel = 1 - ease(OPEN.up + 0.1, OPEN.up + 0.9, t);
       roll(t, dt);
       stepOff(t, dt);
+      wave(t);
       const H = GS.flyby;
-      if (H) {
-        // over the crossroads, west to east: slower over the sign, and on. It can't put down with the dead all round
-        const u = clamp((t - OPEN.heli[0]) / (OPEN.heli[1] - OPEN.heli[0]), 0, 1),
-          k = u + (0.6 * Math.sin(2 * Math.PI * u)) / (2 * Math.PI);
-        H.hx = WW / 2 + lerp(-1000, 1100, k);
-        H.hy = WH / 2 + lerp(190, -60, k);
-        H.ha = Math.atan2(-250, 2100);
-        // (its light comes on ahead of it, and stays on the word as it goes over)
-        const lit = ease(0.2, 0.42, u) - ease(0.62, 0.9, u);
-        const lx = lerp(H.hx + 150, WW / 2 + 12, lit),
-          ly = lerp(H.hy - 60, WH / 2 + 6, lit);
-        GS.sceneLit = [[lx, ly, SEARCH.r * GK * 1.15, 1.25, 1.28, 1.35], [lx, ly, SEARCH.r * GK * 0.55, 0.6, 0.62, 0.68]]; // prettier-ignore
-        heliVolume();
-        if (u >= 1) {
-          stopHeli();
-          GS.flyby = GS.sceneLit = null;
-        }
-        if (t > OPEN.up + 2.2 && !come.length) look(Math.atan2(H.hy - 84 - P.y, H.hx - P.x), dt);
-      }
-      if (come.length) look(Math.atan2(come[0].y - P.y, come[0].x - P.x), dt);
+      if (H) fly(t, dt);
+      if (come.length)
+        look(Math.atan2(come[0].y - P.y, come[0].x - P.x), dt * ease(OPEN.dead + 0.25, OPEN.dead + 0.8, t));
+      else if (H && t > OPEN.up + 0.4) look(Math.atan2(H.hy - 0.35 * H.z - P.y, H.hx + 60 - P.x), dt);
       for (const e of come) updateEnemy(e, dt, P);
-      // from over your shoulder, up and out till the whole word can be read; then to what's coming down the street
+      // from over your shoulder, up and out till the whole word can be read, and what's stopped over it; then to what's
+      // coming down the street
       const out = ease(OPEN.up - 0.2, OPEN.up + 2.7, t),
-        far = ease(OPEN.dead - 0.5, OPEN.dead + 1.5, t) - ease(OPEN.end - 1.3, OPEN.end, t);
-      CINE.zoom = lerp(2.3, 1, out) + 0.15 * far;
+        up = ease(OPEN.up + 0.6, OPEN.heli[1], t) * (1 - ease(OPEN.heli[2] + 0.4, OPEN.dead + 1, t)),
+        far = ease(OPEN.dead - 0.2, OPEN.dead + 1.6, t) - ease(OPEN.end - 1.3, OPEN.end, t);
+      CINE.zoom = lerp(2.3, 1, out) - 0.07 * up + 0.15 * far;
       cam.cine.x = lerp(px + 6, WW / 2 + 12, out) + far * 150;
-      cam.cine.y = lerp(py - 12, WH / 2 - 14, out) + far * 20;
+      cam.cine.y = lerp(py - 12, WH / 2 - 14, out) - 34 * up + far * 20;
     },
     onEnd: () => {
       P.walks = false;

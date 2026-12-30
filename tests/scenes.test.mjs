@@ -23,17 +23,21 @@ export async function run(b) {
   for (const at of [0, 0.5, 4.5, 7, 11]) {
     const r =
       await go(`initAudio(); GS.meta.tutDone = true; GS.meta.opened = 0; GS.radioCur = null; begin(false); const P = GS.P;
-      o.on = GS.state; o.kneel = P.kneel; if (${at}) { fr(${Math.round(at * 60)}); o.mid = GS.state; cineSkip(); } else { let n = 0; while (GS.state === 'cine' && n < 60 * 30) { fr(1); hands(); n++; } o.took = n / 60; o.jump = jump; }
-      o.c = clean(); o.dead = GS.enemies.length; o.near = Math.min(...GS.enemies.map(e => Math.hypot(e.x - P.x, e.y - P.y))); fr(130); o.up = P.kneel || 0; o.zoom = CINE.zoom; o.said = said(RADIO.n1); o.roller = theRoller().lift;
+      o.on = GS.state; o.kneel = P.kneel; if (${at}) { fr(${Math.round(at * 60)}); o.mid = GS.state; cineSkip(); } else { let n = 0; const x = P.x, y = P.y; o.fast = o.far = o.hung = o.up = 0; while (GS.state === 'cine' && n < 60 * 30) { fr(1); hands(); n++; o.fast = Math.max(o.fast, Math.hypot(P.vx, P.vy)); o.far = Math.max(o.far, Math.hypot(P.x - x, P.y - y)); const H = GS.flyby; if (H && Math.hypot(H.hx - WW / 2, H.hy - WH / 2) < 190) o.hung++; if (P.task && P.task.R[2] > 45 && P.task.L[2] > 45) o.up++; } o.took = n / 60; o.jump = jump; }
+      o.c = clean(); o.dead = GS.enemies.length; o.near = Math.min(...GS.enemies.map(e => Math.hypot(e.x - P.x, e.y - P.y))); fr(130); o.knee = P.kneel || 0; o.zoom = CINE.zoom; o.said = said(RADIO.n1); o.roller = theRoller().lift;
       o.free = !solidPt(P.x, P.y); GS.radioQ.length = 0; GS.radioCur = null; GS.enemies.length = 0; startWave(); o.twice = said(RADIO.n1); begin(false); o.again = GS.state;`);
     const w = `${at ? 'skipped at ' + at + ' s' : 'watched'}: ${JSON.stringify(r)}`;
     check(r.on === 'cine' && r.kneel === 1, `a first run opens on you at the sign, ${w}`);
     check(at ? r.mid === 'cine' : r.took > 10 && r.took < 20, `a quarter of a minute, ${w}`);
     check(
-      back(r.c) && r.up === 0 && r.zoom === 1 && r.roller === 0 && r.free,
+      back(r.c) && r.knee === 0 && r.zoom === 1 && r.roller === 0 && r.free,
       `and it's yours, nothing left over, ${w}`
     );
     check(at || (r.jump[0] > 0.3 && r.jump[0] < 2.5), `your hands and the roller go smoothly, ${w}`);
+    check(
+      at || (r.fast < 30 && r.far < 45 && r.hung > 120 && r.up > 90),
+      `it stops over the sign and you signal to it, and you never go after it, ${w}`
+    );
     check(r.dead === 3 && r.near > 130, `the first of them are on their way, not on you, ${w}`);
     check(r.said && !r.twice, `what the convoy said is said, and once, ${w}`);
     check(r.again === 'play', `the next run starts without it, ${w}`);
