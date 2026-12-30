@@ -2,13 +2,30 @@
 <canvas id="gl" role="img" aria-label="The First Dead game world"></canvas>
 <canvas id="ui" aria-hidden="true"></canvas>
 <div id="loading">
-  <div class="ldpic" aria-hidden="true"></div>
+  <div class="lddark" aria-hidden="true"></div>
   <div class="frame" id="ldFrame">
     <div class="rail">
       <div class="mark">The First <span>Dead</span></div>
-      <div class="ldbar" role="progressbar" aria-labelledby="ldStat"><i id="ldFill"></i></div>
       <div class="ldstat" id="ldStat">Checking the perimeter</div>
       <p class="ldtip" id="ldTip"></p>
+    </div>
+    <div class="dial" id="ldDial" role="progressbar" aria-labelledby="ldStat" aria-valuemin="0" aria-valuemax="100">
+      <div class="dialband"></div>
+      <div class="dialin">
+        <div class="dialgo"><i></i></div>
+        <div class="dialmarks"></div>
+        <ol aria-hidden="true">
+          <li>1</li>
+          <li>2</li>
+          <li>3</li>
+          <li>4</li>
+          <li>5</li>
+          <li>6</li>
+          <li>7</li>
+          <li>8</li>
+          <li>9</li>
+        </ol>
+      </div>
     </div>
   </div>
 </div>
