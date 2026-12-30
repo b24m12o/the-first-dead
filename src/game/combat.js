@@ -1751,7 +1751,8 @@ export function updateCrates(dt) {
         };
         GS.later.push({ t: OPENS, fn: go }); // a level-up card on the same tick waits its turn: the case is never lost
       } else {
-        giveGun(c.alt && GS.P.owned.includes(c.gun) ? c.alt : c.gun);
+        if (c.alt && GS.P.owned.includes(c.gun)) c.gun = c.alt; // (what you get is what its foam is cut for: opened.js)
+        giveGun(c.gun);
         if (c.lgun) GS.RUN.lgun = null; // the loadout's gun, in your hands at last
       }
       dust(c.x, c.y, 2, 40, 0.6, 0.4);
