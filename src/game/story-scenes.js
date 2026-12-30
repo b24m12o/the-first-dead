@@ -163,6 +163,10 @@ export function openingScene(after) {
         () => {
           for (let i = 0; i < 3; i++) {
             const e = makeEnemy('skitter', WW / 2 + [440, 496, 478][i], WH / 2 + [-22, 14, 52][i]);
+            if (e.run) {
+              e.run = false; // (walkers: one that ran was on you before it was yours to fight)
+              e.sp /= 2.5;
+            }
             e.aw = 9;
             e.emerge = 1;
             e.face = e.a = Math.PI;

@@ -54,7 +54,7 @@ function layRoad(m) {
 function sets() {
   const o = [];
   if (GS.evac && !GS.evac.ride && !(GS.evac.leave > 0)) o.push(...(GS.evac.fl ??= layLz(GS.evac)));
-  const m = leavesOnFoot() ? roadMouth('e') : null;
+  const m = GS.state !== 'menu' && leavesOnFoot() ? roadMouth('e') : null;
   if (m)
     for (const f of (m.fl ??= layRoad(m))) {
       f.on = GS.roadOut ? clamp((GS.roadOut.t - f.at) / 0.3, 0, 1) : 0;
