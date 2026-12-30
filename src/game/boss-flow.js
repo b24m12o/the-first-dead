@@ -186,6 +186,7 @@ function stageSpot(d0, d1, room) {
       y = P.y + Math.sin(a) * r;
     if (!freeAround(x, y, 30 * GK) || roofed(x, y) || (k < 120 && !framed(x, y))) continue;
     if (room && carWithin(x, y, HOLE_CLEAR)) continue;
+    if (room && k < 135 && !freeAround(x - Math.cos(a) * 34, y - Math.sin(a) * 34, 32)) continue; // (nor a wall where it stands up out of it, a step your way: it was thrown back out of it)
     if (strict && !openUp(x, y, room)) continue; // (room round it for all of it: walls and trees don't cut into it)
     const tx = Math.floor(x / TILE),
       ty = Math.floor(y / TILE);
