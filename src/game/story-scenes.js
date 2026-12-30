@@ -14,6 +14,7 @@ import { angDiff, clamp, d2, lerp, rand } from '../core/util.js';
 import { GARAGE, TILE, WH, WW, houses } from '../world/map.js';
 import { solidPt } from '../world/nav.js';
 import { R } from '../render/atlas.js';
+import { viewH, viewW, zoomK } from '../render/sprites.js';
 import { GK } from '../core/scale.js';
 import { dust, part, sparks } from '../render/effects.js';
 import { cam } from './state.js';
@@ -265,6 +266,13 @@ export function openingScene(after) {
       after();
     },
   });
+  // (the picture's on you from its first frame: it swung over from where a run starts, as it came up out of black)
+  zoomK(CINE.zoom);
+  cam.lx = cam.cine.x - P.x;
+  cam.ly = cam.cine.y - P.y;
+  cam.x = cam.cine.x - viewW / 2;
+  cam.y = cam.cine.y - viewH / 2;
+  cam.vx = cam.vy = 0;
 }
 
 // ---- the driver ----
