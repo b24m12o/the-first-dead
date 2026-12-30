@@ -56,6 +56,9 @@ const WATCH = `(() => {
   const CL = (window.__clock = {}), sw0 = startWave, nc0 = nightCleared;
   startWave = function () { const r = sw0.apply(this, arguments); (CL[GS.wave] = CL[GS.wave] || {}).start = GS.time; return r; };
   nightCleared = function () { const w = GS.wave, had = GS.nightDone, r = nc0.apply(this, arguments); if (!had && GS.nightDone) (CL[w] = CL[w] || {}).clear = GS.time; return r; };
+  // how many are with you as each night starts
+  const TM = (window.__team = {}), sw1 = startWave;
+  startWave = function () { const n = GS.buddies.length, r = sw1.apply(this, arguments); TM[GS.wave] = n; return r; };
   // where the bot has been, every 2 s of the last 40: standing still, or going round in circles
   const TR = (window.__trail = []), tw0 = tickWorld;
   tickWorld = function () { const r = tw0.apply(this, arguments); if (GS.P && (TR.t ?? -9) <= GS.time - 2) { TR.t = GS.time; TR.push([Math.round(GS.P.x), Math.round(GS.P.y)]); if (TR.length > 20) TR.shift(); } return r; };
@@ -166,6 +169,7 @@ async function one(b, i) {
         await ev('JSON.stringify(window.__lull, (k, v) => (typeof v === "number" ? Math.round(v) : v))')
       ),
       clock = JSON.parse(await ev('JSON.stringify(window.__clock)')),
+      team = JSON.parse(await ev('JSON.stringify(window.__team)')),
       maxHp = await ev('Math.round(S.maxHp)'),
       brk = await ev('window.__brk || null'),
       boons = JSON.parse(await ev('JSON.stringify(window.__boons || null)'));
@@ -181,6 +185,7 @@ async function one(b, i) {
           hp: n.hpSpawned,
           kills: n.kills,
           lvl: n.lvl,
+          team: team[w], // how many were with you as it started
           picks: n.picks,
           dry: n.dry,
           ammoMin: n.ammoMin,
