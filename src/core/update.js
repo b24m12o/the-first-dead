@@ -296,14 +296,20 @@ export function update(dt) {
   const [mx, my] = passing() ? passMove() : moveInput(); // (walking out of a place, or in: passage.js)
   if (p.dashT > 0) {
     p.dashT -= dt;
-    if (Math.random() < dt * 40)
+    if (!p.dashBack && Math.random() < dt * 40)
       dust(p.x - Math.cos(p.dashA) * 10 * GK, p.y - Math.sin(p.dashA) * 10 * GK, 1, 30, 0.7, 0.6);
     if (p.dashT <= 0) {
       p.vx *= p.dashBack ? DASH.behind.keep : 0.4;
       p.vy *= p.dashBack ? DASH.behind.keep : 0.4;
+      if (p.dashBack) {
+        p.landT = DASH.behind.land;
+        dust(p.x, p.y, 5, 45, 0.7, 0.6);
+      }
     }
   } else {
+    if (p.landT > 0) p.landT -= dt;
     const dz2 =
+        (p.landT > 0 ? 0.2 : 1) *
         (p.held ? 0.06 : p.daze > 0 ? 0.55 : 1) *
         (1 - 0.38 * (p.spore || 0)) *
         pileSlow(p.x, p.y, true) *
