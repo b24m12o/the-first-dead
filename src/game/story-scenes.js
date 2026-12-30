@@ -45,9 +45,11 @@ function fromBlack() {
 }
 
 export const openingDue = () => !!GS.RUN.journey && !GS.RUN.practice && !GS.RUN.resumed && !GS.meta.opened;
+// your wave: how high the arms are held (radians from hanging), how far they swing, the elbows' bend, and how quick
+const WAVE = { at: 2.55, swing: 0.45, bend: 0.36, beat: 6 };
 // seconds: the roller down; the helicopter from, over the sign, turning away and gone; your arms up and down; what the
 // convoy has to say, the dead, and yours again
-const OPEN = { up: 5.8, heli: [3.2, 8.9, 11.7, 15.2], wave: [7.7, 12.3], say: 10, dead: 13, end: 17.8 },
+const OPEN = { up: 5.8, heli: [3.2, 8.9, 11.7, 15.2], wave: [7.7, 12.15], say: 10, dead: 13, end: 17.8 },
   // where it stops, from the crossroads: up and to the left, its nose to the word, so that neither it nor you are under it
   HOVER = { x: -104, y: -112, z: 215, a: 1.05 };
 // the roller's way, by the second: across the stem and down it (as onP), and how high it's carried. Down one side of the
@@ -143,24 +145,68 @@ export function openingScene(after) {
       P.x += P.vx * dt;
       P.y += P.vy * dt;
     },
-    // both arms up over your head, crossed and thrown wide, over and over: anyone can read that from the air. Down
-    // again, slower, once it's plain that it's going
+    // both arms thrown up high and swung in over your head and out again, together: anyone can read that from the air. It's
+    // all from the shoulder, the arms long and the elbows only a little loose, and you sway with it. It turns away, and
+    // they come down
     wave = t => {
-      const up = ease(OPEN.wave[0], OPEN.wave[0] + 1, t) * (1 - ease(OPEN.wave[1], OPEN.wave[1] + 1.1, t));
-      if (t < OPEN.dead) P._slT = GS.time; // (the gun stays on your back till there's something to point it at)
-      if (up <= 0) return;
+      const [w0, w1] = OPEN.wave,
+        A = P._arm,
+        s = t - w0;
+      if (t < w1 + 1.1) P._slT = GS.time; // (the gun stays on your back till there's something to point it at)
+      if (s < 0 || t > w1 + 1.5) return;
       const c = Math.cos(P.bodyA),
         n = Math.sin(P.bodyA),
-        beat = 0.5 - 0.5 * Math.cos((t - OPEN.wave[0]) * 5.7),
-        arm = side => {
-          // (from hanging at your side, out and up: 0 down, past PI across the other)
-          const q = up * lerp(2.0, 3.2, beat * ease(0.6, 1, up)),
-            o = side * (6 + 17 * Math.sin(q)),
-            a = 3 * up;
-          return [P.x + c * a - n * o, P.y + n * a + c * o, 38 - 17 * Math.cos(q)];
+        up = ease(0, 0.8, s) * (1 - ease(w1, w1 + 1.05, t)),
+        going = ease(0.5, 1.2, s) * (1 - ease(w1 - 0.3, w1 + 0.3, t)),
+        b = s * WAVE.beat - 0.9,
+        // (forward, to your right, up) as the street has it
+        way = (f, r, z) => {
+          const l = Math.hypot(f, r, z);
+          return [(c * f - n * r) / l, (n * f + c * r) / l, z / l];
         },
-        on = side => ({ k: 'open', b: [c, n, 0], a: [-n * side * 0.2, c * side * 0.2, up > 0.4 ? 1 : -1], wa: 0.9 });
-      atTask(P, { R: arm(1), L: arm(-1), onR: on(1), onL: on(-1), nod: -0.35 * up, lean: -0.06 * up, side: 0.05 * Math.sin((t - OPEN.wave[0]) * 2.85) * up, out: 0.25 + 0.9 * up }); // prettier-ignore
+        arm = side => {
+          const swing = o => Math.sin(b - o) * going,
+            // out from your side and up (0 hanging, PI straight up)
+            th = lerp(0.14, WAVE.at + WAVE.swing * swing(0), up),
+            // (it goes up, and comes down, a little ahead of you, the elbow bent as anyone's is on the way)
+            mid = Math.sin(Math.PI * up),
+            ahead = 0.12 + 0.55 * mid,
+            u = way(ahead, side * Math.sin(th), -Math.cos(th)),
+            bend = lerp(0.2, WAVE.bend + 0.2 * swing(0.35), up) + 0.55 * mid,
+            // (bent forward hanging; up and in toward your head once it's raised)
+            g = way(lerp(1, 0.25, up), -side * 0.8 * up, 0.15 + 0.85 * up),
+            on = u.map((v, i) => v + g[i] * bend),
+            l = Math.hypot(...on),
+            f = on.map(v => v / l),
+            S = A ? (side > 0 ? A.R : A.L) : [P.x - n * side * 7, P.y + c * side * 7, 34],
+            palm = way(up, -side * (1 - up), 0), // (to your side as it hangs; to them, once it's up)
+            // where the hand's middle is, on past the wrist: asked for at the wrist itself, the arm's short of it, and folds
+            at = S.map(
+              (v, i) =>
+                v + u[i] * (A ? A.u : 9) + f[i] * ((A ? A.f : 8) + 2.9 * (A ? A.s : 1)) + palm[i] * 1.4 * (A ? A.s : 1)
+            ),
+            // the elbow points away from where the forearm's bent to: never the other way, as no arm goes
+            el = S.map((v, i) => v - 10 * g[i]);
+          return { at, el, on: { k: 'open', b: way(1 - up, -side * up, 0.05), a: f, wa: 0.6 } }; // (b, the thumb: ahead as it hangs, in toward your head once it's up)
+        },
+        R = arm(1),
+        L = arm(-1),
+        hold = ease(0, 0.2, s) * (1 - ease(w1 + 1, w1 + 1.3, t));
+      atTask(P, {
+        R: R.at,
+        L: L.at,
+        elR: R.el,
+        elL: L.el,
+        onR: R.on,
+        onL: L.on,
+        kr: hold,
+        kl: hold,
+        dip: going * (0.02 - 0.02 * Math.sin(b)),
+        lean: -0.07 * up + 0.05 * ease(w1 + 0.3, w1 + 1.2, t),
+        side: 0.03 * going * Math.sin(b * 0.5),
+        nod: -0.28 * up,
+        out: 0.5,
+      });
       P.task.w = 1;
     },
     look = (a, dt) => {

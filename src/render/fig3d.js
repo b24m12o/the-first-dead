@@ -3920,6 +3920,9 @@ function heroArms(p, D, o, C) {
   if (C.task) {
     const K = C.task;
     p._head = [Jh[0], Jh[1], Jh[2]]; // (what's held before his face goes by it)
+    // (his shoulders, and how long his arm is, above the elbow and below it: for arms moved from the shoulder)
+    const [u, f] = C.arms;
+    p._arm = { R: Array.from(shR), L: Array.from(shL), u: len(sc3(sub(REST[f], REST[u]), k)), f: len(sc3(sub(MODEL_END[f], REST[f]), k)) * (C.hands ? WRIST : 1), s: k[0] }; // prettier-ignore
     GH = lerp3(GH, K.R, K.e * K.kr);
     HL = lerp3(HL, K.L, K.e * K.kl);
     if (K.e * K.kr > 0.4) onR = K.onR;
@@ -4057,6 +4060,8 @@ function heroArms(p, D, o, C) {
           wide = 0.25 + (KE && (C.task.out - 0.25) * KE);
         w = lerp3(w, add(mul(ar, wide * out), add(mul(af, -0.9), [0, 0, -0.5])), sl);
         w = lerp3(w, add(mul(ar, 0.22 * out), add(mul(af, -0.5), [0, 0, -0.9])), lk(side));
+        const el = KE && (side ? C.task.elR : C.task.elL); // (which way he has that elbow)
+        if (el) w = lerp3(w, sub(el, side ? shR : shL), KE);
       }
       return elbowRound(p, side, w, tuck > 0, Rc, side ? shR : shL, side ? tR : tL, C.dt || 0);
     };
@@ -4920,7 +4925,14 @@ function poseHeroFK(p, D, o) {
       const rr = mv(Ry, [FKR[0] * Hl, FKR[1] * Hl, 0]);
       // (his knees take the stop: down into it, and up)
       const brake = Math.max(0, -acc[0]) * (1 - allK);
-      sink = (0.09 * brake + 0.05 * wJog + 0.07 * thD + 0.09 * Math.max(0, bl.x) + 0.08 * hmgK) * Hl;
+      sink =
+        (0.09 * brake +
+          0.05 * wJog +
+          0.07 * thD +
+          0.09 * Math.max(0, bl.x) +
+          0.08 * hmgK +
+          (task ? task.dip * task.e : 0)) *
+        Hl;
       if (hop) sink = lerp(sink, 0, hopK) + (0.1 * hop.load + 0.2 * hop.land) * Hl - HOP.h * hop.air;
       J[0] = [p.x + rr[0], p.y + rr[1], r[0][2] * k[1] + FKR[2] * Hl - sink];
       if (p.gone) p._lay = { yaw: yawR, x: J[0][0], y: J[0][1] }; // (as they lie: they may get up from it, actors/turned.js)
@@ -4928,6 +4940,11 @@ function poseHeroFK(p, D, o) {
         // (over the feet he stands on: they're held, so his weight goes from one to the other)
         J[0][0] += Math.cos(p.throwA) * thF * 0.11 * Hl;
         J[0][1] += Math.sin(p.throwA) * thF * 0.11 * Hl;
+      }
+      if (task && task.sway) {
+        // (his weight over one foot or the other: to his right, in legs' lengths)
+        J[0][0] -= Math.sin(aim) * task.sway * task.e * Hl;
+        J[0][1] += Math.cos(aim) * task.sway * task.e * Hl;
       }
       J[0][0] += bl.dx * 0.17 * Hl;
       J[0][1] += bl.dy * 0.17 * Hl;
