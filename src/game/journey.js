@@ -1,7 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // The campaign: fifteen nights on the road from Dead Acre to the County Hospital, a night or a few at each stop
-// (route.js). When it's time to move on, the dawn doesn't run out. Either the road out is marked at the edge of
-// the map and you walk it, coming in on the same road at the next place; or you leave by truck: there is one shut
+// (route.js). When it's time to move on, the dawn doesn't run out. Either you walk out through the checkpoint at the end
+// of the road, coming in through the next place's; or you leave by truck: there is one shut
 // in a garage on the west side, with a dry tank (that's why nobody drove off in it). You find fuel cans round the
 // place, bring them to the garage, the door goes up and it pulls out, and you climb into the back and ride the
 // mounted gun east across the map while the dead come at it. (The last one has fuel and a cold engine: you hold the
@@ -28,7 +28,8 @@ import { freeSpot, makeSurvivor } from '../actors/backups.js';
 import { pourer } from '../actors/posts.js';
 import { npcSay } from '../audio/barks.js';
 import { smoke } from '../world/fire.js';
-import { openWay, ramWay, roadMouth } from '../world/edge.js';
+import { ramWay, roadMouth } from '../world/edge.js';
+import { atWayOut, clearPass, outX, startIn, startOut, tickPass } from './passage.js';
 import { isPit } from '../world/layouts.js';
 import { DRIVER } from '../audio/hero-lines.js';
 import { mouse, moveInput } from '../core/input.js';
@@ -53,6 +54,7 @@ export const leaveAfter = w => {
   const s = STOPS[stopNow()];
   return s && s.to === w && s.leave ? s.leave : null;
 };
+export const leavesOnFoot = () => journeyOn() && STOPS[stopNow()]?.leave === 'foot';
 export const nextStop = () => STOPS[Math.min(STOPS.length - 1, stopNow() + 1)];
 export const nextName = () => nextStop().name.replace(/^The /, 'the '); // (in the middle of a sentence)
 
@@ -141,17 +143,9 @@ function fuelKnot(T, d0, d1, cap = FUEL_DEAD.max, more = 0) {
   }
 }
 
-// ---- on foot: the road out, marked at the east edge ----
-// the way out on foot: a stretch of the road at the east edge, marked out on the ground (ui/markers.js), walked into
-export const ROAD_OUT = { w: 120, h: 155 }; // its half width and half length, before GK
-export function inRoadOut(x, y) {
-  const O = GS.roadOut;
-  return !!O && Math.abs(x - O.x) < ROAD_OUT.w * GK && Math.abs(y - O.y) < ROAD_OUT.h * GK;
-}
+// ---- on foot: the road out, through the checkpoint at the east edge (passage.js) ----
 export function markRoadOut() {
-  const e = edgeSpot(1),
-    sp = e || freeSpot(500, 800);
-  GS.roadOut = { x: sp[0], y: sp[1], t: 0, east: !!e };
+  GS.roadOut = { x: outX(), y: roadMouth('e').c, t: 0 };
   showStreak('Time to leave', `Walk east along the road to ${nextName()} · follow the marker`, true);
 }
 export function roadOutLive() {
@@ -161,10 +155,9 @@ function tickRoadOut(dt, onLeave) {
   const O = GS.roadOut,
     P = GS.P;
   O.t += dt;
-  if (O.east) openWay('e', dt); // (the barricades up the road pulled aside for you)
-  if (P.hp > 0 && inRoadOut(P.x, P.y)) {
+  if (P.hp > 0 && !(P.dashT > 0) && atWayOut(P)) {
     O.gone = true;
-    onLeave('foot');
+    startOut(fade, onLeave);
     return;
   }
   stragglers(O, dt);
@@ -2173,6 +2166,7 @@ export function tickJourney(dt, onLeave) {
   if (!GS.P || !GS.RUN || !GS.RUN.journey) return;
   if (GS.blockade === null || GS.blockade === undefined) planBlockade(); // once a place is laid out
   if (GS.truck && !GS.truck.gone && !GS.P.ride) setTruckGun(GS.truck, null, 0, dt); // (nobody on it)
+  tickPass(dt); // (walking out, or in)
   if (riding()) tickRide(dt, onLeave);
   else if (truckLive()) tickTruck(dt);
   else if (roadOutLive()) tickRoadOut(dt, onLeave);
@@ -2231,7 +2225,7 @@ export function wayOut() {
       }
     if (best) return { x: best.x, y: best.y, label: 'FUEL', short: 'FUEL', board: 0, can: true };
   } // the nearest can, then the garage door to pour them in at
-  if (roadOutLive()) return { x: GS.roadOut.x, y: GS.roadOut.y, label: 'ROAD OUT', on: 'WALK HERE TO LEAVE', board: 0 };
+  if (roadOutLive()) return { x: GS.roadOut.x, y: GS.roadOut.y, label: 'ROAD OUT', board: 0, far: true };
   return null;
 }
 // every can still out there, for the markers and the drawing
@@ -2255,14 +2249,17 @@ export function journeyLights() {
 export function clearJourney() {
   GS.truck = null;
   GS.roadOut = null;
+  clearPass();
 }
-// where you come in at a new place: at its west edge, on the road if there is one, your people with you
-export function placeArrival() {
+// where you come in at a new place: at its west edge, on the road if there is one, your people with you. on: out of the
+// dark past the checkpoint there, walking (passage.js)
+export function placeArrival(on = false) {
   const P = GS.P,
     sp = edgeSpot(-1);
   if (!sp) return;
   P.x = sp[0];
   P.y = sp[1];
+  P.vx = P.vy = 0;
   P.moveA = P.bodyA = P.aimA = 0;
   P.ant.x = P.x;
   P.ant.y = P.y;
@@ -2270,11 +2267,12 @@ export function placeArrival() {
     q.x = q.px = P.x;
     q.y = q.py = P.y;
   }
-  GS.buddies.forEach((b, i) => {
-    b.x = P.x - 40 - i * 22;
-    b.y = P.y + (i % 2 ? -28 : 28);
-    b.slot = null;
-  });
+  if (!on || !startIn())
+    GS.buddies.forEach((b, i) => {
+      b.x = P.x - 40 - i * 22;
+      b.y = P.y + (i % 2 ? -28 : 28);
+      b.slot = null;
+    });
   cam.x = P.x - viewW / 2;
   cam.y = P.y - viewH / 2;
   cam.vx = cam.vy = 0;

@@ -117,6 +117,7 @@ import { tickTraps } from '../game/traps.js';
 import { tickSpores } from '../actors/specials.js';
 import { SPECIAL, makeSpecial } from '../actors/specials.js';
 import { tickJourney } from '../game/journey.js';
+import { passAim, passBud, passMove, passing } from '../game/passage.js';
 import { leaveStop } from '../game/night-flow.js';
 import { hatchFor, openHatch, tickHatches } from '../world/sewers.js';
 import { cameUp, wayUp } from '../game/ways-up.js';
@@ -292,7 +293,7 @@ export function update(dt) {
     GS.bannerT -= dt;
     if (was > 0 && GS.bannerT <= 0) $('banner').classList.remove('show');
   } // keeps counting below 0 so callouts wait for the fade-out
-  const [mx, my] = moveInput();
+  const [mx, my] = passing() ? passMove() : moveInput(); // (walking out of a place, or in: passage.js)
   if (p.dashT > 0) {
     p.dashT -= dt;
     if (Math.random() < dt * 40)
@@ -338,7 +339,7 @@ export function update(dt) {
   }
   p.x += p.vx * dt;
   p.y += p.vy * dt;
-  collide(p);
+  if (!passing()) collide(p);
   const spd = Math.hypot(p.vx, p.vy);
   if (spd > 20 * GK) p.moveA += angDiff(p.moveA, Math.atan2(p.vy, p.vx)) * damp(12, dt);
   p.strideAmp = lerp(p.strideAmp, Math.min(1, spd / S.speed), damp(10, dt));
@@ -385,6 +386,7 @@ export function update(dt) {
     target = Math.atan2(cwy - p.y, cwx - p.x);
   if (p.tumble > 0) p.tumble -= dt;
   firing = mouse.down && !throwing(p) && !(p.tumble > 0) && !p.pour && !p.busy; // (a full throw has the body: the gun waits for it, a third of a second; so does a can of fuel being poured, the climb into the truck, and a roll: head over heels the gun points anywhere)
+  if (passing()) target = passAim();
   if (WHEEL.open) {
     target = p.aimA;
     firing = false;
@@ -491,6 +493,7 @@ export function update(dt) {
     // a copy: one may bleed out and leave mid-loop
     if (buddyHurt(s, p, dt)) return; // down: it sits where it fell and keeps shooting
     budPerk(s, dt, Math.hypot(p.x - s.x, p.y - s.y));
+    if (passing() && passBud(s, i, dt)) return;
     if (GS.evac && GS.evac.t >= GS.evac.land - 3 && !GS.evac.leave && !GS.evac.ride && budBoard(s, dt)) return; // wheels down: they run for the door
     if (payBack(s, p, dt) || doTask(s, p, dt)) return;
     // each survivor holds a spot round you: open ground you can see, out of your line of fire, clear of the others; kept while you stand still, so nobody shuffles about

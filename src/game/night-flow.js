@@ -359,7 +359,7 @@ function legDawn(how) {
 // the road crosses into new country the way in is taken for you (one of those that belong there, routes.js) and
 // the banner says what it gave you. No card, nothing to choose. The whole run is carried over
 let travelHow = null;
-export function leaveStop(how) {
+export function leaveStop(how, dark = false) {
   GS.state = 'travel';
   if (MUS.level === 'fight') MUS.clear = true; // the ride's fight ends on the band's own ending, not a cut
   $('hud').hidden = true;
@@ -368,7 +368,7 @@ export function leaveStop(how) {
   travelHow = how;
   deedsLeave();
   fade(true);
-  setTimeout(travelStep, 480); // the fade, then the new place behind it
+  setTimeout(travelStep, dark ? 40 : 480); // the fade, then the new place behind it (dark: it's down already)
 }
 export function travelStep() {
   const how = travelHow;
@@ -416,7 +416,7 @@ function moveOn() {
   clearJourney();
   newRun();
   restoreRun(d);
-  placeArrival();
+  placeArrival(true);
   statMax('reached', DISTRICTS[S.map].camp);
   statMax('reachedStop', stop); // it opens for Horde Mode
   saveMeta();

@@ -21,6 +21,7 @@ import { chalDone } from './challenges.js';
 import { mouse, moveInput } from '../core/input.js';
 import { makeNoise } from './noise.js';
 import { stoneShove } from './headstones.js';
+import { passing } from './passage.js';
 export const AB_DEF = {
   ranger: {
     name: 'Mortar strike',
@@ -326,7 +327,7 @@ const inShove = (P, a) => {
 };
 export function tryShove() {
   const P = GS.P;
-  if (GS.state !== 'play' || !P || P.ride || !(P.hp > 0) || P.dashT > 0 || (P.shoveCd || 0) > 0) return -1;
+  if (GS.state !== 'play' || !P || P.ride || !(P.hp > 0) || P.dashT > 0 || (P.shoveCd || 0) > 0 || passing()) return -1;
   if (P.held) releaseGrab(1.4); // a shove tears you free of a grab
   P.shoveCd = shoveCd();
   P.shoveT = SHOVE.hold;
@@ -393,7 +394,7 @@ export function tryDash() {
     }
     releaseGrab();
   } // a roll tears the ankle free; on cooldown, keep kicking
-  if (GS.state !== 'play' || GS.P.dashCd > 0) return;
+  if (GS.state !== 'play' || GS.P.dashCd > 0 || passing()) return;
   let [mx, my] = moveInput();
   if (!mx && !my) {
     mx = Math.cos(GS.P.bodyA);

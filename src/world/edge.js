@@ -3,10 +3,10 @@
 // standing in the dark past it; a river just runs on under it. Wherever a road crosses the edge there's a checkpoint
 // somebody left: lengths of concrete barrier across it, not quite in line, and in the gap between them two road-closed
 // barricades with their amber lamps still going. The road itself carries on into the dark. The convoy's truck goes out
-// through that gap, and the barricades with it; walk out and they've been pulled aside for you (game/journey.js).
+// through that gap, and the barricades with it; on foot you push them round and walk on out (game/passage.js).
 // On the map the edge is solid all the way (tiles of kind 1, two deep): this is only what stands there
 import { GS } from '../core/gs.js';
-import { clamp, lerp, rand } from '../core/util.js';
+import { clamp, rand } from '../core/util.js';
 import { opt } from '../core/settings.js';
 import { TILT } from '../core/scale.js';
 import { MH, MW, ROAD, TILE, WH, WW, houses, trees, ttype } from './map.js';
@@ -15,7 +15,7 @@ import { addLight, lineQ, quad } from '../render/sprites.js';
 import { chips, dust, part, shake, sparks } from '../render/effects.js';
 import { sfx } from '../audio/sfx.js';
 
-let DEEP = 80; // the edge is this deep, all round (two tiles: set once the map's sizes are there, buildEdge)
+export let DEEP = 80; // the edge is this deep, all round (two tiles: set once the map's sizes are there, buildEdge)
 const GAP = 96, // the way through a checkpoint: a truck's width and a bit (4.8 m)
   BAR = 57, // one length of barrier, end to end with the next
   FH = 23; // how high the fence stands on the screen
@@ -36,6 +36,12 @@ const h1 = (a, b) => {
 export const roadMouth = side =>
   mouths.filter(m => m.side === side).sort((a, b) => Math.abs(a.c - WH / 2) - Math.abs(b.c - WH / 2))[0] || null;
 
+// a car lying along the road, in the way up to a checkpoint (before the checkpoints are there: the main road's middle is
+// the map's, map.js). Further out on the side you leave by, where the way on is written
+export const inApproach = c =>
+  Math.abs(Math.sin(c.a)) < 0.6 &&
+  Math.abs(c.y - (WH + TILE) / 2) < (c.truck ? 22 : 19) + 58 &&
+  (c.x < 2 * TILE + 150 + (c.truck ? 59 : 39) || c.x > WW - 2 * TILE - 330 - (c.truck ? 59 : 39));
 // once a place is laid out (world/map.js generateMap)
 export function buildEdge() {
   DEEP = 2 * TILE;
@@ -155,22 +161,34 @@ function checkpoint(m) {
   }
   for (const k of [-1, 1]) put('horse', m.c + k * 23.5, -14 - 5 * h1(m.c, k + 4), S.f + (h1(m.c, k + 7) - 0.5) * 0.2);
 }
-// the way out opened for you on foot: the barricades on that side pulled round against the barriers
-export function openWay(side, dt) {
-  const S = SIDES[side],
-    m = roadMouth(side);
-  if (!m) return;
+// on foot: whoever's first through walks the barricades round, each on its outer foot, just ahead of them as they come (o:
+// them). Gives the place on the near plank for a hand, while there's pushing to be done
+const HALF = 21, // half a barricade's length
+  SWING = 1.35; // how far round they end up
+export function swingWay(side, o, dt) {
+  const m = roadMouth(side);
+  let hand = null;
+  if (!m) return hand;
   for (const d of GS.decor) {
-    if (d.kind !== 'horse' || d.edge !== side || Math.abs(d.c - m.c) > GAP) continue;
-    if (!d.from) d.from = [d.x, d.y, d.a];
-    d.mv = Math.min(1, (d.mv || 0) + dt / 0.9);
-    const e = d.mv * d.mv * (3 - 2 * d.mv),
-      sg = d.c < m.c ? -1 : 1,
-      [x, y] = S.at(m.c + sg * (GAP / 2 + 4), -46);
-    d.x = lerp(d.from[0], x, e);
-    d.y = lerp(d.from[1], y, e);
-    d.a = d.from[2] + sg * 1.2 * e;
+    if (d.kind !== 'horse' || d.edge !== side || d.gone || Math.abs(d.c - m.c) > GAP) continue;
+    const sg = d.c < m.c ? -1 : 1;
+    if (!d.piv) {
+      const k = Math.sign(Math.sin(d.a)) * sg; // (which of its ends is the outer one)
+      d.piv = [d.x + k * HALF * Math.cos(d.a), d.y + k * HALF * Math.sin(d.a), d.a, k];
+      d.sw = 0;
+    }
+    const [px, py, a0, k] = d.piv,
+      to = Math.asin(clamp((o.x + 14 - px) / (2 * HALF), 0, Math.sin(SWING))); // (its inner end kept just ahead of their chest)
+    if (to > d.sw) d.sw += Math.min(to - d.sw, 6 * dt);
+    d.a = a0 + sg * d.sw;
+    d.x = px - k * HALF * Math.cos(d.a);
+    d.y = py - k * HALF * Math.sin(d.a);
+    if (sg < 0 && o.x + 20 > px && d.sw < 0.95) {
+      const r = 2 * HALF - 5;
+      hand = { x: px - k * r * Math.cos(d.a), y: py - k * r * Math.sin(d.a), z: 19 };
+    }
   }
+  return hand;
 }
 // the truck through them (hit: is a point under it): splintered planks and frames thrown along the road
 export function ramWay(T, hit) {
