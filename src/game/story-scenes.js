@@ -19,7 +19,7 @@ import { cam } from './state.js';
 import { CINE, cinePlay, cutTo } from './cine.js';
 import { SEARCH, heliVolume, startHeli, stopHeli } from './evac.js';
 import { atTask } from './hands.js';
-import { callTruck, tellTruck } from './journey.js';
+import { callTruck } from './journey.js';
 import { onP, theRoller } from './sign.js';
 import { RADIO, radio } from '../audio/radio.js';
 import { sfx } from '../audio/sfx.js';
@@ -258,8 +258,7 @@ export function driverScene(lived, wait = 0) {
 }
 // a scene somewhere else on the map: through black, there and back
 function away(at, C) {
-  const had = !!GS.truck;
-  if (!had) callTruck(false, true); // (the garage's truck, and who's in there with it)
+  if (!GS.truck) callTruck(); // (the garage's truck, and who's in there with it)
   const D = GS.truck.driver,
     home = { x: D.x, y: D.y, bodyA: D.bodyA },
     land = cutTo(at);
@@ -304,7 +303,6 @@ function away(at, C) {
       Object.assign(D, home, { kneel: 0, bow: 0, _slg: 0 });
       CINE.zoom = 1;
       cutTo(null, true);
-      if (!had) tellTruck();
     },
   });
 }

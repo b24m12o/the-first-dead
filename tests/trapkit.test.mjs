@@ -1,6 +1,6 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // The trap kit before a horde is never slipped into your pack: it parachutes in where you can see it with a word on the
-// radio, the dawn waits on it, and opening it puts the traps in your belt with a panel of what came and the keys, the
+// radio, and opening it puts the traps in your belt with a panel of what came and the keys, the
 // belt lit until you set the first one. A fuel can set down, standing or on the move, never shoves you: you go on as you were.
 import { openGame, check } from './lib/harness.mjs';
 
@@ -20,7 +20,7 @@ export async function run(b) {
     fr(60 * 5);
     const c = GS.crates.find(c => c.trapKit);
     out.crate = !!c; out.radio = GS.radioQ.some(q => /Kit coming down/.test(q.t)) || (GS.radioCur && /Kit coming down/.test(GS.radioCur.t || ''));
-    out.before = anyTraps(); out.busy = dawnBusy();
+    out.before = anyTraps();
     if (c) { for (let i = 0; i < 600 && !(c.z === 0 && !c.vz); i++) fr(1); GS.P.x = c.x; GS.P.y = c.y; fr(30); }
     out.open = !!(c && c.open); out.after = Object.assign({}, GS.RUN.traps);
     const kp = $('kitPanel'); out.panel = !kp.hidden && kp.classList.contains('in'); out.rows = kp.querySelectorAll('li').length;
@@ -42,7 +42,7 @@ export async function run(b) {
   await pg.close();
   check(o.sig === 'horde', `the night after ${o.hn - 1} should be a horde: ${o.sig}`);
   check(!o.early && !o.before, 'the kit should not be in your belt before you open it');
-  check(o.crate && o.busy, `a kit crate should come down, and the dawn wait on it: ${o.crate}, ${o.busy}`);
+  check(o.crate, 'a kit crate should come down');
   check(o.radio, 'the radio should say it is coming down');
   check(o.open && o.after.mine >= 2, `opening it should fill the belt: ${JSON.stringify(o.after)}`);
   check(

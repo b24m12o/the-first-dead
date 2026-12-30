@@ -136,7 +136,6 @@ export const RADIO = {
   },
   jobLow: 'Understood. Keep your head down tonight, nine.',
   dawn: [
-    'Sun is up, nine. Breathe while you can.',
     'Dawn. Reload, patch up, check the crates.',
     'You made it through. Same time tomorrow.',
     'Another night down. We are still on the air.',
@@ -381,12 +380,6 @@ export function storyDawn(w) {
   if (w === 10 || w === 11) GS.RUN.voice = 'Hawk';
   if (w === 13) GS.RUN.voice = 'Reyes';
 }
-// a dawn waits for the story: is any of it on the air, or still to be said?
-export const storyOn = () => GS.radioQ.some(q => q.story) || (GS.radioT > 0 && !!GS.radioCur && !!GS.radioCur.story);
-// the dawn's own wait for it: not for ever, should the radio be held up by something else
-const TELL_MAX = 35;
-export const TELL_HOLD = 1; // the last of the countdown (s), which waits for the end of it
-export const storyWait = (dt = 0) => storyOn() && (GS.RUN.tellT = (GS.RUN.tellT || 0) + dt) < TELL_MAX;
 export function storyEnd() {
   const f = GS.RUN.favours || 0,
     crew = (GS.RUN.aboard || []).length; // the last transmission, as the bird lifts off
@@ -758,7 +751,6 @@ export function init() {
     ],
     dry: ['That gun is empty. The dead drop more ammo. Tap Q to go back to it once you have some.', 1],
     hurt: ['You are hurt, nine. The dead drop green med kits. Back off and find one.', 1],
-    dawn: ['Sun is up. Open the supply crate and get ready for tonight. Press Enter when you want to start.', 0],
     wheel: ['Three guns now. Hold Q for the gun wheel, tap Q for the last one you used.', 0],
     barrel: ['Those barrels blow up. Wait until the dead are close to one, then shoot it.', 1],
     el_runner: [TRAIT.runner.tip, 0],

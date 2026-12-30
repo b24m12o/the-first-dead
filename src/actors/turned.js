@@ -41,7 +41,6 @@ export const TURN = {
 };
 const out = () => (GS.RUN.turned = GS.RUN.turned || []);
 export const lying = b => b.turnT !== undefined;
-export const anyLying = () => (GS.fallen || []).some(lying);
 const placeName = () => {
   const s = GS.RUN.journey && STOPS[GS.RUN.stop];
   return s ? s.name : '';

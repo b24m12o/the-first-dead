@@ -12,7 +12,7 @@ import { AB } from './abilities.js';
 import { updateHint } from '../ui/settings-ui.js';
 import { HLOOK } from '../render/draw-player.js';
 import { NPC_TINTS, TRAITS, anyoneLeft, budSetup, makeSurvivor, rollBud, spotNear } from '../actors/backups.js';
-import { FAVOURS } from './objectives.js';
+import { FAVOURS, teamRoom } from './objectives.js';
 import { chalDone, setGearLocks } from './challenges.js';
 import { PERK_ICONS, perkIcon } from '../ui/perk-icons.js';
 import { icon as gunIcon, iconId } from '../ui/icons.js';
@@ -485,6 +485,9 @@ const bringing = () => {
     o = GS.obj;
   return j === 'rescue' || j === 'hale' || !!(o && o.type === 'rescue' && !o.done);
 };
+// a Backup card is only for a place that's open: not yet, this early on the road (teamRoom); taken, or about to be; or
+// there's nobody left out there to come
+const backupRoom = () => GS.buddies.length + (bringing() ? 1 : 0) < teamRoom() && anyoneLeft();
 export function upgradePool() {
   const w = S.weapon,
     pool = UP.filter(
@@ -493,7 +496,7 @@ export function upgradePool() {
         (LV[u.id] || 0) < u.max &&
         !(u.hero && !(GS.RUN && GS.RUN.hero === u.hero)) && // the hero's own picks (below): nobody else is offered them
         !(u.buddy && !GS.buddies.some(b => b.tr === u.buddy && b.hp > 0)) && // Ruiz's and Boone's, while they're with you
-        !(u.id === 'buddy' && (GS.buddies.length + (bringing() ? 1 : 0) >= 3 || !anyoneLeft())) && // the last place is taken, or about to be; or there's nobody left out there to come
+        !(u.id === 'buddy' && !backupRoom()) &&
         !(u.not && u.not.includes(w)) &&
         !(u.only && !yourGuns().some(g => u.only.includes(g)))
     );
@@ -508,7 +511,7 @@ function rollPicks() {
   const wt = u => {
     let w = 1;
     const lv = LV[u.id] || 0;
-    if (lv > 0) w *= 1.5; // you started down this road
+    if (lv > 0 && u.id !== 'buddy') w *= 1.5; // you started down this road (Backup's rank is only how many are with you: most came by themselves)
     if (
       EVOS.some(
         v =>
@@ -672,6 +675,7 @@ export function spendLevel() {
 export function offerUpgrades(source = 'level') {
   const fits = u =>
     (u.evo ? !LV[u.id] : (LV[u.id] || 0) < u.max) && // a held card that's maxed out since (a Siege survivor, say) can't come back
+    !(u.id === 'buddy' && !backupRoom()) && // nor Backup, its place taken since
     !(u.buddy && !GS.buddies.some(b => b.tr === u.buddy && b.hp > 0)); // nor Ruiz's or Boone's, once they're gone
   if (source === 'level' && GS.heldPicks && GS.heldPicks.length && GS.heldPicks.every(fits)) GS.picks = GS.heldPicks;
   else rollPicks(); // cards put off with Later come back the same: no free reroll

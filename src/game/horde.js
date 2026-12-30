@@ -88,7 +88,7 @@ export function planHorde(finale = false) {
     spawned: 0,
     killed: 0,
     alert: false,
-    startT: finale ? 6 : GS.RUN.hm ? (GS.wave === 1 ? 25 : 4) : smallHorde(GS.wave) ? 9 : 14, // the first wave of Horde Mode gives you time to lay the kit; after that the next one is already on its way
+    startT: finale ? 6 : GS.RUN.hm ? (GS.wave === 1 ? Infinity : 4) : smallHorde(GS.wave) ? 9 : 14, // the first wave of Horde Mode has no morning before it to lay the kit in: it waits for your Enter; after that the next one is already on its way
     roamT: 0,
     reT: 0,
     growlT: 2,
@@ -268,7 +268,15 @@ export function hordeKilled(e, src) {
       GS.runSeeds += pay; // the last stand pays double
       GS.later.push({ t: 0.9, fn: () => showStreak('All of them are dead', bits.join(' · '), true) });
     } else {
-      GS.later.push({ t: 0.9, fn: () => showStreak('The horde is dead', bits.join(' · '), true) });
+      H.sum = `${bits[0]} · +${pay} scrap`;
+      GS.later.push({
+        t: 0.9,
+        fn: () => {
+          if (GS.nightDone) return; // (it was the last of the night: the morning's line has it)
+          H.told = true;
+          showStreak('The horde is dead', bits.join(' · '), true);
+        },
+      });
       GS.later.push({
         t: 1.2,
         fn: () => radio('Supply crate down. Ammo and gear inside, no gun. Grab it while it is quiet.'),
@@ -286,10 +294,11 @@ function statMaxH(k, v) {
   GS.meta.stats = GS.meta.stats || {};
   GS.meta.stats[k] = Math.max(GS.meta.stats[k] || 0, v);
 }
-// Enter while the horde is still on its way: no more waiting, it walks in now (lay the traps in the fight, or not at all)
+// Enter, before the first horde of Horde Mode: your traps are down, let it come (night-flow.js startNight)
+export const hordeWaits = () => !!GS.horde && GS.horde.startT === Infinity && GS.nightLive && !GS.nightDone;
 export function callHorde() {
   const H = GS.horde;
-  if (!H || H.done || H.finale || !(H.startT > 1) || !GS.nightLive || GS.nightDone || GS.state !== 'play') return false;
+  if (!hordeWaits() || GS.state !== 'play') return false;
   H.startT = 0.8;
   return true;
 }

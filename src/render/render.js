@@ -46,7 +46,6 @@ import {
   rtShadow,
   scaleAbout,
   scaled,
-  SUNV,
   onRoof,
   setH,
   viewH,
@@ -1173,7 +1172,7 @@ export function render() {
     // (aboard the chopper, its searchlight is your light: markers.js)
     GS.FLX = GS.P.x + Math.cos(GS.P.aimA) * 8 * GK;
     GS.FLY = GS.P.y + Math.sin(GS.P.aimA) * 8 * GK;
-    const own = (1 - (GS.P._onGun || 0)) * (1 - 0.85 * NIGHT.day), // (up on the truck, taking its gun: your own light goes out; and by daylight it hardly shows)
+    const own = 1 - (GS.P._onGun || 0), // (up on the truck, taking its gun: your own light goes out)
       bk = beamK() * own,
       ba = beamA();
     // the torch: 16 m of street in a spill as wide as a street lamp's light is bright, and in the middle of it a hot
@@ -1361,9 +1360,8 @@ export function render() {
   gl.useProgram(P_COMP.p);
   ['uAlb', 'uEmi', 'uLight', 'uNrm', 'uShadow'].forEach((n, i) => gl.uniform1i(P_COMP.u[n], i));
   gl.uniform3f(P_COMP.u.uSun, NIGHT.sun[0], NIGHT.sun[1], NIGHT.sun[2]);
-  gl.uniform1f(P_COMP.u.uDay, NIGHT.day);
   gl.uniform3f(P_COMP.u.uSky, NIGHT.sky[0], NIGHT.sky[1], NIGHT.sky[2]);
-  const Lv = SUNV[0] < 0 ? [0.72, -0.35, 0.55] : [-0.48, -0.56, 0.68], // (the moon over your left shoulder; the sun, up in the east)
+  const Lv = [-0.48, -0.56, 0.68], // (the moon, over your left shoulder)
     ll = Math.hypot(...Lv);
   gl.uniform3f(P_COMP.u.uL, Lv[0] / ll, Lv[1] / ll, Lv[2] / ll);
   gl.uniform1f(P_COMP.u.uCav, gfxPreset().cav);
@@ -1467,7 +1465,7 @@ export function render() {
   gl.uniform1f(P_FINAL.u.uTime, GS.time);
   gl.uniform1f(P_FINAL.u.uGrain, opt.grain ? 0.045 : 0);
   gl.uniform2f(P_FINAL.u.uTexel, 1 / RW, 1 / RH);
-  gl.uniform4f(P_FINAL.u.uWx, WXV[0], WXV[1], WXV[2], WXV[3]);
+  gl.uniform3f(P_FINAL.u.uWx, WXV[0], WXV[1], WXV[2]);
   gl.uniform4f(P_FINAL.u.uSpore, GS.state === 'play' ? GS.P.sporeV || 0 : 0, GS.camX, -GS.camY - viewH, viewH);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   drawUI();
