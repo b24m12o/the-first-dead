@@ -131,14 +131,23 @@ function dawnDrops() {
       },
     });
 }
-// A morning lasts as long as you want it to: Enter starts the night (core/input.js). It ran on a countdown that came down
-// to 6 when there was nothing to do, stopped at 4 for a crate and at 1 for the radio, and came back lower than it went
-export const MORNING = Infinity;
+// A morning lasts this long, every one of them, and then the night starts by itself. No number is shown for it: the line
+// under the night's name says it's near, and the music builds into it (audio/music.js, MUS.preT). Measured on the bot's
+// runs: what came down is open 10 to 16 s in, and the story's told by 18. (It ran on a countdown that came down to 6 when
+// there was nothing to do, stopped at 4 for a crate and at 1 for the radio, and came back lower than it went)
+export const MORNING = 20; // (s)
+const HOLD = 4; // (s) before the end, ahead of the music's build: where it lets a line of the story finish
+const storyOn = () => (GS.radioT > 0 && GS.radioCur && GS.radioCur.story) || GS.radioQ.some(q => q.story);
+export function tickMorning(dt) {
+  const was = GS.interT;
+  GS.interT -= dt;
+  if (was >= HOLD && GS.interT < HOLD && GS.nightDone && storyOn()) GS.interT = was;
+}
 // what the night came to, on one line at the top: the job, the horde, and how you came through it (two of them at most).
 // Each had a line of its own, one after another, over the next night's news
 const nightNews = [];
-// Enter, at the end of a morning (in Horde Mode, before its first horde too). An offer from the convoy still on its way
-// is heard first: its own asks need no answer, so the night starts on the same press
+// Enter, for whoever is ready sooner (in Horde Mode, before its first horde too; core/input.js). An offer from the convoy
+// still on its way is heard first: its own asks need no answer, so the night starts on the same press
 export const canStart = () =>
   GS.nightDone && GS.wave > 0 && !GS.RUN.moveOut && !GS.evac && !GS.queue.length && !GS.enemies.length;
 export function startNight() {

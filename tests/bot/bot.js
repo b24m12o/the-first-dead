@@ -17,14 +17,6 @@ var __kmApply = (window.__kmApply = () => {
 window.__bot = () => {
   window.__bot0();
   __kmApply();
-  window.__morning();
-};
-// the morning waits for Enter: pressed once what came down is opened and there's nothing left to do here (or after half
-// a minute, for a crate it can't get to)
-window.__morning = () => {
-  if (!canStart()) return void (window.__dawnT = null);
-  const t = GS.time - (window.__dawnT ??= GS.time);
-  if (t > 30 || (t > 9 && !GS.crates.some(c => !c.open) && !(GS.deed && GS.deed.on))) startNight();
 };
 window.__bot0 = () => {
   const p = GS.P;

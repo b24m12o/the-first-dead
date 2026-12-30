@@ -9,7 +9,7 @@ const run1 =
   alive => `(() => { initAudio(); GS.meta.tutDone = true; begin(false); GS.RUN.tut = null; GS.RUN.haleOk = ${alive}; GS.RUN.journey = false;
   GS.RUN.voice = 'Reyes'; GS.wave = 14; GS.nightDone = false; GS.nightLive = true; GS.enemies.length = 0; GS.queue = []; GS.crates.length = 0; GS.radioQ.length = 0; GS.radioT = -1; GS.obj = null; GS.RUN.jobPend = null;
   $('hint').classList.remove('show'); nightCleared(); const said = []; let last = null, over = -1, t = 0;
-  for (; t < 60 * 60 && GS.wave === 14; t++) { ${fr} if (GS.state !== 'play') GS.state = 'play'; if (GS.radioCur !== last) { last = GS.radioCur; if (last) said.push([last.who, last.t, t / 60]); } if (over < 0 && said.length && !GS.radioQ.some(q => q.story) && !(GS.radioT > 0 && GS.radioCur && GS.radioCur.story)) { over = t / 60; startNight(); } }
+  for (; t < 60 * 60 && GS.wave === 14; t++) { ${fr} if (GS.state !== 'play') GS.state = 'play'; if (GS.radioCur !== last) { last = GS.radioCur; if (last) said.push([last.who, last.t, t / 60]); } if (over < 0 && said.length && !GS.radioQ.some(q => q.story) && !(GS.radioT > 0 && GS.radioCur && GS.radioCur.story)) over = t / 60; }
   const went = t / 60, w = GS.wave, more = []; let card = '';
   for (let i = 0; i < 60 * 25; i++) { ${fr} if (GS.radioCur !== last) { last = GS.radioCur; if (last) more.push([last.who, last.t]); } if (GS.CINE && GS.CINE.sub) card = GS.CINE.sub; }
   const kill = PATIENT.kill(); return { said, over, went, w, more, card: card || bossSub('pz'), kill }; })()`;

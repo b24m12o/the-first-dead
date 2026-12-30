@@ -104,7 +104,7 @@ import { doTask, giveTasks } from '../actors/posts.js';
 import { payBack, tendYou } from '../actors/bonds.js';
 import { tickTurned } from '../actors/turned.js';
 import { radioTick } from '../audio/radio.js';
-import { nightCleared } from '../game/night-flow.js';
+import { nightCleared, tickMorning } from '../game/night-flow.js';
 import { tutTick } from '../game/tutorial.js';
 import { BREATH_MAX, hordeSpot, pairSpot, startWave, surgeLull, surgeRate } from '../game/surges.js';
 import { aheadSpot, dirHold, dirRate, dirTick } from '../game/director.js';
@@ -895,7 +895,7 @@ export function update(dt) {
     !objHold(dt)
   ) {
     if (GS.wave > 0 && GS.nightLive) nightCleared();
-    if (!GS.RUN.moveOut) GS.interT -= dt; // (a morning has no end till you press Enter: MORNING, night-flow.js)
+    if (!GS.RUN.moveOut) tickMorning(dt);
     if (GS.interT <= 0 && !GS.RUN.moveOut) {
       GS.interT = 2.6;
       if (!GS.RUN.endless && GS.wave >= FINAL_NIGHT) startEvac();
