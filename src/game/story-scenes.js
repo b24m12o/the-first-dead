@@ -47,7 +47,7 @@ function fromBlack() {
 export const openingDue = () => !!GS.RUN.journey && !GS.RUN.practice && !GS.RUN.resumed && !GS.meta.opened;
 // seconds: the roller down; the helicopter from, over the sign, turning away and gone; your arms up and down; what the
 // convoy has to say, the dead, and yours again
-const OPEN = { up: 5.8, heli: [3.2, 8.9, 11.7, 15.2], wave: [7.7, 12.3], say: 10, dead: 13, end: 17.8 },
+const OPEN = { up: 5.8, heli: [3.2, 8.9, 11.7, 15.2], wave: [7.7, 12.15], say: 10, dead: 13, end: 17.8 },
   // where it stops, from the crossroads: up and to the left, its nose to the word, so that neither it nor you are under it
   HOVER = { x: -104, y: -112, z: 215, a: 1.05 };
 // the roller's way, by the second: across the stem and down it (as onP), and how high it's carried. Down one side of the
@@ -143,24 +143,76 @@ export function openingScene(after) {
       P.x += P.vx * dt;
       P.y += P.vy * dt;
     },
-    // both arms up over your head, crossed and thrown wide, over and over: anyone can read that from the air. Down
-    // again, slower, once it's plain that it's going
+    // both arms up over your head, in till they cross and thrown out wide, over and over: anyone can read that from the
+    // air. Each arm goes from the shoulder: the elbow gives as it comes in and is thrown straight going out, the forearm a
+    // moment behind the upper arm and the hand behind that. The right's up first and always a little ahead, no two
+    // waves are quite alike, and your knees and your weight go with them. As it turns away, harder and quicker; and then
+    // they come down, the left first
     wave = t => {
-      const up = ease(OPEN.wave[0], OPEN.wave[0] + 1, t) * (1 - ease(OPEN.wave[1], OPEN.wave[1] + 1.1, t));
-      if (t < OPEN.dead) P._slT = GS.time; // (the gun stays on your back till there's something to point it at)
-      if (up <= 0) return;
+      if (t < OPEN.wave[1] + 1.2) P._slT = GS.time; // (the gun stays on your back till there's something to point it at)
+      const [w0, w1] = OPEN.wave,
+        A = P._arm,
+        s = t - w0;
+      if (s < 0 || t > w1 + 1.7) return;
       const c = Math.cos(P.bodyA),
         n = Math.sin(P.bodyA),
-        beat = 0.5 - 0.5 * Math.cos((t - OPEN.wave[0]) * 5.7),
+        turned = OPEN.heli[2] - 0.3, // (you see it's going)
+        beats = q => q * 6.6 + 1.7 * Math.max(0, q + w0 - turned), // (how far on you are: a wave's 2 PI)
+        size = b =>
+          1 + 0.13 * Math.sin(b * 0.31 + 1) + 0.09 * Math.sin(b * 0.83) + 0.12 * ease(turned, turned + 0.4, t),
+        done = ease(w1, w1 + 1.3, t),
+        // one arm: how it lies, and so the elbow, the hand, and how the hand's turned
         arm = side => {
-          // (from hanging at your side, out and up: 0 down, past PI across the other)
-          const q = up * lerp(2.0, 3.2, beat * ease(0.6, 1, up)),
-            o = side * (6 + 17 * Math.sin(q)),
-            a = 3 * up;
-          return [P.x + c * a - n * o, P.y + n * a + c * o, 38 - 17 * Math.cos(q)];
+          const q = s - (side > 0 ? 0 : 0.1),
+            up = ease(side > 0 ? 0 : 0.14, side > 0 ? 0.62 : 0.8, s),
+            down = ease(side > 0 ? w1 + 0.4 : w1, side > 0 ? w1 + 1.2 : w1 + 0.85, t),
+            k = up * (1 - down),
+            going = ease(0.45, 0.95, s) * (1 - ease(w1 - 0.2, w1 + 0.4, t)),
+            b = beats(q) - 2.6,
+            in_ = o => 0.5 + (0.5 * Math.sin(b - o) + 0.07 * Math.sin(2 * (b - o))) * size(b) * going,
+            // out from your side and up, 0 hanging; and the elbow's bend, on over your head
+            th = lerp(0.13, lerp(1.72, 2.62, in_(0)), k),
+            be = lerp(0.12, lerp(0.16, 1.12, in_(0.55)), k),
+            // on the way up or down the forearm's bent forward of you
+            fw = 1.15 * Math.sin(Math.PI * up) * (1 - down) + 0.75 * Math.sin(Math.PI * down) + 0.22,
+            ahead = 0.24 + (side > 0 ? 0.13 : -0.05) * k,
+            flop = 0.42 * going * Math.cos(b - 1.1),
+            S = A ? (side > 0 ? A.R : A.L) : [P.x - n * side * 7, P.y + c * side * 7, 34],
+            to = (a, f) => {
+              const g = Math.cos(f),
+                o = side * Math.sin(a) * g,
+                h = Math.sin(f);
+              return [c * h - n * o, n * h + c * o, -Math.cos(a) * g];
+            },
+            u = to(th, ahead * Math.min(1, k * 1.5)),
+            f = to(th + be, fw * (1 - k) + ahead * k),
+            el = S.map((v, i) => v + u[i] * (A ? A.u : 9)),
+            at = el.map((v, i) => v + f[i] * (A ? A.f : 8));
+          return { at, el, on: { k: k > 0.5 ? 'open' : 'loose', b: [lerp(c, n * side, k), lerp(n, -c * side, k), 0.05], a: to(th + be - flop, 0.1), wa: 0.35 } }; // prettier-ignore
         },
-        on = side => ({ k: 'open', b: [c, n, 0], a: [-n * side * 0.2, c * side * 0.2, up > 0.4 ? 1 : -1], wa: 0.9 });
-      atTask(P, { R: arm(1), L: arm(-1), onR: on(1), onL: on(-1), nod: -0.35 * up, lean: -0.06 * up, side: 0.05 * Math.sin((t - OPEN.wave[0]) * 2.85) * up, out: 0.25 + 0.9 * up }); // prettier-ignore
+        R = arm(1),
+        L = arm(-1),
+        on = ease(0.3, 0.9, s) * (1 - ease(w1 - 0.1, w1 + 0.7, t)),
+        b = beats(s) - 2.6;
+      atTask(P, {
+        R: R.at,
+        L: L.at,
+        elR: R.el,
+        elL: L.el,
+        onR: R.on,
+        onL: L.on,
+        kr: ease(0, 0.16, s) * (1 - ease(w1 + 1.05, w1 + 1.35, t)),
+        kl: ease(0, 0.16, s) * (1 - ease(w1 + 1.05, w1 + 1.35, t)),
+        // (down in your knees as they go out, up tall as they come in; from one foot to the other every other wave)
+        dip: on * (0.045 - 0.04 * Math.sin(b - 0.3)) + 0.05 * Math.sin(Math.PI * ease(0, 0.5, s)),
+        sway: on * 0.075 * Math.sin(b * 0.5 + 0.4),
+        side: -on * 0.075 * Math.sin(b * 0.5 + 0.1),
+        turn: on * 0.1 * Math.sin(b * 0.5 - 0.5),
+        look: -on * 0.08 * Math.sin(b * 0.5 - 0.5),
+        lean: on * (-0.05 - 0.035 * Math.sin(b)) + 0.09 * done,
+        nod: -0.3 * ease(0, 0.6, s) * (1 - done) + 0.12 * done * (1 - ease(OPEN.dead, OPEN.dead + 0.4, t)),
+        out: 0.5,
+      });
       P.task.w = 1;
     },
     look = (a, dt) => {
