@@ -1,5 +1,6 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
-// The screens keep one layout: the game's name stands still from the loading screen through the way in to the title;
+// The screens keep one layout: the game's name stands still from the loading screen through the way in to the title, and
+// there's no picture of the street behind it while it loads (an old still of it, with old bodies, gave way to the real one);
 // every other screen's name is in one place, its list under it, all of it inside the window, at any shape of window;
 // nothing on any of them says "undefined". The gun wheel says so in words when you've none of a trap (it said
 // "×undefined"), and the trap kit's panel never lies over the plate above it, however many people are on that.
@@ -20,6 +21,9 @@ export async function run(b) {
   await p0.evaluate('document.fonts.ready.then(() => 1)');
   await p0.waitForTimeout(300);
   const load = await at('#loading .mark');
+  const stills = await p0.evaluate(
+    "[...document.querySelectorAll('#loading, #loading *')].filter(e => ['', '::before', '::after'].some(q => /url\\(/.test(getComputedStyle(e, q || null).backgroundImage)) || /^(IMG|VIDEO|CANVAS)$/.test(e.tagName)).length"
+  );
   await p0.waitForSelector('#menu.gate', { timeout: 300000 });
   await p0.waitForTimeout(200);
   const gate = await at('#menu .mark'),
@@ -33,6 +37,7 @@ export async function run(b) {
     load === gate && gate === title,
     `the name should stand still from loading to title: ${load} | ${gate} | ${title}`
   );
+  check(!stills, `the loading screen should hold no picture standing in for the street: ${stills}`);
   check(/Click anywhere/.test(asks) && open, `one click should bring the menu in: "${asks}" ${open}`);
 
   const { pg, errs, ev } = await openGame(b, { noFrames: true });
