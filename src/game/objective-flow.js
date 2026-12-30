@@ -7,7 +7,7 @@ import { UP, renderMods } from './upgrades.js';
 import { dropStreak, showStreak } from '../ui/callouts.js';
 import { dropCrate } from './combat.js';
 import { bump } from './challenges.js';
-import { objKey, objName } from './objectives.js';
+import { objKey, objName, teamRoom } from './objectives.js';
 import { RADIO, radio } from '../audio/radio.js';
 import { siegeText } from './siege.js';
 import { rideKills } from './evac-ride.js';
@@ -148,7 +148,7 @@ export function finishObjective(ok, why) {
       GS.runSeeds += 8 * n;
       GS.xp += 10 * n;
       extra = ` · ${n} of ${GS.obj.n0} made it${extra}`;
-      if (GS.buddies.length < 3) {
+      if (GS.buddies.length < teamRoom()) {
         const s = GS.obj.civ.shift(); // the one who stays to fight leaves the group
         if ((LV.buddy || 0) < 3) LV.buddy = (LV.buddy || 0) + 1;
         GS.RUN.nextBud = rollBud();

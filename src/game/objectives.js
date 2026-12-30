@@ -215,6 +215,15 @@ function jobPay0(t, rw) {
   return JOB_RW[rw];
 }
 export const teamFull = () => GS.buddies.length >= 3;
+// how many the road has brought you by now: one through the first two nights, a second from the third (the rescue), a
+// third from the night Dr. Hale is out there. A Backup card, or one from a house you held, never goes past it: the
+// team was full by the first dawn, and the ones you go out for had no place to come to. Those always have one
+// (teamFull). Horde Mode has no road, and fills as it likes
+export function teamRoom(w = GS.wave) {
+  if (!GS.RUN || !GS.RUN.journey) return 3;
+  const [hale, , rescue] = GS.RUN.jobN || [];
+  return w >= (hale || 7) ? 3 : w >= (rescue || 3) ? 2 : 1;
+}
 export function openJobs() {
   if (!GS.RUN.jobPend) return;
   if (GS.state !== 'play') {
