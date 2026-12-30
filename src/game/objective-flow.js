@@ -67,7 +67,8 @@ export function objText() {
     );
   return pre + `${GS.obj.name || 'Fuel cans'} · ${GS.obj.got} / ${GS.obj.need}` + dawnIn;
 }
-export function finishObjective(ok, why) {
+// (say: where it's told, if not on a line of its own)
+export function finishObjective(ok, why, say = showStreak) {
   if (!GS.obj || GS.obj.done) return;
   GS.obj.done = true;
   GS.obj.failed = !ok;
@@ -175,11 +176,11 @@ export function finishObjective(ok, why) {
       null,
       2
     );
-    showStreak('Job done', `${objName()} · +${sc} scrap${extra}`);
+    say('Job done', `${objName()} · +${sc} scrap${extra}`);
     sfx.elite();
   } else {
     GS.RUN.noCrate = true;
-    showStreak('Job failed', (why || objName()) + ' · no supply drop at dawn');
+    say('Job failed', (why || objName()) + ' · no supply drop at dawn');
     sfx.hurt();
     radio((GS.RUN.voice === 'Hawk' && RADIO.failHawk[objKey()]) || RADIO.fail[objKey()], null, 2);
   }

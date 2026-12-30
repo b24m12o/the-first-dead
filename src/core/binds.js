@@ -24,7 +24,7 @@ export const FIXED_ROWS = [
   ['Swap gun', '1–9 · mouse wheel'],
   ['Move (also)', 'Arrow keys'],
   ['Level-up cards (open · later)', 'Tab'],
-  ['Start the night · call the horde', 'Enter'],
+  ['Start the night', 'Enter'],
   ['Pause', 'Esc · P'],
   ['Mute · music', 'M · N'],
 ];

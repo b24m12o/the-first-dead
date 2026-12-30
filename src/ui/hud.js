@@ -1,7 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { coldK } from '../game/journey.js';
 import { boonHud } from '../game/boons.js';
-import { SIG } from '../game/objectives.js';
+import { JOBS, SIG } from '../game/objectives.js';
 import { TS } from '../core/settings.js';
 import { GS } from '../core/gs.js';
 import { gunPic, modelPic, picWidth } from './gunpics.js';
@@ -12,15 +12,18 @@ import { GUNS } from '../game/arsenal.js';
 import { ui } from '../render/gl.js';
 import { VH, VW, ZOOM } from '../render/sprites.js';
 import { S, hasAmmo, magSize, standing } from '../game/state.js';
-import { placeStreak, seatLines } from './callouts.js';
+import { placeStreak, seatBig, seatLines } from './callouts.js';
 import { AB, abCd, shoveCd } from '../game/abilities.js';
 import { FINAL_NIGHT } from '../game/districts.js';
+import { hordeWaits, smallHorde } from '../game/horde.js';
+import { canStart } from '../game/night-flow.js';
+import { BOSS_HORDE_J } from '../game/route.js';
 import { GARAGE } from '../world/map.js';
 import { TRAITS } from '../actors/backups.js';
-import { EV_NAME, TELL_HOLD, storyWait } from '../audio/radio.js';
+import { EV_NAME } from '../audio/radio.js';
 import { objText } from '../game/objective-flow.js';
 import { genHot } from '../game/objective-update.js';
-import { CARDS, ENTER, kn } from '../core/binds.js';
+import { CARDS, kn } from '../core/binds.js';
 import { mouse } from '../core/input.js';
 const hc = {};
 export const setT = (id, v) => {
@@ -145,7 +148,7 @@ function hudFade() {
     // to 0.8 for anything)
     const aimUnder = mouse.seen && GS.state === 'play' && inRect(mouse.x, mouse.y, q, 18),
       hid = pts.some(([x, y]) => inRect(x, y, q, 22)),
-      hw = q.id === 'wavePlate' && GS.horde && !GS.horde.done && GS.horde.startT > 0, // the horde countdown stays readable
+      hw = q.id === 'wavePlate' && hc.dawnCd, // how to start the night stays readable
       tgt = aimUnder ? 0.35 : hid ? (q.id === 'gauge' || q.id === 'gunPlate' || hw ? 0.8 : 0.5) : 1, // so do your guns and health
       cur = HUDF.a[q.id] ?? 1,
       v = cur + (tgt - cur) * Math.min(1, dt * (hid || aimUnder ? 9 : 4));
@@ -291,9 +294,19 @@ function gunPanel() {
       .join('');
   }
 }
-const told = () => !!GS.RUN.nextSig && GS.RUN.nextSig.s === 'horde';
+// what's known of the night ahead: its job, a horde (you're given traps to lay for it), the last one. The rest of what it
+// holds is its own surprise
+function tonight() {
+  const w = GS.wave + 1,
+    J = GS.RUN.job;
+  if (GS.RUN.hm) return '';
+  if (w === FINAL_NIGHT) return 'The last night · the helicopter comes after it';
+  if (GS.RUN.journey && BOSS_HORDE_J[w]) return 'A boss comes tonight, with a horde';
+  if (GS.RUN.nextSig && GS.RUN.nextSig.s === 'horde') return smallHorde(w) ? 'A small horde is coming' : SIG.horde;
+  return J && J.t !== 'low' && JOBS[J.t] ? JOBS[J.t].name : '';
+}
 export function updateHud() {
-  if (GS.streakT > 0 && GS.streakCur) placeStreak();
+  if ((GS.streakT > 0 && GS.streakCur) || GS.bannerT > 0) placeStreak();
   seatLines();
   hudFade();
   gunPanel();
@@ -323,40 +336,20 @@ export function updateHud() {
   const left = GS.queue.length + GS.enemies.length,
     sg = GS.RUN.sg,
     quiet = sg && sg.lull > 0 && GS.enemies.filter(e => !e.dead && !e.dormant).length <= 3;
-  // the dawn countdown has its own line: the seconds big, Enter as a key, and what's coming on a line of its own
-  const dawnCd =
-    !!GS.wave &&
-    !(GS.evac && !GS.evac.leave) &&
-    !(GS.RUN.jobPend && GS.nightDone) &&
-    !(GS.P && GS.P.ride === 'truck') &&
-    !(GS.RUN.moveOut && GS.nightDone) &&
-    GS.nightDone &&
-    !left &&
-    GS.interT > 0 &&
-    !(GS.crates.some(c => c.dawn && !c.open) && GS.interT <= 4.05 && (GS.RUN.dawnX || 0) < 14) &&
-    !(storyWait() && GS.interT <= TELL_HOLD + 0.05);
-  if (hc.dawnCd !== dawnCd) {
+  // the morning: what starts the night, and what's known of it. No countdown: it starts when you say so
+  const first = hordeWaits(),
+    dawnCd = first || (canStart() && !(GS.P && GS.P.ride));
+  const turned = hc.dawnCd !== dawnCd;
+  if (turned) {
     hc.dawnCd = dawnCd;
     $('dawnLine').hidden = !dawnCd;
     $('waveSub').hidden = dawnCd;
   }
   if (dawnCd) {
-    const sec = Math.ceil(GS.interT);
-    setT('dawnN', `Night ${GS.wave + 1} in`);
-    if (hc.dawnS !== sec) {
-      const el = $('dawnS');
-      el.textContent = sec;
-      el.classList.remove('tick');
-      void el.offsetWidth;
-      el.classList.add('tick'); // each second lands
-      el.classList.toggle('soon', sec <= 3);
-      hc.dawnS = sec;
-    }
-    setT(
-      'dawnWhat',
-      told() ? SIG[GS.RUN.nextSig.s] : '' // what tomorrow holds stays a surprise, but a horde (you're given traps to lay for it)
-    );
+    setT('dawnN', GS.RUN.hm ? `starts horde ${GS.wave + (first ? 0 : 1)}` : `starts night ${GS.wave + 1}`);
+    setT('dawnWhat', first ? '' : tonight());
   }
+  if (turned && GS.bannerT > 0) seatBig($('banner')); // (the panel's a line taller, or shorter: the line under it lay over how to start)
   setT(
     'waveSub',
     !GS.wave
@@ -365,57 +358,47 @@ export function updateHud() {
         ? GS.evac.ride
           ? 'Flying home'
           : 'Go to the helicopter'
-        : GS.RUN.jobPend && GS.nightDone
-          ? 'The convoy is calling…'
-          : GS.P && GS.P.ride === 'truck'
-            ? 'You are on the gun · hold click to fire'
-            : GS.RUN.moveOut && GS.nightDone
-              ? GS.RUN.moveOut === 'foot'
-                ? GS.roadOut
-                  ? 'Walk to the marker on the road'
-                  : 'Time to move on'
-                : GS.truck && GS.truck.parked && !GS.truck.gone
-                  ? 'Get in at the back of the truck'
-                  : GS.truck && GS.truck.cold && !GS.truck.gone
+        : GS.P && GS.P.ride === 'truck'
+          ? 'You are on the gun · hold click to fire'
+          : GS.RUN.moveOut && GS.nightDone
+            ? GS.RUN.moveOut === 'foot'
+              ? 'Walk east to the checkpoint'
+              : GS.truck && GS.truck.parked && !GS.truck.gone
+                ? 'Get in at the back of the truck'
+                : GS.truck && GS.truck.cold && !GS.truck.gone
+                  ? !GS.truck.garage.open
+                    ? 'Go to the garage'
+                    : GS.truck.cold.held
+                      ? 'Get the dead off the truck'
+                      : GS.truck.cold.away
+                        ? 'Go back to the garage'
+                        : `Engine ${Math.round(coldK(GS.truck) * 100)}% · hold the garage`
+                  : GS.truck && GS.truck.dry && !GS.truck.gone
                     ? !GS.truck.garage.open
-                      ? 'Go to the garage'
-                      : GS.truck.cold.held
-                        ? 'Get the dead off the truck'
-                        : GS.truck.cold.away
-                          ? 'Go back to the garage'
-                          : `Engine ${Math.round(coldK(GS.truck) * 100)}% · hold the garage`
-                    : GS.truck && GS.truck.dry && !GS.truck.gone
-                      ? !GS.truck.garage.open
-                        ? `Go to the garage · fuel ${GS.truck.fuel} / ${GS.truck.cans.length}`
-                        : GS.truck.fuel < GS.truck.cans.length
-                          ? `Find fuel for the truck · ${GS.truck.fuel} / ${GS.truck.cans.length}`
-                          : GS.truck.pourer
-                            ? `${GS.truck.pourer.nm} is filling the tank · keep the dead away`
-                            : GS.truck.pourBy
-                              ? `${GS.truck.pourBy.nm} goes to fill the tank · keep the dead away`
-                              : 'Stand by the truck to fill the tank'
-                      : GS.truck && GS.truck.garage && !GS.truck.gone
-                        ? 'The truck is starting'
-                        : !GS.truck && GARAGE && !GARAGE.open
-                          ? 'There is a truck in a garage here'
-                          : 'A truck is on its way'
-              : GS.nightDone && !left && GS.interT > 0
-                ? GS.crates.some(c => c.dawn && !c.open) && GS.interT <= 4.05 && (GS.RUN.dawnX || 0) < 14
-                  ? `Open the supply crate · ${ENTER()} starts night ${GS.wave + 1}`
-                  : storyWait() && GS.interT <= TELL_HOLD + 0.05
-                    ? `Listen to the radio · ${ENTER()} starts night ${GS.wave + 1}`
-                    : `Night ${GS.wave + 1} in ${Math.ceil(GS.interT)}${told() ? ' · ' + SIG[GS.RUN.nextSig.s] : ''} · ${ENTER()} to start now`
-                : GS.horde && !GS.horde.done && !GS.horde.finale && GS.horde.startT > 1 && GS.nightLive
-                  ? `Horde in ${Math.ceil(GS.horde.startT)} s · ${ENTER()} to start it now`
-                  : quiet
-                    ? 'Quiet for now'
-                    : GS.RUN.tut
-                      ? 'Training'
-                      : left
-                        ? `${left} ${left === 1 ? 'zombie' : 'zombies'} left`
-                        : GS.obj && !GS.obj.done
-                          ? 'Finish the job before dawn'
-                          : 'Almost dawn'
+                      ? `Go to the garage · fuel ${GS.truck.fuel} / ${GS.truck.cans.length}`
+                      : GS.truck.fuel < GS.truck.cans.length
+                        ? `Find fuel for the truck · ${GS.truck.fuel} / ${GS.truck.cans.length}`
+                        : GS.truck.pourer
+                          ? `${GS.truck.pourer.nm} is filling the tank · keep the dead away`
+                          : GS.truck.pourBy
+                            ? `${GS.truck.pourBy.nm} goes to fill the tank · keep the dead away`
+                            : 'Stand by the truck to fill the tank'
+                    : GS.truck && GS.truck.garage && !GS.truck.gone
+                      ? 'The truck is starting'
+                      : !GS.truck && GARAGE && !GARAGE.open
+                        ? 'Go to the garage'
+                        : 'A truck is on its way'
+            : GS.horde && !GS.horde.done && !GS.horde.finale && GS.horde.startT > 0 && GS.nightLive
+              ? 'The horde is coming'
+              : quiet
+                ? 'Quiet for now'
+                : GS.RUN.tut
+                  ? 'Training'
+                  : left
+                    ? `${left} ${left === 1 ? 'zombie' : 'zombies'} left`
+                    : GS.obj && !GS.obj.done
+                      ? 'Finish the job before dawn'
+                      : 'Almost dawn'
   );
   {
     const w = GS.ev && !GS.nightDone && !GS.evac ? GS.ev : null;

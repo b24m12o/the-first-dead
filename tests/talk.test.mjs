@@ -1,7 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // A fight speaks for itself: in the middle of the screen only real danger; other news a short line at the bottom
 // edge; the commentary not at all; the radio quiet once the night is under way (but for the story and the bosses);
-// surges that can't be counted ahead; and the chain big beside the score. At dawn the game talks as it always did.
+// surges that can't be counted ahead; and the chain big beside the score. In the morning too news is at the edge: the top has what the night came to.
 import { openGame, check } from './lib/harness.mjs';
 
 export const name =
@@ -19,7 +19,7 @@ export async function run(b) {
     updateHud(); out.top = $('waveSub').textContent;
     GS.combo = 12; GS.comboT = 2; updateHud(); out.chain = $('chain').classList.contains('on') ? $('chain').textContent : '';
     const counts = {}; for (let i = 0; i < 80; i++) { const n = surgeCuts(200, 1 + (i % 14)).length; counts[n] = (counts[n] || 0) + 1; } out.cuts = counts;
-    GS.nightDone = true; out.dawn = say('Doors');
+    GS.nightDone = true; out.dawn = say('Doors'); out.dawnUrgent = (hideCallouts(), GS.streakQ.length = 0, showStreak('The shop alarm', 'x', true), big());
     return out;
   })()`);
   await pg.close();
@@ -38,7 +38,8 @@ export async function run(b) {
     'every night of the run breaks into the same number of surges (the first two have one breather, the rest two): ' +
       JSON.stringify(o.cuts)
   );
-  check(o.dawn[0], 'at dawn the news should be in the middle as before');
+  check(!o.dawn[0] && o.dawn[1], 'in the morning news should be at the bottom edge: ' + o.dawn);
+  check(o.dawnUrgent, 'in the morning what is urgent should be at the top');
   check(!errs.length, 'page errors: ' + errs.join(' | '));
   return `danger in the middle, news at the edge, chatter gone; radio quiet; top line "${o.top}"; chain "${o.chain}"; breathers per night ${JSON.stringify(o.cuts)}`;
 }

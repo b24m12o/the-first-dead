@@ -26,7 +26,7 @@ export async function run(b) {
     const enter = t; GS.interT = 0;
     for (let i = 0; i < 30 * 30; i++) step();
     const warn = said.find(s => /streetlights are dying/.test(s[1]));
-    const r = { enter, bossAt, warnAt: warn && warn[0], dawnInNight: said.filter(s => s[0] > enter && /Sun is up|Press Enter/.test(s[1])).length,
+    const r = { enter, bossAt, warnAt: warn && warn[0], dawnInNight: said.filter(s => s[0] > enter && /Dawn|made it through|Another night down/.test(s[1])).length,
       story: story && story.t.slice(0, 40), held: (GS.RUN.radioHeld || []).map(q => q.t.slice(0, 40)) };
     // the next dawn says it, first
     GS.queue = []; GS.enemies.length = 0; if (GS.boss) GS.boss = null; nightCleared();

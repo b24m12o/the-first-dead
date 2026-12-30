@@ -2,7 +2,7 @@
 export const COMP_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uAlb; uniform sampler2D uEmi; uniform sampler2D uLight; uniform sampler2D uNrm; uniform sampler2D uShadow;
-uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uL; uniform float uCav; uniform float uDay; uniform vec4 uEyeW;
+uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uL; uniform float uCav; uniform vec4 uEyeW;
 float wh(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5453); }
 float wn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(wh(i),wh(i+vec2(1.0,0.0)),f.x),mix(wh(i+vec2(0.0,1.0)),wh(i+vec2(1.0,1.0)),f.x),f.y); }
 // indoors (world/buildings.js): the moon and the sky's fill don't reach under a roof; lamps, fires and your flashlight do
@@ -20,7 +20,7 @@ void main(){
   vec3 nU=unpackN(texture(uNrm,vUv-vec2(0.0,px.y))), nD=unpackN(texture(uNrm,vUv+vec2(0.0,px.y)));
   float curvature=(max(0.0,1.0-dot(N,nL))+max(0.0,1.0-dot(N,nR))+max(0.0,1.0-dot(N,nU))+max(0.0,1.0-dot(N,nD)))*0.25;
   cavity=clamp((curvature-0.035)*0.48,0.0,0.18); }
-  float sh=texture(uShadow,vUv).r; sh*=mix(1.0,nb.a,uDay); // (by day a roof is up in the sun, over the shadows on the ground: nb.a, sprites.js onRoof)
+  float sh=texture(uShadow,vUv).r;
   float lit=1.0-sh*0.93;
   float ndl=max(dot(N,uL),0.0);
   vec3 H=normalize(uL+vec3(0.0,0.0,1.0));
@@ -76,7 +76,7 @@ precision highp float;
 uniform sampler2D uScene; uniform sampler2D uBloom; uniform vec4 uWaves[8]; uniform int uWaveN; uniform vec4 uHaze[6]; uniform int uHazeN;
 uniform float uAspect; uniform float uDaze; uniform vec2 uEye; uniform float uHurt; uniform vec3 uHurtA; uniform float uBloomK; uniform float uTime; uniform float uGrain;
 uniform vec2 uTexel;
-uniform sampler2D uVis; uniform float uVisOn; uniform vec4 uWx; uniform vec2 uVisTx; uniform vec4 uSpore;
+uniform sampler2D uVis; uniform float uVisOn; uniform vec3 uWx; uniform vec2 uVisTx; uniform vec4 uSpore;
 float ph(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5453); }
 float pn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(ph(i),ph(i+vec2(1.0,0.0)),f.x),mix(ph(i+vec2(0.0,1.0)),ph(i+vec2(1.0,1.0)),f.x),f.y); }
 float pf(vec2 p){ return pn(p)*0.5+pn(p*2.1+7.3)*0.28+pn(p*4.3+1.7)*0.15+pn(p*9.1)*0.07; }
@@ -137,7 +137,7 @@ void main(){
   if(uWx.x>0.001){ float lf=dot(c,vec3(0.299,0.587,0.114)); vec3 g=mix(vec3(lf),c,0.5)*0.86+vec3(0.035,0.04,0.05); c=mix(c,g,uWx.x*0.75); c=mix(c,vec3(0.11,0.12,0.14),uWx.x*smoothstep(0.22,0.95,edge)*0.6); }
   if(uWx.y>0.001){ float lb=dot(c,vec3(0.299,0.587,0.114)); c=mix(c,mix(vec3(lb),c,0.7)*vec3(1.04,0.9,0.9),uWx.y); c=mix(c,c*vec3(0.95,0.6,0.58),uWx.y*vignette*0.75); }
   if(uWx.z>0.001){ float lz=dot(c,vec3(0.299,0.587,0.114)); c=mix(c,mix(vec3(lz),c,0.78)*vec3(0.9,0.97,1.08),uWx.z*0.7); }
-  if(uWx.w>0.001){ c*=1.0-uWx.w*(1.0-smoothstep(0.02,0.3,l))*0.3; }
+  c*=1.0-(1.0-smoothstep(0.02,0.3,l))*0.3;
   // Cool shadow tint and gently compressed highlights help the street lights stand apart from darkness.
   float shadowTint=(1.0-smoothstep(0.06,0.38,l))*0.055;
   c*=mix(vec3(1.0),vec3(0.90,0.98,1.08),shadowTint);

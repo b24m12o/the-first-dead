@@ -1,10 +1,11 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // Small things about the flow of a night: the weapon wheel opens even with only a pistol; a round through a
 // streetlamp's bulb passes it by (the lamps can't be damaged), the lamp still lit; a breather between
-// surges doesn't wait on a few unaware ones wandering far off; and a dawn with nothing in it doesn't make you wait.
+// surges doesn't wait on a few unaware ones wandering far off; and a morning lasts till you press Enter, with one line at
+// the top saying what the night came to, and nothing else up there.
 import { openGame, check } from './lib/harness.mjs';
 
-export const name = 'flow: the wheel with a pistol, a bulb lets the round by, no waiting for nothing';
+export const name = 'flow: the wheel with a pistol, a bulb lets the round by, a morning lasts till Enter';
 export async function run(b) {
   const { pg, errs, ev } = await openGame(b, { noFrames: true });
   const o = await ev(`(() => {
@@ -48,10 +49,14 @@ export async function run(b) {
     // a kill lands: a hair of stop on any, a real beat on an elite
     GS.hitstop = 0; GS.killStopT = -9; const k1 = makeEnemy('skitter', P.x + 80, P.y); k1.emerge = 1; GS.HITB = { gun: 'pistol' }; killEnemy(k1, 999, 'bolt'); out.stopAny = +GS.hitstop.toFixed(3);
     GS.hitstop = 0; GS.killStopT = -9; const k2 = makeEnemy('skitter', P.x + 80, P.y); k2.emerge = 1; makeElite(k2); killEnemy(k2, 1e6, 'bolt'); out.stopElite = +GS.hitstop.toFixed(3); GS.hitstop = 0;
-    // a dawn with nothing in it, then one with an unopened supply drop
+    // a morning: a minute and a half of it and it is still morning, whatever came down; then Enter
     GS.enemies.length = 0; GS.queue.length = 0; GS.obj = null; GS.RUN.sg = null; GS.crates.length = 0; GS.boonDrops = [];
-    nightCleared(); GS.RUN.trapDawn = 0; GS.interT = 11; fr(2); out.idle = +GS.interT.toFixed(1);
-    GS.crates.push({ x: P.x + 900, y: P.y, open: false, dawn: true, t: 0, r: 20, land: 0 }); GS.interT = 11; fr(2); out.busy = +GS.interT.toFixed(1);
+    GS.wave = 3; GS.nightLive = true; GS.nightDone = false; GS.radioPh = 'night'; GS.horde = null; GS.nightHit = false; hideCallouts(); GS.streakQ.length = 0; GS.xp = 0;
+    const top = [], plate = [], see = (a, id, el) => { const t = el.textContent.replace(/\\s+/g, ' ').trim(); if (t && a[a.length - 1] !== t) a.push(t); };
+    nightCleared();
+    for (let i = 0; i < 60 * 90; i++) { fr(1); if (i % 6 || GS.state !== 'play') continue; updateHud(); for (const id of ['banner', 'streak']) if ($(id).classList.contains('show')) see(top, id, $(id)); see(plate, 'plate', $('dawnLine').hidden ? $('waveSub') : $('dawnLine')); }
+    out.top = top; out.plate = plate; out.stays = GS.wave === 3 && GS.nightDone;
+    dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', key: 'Enter' })); fr(60); out.night = GS.wave;
     return out;
   })()`);
   await pg.close();
@@ -61,9 +66,17 @@ export async function run(b) {
     'a round through a bulb should pass it by, the lamp still lit: ' + JSON.stringify(o.lamp)
   );
   check(o.lull !== undefined && o.lull < 8, `a breather with four far-off unaware ones lasted ${o.lull} s (of 18)`);
-  check(o.idle <= 6, `an empty dawn still counts down from ${o.idle}`);
-  check(o.busy > 10, `a dawn with an unopened drop came down to ${o.busy}`);
+  check(o.stays, 'the night started by itself: a morning should last till Enter');
+  check(o.night === 4, `Enter should start the night within a second: night ${o.night}`);
+  check(
+    o.top.length === 1 && /^Night 3 survived/.test(o.top[0]),
+    `one line at the top in the morning: ${JSON.stringify(o.top)}`
+  );
+  check(
+    o.plate.length === 1 && /starts night 4/.test(o.plate[0]) && !/\d+ ?s\b| in \d/.test(o.plate[0]),
+    `under the night's name one line that stays, and no countdown: ${JSON.stringify(o.plate)}`
+  );
   check(o.stopAny > 0 && o.stopElite >= 0.07, `the stop on a kill: ${o.stopAny} s, on an elite ${o.stopElite} s`);
   check(!errs.length, 'page errors: ' + errs.join(' | '));
-  return `wheel with a pistol; the bulb lets the round by (the lamp stays lit); a breather ends in ${o.lull} s with only far-off ones; an empty dawn ${o.idle} s, one with a drop ${o.busy} s`;
+  return `wheel with a pistol; the bulb lets the round by (the lamp stays lit); a breather ends in ${o.lull} s with only far-off ones; the morning: "${o.top[0]}", then "${o.plate[0]}" till Enter`;
 }

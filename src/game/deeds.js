@@ -468,8 +468,6 @@ export function tickDeeds(dt) {
   else if (E.k === 'fuel') tickCans(E, dt);
   else if (E.k === 'knock') tickKnock(E, dt);
 }
-// something you're in the middle of: the dawn waits for it (night-flow.js)
-export const deedBusy = () => !!(GS.deed && GS.deed.on);
 // what the aim settles on (player-weapons.js)
 export function deedAims(look) {
   const E = GS.deed;

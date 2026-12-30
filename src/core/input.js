@@ -13,7 +13,7 @@ import { tryDash, tryShove, useAbility } from '../game/abilities.js';
 import { setPause } from '../ui/screens.js';
 import { tutEnd } from '../game/tutorial.js';
 import { cycleTrap, kitHide, trapDown } from '../game/traps.js';
-import { callHorde } from '../game/horde.js';
+import { startNight } from '../game/night-flow.js';
 
 /* =====================================================================
    Input
@@ -126,23 +126,7 @@ export function init() {
       if ((k === 'escape' && !kitHide()) || k === 'p') setPause(true); // (Escape closes the trap kit's panel first)
       if (/^[1-9]$/.test(k)) switchGun(GS.P.owned[+k - 1]);
       if (k === 'enter' && !e.repeat && GS.RUN.tut) tutEnd(true);
-      if (k === 'enter' && !e.repeat && GS.nightDone && GS.RUN.askDue && GS.RUN.askNow) GS.RUN.askNow(); // a question coming this dawn: hear it now (then Enter again starts the night)
-      if (
-        k === 'enter' &&
-        !e.repeat &&
-        GS.nightDone &&
-        !GS.RUN.jobPend &&
-        !GS.RUN.askDue &&
-        !GS.RUN.moveOut &&
-        !GS.evac &&
-        !GS.queue.length &&
-        !GS.enemies.length &&
-        GS.interT > 0.6
-      ) {
-        GS.interT = 0.6;
-        GS.RUN.dawnX = 99;
-      } // the number is the gun's place in your row, as the HUD shows it
-      if (k === 'enter' && !e.repeat) callHorde(); // the kit is down (or you'd rather lay it in the fight): bring it on
+      if (k === 'enter' && !e.repeat) startNight();
       if (k === 'tab' && !e.repeat) openLevel();
       if (k === 'q' && !e.repeat) {
         WHEEL.downT = performance.now();
