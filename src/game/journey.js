@@ -152,7 +152,6 @@ export function markRoadOut() {
   const e = edgeSpot(1),
     sp = e || freeSpot(500, 800);
   GS.roadOut = { x: sp[0], y: sp[1], t: 0, east: !!e };
-  showStreak('Time to leave', `Walk east along the road to ${nextName()} · follow the marker`, true);
 }
 export function roadOutLive() {
   return !!(GS.roadOut && !GS.roadOut.gone);
@@ -176,8 +175,8 @@ export function truckLive() {
 }
 // where it can pull up: along the main road from whichever end leaves it a clear run to a spot a fair walk from
 // you, or, on ground with no road through it, parked out of sight in the open
-export function callTruck(now = false, hush = false) {
-  if (GARAGE && !GARAGE.open && !now) return garageTruck(hush);
+export function callTruck(now = false) {
+  if (GARAGE && !GARAGE.open && !now) return garageTruck();
   const P = GS.P,
     row = RY && RY.includes(30) ? 30 : null;
   let t = null;
@@ -225,7 +224,7 @@ const FUEL_N = 3,
   FLOW = [0.43, 0.75], // when in that the fuel runs
   UNLOAD = 0.45; // seconds to set each can down beside it first, off his back
 export const truckPlan = () => (GARAGE ? 'garage' : 'convoy');
-function garageTruck(hush) {
+function garageTruck() {
   const G = GARAGE,
     cold = !!STOPS[stopNow()].cold;
   GS.truck = {
@@ -268,21 +267,6 @@ function garageTruck(hush) {
   for (const c of T.cans.slice(0, had)) c.got = true;
   T.fuel = GS.P.cans = had;
   T.steel = deedSteel() > 1; // (the plates their driver put on it: story-scenes.js; drawn by truckgun.js)
-  if (!hush) tellTruck();
-}
-// what there is to do about it (hush: the scene at the quarry comes first, and this after it)
-export function tellTruck() {
-  const { cold, cans } = GS.truck,
-    had = cans.filter(c => c.got).length,
-    n = cans.length - had;
-  showStreak(
-    'Get the truck running',
-    cold
-      ? 'A driver is in the garage with a truck, but the engine is cold · go to the garage and help him start it'
-      : `A driver is in the garage with a truck, but it has no fuel · go to the garage · ${had ? `you brought ${had} can${had > 1 ? 's' : ''} · find ${n} more` : `find ${n} cans of fuel`}`,
-    true,
-    () => GS.truck && (GS.truck.dry || GS.truck.cold) && !GS.truck.garage.open // once you're at the door, it's old news
-  );
 }
 // ---- the driver: the one holed up in the garage. He raises the door for you, tells you what the truck needs, and
 // when it has it he gets in the cab and drives. You never drive: you are on the gun in the back ----
@@ -1153,8 +1137,6 @@ function tickTruck(dt) {
   if (T.parked && !T.honked) {
     T.honked = true;
     honk();
-    if (T.garage) showStreak('The truck is running', `${nextStop().name} is next · get in at the back`, true);
-    else showStreak('The truck is here', `${nextStop().name} is next · walk to the back of it to get in`, true);
   }
   keepOff(T, P);
   if (T.parked && T.climb) {

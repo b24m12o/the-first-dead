@@ -256,7 +256,7 @@ function fight(g, dn, up, dt) {
   if (dn(B.LT)) trapDown();
   if (dn(B.RIGHT) || dn(B.LEFT)) cycleTrap();
   if (dn(B.UP)) openLevel();
-  if (dn(B.BACK)) key('Enter', 'Enter'); // start the night now, call the horde, skip the lesson
+  if (dn(B.BACK)) key('Enter', 'Enter'); // start the night, skip the lesson
 }
 
 // once a frame, before the world moves

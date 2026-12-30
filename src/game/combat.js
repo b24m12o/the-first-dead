@@ -1544,6 +1544,11 @@ export function dropCrate(gun, alt, kits, note, alt2, title) {
     const cr = { x, y, z: 640, landed: false, t: 0, gun, alt, alt2: alt2 || null, kit: kits };
     GS.crates.push(cr);
     const live = () => GS.crates.includes(cr) && !cr.open;
+    // (in the morning nothing's said: you see it come down, its name is on it, and an arrow points to it)
+    if (GS.nightDone) {
+      sfx.streak();
+      return cr;
+    }
     if (kits)
       showStreak(
         'Weapon drop',

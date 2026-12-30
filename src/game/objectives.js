@@ -7,7 +7,7 @@ import { GS } from '../core/gs.js';
 import { $ } from '../core/errors.js';
 import { pick } from '../core/util.js';
 import { renderPicks } from './upgrades.js';
-import { hideCallouts, showStreak } from '../ui/callouts.js';
+import { hideCallouts } from '../ui/callouts.js';
 import { bossNight, lastNight } from './waves.js';
 import { updateHint } from '../ui/settings-ui.js';
 import { cars } from '../world/map.js';
@@ -61,7 +61,6 @@ export function planSig(w) {
 // the thick of it, or nothing but the horde)
 export const smallTwist = () => pick(['storm', 'pack', 'brute', 'none']);
 export function nightSetup() {
-  GS.RUN.askDue = false;
   GS.obj = null;
   GS.ev = null;
   GS.nightHit = false;
@@ -163,7 +162,7 @@ export const objKey = () => GS.obj.job || GS.obj.type,
 // Two kinds, each a different way to fight the night: hold one spot, or go out for someone and bring them back. The
 // convoy's own two (Hale, the relay) aren't offered: they're the story, and the radio just gives you them
 const JOB_RW = { crate: 'Supply drop', scrap: '+50 scrap', reroll: '+2 rerolls' };
-const JOBS = {
+export const JOBS = {
   gen: {
     name: 'Defend the generator',
     desc: 'Stay near it all night and keep the dead off it. If it breaks, the street lamps go out.',
@@ -230,9 +229,8 @@ export function openJobs() {
       GS.RUN.jobPend = false;
       GS.RUN.lastJob = ft;
       radio(RADIO.favour[ft](), null, 2, { keep: true }); // (about tonight: still said if you start it straight away)
-      showStreak(JOBS[ft].name, jobPay(ft, rw), true);
       return;
-    } // the convoy's own ask: no menu, it's what tonight is (and what it pays, said once)
+    } // the convoy's own ask: no menu, it's what tonight is (its name stands under the night's till then: ui/hud.js)
   }
   // (a full team has no room for one more: no rescue then, till you lose someone)
   const pool = teamFull() ? ['gen'] : ['gen', 'rescue'],

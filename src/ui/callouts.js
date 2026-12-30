@@ -179,7 +179,8 @@ export function dropStreak(re) {
 }
 // In a fight the line at the top of the screen is kept for real danger. Everything else is a short line at
 // the bottom edge, and the running commentary (a surge coming, an elite down, a chain's name) isn't said at all: the
-// fight speaks for itself. At dawn, on the menu and in training, everything is said as it always was
+// fight speaks for itself. In the morning too the top keeps to one thing, what the night came to (night-flow.js): what
+// isn't urgent goes to the bottom edge. On the menu and in training everything is said at the top
 const FIGHT_BIG = new Set([
   "They didn't make it",
   'It is stuck',
@@ -322,6 +323,8 @@ export function showStreak(t, sub, urgent = STREAK_URGENT[t], valid = null) {
     if (!FIGHT_QUIET.has(t)) ticker(t, sub);
     return;
   }
+  if (GS.state === 'play' && GS.nightDone && GS.wave > 0 && !urgent && !GS.evac && !GS.P.ride && !YOURS.test(t))
+    return ticker(t, sub);
   if (urgent && GS.state === 'play' && GS.streakT > 0.25 && GS.streakCur && !STREAK_URGENT[GS.streakCur[0]]) {
     requeueStreak();
     GS.streakT = 0;

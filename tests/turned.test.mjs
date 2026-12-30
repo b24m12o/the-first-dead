@@ -39,10 +39,10 @@ export async function run(b) {
   // by day the body lies still, and can be shot then; left, it's up soon after dark
   const d = JSON.parse(
     await ev(
-      `(() => { nightOn(6); const [m, j] = crew('Marcus', 'Jess'); go(5); dies(m); GS.nightDone = true; GS.nightLive = false; GS.queue = []; GS.enemies.length = 0; const o = {}; go(60 * 20, () => { GS.interT = 9; }); o.day = GS.fallen.length === 1 && !GS.enemies.some(e => e.was); o.busy = dawnBusy(); GS.wave = 7; GS.nightDone = false; GS.nightLive = true; GS.queue = ['skitter']; GS.spawnT = 1e9; o.dusk = +(go(60 * 20, () => GS.enemies.some(e => e.was)) / 60).toFixed(1); return JSON.stringify(o); })()`
+      `(() => { nightOn(6); const [m, j] = crew('Marcus', 'Jess'); go(5); dies(m); GS.nightDone = true; GS.nightLive = false; GS.queue = []; GS.enemies.length = 0; const o = {}; go(60 * 20, () => { GS.interT = 9; }); o.day = GS.fallen.length === 1 && !GS.enemies.some(e => e.was); GS.wave = 7; GS.nightDone = false; GS.nightLive = true; GS.queue = ['skitter']; GS.spawnT = 1e9; o.dusk = +(go(60 * 20, () => GS.enemies.some(e => e.was)) / 60).toFixed(1); return JSON.stringify(o); })()`
     )
   );
-  check(d.day && d.busy && d.dusk < 6, `left at a dawn: ${JSON.stringify(d)}`);
+  check(d.day && d.dusk < 6, `left at a dawn: ${JSON.stringify(d)}`);
   // dragged off: no body, still out there; it goes with the save, and the last night brings them in
   const l = JSON.parse(
     await ev(

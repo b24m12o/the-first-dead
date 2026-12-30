@@ -3,36 +3,32 @@ import { restoreRun, runData, saveRun } from './save.js';
 import { kitOffer } from './kits.js';
 import { MUS } from '../audio/audio.js';
 import { GS } from '../core/gs.js';
-import { pick } from '../core/util.js';
+import { clamp, pick } from '../core/util.js';
 import { saveMeta } from '../core/settings.js';
 import { WEAPON_NIGHTS, gunOpen, nextGuns } from './arsenal.js';
 import { HELIPAD, lamps } from '../world/map.js';
 import { sfx } from '../audio/sfx.js';
 import { S } from './state.js';
-import { showStreak } from '../ui/callouts.js';
 import { banner, bossNight } from './waves.js';
 import { floatText } from '../render/effects.js';
-import { chaseStop } from './chase.js';
 import { dropCrate } from './combat.js';
 import { DISTRICTS, FINAL_NIGHT } from './districts.js';
 import { bump, checkChal, statMax } from './challenges.js';
 import { budMax, getUp } from '../actors/backups.js';
-import { SIG, jobNight, openJobs, planSig } from './objectives.js';
-import { RADIO, STORY, radio, radioPhase, storyArrive, storyDawn, tip } from '../audio/radio.js';
+import { jobNight, openJobs, planSig } from './objectives.js';
+import { RADIO, STORY, radio, radioPhase, storyArrive, storyDawn } from '../audio/radio.js';
 import { finishObjective } from './objective-flow.js';
 import { practiceReport } from './practice.js';
-import { endHorde, smallHorde } from './horde.js';
-import { anyTraps, giveTraps, trapKitShow } from './traps.js';
+import { callHorde, endHorde, smallHorde } from './horde.js';
+import { giveTraps, trapKitShow } from './traps.js';
 import { freeSpot } from '../actors/backups.js';
 import { bark, heroSay } from '../audio/barks.js';
 import {
   callTruck,
-  truckPlan,
   clearJourney,
   fade,
   leaveAfter,
   markRoadOut,
-  nextName,
   placeArrival,
   roadOutLive,
   stopNow,
@@ -40,10 +36,9 @@ import {
 } from './journey.js';
 import { dawnTalk, mournDawn } from './threads.js';
 import { beginVigil } from '../actors/habits.js';
-import { anyLying } from '../actors/turned.js';
 import { BOSS_HORDE_J, STOPS } from './route.js';
 import { newRun } from './run.js';
-import { deedBusy, deedsArrive, deedsDawn, deedsLeave } from './deeds.js';
+import { deedsArrive, deedsDawn, deedsLeave } from './deeds.js';
 import { $ } from '../core/errors.js';
 function dawnDrops() {
   // dawn has a job now: the convoy drops what the next night needs while it is quiet, and the night waits a little while it sits unopened
@@ -118,10 +113,7 @@ function dawnDrops() {
           if (c) c.dawn = true;
         } else if (!GS.crates.some(c => !c.gun && !c.spare && !c.open)) {
           const c = dropCrate();
-          if (c) {
-            c.dawn = true;
-            showStreak('Supply drop', 'You have every weapon part · ammo and gear instead');
-          }
+          if (c) c.dawn = true;
         }
       },
     }); // the guns have run out: the case brings kits for the ones you carry
@@ -134,27 +126,26 @@ function dawnDrops() {
         if (GS.state === 'play' && !GS.crates.some(c => !c.gun && !c.spare && !c.open)) {
           // a boss's own reward crate counts as tonight's supply
           const c = dropCrate();
-          if (c) {
-            c.dawn = true;
-            if (bossNight(nx)) showStreak('Supply drop', 'Ammo and free gear · something big comes tonight');
-          }
+          if (c) c.dawn = true;
         }
       },
     });
 }
-// a dawn with something in it: a supply drop not yet opened, something one of the dead dropped, a trap kit to lay
-// before a horde or the last night, the first look round a new place. Otherwise there's nothing to wait for, and the
-// countdown comes down to a few seconds (update.js)
-export const DAWN_IDLE = 6;
-export const LOOK = 9; // (s) to get the lie of a new place before its first night, if nothing there keeps you longer
-export const dawnBusy = () =>
-  GS.crates.some(c => !c.open) ||
-  (GS.boonDrops || []).length > 0 ||
-  !!GS.vigil ||
-  deedBusy() ||
-  (anyLying() && GS.interT > 1) || // one of yours to put down, or leave
-  (!!GS.RUN.trapDawn && GS.RUN.trapDawn === GS.wave && anyTraps()) ||
-  (GS.RUN.arrW === GS.wave && GS.time - (GS.RUN.arrT ?? -99) < LOOK - DAWN_IDLE);
+// A morning lasts as long as you want it to: Enter starts the night (core/input.js). It ran on a countdown that came down
+// to 6 when there was nothing to do, stopped at 4 for a crate and at 1 for the radio, and came back lower than it went
+export const MORNING = Infinity;
+// what the night came to, on one line at the top: the job, the horde, and how you came through it (two of them at most).
+// Each had a line of its own, one after another, over the next night's news
+const nightNews = [];
+// Enter, at the end of a morning (in Horde Mode, before its first horde too). An offer from the convoy still on its way
+// is heard first: its own asks need no answer, so the night starts on the same press
+export const canStart = () =>
+  GS.nightDone && GS.wave > 0 && !GS.RUN.moveOut && !GS.evac && !GS.queue.length && !GS.enemies.length;
+export function startNight() {
+  if (callHorde() || !canStart() || GS.interT < 1) return;
+  if (GS.RUN.jobPend) openJobs();
+  if (GS.state === 'play') GS.interT = 0.6;
+}
 export function nightCleared() {
   if (!GS.nightDone) MUS.clear = true; // the soundtrack marks it, once: not again for every straggler shot at dawn
   if (GS.RUN.practice) {
@@ -180,6 +171,8 @@ export function nightCleared() {
     }
   } // your people say it first, and then someone has something to say about it
   GS.later.push({ t: 1.6, fn: beginVigil }); // (one of you lost: the others go to them)
+  nightNews.length = 0;
+  if (GS.horde && GS.horde.sum && !GS.horde.told) nightNews.push(GS.horde.sum);
   endHorde();
   if (GS.wave > 0 && !bossNight(GS.wave)) sfx.clear();
   for (const p of [GS.P, ...GS.buddies])
@@ -191,25 +184,26 @@ export function nightCleared() {
       }
     } // by dawn you have the worst of the night's blood off you, and what's left has dried dark
   if (GS.obj && !GS.obj.done) {
+    const say = (t, sub) => nightNews.push(`${t}: ${sub}`);
     if (GS.obj.type === 'rescue')
-      finishObjective(GS.obj.state === 'follow' && GS.obj.s.hp > 0, 'You did not get to them in time');
-    else if (GS.obj.type === 'siege') finishObjective(GS.obj.inside > 0, 'The dead got in. Nobody is left');
-    else finishObjective(GS.obj.hp > 0);
+      finishObjective(GS.obj.state === 'follow' && GS.obj.s.hp > 0, 'You did not get to them in time', say);
+    else if (GS.obj.type === 'siege') finishObjective(GS.obj.inside > 0, 'The dead got in. Nobody is left', say);
+    else finishObjective(GS.obj.hp > 0, '', say);
   }
   if (GS.RUN.low && GS.wave > 0) {
     GS.P.hp = S.maxHp;
     GS.rerolls++;
-    GS.later.push({ t: 2.6, fn: () => showStreak('You stayed hidden', 'Full health · +1 reroll') });
+    nightNews.push('you stayed hidden · full health · +1 reroll');
   }
   if (!GS.nightHit && GS.wave > 0) {
     bump('flawless');
-    showStreak('Perfect night', 'Nothing hit you');
+    nightNews.push('nothing hit you');
   }
   if (!GS.RUN.hm) statMax('maxNight', GS.wave);
   checkChal();
   saveMeta();
   if (GS.RUN.endless || GS.wave < FINAL_NIGHT) {
-    GS.interT = 11;
+    GS.interT = MORNING;
     // (after a boss: where there's a story to tell, that alone. What the radio had to say about the boss it has just said,
     // as it fell; said again at dawn, with the story and where to go next after it, it talked for over half a minute)
     const story = STORY[GS.wave] && !GS.RUN.endless;
@@ -235,18 +229,11 @@ export function nightCleared() {
         L.on = GS.time;
       }
     }
-    if (!leaveAfter(GS.wave)) tip('dawn'); // no 'press Enter' when the only way on is the truck
-    banner(
-      GS.RUN.hm ? 'Wave cleared' : 'Dawn',
-      GS.RUN.hm
-        ? `Horde ${GS.wave} is dead · set your traps for the next one`
-        : leaveAfter(GS.wave)
-          ? chaseStop()
-            ? `Night ${GS.wave} survived · get the truck running: tonight you drive to ${nextName()}` // (and the night is the ride: chase.js)
-            : `Night ${GS.wave} survived · ${leaveAfter(GS.wave) === 'truck' ? (truckPlan() === 'garage' ? 'a truck in a garage here can take you' : 'a truck is coming to take you') : 'time to move on'} to ${nextName()}`
-          : `Night ${GS.wave} survived · ${FINAL_NIGHT - GS.wave} to go`
-    );
-    GS.RUN.dawnX = GS.RUN.tellT = 0;
+    {
+      const n = nightNews.slice(0, 2).join(' · '),
+        news = n ? n[0].toUpperCase() + n.slice(1) : GS.RUN.hm ? '' : `${FINAL_NIGHT - GS.wave} to go`;
+      banner(GS.RUN.hm ? `Horde ${GS.wave} is dead` : `Night ${GS.wave} survived`, news, false, clamp(1.6 + news.length * 0.05, 2.2, 6)); // prettier-ignore
+    }
     if (leaveAfter(GS.wave)) legDawn(leaveAfter(GS.wave));
     else planDawn();
     saveRun(); // a dawn is a checkpoint: a closed tab costs a night at most
@@ -282,56 +269,27 @@ function kitIn(kit) {
   giveTraps(kit);
   trapKitShow(kit, true);
 }
-// what the next night holds, known at dawn: its signature, a trap kit before a horde, the landing zone before the
-// last night, the convoy's drops and any job on offer
+// what the next night holds, known at dawn (what you're told of it stands under the night's name: ui/hud.js): its
+// signature, a trap kit before a horde, the landing zone before the last night, the convoy's drops and any job on offer
 function planDawn() {
   {
     const s = planSig(GS.wave + 1);
     GS.RUN.nextSig = s ? { w: GS.wave + 1, s } : null;
-    if (s === 'horde')
-      GS.later.push({
-        t: 3.2,
-        fn: () =>
-          GS.nightDone &&
-          showStreak(`Night ${GS.wave + 1}`, smallHorde(GS.wave + 1) ? 'A small horde is coming' : SIG[s]),
-      }); // the rest of what tomorrow holds is its own surprise
     if (!GS.RUN.hm && GS.wave + 1 === FINAL_NIGHT) {
       GS.RUN.lz = HELIPAD ? HELIPAD.slice() : freeSpot(260, 520);
       const kit = { mine: 3, drum: 3, noise: 1, rig: 2 };
       dropKit(kit, 7);
-      GS.RUN.trapDawn = GS.wave; // a long dawn to lay them: it lasts while there are traps to lay
-      GS.interT = 24;
-      GS.later.push({
-        t: 4.5,
-        fn: () =>
-          GS.nightDone &&
-          showStreak(
-            'The helicopter comes after this night',
-            'All the dead will come too · the landing zone is marked · set your traps around it',
-            true
-          ),
-      });
     } // the last dawn: where the helicopter will land, and everything the convoy can spare to hold it
     if (GS.RUN.journey && BOSS_HORDE_J[GS.wave + 1]) {
       const kit = { mine: 3, drum: 2, noise: 1, rig: 1 };
       dropKit(kit, 6);
-      GS.RUN.trapDawn = GS.wave; // a long dawn to lay them: it lasts while there are traps to lay
-      GS.interT = 25;
-      GS.later.push({
-        t: 3.2,
-        fn: () =>
-          GS.nightDone &&
-          showStreak(`Night ${GS.wave + 1}`, 'A boss comes tonight, with a horde · set your traps', true),
-      });
-    } // a boss and a horde on the same night: the kit, and a long dawn to lay it
+    } // a boss and a horde on the same night
     if (s === 'horde') {
       const small = smallHorde(GS.wave + 1),
         kit = small
           ? { mine: 2, drum: 2 }
           : { mine: 3, drum: 2, noise: 1, rig: 1 + (GS.wave >= 8 || GS.RUN.hm ? 1 : 0) };
       dropKit(kit, 5);
-      GS.RUN.trapDawn = GS.wave; // a long dawn to lay them: it lasts while there are traps to lay
-      GS.interT = GS.RUN.hm ? 15 : small ? 20 : 25; // a long dawn to lay the traps (Enter still starts the night); in Horde Mode every wave is a horde, so a shorter one
     } // a horde tonight: the convoy drops a trap kit, and the day is yours to set them
   } // what tonight holds is known at dawn
   dawnDrops();
@@ -421,24 +379,16 @@ function moveOn() {
   statMax('reachedStop', stop); // it opens for Horde Mode
   saveMeta();
 }
-function arrive(note = '') {
+function arrive() {
   ['pause', 'levelup'].forEach(id => ($(id).hidden = true));
   $('hud').hidden = false;
   GS.state = 'play';
   GS.nightLive = false;
   GS.nightDone = true;
-  GS.interT = LOOK;
-  GS.RUN.arrT = GS.time;
-  GS.RUN.dawnX = GS.RUN.tellT = 0;
-  GS.RUN.arrW = GS.wave; // this dawn is an arrival: a Continue from it keeps the long look round
+  GS.interT = MORNING;
   GS.RUN.lvHold = GS.time + 5; // the place's name and the radio first, then any cards banked on the way
   const S = STOPS[stopNow()];
-  banner(
-    S.name,
-    `${S.area} · night ${GS.wave + 1} tonight${note ? ' · ' + note : ` · ${FINAL_NIGHT - GS.wave} to go`}`,
-    false,
-    note ? 4.5 : 2.2
-  );
+  banner(S.name, S.area);
   if (GS.RUN.chaseLoot) {
     const L = GS.RUN.chaseLoot;
     GS.RUN.chaseLoot = null;
@@ -470,17 +420,8 @@ function arrive(note = '') {
 export function resumeDawn() {
   GS.nightLive = false;
   GS.nightDone = true;
-  GS.interT = GS.RUN.journey && GS.RUN.arrW === GS.wave ? LOOK : 11;
-  GS.RUN.arrT = GS.time;
-  GS.RUN.dawnX = GS.RUN.tellT = 0;
-  banner(
-    GS.RUN.hm ? 'Wave cleared' : 'Dawn',
-    GS.RUN.hm
-      ? `Horde ${GS.wave} is down · back on the air`
-      : GS.RUN.moveOut
-        ? `Night ${GS.wave} survived · on to ${nextName()}`
-        : `Night ${GS.wave} survived · ${FINAL_NIGHT - GS.wave} to go`
-  );
+  GS.interT = MORNING;
+  banner(GS.RUN.hm ? `Horde ${GS.wave} is dead` : `Night ${GS.wave} survived`, GS.RUN.hm ? '' : `${FINAL_NIGHT - GS.wave} to go`); // prettier-ignore
   if (GS.RUN.moveOut) {
     if (GS.RUN.moveOut === true) GS.RUN.moveOut = 'truck'; // a save from before there were two ways on
     legDawn(GS.RUN.moveOut);
@@ -490,34 +431,7 @@ export function resumeDawn() {
   const kept = GS.RUN.nextSig && GS.RUN.nextSig.w === GS.wave + 1 ? GS.RUN.nextSig.s : null,
     s = kept || planSig(GS.wave + 1); // tomorrow was already announced: it stays what it was
   GS.RUN.nextSig = s ? { w: GS.wave + 1, s } : null;
-  if (s === 'horde') {
-    GS.interT = GS.RUN.hm ? 15 : 25; // the kit came with the save
-    GS.RUN.trapDawn = GS.wave;
-  }
-  if (GS.RUN.journey && BOSS_HORDE_J[GS.wave + 1]) {
-    GS.interT = 25;
-    GS.RUN.trapDawn = GS.wave;
-    GS.later.push({
-      t: 3.2,
-      fn: () =>
-        GS.nightDone && showStreak(`Night ${GS.wave + 1}`, 'A boss comes tonight, with a horde · set your traps', true),
-    });
-  } // the long dawn before the boss and its horde (the kit came with the save)
-  if (!GS.RUN.hm && GS.wave + 1 === FINAL_NIGHT) {
-    GS.RUN.lz = HELIPAD ? HELIPAD.slice() : freeSpot(260, 520); // the map is laid out afresh on a resume: a new landing zone on it
-    GS.interT = 30;
-    GS.RUN.trapDawn = GS.wave;
-    GS.later.push({
-      t: 4,
-      fn: () =>
-        GS.nightDone &&
-        showStreak(
-          'The helicopter comes after this night',
-          'All the dead will come too · the landing zone is marked · set your traps around it',
-          true
-        ),
-    });
-  } // the last dawn, resumed: the time to lay the kit, and where to lay it
+  if (!GS.RUN.hm && GS.wave + 1 === FINAL_NIGHT) GS.RUN.lz = HELIPAD ? HELIPAD.slice() : freeSpot(260, 520); // the map is laid out afresh on a resume: a new landing zone on it
   deedsArrive(true);
   dawnDrops();
   if (jobNight(GS.wave + 1)) {

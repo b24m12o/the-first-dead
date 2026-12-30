@@ -29,8 +29,6 @@ export function runData() {
       sg: null,
       job: GS.RUN.job && GS.RUN.job.fam ? GS.RUN.job : null,
       jobPend: false,
-      askDue: false, // (a question pending is asked again on Continue, not left blocking Enter: resumeDawn)
-      askNow: null,
       chase: null, // (the ride's own: a run comes back at a dawn, never on the road: chase.js)
       tut: null,
       lvHold: 0,
