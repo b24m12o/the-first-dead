@@ -386,7 +386,7 @@ export function landShove(due = false) {
 export const DASH = {
   sp: 1050 * GK,
   t: 0.17,
-  back: 2,
+  back: 2.18, // (125° off the aim: walking sideways it's a roll, whichever side of square he's aiming)
   over: 0.42,
   behind: { sp: 168, t: 0.24, keep: 0.12, cd: 0.75, land: 0.12 },
 };
