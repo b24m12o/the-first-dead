@@ -4,7 +4,7 @@
 import { GS } from '../core/gs.js';
 import { d2 } from '../core/util.js';
 import { workHand } from '../game/hands.js';
-import { drawPick3D } from '../render/fig3d.js';
+import { drawPick3D, pick3dOn } from '../render/fig3d.js';
 import { sfx } from '../audio/sfx.js';
 
 // where the hinge is, in its own units; how far over the lid goes; how far round it's in the way, px
@@ -19,6 +19,8 @@ export function lidUp(c, k) {
   const n = c.gun || c.kit ? 'wcase' : 'crate';
   GS.opened.push({
     n,
+    // (a weapon case's foam is cut for the gun that was in it; the plain one, for gun parts)
+    box: n + 'box' + (c.gun && !c.kit && pick3dOn(`${n}box_${c.gun}`) ? '_' + c.gun : ''),
     x: c.x + (c.sx || 0),
     y: c.y + (c.sy || 0),
     a: c.ang || 0,
@@ -71,7 +73,7 @@ export function drawOpened(o) {
     [ax, ay, az] = HINGED[o.n].at,
     at = [ax, ay * o.turn, az],
     k = o.k;
-  drawPick3D(o.E[0], o.n + 'box', [c, -s, 0, s, c, 0, 0, 0, 1], o.x, o.y, 0, k, k, 1, 99);
+  drawPick3D(o.E[0], o.box, [c, -s, 0, s, c, 0, 0, 0, 1], o.x, o.y, 0, k, k, 1, 99);
   drawPick3D(
     o.E[1],
     o.n + 'lid',

@@ -380,8 +380,15 @@ export function landShove(due = false) {
   return n;
 }
 // Your roll carries you 3.7 m whichever way you throw it, so you can count on it. Backing away from what you aim at you
-// go over backward, still facing it: 2.8 m, and sooner ready again. The gun's back on the target `over` seconds in, and not before
-export const DASH = { sp: 1050 * GK, t: 0.17, back: 2, over: 0.42, behind: { sp: 200, t: 0.28, keep: 0.5, cd: 0.75 } };
+// don't roll, you hop: 2 m, on your aim and shooting all the way, `land` seconds to take your weight as you come down, and
+// sooner ready again. In a roll the gun's back on the target `over` seconds in, and not before
+export const DASH = {
+  sp: 1050 * GK,
+  t: 0.17,
+  back: 2,
+  over: 0.42,
+  behind: { sp: 168, t: 0.24, keep: 0.12, cd: 0.75, land: 0.12 },
+};
 export function tryDash() {
   if (GS.state === 'play' && GS.P.held) {
     if (GS.P.dashCd > 0) {
@@ -408,7 +415,8 @@ export function tryDash() {
   GS.P.vy = (my / l) * D.sp;
   GS.P.dashT = D.t;
   GS.P.dashBack = back;
-  GS.P.tumble = DASH.over;
+  GS.P.tumble = back ? 0 : DASH.over;
+  GS.P.landT = 0;
   GS.P.dashCd = S.dashCd * (GS.P.dashBack ? D.cd : 1);
   GS.P.inv = Math.max(GS.P.inv, 0.3);
   if (GS.RUN && GS.RUN.metrics) GS.RUN.metrics.rolls++;

@@ -27,7 +27,7 @@ export async function run(b) {
     keys.add('d'); for (let i = 0; i < 40; i++) fr(); keys.clear(); for (let i = 0; i < 24; i++) fr();
     { const h = J(P, 0), a = J(P, 16), c = J(P, 20); out.feet = +Math.hypot((a[0] + c[0]) / 2 - h[0], (a[1] + c[1]) / 2 - h[1]).toFixed(1); }
     // a roll: the lowest any joint of him, or his pack, goes
-    // a dodge always goes as far: a roll 3.7 m; thrown back from what you aim at, 2.8 m
+    // a dodge always goes as far: a roll 3.7 m; thrown back from what you aim at, a hop of 2 m
     out.dash = [1, -1].map(d => { P.x = spot[0]; P.y = spot[1]; P.vx = P.vy = 0; P.aimA = P.bodyA = 0; P.dashCd = 0; keys.clear(); keys.add(d > 0 ? 'd' : 'a'); tryDash(); const x = P.x; for (let i = 0; i < 60 && P.dashT > 0; i++) fr(); keys.clear(); return [(P.x - x) * d, P.dashBack]; });
     P.x = spot[0]; P.y = spot[1]; for (let i = 0; i < 40; i++) fr();
     keys.add('d'); for (let i = 0; i < 20; i++) fr(); P.dashCd = 0; tryDash(); let low = 99;
@@ -52,8 +52,8 @@ export async function run(b) {
   await pg.close();
   check(!o.err, o.err);
   check(
-    Math.abs(o.dash[0][0] - 74) < 4 && !o.dash[0][1] && Math.abs(o.dash[1][0] - 57) < 4 && o.dash[1][1],
-    `a roll goes 3.7 m, backward 2.8 m: ${JSON.stringify(o.dash)}`
+    Math.abs(o.dash[0][0] - 74) < 4 && !o.dash[0][1] && Math.abs(o.dash[1][0] - 40) < 4 && o.dash[1][1],
+    `a roll goes 3.7 m, a hop back 2 m: ${JSON.stringify(o.dash)}`
   );
   check(o.stands, 'before you have taken a step you should stand there, posed');
   check(o.feet < 7, `stopped, your feet should come in under you: their middle ${o.feet} from your hips`);

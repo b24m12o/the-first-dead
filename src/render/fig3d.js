@@ -4357,15 +4357,6 @@ const ROLL_T = 0.56,
     [0.6, 0.98],
     [1, 1.5],
   ],
-  // (thrown back from what he aims at: the same roll the other way about, down on his seat, back over his shoulder and up
-  // on his feet, still facing it)
-  ROLL_BACK = [
-    [0, 1.3],
-    [0.14, 1.02],
-    [0.5, 0.56],
-    [0.78, 0.22],
-    [1, 0.1],
-  ],
   rollAt = (u, K = ROLL_KEYS) => {
     let i = 0;
     while (i < K.length - 2 && u > K[i + 1][0]) i++;
@@ -4373,41 +4364,41 @@ const ROLL_T = 0.56,
       [u1, b] = K[i + 1];
     return a + ((b - a) * (u - u0)) / (u1 - u0);
   };
-// (his legs in it once his hips are over his head: the recording's trail out straight behind him, from the dive it begins
-// with. Here the knees come in, his toes come down behind him and he's up off them, one foot ahead of the other)
-// how far through: the right leg's thigh, shin and foot, and the left's (rad, back of straight down)
-const BACK_LEG = [
-  [0, 1.45, 2.5, 2.1, 1.6, 2.6, 2.2],
-  [0.42, 0.85, 1.8, 1.35, 1.15, 1.95, 1.45],
-  [0.7, -0.1, 1.15, 0.7, 0.45, 1.5, 1.1],
-  [1, -0.85, 0.42, 0, 0, 1.05, 0.65],
-];
-function backRoll(u, C) {
-  const at = rollAt(u, ROLL_BACK);
-  fkSnap(FK2, FKR2, C, at, false);
-  const s = clamp((0.68 - at) / 0.46, 0, 1);
-  if (s <= 0) return;
-  let i = 0;
-  while (i < BACK_LEG.length - 2 && s > BACK_LEG[i + 1][0]) i++;
-  const A = BACK_LEG[i],
-    B = BACK_LEG[i + 1],
-    w = (s - A[0]) / (B[0] - A[0]),
-    m = lyS(0, 0.3, s);
-  FK3.set(FK2);
-  for (const [b, j, z] of [
-    [14, 1, 0.14],
-    [18, 4, -0.18],
-  ])
-    for (let n = 0; n < 4; n++) {
-      const a = n < 3 ? lerp(A[j + n], B[j + n], w) : Math.min(0.5, lerp(A[j + 2], B[j + 2], w)) * (1 - s),
-        o = (b + n) * 4;
-      FK3[o] = -Math.sin(z / 2) * Math.sin(a / 2);
-      FK3[o + 1] = Math.cos(z / 2) * Math.sin(a / 2);
-      FK3[o + 2] = Math.sin(z / 2) * Math.cos(a / 2);
-      FK3[o + 3] = Math.cos(z / 2) * Math.cos(a / 2);
-      fkMix(FK2, FK3, b + n, m);
-    }
-  FKR2[2] = lerp(FKR2[2], -0.6, m); // (down on whatever of him meets the ground: poseHeroFK)
+// the hop back from what he aims at, in seconds: off both feet, down on both, and up straight again from bent knees. He
+// gives at the knees and shoves off, folds a little over the gun as his hips go back, his feet come through under him to
+// land behind, and his weight comes down over them
+const HOP = { off: 0.06, down: 0.24, held: 0.33, end: 0.52, h: 7 };
+// s seconds in: how far his hips are up off (or let down from) where they are standing, in leg lengths, and his lean
+function hopAt(s) {
+  const u = clamp((s - HOP.off) / (HOP.down - HOP.off), 0, 1),
+    load = lyS(0, 0.035, s) * (1 - lyS(0.05, 0.1, s)),
+    land = lyS(HOP.down - 0.03, HOP.down + 0.05, s) * (1 - lyS(HOP.down + 0.07, HOP.end, s));
+  return {
+    load,
+    land,
+    air: 4 * u * (1 - u),
+    lean: 0.14 * lyS(0, 0.1, s) * (1 - lyS(HOP.down, HOP.end, s)) + 0.26 * land,
+  };
+}
+// where a foot of his is, s seconds in: held where it was till it shoves off, through the air, and held where it lands
+// (n 0 his right, the back one; 1 his left). at: where it would land, were he there now
+function hopFoot(L, n, s, at) {
+  const t0 = n ? 0.045 : 0.075, // (his front foot leaves first, and is down last)
+    t1 = n ? HOP.down + 0.015 : HOP.down - 0.02,
+    u = clamp((s - t0) / (t1 - t0), 0, 1),
+    e = u * u * (3 - 2 * u);
+  if (u < 1 || !L.hd) {
+    L.gx = at[0];
+    L.gy = at[1];
+    L.hd = u >= 1;
+  }
+  return {
+    x: lerp(L.hx, L.gx, e),
+    y: lerp(L.hy, L.gy, e),
+    up: Math.sin(Math.PI * u),
+    // (up on its toes as it shoves off, toes down through the air, and flat once it's taken his weight)
+    pit: 0.75 * lyS(0.01, t0 + 0.03, s) * (1 - lyS(t1 - 0.05, t1 + (n ? 0.03 : 0.09), s)),
+  };
 }
 // what of him meets the ground as he goes over: the pack's corners and its bedroll, his helmet, knees and seat (each: the
 // bone it rides, and where from its joint, in the model's units)
@@ -4625,7 +4616,15 @@ function poseHeroFK(p, D, o) {
   // the feet step in under him, the one in the air first (it ran on to the next foot down, and he hung there on his
   // toes, both feet behind him)
   if (started) p._fph = Math.floor(p._fph || 0) + 0.5;
-  const rate = cyc > 0.01 && sL > 0.25 ? sL / cyc : 0;
+  // hopping back: how far in, s, and how much of him it has (his stride waits for him to land)
+  if (p.dashT > 0 && p.dashBack && !(t - (p._hopT0 ?? -9) < HOP.end)) {
+    p._hopT0 = t;
+    p._hopNew = true;
+  }
+  const hopS = t - (p._hopT0 ?? -9),
+    hop = hopS >= 0 && hopS < HOP.end && !(p.dashT > 0 && !p.dashBack) ? hopAt(hopS) : null,
+    hopK = hop ? lyS(0, 0.03, hopS) * (1 - lyS(HOP.held, HOP.end, hopS)) : 0,
+    rate = cyc > 0.01 && sL > 0.25 && !(hop && hopS < HOP.held) ? sL / cyc : 0;
   if (rate > 0) {
     p._fph = (p._fph || 0) + dt * rate;
   } else p._fph ??= 0; // (never yet moved)
@@ -4668,21 +4667,15 @@ function poseHeroFK(p, D, o) {
     if (work > 0.01) for (let b = 1; b <= 5; b++) fkMix(FKQ, FK2, b, 0.6 * work);
   }
   // the dodge roll: the recording's roll, through in half a second, the way it was thrown; then back on its feet and
-  // round to the aim. Thrown back from what he aims at, he goes over backward, facing it all the way (backRoll)
-  if (p.dashT > 0 && !(t - (p._rollT0 ?? -9) < (p._rollD || ROLL_T) + 0.05)) {
-    const da = p.dashA ?? yaw;
+  // round to the aim. Thrown back from what he aims at it's a hop, on his feet and on his aim (hopAt)
+  if (p.dashT > 0 && !p.dashBack && !(t - (p._rollT0 ?? -9) < (p._rollD || ROLL_T) + 0.05)) {
     p._rollT0 = t;
-    p._rollB = !!p.dashBack;
-    p._rollA = p._rollB ? da + Math.PI : da;
+    p._rollA = p.dashA ?? yaw;
     p._rollD = ROLL_T;
   }
   const rollU = (t - (p._rollT0 ?? -9)) / (p._rollD || ROLL_T);
   let rollK = rollU >= 0 && rollU < 1 ? lyS(0, 0.17, rollU) * (1 - lyS(0.74, 1, rollU)) : 0;
-  if (rollK > 0 && p._rollB) {
-    backRoll(rollU, C.roll);
-    for (let b = 0; b < 22; b++) fkMix(FKQ, FK2, b, rollK);
-    for (let j = 0; j < 3; j++) FKR[j] += (FKR2[j] - FKR[j]) * rollK;
-  } else if (rollK > 0) {
+  if (rollK > 0) {
     fkSnap(FK2, FKR2, C.roll, rollAt(rollU), false);
     for (let b = 0; b < 22; b++) fkMix(FKQ, FK2, b, rollK);
     for (let j = 0; j < 3; j++) FKR[j] += (FKR2[j] - FKR[j]) * rollK;
@@ -4791,6 +4784,7 @@ function poseHeroFK(p, D, o) {
         0.4 * hmgK +
         (hmgK && p.hmg.w ? 0.045 * Math.abs(p.hmg.w) * hmgK : 0) + // (his weight into it as he shoves it round)
         0.62 * pb +
+        (hop ? hop.lean : 0) +
         0.5 * (p.lean || 0) +
         0.1 * (p.bow || 0) +
         (task ? task.lean * task.e : 0)) *
@@ -4878,6 +4872,7 @@ function poseHeroFK(p, D, o) {
       // (his knees take the stop: down into it, and up)
       const brake = Math.max(0, -acc[0]) * (1 - allK);
       sink = (0.09 * brake + 0.05 * wJog + 0.07 * thD + 0.09 * Math.max(0, bl.x) + 0.08 * hmgK) * Hl;
+      if (hop) sink = lerp(sink, 0, hopK) + (0.1 * hop.load + 0.2 * hop.land) * Hl - HOP.h * hop.air;
       J[0] = [p.x + rr[0], p.y + rr[1], r[0][2] * k[1] + FKR[2] * Hl - sink];
       if (p.gone) p._lay = { yaw: yawR, x: J[0][0], y: J[0][1] }; // (as they lie: they may get up from it, actors/turned.js)
       if (thF && still) {
@@ -4935,6 +4930,41 @@ function poseHeroFK(p, D, o) {
           L.ry += L.py || 0;
           L.pw = L.px = L.py = 0;
         };
+      if (hop && hopS < HOP.held && allK === 0) {
+        // (off the ground and down again, each foot where it is in the street: he goes back over them, not they with him)
+        if (p._hopNew) {
+          L.hx = L.lx ?? ank[0];
+          L.hy = L.ly ?? ank[1];
+          L.hz = (L.lz ?? 0) - r[ti + 2][2] * k[1];
+          L.hd = false;
+        }
+        const c = Math.cos(aim),
+          s = Math.sin(aim),
+          left = Math.max(0, HOP.down - hopS),
+          f = (i ? 0.2 : -0.24) * Hl,
+          q = (i ? -0.16 : 0.2) * Hl,
+          F = hopFoot(L, i, hopS, [J[0][0] + p.vx * left + f * c - q * s, J[0][1] + p.vy * left + f * s + q * c]),
+          tg = [F.x, F.y, r[ti + 2][2] * k[1] + 0.3 * Hl * F.up + 0.1 * Hl * F.pit + L.hz * (1 - lyS(0, 0.08, hopS))],
+          // (his knees point the way he aims, and in and out of it the way his stride has them)
+          kn = lerp3(
+            nrm(kneeTo(J[ti + 1], mul(add(J[ti], tg), 0.5), yawR, Hl)),
+            [Math.cos(aim + (i ? -0.15 : 0.3)), Math.sin(aim + (i ? -0.15 : 0.3)), 0.2],
+            lyS(0, 0.07, hopS) * (1 - 0.9 * lyS(HOP.down, HOP.held, hopS))
+          ),
+          [, E] = limb(D, o, ti, ti + 1, R[0], J[ti], tg, kn, k, [R[ti], R[ti + 1]]),
+          Rf = slerpR(R[ti + 2], mm(Rz(aim + (i ? -0.15 : 0.35)), Ryb(F.pit)), lyS(0, 0.05, hopS));
+        D3(ti + 2, Rf, E);
+        D3(ti + 3, Rf, add(E, mv(Rf, sc3(sub(r[ti + 3], r[ti + 2]), k))));
+        // (and handed on to his stride from there)
+        L.on = false;
+        L.rx = E[0] - ank[0];
+        L.ry = E[1] - ank[1];
+        L.vx = L.vy = L.pw = L.px = L.py = 0;
+        L.lx = E[0];
+        L.ly = E[1];
+        L.lz = E[2];
+        continue;
+      }
       settle(L, dt);
       if (!down) {
         if (L.on) free();
@@ -4980,7 +5010,11 @@ function poseHeroFK(p, D, o) {
         }
       }
       const fk = lad ? lad.footK[i] : 0;
-      if (!fk && !L.on && sink < 0.05 && Math.hypot(L.rx, L.ry) < 0.05 && Math.hypot(L.vx, L.vy) < 1) continue;
+      L.lz = ank[2] + lift + sink;
+      L.lx = ank[0] + ox + L.rx;
+      L.ly = ank[1] + oy + L.ry;
+      if (!fk && !L.on && Math.abs(sink) < 0.05 && Math.hypot(L.rx, L.ry) < 0.05 && Math.hypot(L.vx, L.vy) < 1)
+        continue;
       const own = [ank[0] + ox + L.rx, ank[1] + oy + L.ry, ank[2] + lift + sink * (i === 0 ? 1 - kK : 1)],
         tg = fk > 0 ? lerp3(own, lad.feet[i], fk) : own,
         mid = mul(add(J[ti], ank), 0.5),
@@ -4998,6 +5032,8 @@ function poseHeroFK(p, D, o) {
       D3(ti + 3, R[ti + 3], toe);
     }
   }
+  p._hopNew = false;
+  p._hop = !!hop && hopS < HOP.held; // (inertia.js: his feet are that quick on purpose)
   if (dK > 0) {
     if (p.npc && !p.gone) takeHand(p, D, o, { J, R, k, t, dt, Hl });
     // fallen, the gun stays in the right hand; as that hand's planted to push up off, the gun lies flat under it
