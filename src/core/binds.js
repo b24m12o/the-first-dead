@@ -24,7 +24,7 @@ export const FIXED_ROWS = [
   ['Swap gun', '1–9 · mouse wheel'],
   ['Move (also)', 'Arrow keys'],
   ['Level-up cards (open · later)', 'Tab'],
-  ['Start the night', 'Enter'],
+  ['Start the night sooner', 'Enter'],
   ['Pause', 'Esc · P'],
   ['Mute · music', 'M · N'],
 ];
@@ -110,11 +110,11 @@ export const PAD_NAME = {
 };
 // the whole pad, for the Controls card: one line of its own under the keys (it is far too long for a key cap)
 export const PAD_KEYS =
-  'Gamepad · left stick move · right stick aim · RT fire · A roll · B shove · X reload · Y ability · RB next gun · LB wheel (tap: last gun) · LT trap · D-pad up: cards · D-pad right: switch trap · Back starts the night · Start pause';
+  'Gamepad · left stick move · right stick aim · RT fire · A roll · B shove · X reload · Y ability · RB next gun · LB wheel (tap: last gun) · LT trap · D-pad up: cards · D-pad right: switch trap · Back starts the night sooner · Start pause';
 export const PAD_HINT =
   'Left stick move · right stick aim · RT fire · X reload · A roll · B shove · Y ability · RB next gun · hold LB wheel';
 export const padOn = () => !!(GS.pad && GS.pad.on);
-// the keys the HUD names for its own prompts (Enter to start, Tab for the cards), as they are on what you're holding
+// the keys the HUD names for its own prompts (Enter to skip, Tab for the cards), as they are on what you're holding
 export const ENTER = () => (padOn() ? 'Back' : 'Enter');
 export const CARDS = () => (padOn() ? 'D-pad up' : 'Tab');
 // a line written with the default keys in it (the radio's voiced tips say 'Press E'): as shown, the keys you have

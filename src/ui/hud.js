@@ -336,7 +336,7 @@ export function updateHud() {
   const left = GS.queue.length + GS.enemies.length,
     sg = GS.RUN.sg,
     quiet = sg && sg.lull > 0 && GS.enemies.filter(e => !e.dead && !e.dormant).length <= 3;
-  // the morning: what starts the night, and what's known of it. No countdown: it starts when you say so
+  // the morning: the night's near, and what's known of it. No countdown: one line that stays till it starts
   const first = hordeWaits(),
     dawnCd = first || (canStart() && !(GS.P && GS.P.ride));
   const turned = hc.dawnCd !== dawnCd;
@@ -346,10 +346,10 @@ export function updateHud() {
     $('waveSub').hidden = dawnCd;
   }
   if (dawnCd) {
-    setT('dawnN', GS.RUN.hm ? `starts horde ${GS.wave + (first ? 0 : 1)}` : `starts night ${GS.wave + 1}`);
+    setT('dawnN', `${GS.RUN.hm ? `Horde ${GS.wave + (first ? 0 : 1)}` : `Night ${GS.wave + 1}`} starts soon`);
     setT('dawnWhat', first ? '' : tonight());
   }
-  if (turned && GS.bannerT > 0) seatBig($('banner')); // (the panel's a line taller, or shorter: the line under it lay over how to start)
+  if (turned && GS.bannerT > 0) seatBig($('banner')); // (the panel's a line taller, or shorter: the line under it lay over it)
   setT(
     'waveSub',
     !GS.wave
