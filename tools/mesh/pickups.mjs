@@ -4,6 +4,7 @@
 // bone, in those shapes' own units (fig3d.js scales them to the street), z up, lying on z = 0. Painted corner by
 // corner in their own colours (region 99, gCol), not by region: a medkit's white cross, an ammo can's stencils.
 import { readFileSync } from 'node:fs';
+import { laid } from './guns.mjs';
 import { REGION } from './humanoid.mjs';
 
 const SRC = readFileSync(new URL('../../src/render/shapes/pickups.js', import.meta.url), 'utf8');
@@ -127,8 +128,8 @@ void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; gCol=buckles(p)<bands(p)?hx(0x2324
 };
 // the supply crate and the weapon case once they're open (src/world/opened.js): the very same shapes, cut where the lid
 // meets the box, with an inside: the crate's bare wood, packing paper and two cartons emptied into your pouches; the
-// case's grey foam, with the shape of the gun it held cut out of it. Shut, the two halves are the one it came down as
-const cut = (k, name, z, inside, stuff, paint, lid) => {
+// case's grey foam, with the shape of the very gun it held cut out of it (or of the gun parts, in a case of those). Shut, the two halves are the one it came down as
+const cut = (k, name, z, inside, stuff, paint, lid, more = '') => {
   const M = PICKUPS['pk_' + name],
     [lo, hi] = M.BOUNDS;
   return {
@@ -137,7 +138,7 @@ const cut = (k, name, z, inside, stuff, paint, lid) => {
     MRES: 0.7,
     GLSL: M.GLSL.replace(
       /float model\(vec3 p\)\{[^\n]*\n[\s\S]*$/,
-      `float inn(vec3 p){ return ${inside}; }
+      `${more}float inn(vec3 p){ return ${inside}; }
 float stuff(vec3 p){ return ${stuff}; }
 float shell(vec3 p){ return max(max(map(p),${lid ? `${z.toFixed(2)}-p.z` : `p.z-${z.toFixed(2)}`}),-inn(p)); }
 float model(vec3 p){ return min(shell(p),stuff(p)); }
@@ -148,10 +149,24 @@ void attrs(vec3 p){ gPart=0; gU=0.5; gReg=99; vec2 e=vec2(0.1,-0.1);
     ),
   };
 };
-const FOAM = 'gCol=hx(0x3c4044)*(0.86+0.24*fbm(p.xy*1.4));',
-  // (a rifle lying on its side: its barrel, its body and stock, the magazine and the grip)
-  GUN =
-    'min(min(sdBox(p,vec3(15.0,1.2,4.4),vec3(9.6,0.9,2.0),0.3),sdBox(p,vec3(-3.0,0.6,4.4),vec3(10.0,2.4,2.0),0.6)),min(min(sdBox(p,vec3(-18.0,-0.2,4.4),vec3(6.4,3.0,2.0),0.6),sdBox(p,vec3(0.6,-4.0,4.4),vec3(1.7,3.4,2.0),0.4)),sdBox(p,vec3(-9.0,-3.4,4.4),vec3(1.4,2.6,2.0),0.4)))';
+// (its foam; darker down in what's cut out of it)
+const FOAM = 'gCol=hx(0x3c4044)*(0.86+0.24*fbm(p.xy*1.4))*mix(0.42,1.0,smoothstep(2.2,3.9,p.z));',
+  FLOOR = 1.5, // how far down it's cut
+  // what a case of gun parts holds: a scope, a barrel, a magazine and a box of rounds
+  PARTS =
+    'min(min(min(sdCap(p,vec3(-21.0,-3.2,4.0),vec3(-6.0,-3.2,4.0),1.5,1.5),min(sdBox(p,vec3(-21.6,-3.2,4.0),vec3(2.4,2.3,2.6),0.3),sdBox(p,vec3(-6.0,-3.2,4.0),vec3(1.8,1.9,2.6),0.3))),sdCap(p,vec3(-22.6,4.0,4.0),vec3(6.0,4.0,4.0),1.2,1.2)),min(sdBox(vec3(p.x-0.03*p.y*p.y,p.yz),vec3(4.4,-2.6,4.0),vec3(2.2,3.6,2.6),0.3),sdBox(p,vec3(17.4,0.0,4.0),vec3(5.6,4.6,2.6),0.4)))';
+// the foam for one gun: lying on its side, its muzzle to the right and its sights to the hinge, as big as it is in your
+// hands, or as big as the case will take
+const LIFE = 1.587, // (a figure's unit in the case's: fig3d.js FIGK over the case's own scale, pickups3d.js)
+  ROOM = [51.5, 14.6];
+const foamFor = name => {
+  const { glsl, lo, hi } = laid(name),
+    k = Math.min(LIFE, ...ROOM.map((r, i) => r / (hi[i] - lo[i]))),
+    mid = i => ((lo[i] + hi[i]) / 2).toFixed(3);
+  return `${glsl}float bed(vec3 p){ vec2 q=vec2(p.x,-p.y)/${k.toFixed(3)}+vec2(${mid(0)},${mid(1)});
+  float d=min(laid(q),sdBox(vec3(q,0.0),vec3(1.6,0.3,0.0),vec3(1.2,0.6,1.0),0.0)); return (d-0.3)*${k.toFixed(3)}; } // (a finger's room round it, and none left standing inside its trigger guard)
+`;
+};
 PICKUPS.pk_cratebox = cut(
   7,
   'crate',
@@ -170,5 +185,12 @@ PICKUPS.pk_cratelid = cut(
   'gCol=hx(0x9c8259)*(0.76+0.32*fbm(vec2(p.x*0.25,p.y*1.6))); if(abs(abs(p.x)-8.2)<1.4) gCol=hx(0x6f5a3c);',
   true
 );
-PICKUPS.pk_wcasebox = cut(8, 'wcase', 4.0, `max(${GUN},1.6-p.z)`, '99.0', FOAM, false);
+const deep = d => `max(${d},${FLOOR.toFixed(1)}-p.z)`;
+PICKUPS.pk_wcasebox = cut(8, 'wcase', 4.0, deep(PARTS), '99.0', FOAM, false);
+// (every gun the convoy sends: src/game/arsenal.js GUN_LADDER, and the bosses' two)
+for (const g of ['shotgun', 'smg', 'rifle', 'hunter', 'lmg', 'auto', 'launcher'])
+  PICKUPS['pk_wcasebox_' + g] = {
+    ...cut(8, 'wcase', 4.0, deep('bed(p)'), '99.0', FOAM, false, foamFor(g)),
+    MRES: 0.5,
+  };
 PICKUPS.pk_wcaselid = cut(8, 'wcase', 4.0, 'sdBox(p,vec3(0.0,0.0,3.6),vec3(27.2,8.0,1.9),0.5)', '99.0', FOAM, true);
