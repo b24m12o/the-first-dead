@@ -20,7 +20,7 @@ import { dropCrate } from './combat.js';
 import { bump } from './challenges.js';
 import { bark, heroSay } from '../audio/barks.js';
 import { HORDE_J } from './route.js';
-import { spawnRing } from './waves.js';
+import { bossNight, spawnRing } from './waves.js';
 
 GS.horde = null;
 // the small one of the campaign's second night: this many (0: tonight's isn't it)
@@ -33,8 +33,13 @@ export const hordeSize = w =>
       : Math.round(w <= 4 ? 200 : w <= 8 ? 250 : w <= 12 ? 300 : 340);
 const DIRS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
 const dirName = a => DIRS[Math.round((((a % TAU) + TAU) % TAU) / (TAU / 8)) % 8];
-// where it comes in: open ground near the map's edge that connects to you, as far from you as the map allows
-function entry(away) {
+// where it comes in: open ground near the map's edge that connects to you, COME_FROM of walking away or as near that as
+// the map allows, out of your sight. (It used to be the far end of the map, whatever that was: from the top of
+// St. Mary's, over 1800 units at a walk. The HORDE label stood at the bottom of the screen with nothing under it, and
+// then the horde came in a thin line, the last of it a minute behind the first.) A boss's horde and the last
+// night's flood still come from as far as they can: you have a fight on your hands while they do
+const COME_FROM = 800;
+function entry(away, far = false) {
   const P = GS.P;
   let best = null,
     bd = -1;
@@ -47,8 +52,9 @@ function entry(away) {
     if (grid[i] || !(flow[i] < 65535)) continue;
     const x = (tx + 0.5) * TILE,
       y = (ty + 0.5) * TILE,
+      gap = d2(x, y, P.x, P.y),
       d =
-        d2(x, y, P.x, P.y) *
+        (far ? gap : gap < 620 * 620 ? 1e-6 : 1 / (120 + Math.abs((flow[i] / 2) * TILE - COME_FROM))) *
         rand(0.8, 1) *
         (away && Math.abs(angDiff(Math.atan2(y - P.y, x - P.x), away)) < 1.6 ? 0.05 : 1); // a second column comes from another side
     if (d > bd) {
@@ -74,7 +80,7 @@ function aim(H, x, y, L = H.lure) {
 // roaming, it doesn't walk straight onto you: its route runs past you, a block or so to one side, closer each time
 function pass(H) {
   const a = Math.atan2(H.y - GS.P.y, H.x - GS.P.x) + (H.side * Math.PI) / 2,
-    off = Math.max(120, 420 - H.roamT * 4);
+    off = Math.max(120, 420 - H.roamT * 4) * GK; // (inside what they can see of you: further out it went by, or stood, just off the screen)
   aim(H, GS.P.x + Math.cos(a) * off, GS.P.y + Math.sin(a) * off);
 }
 // finale: the last night's evac. The rotors are the loudest thing in the county, and every one of the dead comes
@@ -105,13 +111,14 @@ function arrive(H) {
     if (up.length) bark(pick(up), 'hear', 1.2); // far off yet: they hear it before anyone sees it
   }
   // (the small one comes from down the street, not in off the map's edge: it's on you while you're still talking about it)
-  const [x, y] = H.small ? spawnRing(1050 / GK, 1350 / GK) : entry();
+  const far = H.finale || bossNight(GS.wave);
+  const [x, y] = H.small ? spawnRing(1050 / GK, 1350 / GK) : entry(undefined, far);
   H.x = x;
   H.y = y;
   H.a = Math.atan2(y - GS.P.y, x - GS.P.x);
   H.ents = [[x, y]];
   if (H.finale || (GS.RUN.hm ? GS.wave >= 5 : GS.wave >= 11)) {
-    const e2 = entry(H.a);
+    const e2 = entry(H.a, far);
     H.ents.push(e2);
     H.a2 = Math.atan2(e2[1] - GS.P.y, e2[0] - GS.P.x);
   } // late hordes split: two masses from two sides, meeting on you
@@ -358,7 +365,7 @@ export function tickHorde(dt) {
       H.reT = 10;
       pass(H);
     } // it follows the scent: every ten seconds the route bends toward where you are now, to pass you close by
-    if (H.roamT > (H.small ? 5 : GS.RUN.hm ? 12 : 80)) alertAll(H); // in Horde Mode it doesn't search long: it comes
+    if (H.roamT > (H.small ? 5 : 8)) alertAll(H); // it doesn't search long: it has your scent, and it comes
     H.growlT -= dt;
     if (H.growlT <= 0 && m) {
       H.growlT = rand(1.2, 2.4);
