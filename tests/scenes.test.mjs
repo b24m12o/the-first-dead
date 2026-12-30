@@ -7,12 +7,19 @@ export const name = 'story: the opening, and what came of the driver';
 const kit = `const fr = n => { for (let i = 0; i < n; i++) { if (GS.state === 'levelup') { GS.state = 'play'; $('levelup').hidden = true; } zoomK(cineZoom(1/60)); update(1/60); tickWorld(1/60); updateCamera(1/60); GS.P.hp = S.maxHp; } };
   const said = l => GS.radioQ.some(q => q.t === l) || !!(GS.radioCur && GS.radioCur.t === l);
   // (the hands, and what's in them, from one step to the next: a move, never a jump)
-  let was = null, jump = [0, ''];
+  let was = null, jump = [0, ''], wave = [0, ''], over = 0, wrist = null;
   const hands = () => { const at = {}, T = CINE.t;
     for (const d of GS.decor) if (['roller', 'welder', 'shield'].includes(d.kind)) at[d.kind] = [d.x, d.y, d.z];
-    for (const p of [GS.P, GS.truck && GS.truck.driver]) if (p && p.task) { at[(p.npc ? 'driver' : 'your') + ' right'] = [...p.task.R]; at[(p.npc ? 'driver' : 'your') + ' left'] = [...p.task.L]; }
+    for (const p of [GS.P, GS.truck && GS.truck.driver]) if (p && p.task && (p.task.kr || p.task.kl)) { at[(p.npc ? 'driver' : 'your') + ' right'] = [...p.task.R]; at[(p.npc ? 'driver' : 'your') + ' left'] = [...p.task.L]; }
     if (was) for (const k in at) if (was[k]) { const d = Math.hypot(...at[k].map((v, i) => v - was[k][i])); if (d > jump[0]) jump = [+d.toFixed(2), k + ' at ' + T.toFixed(2)]; }
     was = at; };
+  // (waving, a recorded move: his hands as he's drawn, how far they go in a step and for how long they're both over his shoulders)
+  const waving = () => { const P = GS.P, T = CINE.t; if (T < 7.2 || T > 13.2) return;
+    fig3dFrame(); drawHero3D(P); const C = rowCopy(P); if (!C) return;
+    const at = b => [0, 1, 2].map(i => { const o = b * 12 + i * 4, r = C.rest[b]; return C.row[o] * r[0] + C.row[o + 1] * r[1] + C.row[o + 2] * r[2] + C.row[o + 3]; });
+    const w = [9, 13].map(at); if (w[0][2] > at(7)[2] && w[1][2] > at(11)[2]) over++;
+    if (wrist) w.forEach((h, i) => { const d = Math.hypot(...h.map((v, j) => v - wrist[i][j])); if (d > wave[0]) wave = [+d.toFixed(2), T.toFixed(2)]; });
+    wrist = w; };
   const clean = () => ({ st: GS.state, fly: !!GS.flyby, lit: !!GS.sceneLit, ear: !!GS.ear, see: GS.seeIn || 0, cam: !!cam.cine, cine: document.body.classList.contains('cine'), black: $('fade').classList.contains('on') });`;
 const back = c => c.st === 'play' && !c.fly && !c.lit && !c.ear && !c.see && !c.cam && !c.cine && !c.black;
 export async function run(b) {
@@ -23,7 +30,7 @@ export async function run(b) {
   for (const at of [0, 0.5, 4.5, 7, 11]) {
     const r =
       await go(`initAudio(); GS.meta.tutDone = true; GS.meta.opened = 0; GS.radioCur = null; begin(false); const P = GS.P;
-      o.on = GS.state; o.kneel = P.kneel; if (${at}) { fr(${Math.round(at * 60)}); o.mid = GS.state; cineSkip(); } else { let n = 0; const x = P.x, y = P.y; o.fast = o.far = o.hung = o.up = 0; while (GS.state === 'cine' && n < 60 * 30) { fr(1); hands(); n++; o.fast = Math.max(o.fast, Math.hypot(P.vx, P.vy)); o.far = Math.max(o.far, Math.hypot(P.x - x, P.y - y)); const H = GS.flyby; if (H && Math.hypot(H.hx - WW / 2, H.hy - WH / 2) < 190) o.hung++; if (P.task && P.task.R[2] > 45 && P.task.L[2] > 45) o.up++; } o.took = n / 60; o.jump = jump; }
+      o.on = GS.state; o.kneel = P.kneel; if (${at}) { fr(${Math.round(at * 60)}); o.mid = GS.state; cineSkip(); } else { let n = 0; const x = P.x, y = P.y; o.fast = o.far = o.hung = o.up = 0; while (GS.state === 'cine' && n < 60 * 30) { fr(1); hands(); waving(); n++; o.fast = Math.max(o.fast, Math.hypot(P.vx, P.vy)); o.far = Math.max(o.far, Math.hypot(P.x - x, P.y - y)); const H = GS.flyby; if (H && Math.hypot(H.hx - WW / 2, H.hy - WH / 2) < 190) o.hung++; } o.took = n / 60; o.jump = jump; o.up = over; o.wave = wave; }
       o.c = clean(); o.dead = GS.enemies.length; o.near = Math.min(...GS.enemies.map(e => Math.hypot(e.x - P.x, e.y - P.y))); fr(130); o.knee = P.kneel || 0; o.zoom = CINE.zoom; o.said = said(RADIO.n1); o.roller = theRoller().lift;
       o.free = !solidPt(P.x, P.y); GS.radioQ.length = 0; GS.radioCur = null; GS.enemies.length = 0; startWave(); o.twice = said(RADIO.n1); begin(false); o.again = GS.state;`);
     const w = `${at ? 'skipped at ' + at + ' s' : 'watched'}: ${JSON.stringify(r)}`;
@@ -38,6 +45,7 @@ export async function run(b) {
       at || (r.fast < 30 && r.far < 45 && r.hung > 120 && r.up > 90),
       `it stops over the sign and you signal to it, and you never go after it, ${w}`
     );
+    check(at || (r.wave[0] > 0.5 && r.wave[0] < 3.2), `your arms go up, wave and come down with no jump, ${w}`);
     check(r.dead === 3 && r.near > 130, `the first of them are on their way, not on you, ${w}`);
     check(r.said && !r.twice, `what the convoy said is said, and once, ${w}`);
     check(r.again === 'play', `the next run starts without it, ${w}`);

@@ -36,6 +36,7 @@ const SHAPE = {
     t: [0.3, 0.2, 0.1],
     at: [5.4, 0.6],
   },
+  spread: { f: all([0.12, 0.2, 0.12]), t: [-0.05, 0.05, 0.05], at: [5.4, 0.6] }, // held up to be seen (as loose is, but open)
 };
 for (const S of Object.values(SHAPE)) S.v = [...S.f.flat(), ...S.t, ...S.at];
 const NV = 17; // (twelve joints of the fingers, three of the thumb, and the two of where)

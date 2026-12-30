@@ -41,7 +41,8 @@ const MAP = [
 ];
 // the clips: [ours, file, from, to (seconds: a steady stretch of it), mirrored (its left for its right), once (a move
 // played through once, not a loop: kept whole, facing as it faced at its start, its travel kept as a speed and a
-// direction and the hips about the straight line from where they began to where they ended)]
+// direction and the hips about the straight line from where they began to where they ended), again: [from there, back to
+// there] once more on the way, two moments of it alike, one run into the other]
 const CLIPS = STROKES
   ? [
       ['chop', '079/79_01.bvh', 2.25, 3.55, 0, 1], // chopping wood: up over the right shoulder, down (0.68 s in), and held there
@@ -64,6 +65,7 @@ const CLIPS = STROKES
       ['shufM', '006/06_08.bvh', 0.5, 2.7, 1],
       ['bstep', '076/76_11.bvh', 0.6, 2.9], // quick large steps backwards (the dodge, backing off)
       ['run', '016/16_45.bvh', 0.05, 1.12], // run/jog: a natural run at about the hero's pace
+      ['wave', '014/14_26.bvh', 9.65, 13.05, 0, 1, [12.1, 10.37]], // direct traffic, wave: both arms up from hanging, swept in and out over the head, and dropped
       ['kick', '086/86_01.bvh', 32.3, 33.55, 0, 1], // kick: a front kick off the right foot, knee up, out at the belly and back down (the shove)
     ];
 // a bone's other-side twin (mirrored clips take it)
@@ -109,8 +111,20 @@ function quat(m) {
   return w < 0 ? [-x, -y, -z, -w] : [x, y, z, w];
 }
 const ang = a => Math.atan2(Math.sin(a), Math.cos(a));
+// pose a (its bones' turns Q, its root r) moved toward b's by w
+function run(a, b, w) {
+  for (let q = 0; q < 22; q++) {
+    let dd = 0;
+    for (let j = 0; j < 4; j++) dd += a.Q[q * 4 + j] * b.Q[q * 4 + j];
+    const sg = dd < 0 ? -1 : 1;
+    for (let j = 0; j < 4; j++) a.Q[q * 4 + j] += (b.Q[q * 4 + j] * sg - a.Q[q * 4 + j]) * w;
+    const l = Math.hypot(...a.Q.slice(q * 4, q * 4 + 4));
+    for (let j = 0; j < 4; j++) a.Q[q * 4 + j] /= l;
+  }
+  for (let j = 0; j < 3; j++) a.r[j] += (b.r[j] - a.r[j]) * w;
+}
 const OUT = {};
-for (const [key, file, a0, a1, mir, once] of CLIPS) {
+for (const [key, file, a0, a1, mir, once, again] of CLIPS) {
   const B = readBVH(DATA + '/' + file),
     J = n => B.joints.findIndex(j => j.name === n),
     idx = MAP.map(([, m, e]) => [J(m), e ? J(e) : -1]),
@@ -169,7 +183,10 @@ for (const [key, file, a0, a1, mir, once] of CLIPS) {
     }
     const h0 = Math.atan2(sy, sx),
       i1 = S.length - 1,
-      T = i1 * B.dt,
+      // (done again: where it's run back from, and how far back)
+      cut = again ? Math.round(again[0] / B.dt) - f0 : i1 + 1e4,
+      back = again ? Math.round((again[0] - again[1]) / B.dt) : 0,
+      T = (i1 + back) * B.dt,
       dx = S[i1].hip[0] - S[0].hip[0],
       dy = S[i1].hip[1] - S[0].hip[1],
       N = Math.max(2, Math.round(T * 30)),
@@ -184,17 +201,24 @@ for (const [key, file, a0, a1, mir, once] of CLIPS) {
       Ms = i => Array.from({ length: 22 }, (_, b) => mm(mm(Ru, mm(mm(C, S[i].p.R[idx[b][0]]), CT)), REB[b])),
       M0 = Ms(0),
       FOOT = { 16: 15, 17: 15, 20: 19, 21: 19 };
-    for (let k = 0; k <= N; k++) {
-      const i = Math.round((i1 * k) / N),
-        q = S[i],
+    const at = i => {
+      const q = S[i],
         u = i / i1,
         d = [q.hip[0] - (S[0].hip[0] + dx * u), q.hip[1] - (S[0].hip[1] + dy * u)],
         M = Ms(i),
         Q = [];
       for (const b in FOOT) M[b] = mm(M[FOOT[b]], mm(tr(M0[FOOT[b]]), M0[b]));
       for (let b = 0; b < 22; b++) Q.push(...quat(M[b]));
-      frames.push(Q.map(q3));
-      root.push([(c * d[0] - sn * d[1]) / H, (sn * d[0] + c * d[1]) / H, (q.hip[2] - ground - H0) / H].map(q3));
+      return { Q, r: [(c * d[0] - sn * d[1]) / H, (sn * d[0] + c * d[1]) / H, (q.hip[2] - ground - H0) / H] };
+    };
+    const over = Math.round(0.14 / B.dt); // (half as long as the one's run into the other)
+    for (let k = 0; k <= N; k++) {
+      const i = Math.round(((i1 + back) * k) / N),
+        w = Math.max(0, Math.min(1, (i - cut + over) / (2 * over))),
+        a = at(w < 1 ? i : i - back);
+      if (w > 0 && w < 1) run(a, at(i - back), w * w * (3 - 2 * w));
+      frames.push(a.Q.map(q3));
+      root.push(a.r.map(q3));
     }
     OUT[key] = {
       src: 'cmu',
@@ -310,15 +334,7 @@ for (const [key, file, a0, a1, mir, once] of CLIPS) {
     if (u > 0 && i0 - (i1 - i) >= 0) {
       const b = one(i0 - (i1 - i)),
         w = u * u * (3 - 2 * u);
-      for (let q = 0; q < 22; q++) {
-        let dd = 0;
-        for (let j = 0; j < 4; j++) dd += a.Q[q * 4 + j] * b.Q[q * 4 + j];
-        const sg = dd < 0 ? -1 : 1;
-        for (let j = 0; j < 4; j++) a.Q[q * 4 + j] += (b.Q[q * 4 + j] * sg - a.Q[q * 4 + j]) * w;
-        const l = Math.hypot(...a.Q.slice(q * 4, q * 4 + 4));
-        for (let j = 0; j < 4; j++) a.Q[q * 4 + j] /= l;
-      }
-      for (let j = 0; j < 3; j++) a.r[j] += (b.r[j] - a.r[j]) * w;
+      run(a, b, w);
     }
     frames.push(a.Q.map(q3));
     root.push(a.r);

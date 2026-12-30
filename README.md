@@ -16,7 +16,7 @@ Library](https://quaternius.com/packs/universalanimationlibrary.html) and [Unive
 2](https://quaternius.com/packs/universalanimationlibrary2.html), released under CC0 (no rights reserved);
 `tools/anim/ual.mjs` turns them into `src/render/motion.js`.
 
-The zombies' shambles, the limp, the drunk's stagger and the hero's backpedal and sidestep come from the Carnegie
+The zombies' shambles, the limp, the drunk's stagger and the hero's backpedal, sidestep and wave come from the Carnegie
 Mellon University Graphics Lab Motion Capture Database (in Bruce Hahne's BVH conversion);
 `tools/anim/cmu.mjs` turns them into `src/render/motion-cmu.js`. The data used in this project was obtained from
 mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.

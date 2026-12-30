@@ -3920,11 +3920,8 @@ function heroArms(p, D, o, C) {
   if (C.task) {
     const K = C.task;
     p._head = [Jh[0], Jh[1], Jh[2]]; // (what's held before his face goes by it)
-    // (his shoulders, and how long his arm is, above the elbow and below it: for arms moved from the shoulder)
-    const [u, f] = C.arms;
-    p._arm = { R: Array.from(shR), L: Array.from(shL), u: len(sc3(sub(REST[f], REST[u]), k)), f: len(sc3(sub(MODEL_END[f], REST[f]), k)) * (C.hands ? WRIST : 1), s: k[0] }; // prettier-ignore
-    GH = lerp3(GH, K.R, K.e * K.kr);
-    HL = lerp3(HL, K.L, K.e * K.kl);
+    if (K.kr > 0) GH = lerp3(GH, K.R, K.e * K.kr);
+    if (K.kl > 0) HL = lerp3(HL, K.L, K.e * K.kl);
     if (K.e * K.kr > 0.4) onR = K.onR;
     if (K.e * K.kl > 0.4) onL = K.onL;
   }
@@ -4060,8 +4057,7 @@ function heroArms(p, D, o, C) {
           wide = 0.25 + (KE && (C.task.out - 0.25) * KE);
         w = lerp3(w, add(mul(ar, wide * out), add(mul(af, -0.9), [0, 0, -0.5])), sl);
         w = lerp3(w, add(mul(ar, 0.22 * out), add(mul(af, -0.5), [0, 0, -0.9])), lk(side));
-        const el = KE && (side ? C.task.elR : C.task.elL); // (which way he has that elbow)
-        if (el) w = lerp3(w, sub(el, side ? shR : shL), KE);
+        if (C.elbows) w = lerp3(w, sub(C.elbows.at[side], side ? shR : shL), C.elbows.w * sl);
       }
       return elbowRound(p, side, w, tuck > 0, Rc, side ? shR : shL, side ? tR : tL, C.dt || 0);
     };
@@ -4743,6 +4739,13 @@ function poseHeroFK(p, D, o) {
   if (!downed && p._deadT !== undefined && (!p.npc || gap > 0.5 || !p._sit)) p._deadT = undefined;
   const dK = p._deadT !== undefined ? sitUp(p, t, dt, downed) : 0;
   const allK = Math.max(rollK, dK); // (every bone as recorded: rolling, down, getting up)
+  // a move of his own as it was recorded, all of him from the hips up (game/hands.js playMove): the shoulders and the back
+  // go with the arms (his feet stay his)
+  const mv0 = p.move && t - p.move.t < 0.12 && p.move.w > 0 && allK === 0 ? p.move : null;
+  if (mv0) {
+    fkSnap(FK2, FKR2, X[mv0.k], mv0.s, false);
+    for (let b = 1; b <= 13; b++) fkMix(FKQ, FK2, b, mv0.w);
+  }
   // a throw: the trunk winds up and comes through with it as recorded (the overhand throw's wind-up to its follow-
   // through; the arm keeps its own path, as heroArms throws it), his weight back on it and then in after it
   const TH = allK === 0 ? throwU(p, t) : null;
@@ -5150,6 +5153,8 @@ function poseHeroFK(p, D, o) {
     sw,
     give: aid && aid.hand > 0 ? aid : null,
     task,
+    // (and the elbows where they were)
+    elbows: mv0 ? { w: mv0.w, at: [J[12], J[8]] } : null,
     lad,
     // (his arms' own swing, as recorded: his fingertips, left and right)
     loose:
@@ -5163,7 +5168,9 @@ function poseHeroFK(p, D, o) {
               return { k: 'work', b: [0.4 * c - o * s, 0.4 * s + o * c, 0], a: [c, s, -0.4], wa: 0.6 };
             }
             const a0 = nrm(sub(MODEL_END[b], r[b]));
-            return { k: 'loose', a: mv(R[b], a0), b: mv(R[b], sub([1, 0, 0], mul(a0, a0[0]))), wa: 0 };
+            // (a hand over its elbow, in a recorded move, is held open)
+            const k = mv0 && J[b][2] > J[b - 1][2] ? 'spread' : 'loose';
+            return { k, a: mv(R[b], a0), b: mv(R[b], sub([1, 0, 0], mul(a0, a0[0]))), wa: 0 };
           })
         : null,
     free:
