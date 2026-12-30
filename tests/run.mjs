@@ -57,6 +57,7 @@ const ALL = [
   'wreck',
   'kinds',
   'trapkit',
+  'cases',
   'names',
   'radio',
   'bosses',

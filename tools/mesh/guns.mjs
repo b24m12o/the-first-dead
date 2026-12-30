@@ -441,6 +441,20 @@ void attrs(vec3 p){ gPart=0; gU=0.5; float s=steel(p), o=poly(p), l=lamp(p), w=w
   RIGID: true, // all of a piece
   MRES: mres, // small: a fine grid, for its rails and sights
 });
+// a gun lying on its side, for the foam it's packed in (pickups.mjs): its outline seen from its left, its magazine in, as
+// float laid(vec2 p) (x along it, z up), and how far it reaches
+export const laid = name => {
+  const [a, b] = [GUNS[name], GUNS['mag_' + name] || GUNS[name]].map(M => M.BOUNDS);
+  return {
+    glsl:
+      LIB.replace(/int gPart;.*\n/, '') +
+      EXT +
+      fill(SHAPES[name]) +
+      `float laid(vec2 p){ float d=1e3; for(int i=-4;i<=4;i++){ vec3 q=vec3(p.x,float(i)*0.4,p.y); d=min(d,min(min(min(steel(q),poly(q)),min(wood(q),lamp(q))),min(extra(q),magz(q)))); } return d; }\n`,
+    lo: [0, 2].map(i => Math.min(a[0][i], b[0][i])),
+    hi: [0, 2].map(i => Math.max(a[1][i], b[1][i])),
+  };
+};
 // a gun's magazine on its own, in the gun's own place (seated, it is posed as the gun is; on a reload it comes away
 // in the hand, and the empty one falls to the street): in the gun's polymer, its steel, or (the machine gun's box of
 // rounds) olive canvas
