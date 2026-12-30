@@ -3689,8 +3689,9 @@ function heroArms(p, D, o, C) {
     TK =
       tuck > 0
         ? (() => {
-            // (across his chest, muzzle up by his left shoulder, its top away from him)
-            const x = nrm(mv(Rc, [0.18, -0.72, 0.67])),
+            // (across him, muzzle up to his left, its top away from him; far enough out that his left arm, on the
+            // fore-end, is bent and not folded shut: folded, its elbow had no way of its own and flicked about)
+            const x = nrm(mv(Rc, [0.12, -0.84, 0.5])),
               zc = nrm(mv(Rc, [1, 0.1, 0.1])),
               z = nrm(sub(zc, mul(x, dot(zc, x)))),
               y = cross(z, x);
@@ -3735,7 +3736,15 @@ function heroArms(p, D, o, C) {
       at = v3(shL[0] + (af[0] * f - ar[0] * 1.5) * k[0], shL[1] + (af[1] * f - ar[1] * 1.5) * k[0], shL[2] - 11 * k[1]);
     G = lerp3(G, sub(at, W(H.fore)), gw);
   }
-  if (TK) G = lerp3(G, add(Jc, mv(Rc, sc3([6.2, 3.4, -5.5], k))), tuck);
+  if (TK) {
+    G = lerp3(G, add(Jc, mv(Rc, sc3([8.6, 4.6, -7.5], k))), tuck);
+    // (and on its way there and back never up against his shoulder: out ahead of his chest by what it takes)
+    const f = nrm(mv(Rc, [1, 0, 0])),
+      d = sub(add(G, W(H.fore)), shL),
+      b = dot(d, f),
+      c = dot(d, d) - (12 * k[0] * lyS(0, 0.8, tuck)) ** 2;
+    if (c < 0) G = add(G, mul(f, Math.sqrt(b * b - c) - b));
+  }
   p._grip = [G[0], G[1], G[2]]; // copies: the pools are handed out afresh when the gun itself is posed
   p._gunR = Rg.slice();
   {
@@ -4049,7 +4058,7 @@ function heroArms(p, D, o, C) {
         w = lerp3(w, add(mul(ar, wide * out), add(mul(af, -0.9), [0, 0, -0.5])), sl);
         w = lerp3(w, add(mul(ar, 0.22 * out), add(mul(af, -0.5), [0, 0, -0.9])), lk(side));
       }
-      return w;
+      return elbowRound(p, side, w, tuck > 0, Rc, side ? shR : shL, side ? tR : tL, C.dt || 0);
     };
   const [RfR, wR] = limb(
     D,
@@ -4108,6 +4117,30 @@ function heroArms(p, D, o, C) {
     }
   }
   heroLooks(p, D, o, id);
+}
+// which way an elbow points (side 1 his right, 0 his left): the way it's asked to, w, but into a roll and out of it swung
+// round the arm there from where it was on him, at an arm's own pace. Aiming to his left as he went over, where it was
+// held under the gun and where he tucks it were opposite ways, and his left elbow flicked across him in two frames
+const ELBOW = 17; // (rad/s)
+function elbowRound(p, side, w, over, Rc, sh, hand, dt) {
+  const E = (p._elb ||
+      (p._elb = [
+        { v: null, on: false },
+        { v: null, on: false },
+      ]))[side],
+    ax = nrm(sub(hand, sh)),
+    flat = v => nrm(sub(v, mul(ax, dot(v, ax))));
+  let to = flat(w);
+  if (over) E.on = true;
+  if (E.on && E.v) {
+    const was = flat(mv(Rc, E.v)),
+      th = Math.atan2(dot(cross(was, to), ax), dot(was, to)),
+      go = clamp(th, -ELBOW * dt, ELBOW * dt);
+    if (Math.abs(th) > Math.abs(go)) to = add(mul(was, Math.cos(go)), mul(cross(ax, was), Math.sin(go)));
+    else if (!over) E.on = false;
+  }
+  E.v = Array.from(mTv(Rc, to));
+  return E.on ? to : w;
 }
 // a jump in his arms being eased out (inertia.js), the gun goes with his right hand and his left arm eased on its own: the
 // hand came off the fore-end and hung in the air beside it. It's kept to where it should be on the gun (from where it
@@ -4618,9 +4651,18 @@ function poseHeroFK(p, D, o) {
   // toes, both feet behind him)
   if (started) p._fph = Math.floor(p._fph || 0) + 0.5;
   // hopping back: how far in, s, and how much of him it has (his stride waits for him to land)
-  if (p.dashT > 0 && p.dashBack && !(t - (p._hopT0 ?? -9) < HOP.end)) {
-    p._hopT0 = t;
-    p._hopNew = true;
+  // (each one thrown is one made, however soon after the last: ready again at once after a close call, he slid along
+  // through the second as he finished the first)
+  const thrown = p.dashT > 0 && p.dashN !== p._dashN;
+  if (thrown) {
+    p._dashN = p.dashN;
+    if (p.dashBack) {
+      p._hopT0 = t; // (out of a roll, he springs up from the crouch he comes out of it in: rollK)
+      p._hopNew = true;
+    } else {
+      if (t - (p._rollT0 ?? -9) < ROLL_T) p._ease = 0.14; // (out of the last into this)
+      p._hopT0 = undefined;
+    }
   }
   const hopS = t - (p._hopT0 ?? -9),
     hop = hopS >= 0 && hopS < HOP.end && !(p.dashT > 0 && !p.dashBack) ? hopAt(hopS) : null,
@@ -4672,13 +4714,14 @@ function poseHeroFK(p, D, o) {
   }
   // the dodge roll: the recording's roll, through in half a second, the way it was thrown; then back on its feet and
   // round to the aim. Thrown back from what he aims at it's a hop, on his feet and on his aim (hopAt)
-  if (p.dashT > 0 && !p.dashBack && !(t - (p._rollT0 ?? -9) < (p._rollD || ROLL_T) + 0.05)) {
+  if (thrown && !p.dashBack) {
     p._rollT0 = t;
     p._rollA = p.dashA ?? yaw;
     p._rollD = ROLL_T;
   }
   const rollU = (t - (p._rollT0 ?? -9)) / (p._rollD || ROLL_T);
   let rollK = rollU >= 0 && rollU < 1 ? lyS(0, 0.17, rollU) * (1 - lyS(0.74, 1, rollU)) : 0;
+  if (hop) rollK *= 1 - lyS(0, 0.12, hopS);
   if (rollK > 0) {
     fkSnap(FK2, FKR2, C.roll, rollAt(rollU), false);
     for (let b = 0; b < 22; b++) fkMix(FKQ, FK2, b, rollK);
@@ -4936,7 +4979,7 @@ function poseHeroFK(p, D, o) {
           L.ry += L.py || 0;
           L.pw = L.px = L.py = 0;
         };
-      if (hop && hopS < HOP.held && allK === 0) {
+      if (hop && hopS < HOP.held && dK === 0) {
         // (off the ground and down again, each foot where it is in the street: he goes back over them, not they with him)
         if (p._hopNew) {
           L.hx = L.lx ?? ank[0];
@@ -5064,9 +5107,22 @@ function poseHeroFK(p, D, o) {
     return;
   }
   if (aid) p._shL = Array.from(J[11]); // (where the hand they're given comes from)
+  // (into a roll the gun comes round with him, out in front of his chest: left on the target as he turned away from it,
+  // it went by behind his left shoulder, and that arm folded up and flicked across him)
+  const front = yawR + tw * (1 - allK),
+    most = lerp(2, 0.7, rollK);
+  let inHand = aim;
+  if (rollK > 0 || p._off !== undefined) {
+    // (how far round from his chest it is: over from the one side to the other by way of his front, at an arm's pace)
+    const to = rollK > 0 ? clamp(angDiff(front, aim), -most, most) : angDiff(front, aim),
+      was = clamp(p._off ?? to, -most, most),
+      go = clamp(to - was, -22 * dt, 22 * dt);
+    p._off = rollK > 0 || Math.abs(to - was) > Math.abs(go) + 1e-6 ? was + go : undefined;
+    inHand = front + was + go;
+  }
   // the arms and the gun as before, from the recorded shoulders
   heroArms(p, D, o, {
-    aim,
+    aim: inHand,
     k,
     r,
     D3,
@@ -5112,7 +5168,7 @@ function poseHeroFK(p, D, o) {
     arms: [7, 8, 11, 12],
     hands: [9, 13],
     // rolling, he hugs the gun to his chest in both hands, across him, and brings it up out of the roll
-    tuck: rollK > 0 ? lyS(0, 0.2, rollU) * (1 - lyS(0.62, 0.95, rollU)) : 0,
+    tuck: rollK > 0 ? lyS(0, 0.27, rollU) * (1 - lyS(0.62, 0.95, rollU)) : 0,
     Rh0: R[5],
     run: wJog,
     beat: 2 * Math.PI * ph,

@@ -416,6 +416,7 @@ export function tryDash() {
   GS.P.vy = (my / l) * D.sp;
   GS.P.dashT = D.t;
   GS.P.dashBack = back;
+  GS.P.dashN = (GS.P.dashN || 0) + 1;
   GS.P.tumble = back ? 0 : DASH.over;
   GS.P.landT = 0;
   GS.P.dashCd = S.dashCd * (GS.P.dashBack ? D.cd : 1);

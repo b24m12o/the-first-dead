@@ -107,6 +107,7 @@ export function newRun(forMenu = false) {
     dashT: 0,
     dashA: 0,
     tumble: 0, // head over heels in a roll for this long yet: no shooting (update.js)
+    dashN: 0, // how many he's thrown (fig3d.js: each is played from its start)
     landT: 0, // down from a hop back, his weight not yet his own (update.js)
     dashBack: false, // hopping back, away from the aim (abilities.js)
     inv: 0,
