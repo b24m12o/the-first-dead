@@ -432,7 +432,7 @@ export function inert(e, D, o, MM, hero, lost = 0, loose = false) {
   // a hand that jumped with it went through)
   for (let b = 0; b < nb && !(jump && (all || own > 14)) && !loose; b++) {
     if (jump && !armOf(b, own)) continue;
-    if (hero && b < 6) continue;
+    if (hero && (b < 6 || (e._hop && b > 13))) continue; // (hopping back, his feet are where the hop has them)
     if (b && (lost >> b) & 1) continue; // (a part it has lost isn't posed: whatever its row does is no jump of the body's)
     // (the turn between last frame's and this one's, by its trace: cos of its angle)
     // (a dog's at a gallop, or his in a roll, as posed and not as shown: eased, they'd be taken for jumps over and over)
