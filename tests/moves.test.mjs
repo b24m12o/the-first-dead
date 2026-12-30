@@ -29,6 +29,8 @@ export async function run(b) {
     // a roll: the lowest any joint of him, or his pack, goes
     // a dodge always goes as far: a roll 3.7 m; thrown back from what you aim at, a hop of 2 m
     out.dash = [1, -1].map(d => { P.x = spot[0]; P.y = spot[1]; P.vx = P.vy = 0; P.aimA = P.bodyA = 0; P.dashCd = 0; keys.clear(); keys.add(d > 0 ? 'd' : 'a'); tryDash(); const x = P.x; for (let i = 0; i < 60 && P.dashT > 0; i++) fr(); keys.clear(); return [(P.x - x) * d, P.dashBack]; });
+    // walking sideways, whichever side of square he aims, it's a roll; by the diagonal it's the hop
+    out.side = [70, 90, 118, -118, 135, -135].map(d => { P.x = spot[0]; P.y = spot[1]; P.vx = P.vy = 0; P.dashT = P.dashCd = 0; P.aimA = P.bodyA = (d * Math.PI) / 180; keys.clear(); keys.add('d'); tryDash(); keys.clear(); P.dashT = 0; return P.dashBack ? 'hop' : 'roll'; }).join(' ');
     P.x = spot[0]; P.y = spot[1]; for (let i = 0; i < 40; i++) fr();
     keys.add('d'); for (let i = 0; i < 20; i++) fr(); P.dashCd = 0; tryDash(); let low = 99;
     for (let i = 0; i < 40; i++) { fr(); for (let b = 0; b < 22; b++) low = Math.min(low, J(P, b)[2]);
@@ -51,6 +53,7 @@ export async function run(b) {
   })()`);
   await pg.close();
   check(!o.err, o.err);
+  check(o.side === 'roll roll roll roll hop hop', `to the side a roll, back a hop: ${o.side}`);
   check(
     Math.abs(o.dash[0][0] - 74) < 4 && !o.dash[0][1] && Math.abs(o.dash[1][0] - 40) < 4 && o.dash[1][1],
     `a roll goes 3.7 m, a hop back 2 m: ${JSON.stringify(o.dash)}`

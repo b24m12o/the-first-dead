@@ -4381,9 +4381,10 @@ function hopAt(s) {
   };
 }
 // where a foot of his is, s seconds in: held where it was till it shoves off, through the air, and held where it lands
-// (n 0 his right, the back one; 1 his left). at: where it would land, were he there now
+// (n 0 the one that leads, on the side he goes to: his right, the back one, straight back; 1 the other). at: where it
+// would land, were he there now
 function hopFoot(L, n, s, at) {
-  const t0 = n ? 0.045 : 0.075, // (his front foot leaves first, and is down last)
+  const t0 = n ? 0.045 : 0.075, // (his weight comes off the leading foot last, and it's down first)
     t1 = n ? HOP.down + 0.015 : HOP.down - 0.02,
     u = clamp((s - t0) / (t1 - t0), 0, 1),
     e = u * u * (3 - 2 * u);
@@ -4623,6 +4624,9 @@ function poseHeroFK(p, D, o) {
   }
   const hopS = t - (p._hopT0 ?? -9),
     hop = hopS >= 0 && hopS < HOP.end && !(p.dashT > 0 && !p.dashBack) ? hopAt(hopS) : null,
+    // (which way he goes by the way he aims: how much back, and how much to his right)
+    hopB = hop ? -Math.cos((p.dashA ?? aim) - aim) : 0,
+    hopR = hop ? Math.sin((p.dashA ?? aim) - aim) : 0,
     hopK = hop ? lyS(0, 0.03, hopS) * (1 - lyS(HOP.held, HOP.end, hopS)) : 0,
     rate = cyc > 0.01 && sL > 0.25 && !(hop && hopS < HOP.held) ? sL / cyc : 0;
   if (rate > 0) {
@@ -4784,7 +4788,7 @@ function poseHeroFK(p, D, o) {
         0.4 * hmgK +
         (hmgK && p.hmg.w ? 0.045 * Math.abs(p.hmg.w) * hmgK : 0) + // (his weight into it as he shoves it round)
         0.62 * pb +
-        (hop ? hop.lean : 0) +
+        (hop ? hop.lean * Math.max(0.4, hopB) : 0) +
         0.5 * (p.lean || 0) +
         0.1 * (p.bow || 0) +
         (task ? task.lean * task.e : 0)) *
@@ -4792,6 +4796,8 @@ function poseHeroFK(p, D, o) {
       (1 - LK),
     roll =
       -0.13 * acc[1] * (1 - allK) * (1 - LK) +
+      // (hopping to one side he folds the other way, over the feet he lands on)
+      (hop ? 0.8 * hop.lean * hopR * (1 - allK) : 0) +
       (task ? task.side * task.e : 0) +
       (hmgK && p.hmg.w ? 0.05 * p.hmg.w * hmgK : 0), // (into the turn, not out of it)
     // his weight coming over each foot as he runs: the shoulders turn against the hips and dip to the foot that's down
@@ -4942,8 +4948,12 @@ function poseHeroFK(p, D, o) {
           s = Math.sin(aim),
           left = Math.max(0, HOP.down - hopS),
           f = (i ? 0.2 : -0.24) * Hl,
-          q = (i ? -0.16 : 0.2) * Hl,
-          F = hopFoot(L, i, hopS, [J[0][0] + p.vx * left + f * c - q * s, J[0][1] + p.vy * left + f * s + q * c]),
+          // (going to one side the foot on that side leads, and lands wider: the other after it, never across it)
+          q = (i ? -0.16 : 0.2) * (1 + 0.6 * Math.abs(hopR)) * Hl,
+          F = hopFoot(L, hopR < -0.25 ? 1 - i : i, hopS, [
+            J[0][0] + p.vx * left + f * c - q * s,
+            J[0][1] + p.vy * left + f * s + q * c,
+          ]),
           tg = [F.x, F.y, r[ti + 2][2] * k[1] + 0.3 * Hl * F.up + 0.1 * Hl * F.pit + L.hz * (1 - lyS(0, 0.08, hopS))],
           // (his knees point the way he aims, and in and out of it the way his stride has them)
           kn = lerp3(
