@@ -94,7 +94,7 @@ export function planHorde(finale = false) {
     spawned: 0,
     killed: 0,
     alert: false,
-    startT: finale ? 6 : GS.RUN.hm ? (GS.wave === 1 ? Infinity : 4) : smallHorde(GS.wave) ? 9 : 14, // the first wave of Horde Mode has no morning before it to lay the kit in: it waits for your Enter; after that the next one is already on its way
+    startT: finale ? 6 : GS.RUN.hm ? (GS.wave === 1 ? 20 : 4) : smallHorde(GS.wave) ? 9 : 14, // the first wave of Horde Mode has no morning before it to lay the kit in: it gets a morning's length first; after that the next one is already on its way
     roamT: 0,
     reT: 0,
     growlT: 2,
@@ -301,12 +301,13 @@ function statMaxH(k, v) {
   GS.meta.stats = GS.meta.stats || {};
   GS.meta.stats[k] = Math.max(GS.meta.stats[k] || 0, v);
 }
-// Enter, before the first horde of Horde Mode: your traps are down, let it come (night-flow.js startNight)
-export const hordeWaits = () => !!GS.horde && GS.horde.startT === Infinity && GS.nightLive && !GS.nightDone;
+// the first horde of Horde Mode, still to come; and Enter, if your traps are down sooner (night-flow.js startNight)
+export const hordeWaits = () =>
+  GS.RUN.hm && GS.wave === 1 && !!GS.horde && GS.horde.startT > 0 && GS.nightLive && !GS.nightDone;
 export function callHorde() {
   const H = GS.horde;
   if (!hordeWaits() || GS.state !== 'play') return false;
-  H.startT = 0.8;
+  H.startT = Math.min(H.startT, 0.8);
   return true;
 }
 // it's still out there: the night can't end until it is dead
