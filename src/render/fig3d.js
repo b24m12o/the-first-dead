@@ -5168,9 +5168,20 @@ function poseHeroFK(p, D, o) {
               return { k: 'work', b: [0.4 * c - o * s, 0.4 * s + o * c, 0], a: [c, s, -0.4], wa: 0.6 };
             }
             const a0 = nrm(sub(MODEL_END[b], r[b]));
-            // (a hand over its elbow, in a recorded move, is held open)
-            const k = mv0 && J[b][2] > J[b - 1][2] ? 'spread' : 'loose';
-            return { k, a: mv(R[b], a0), b: mv(R[b], sub([1, 0, 0], mul(a0, a0[0]))), wa: 0 };
+            const a = mv(R[b], a0),
+              th = mv(R[b], sub([1, 0, 0], mul(a0, a0[0]))),
+              up = mv0 ? lyS(-0.55, 0.12, (J[b][2] - J[b - 2][2]) / Hl) : 0;
+            if (!(up > 0)) return { k: 'loose', a, b: th, wa: 0 };
+            // (raised in a recorded move, it's held open, its palm ahead and up, to what he waves at, its thumb in: a wrist's turn is what
+            // a recording like that has worst)
+            const pm = [Math.cos(aim), Math.sin(aim), 0.75],
+              to = nrm(cross(sub(pm, mul(a, dot(pm, a))), a));
+            return {
+              k: J[b][2] > J[b - 1][2] ? 'spread' : 'loose',
+              a,
+              b: lerp3(nrm(th), i ? to : mul(to, -1), up),
+              wa: 0,
+            };
           })
         : null,
     free:
