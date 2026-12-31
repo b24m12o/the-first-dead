@@ -36,7 +36,8 @@ import { BILE, BLOOD } from '../render/draw-enemies.js';
 import { hsh } from '../render/blocks.js';
 import { damageCar, ember, firePool, ignite, smoke } from '../world/fire.js';
 import { makeNoise, startAlarm } from '../game/noise.js';
-import { chiefOut } from '../game/hose.js';
+import { chiefOut, inJet } from '../game/hose.js';
+import { crewCall } from '../game/engine4.js';
 import { radarTile } from '../ui/radar.js';
 import { dropAll, signFalls } from '../world/dropped.js';
 GS.curBoss = null;
@@ -68,8 +69,8 @@ export function bossVoice(e, dt) {
   // (where they are: fig3d.js giantFK); the more he's hurt the more of him is alight
   if (bt === 'chief' && chiefOut(e)) {
     if (Math.random() < dt * 9) smoke(e.x + rand(-24, 24) * GK, e.y - 50 * GK, 1, 40); // (hosed down: he steams)
-  } else if (bt === 'chief' && e._burn && Math.random() < dt * (4 + 2 * ph)) {
-    const [bx, by] = e._burn[Math.floor(Math.random() * Math.min(e._burn.length, 2 + ph))];
+  } else if (bt === 'chief' && e._burn && Math.random() < dt * (6 + 2 * ph) * (e.lit ?? 1)) {
+    const [bx, by] = e._burn[Math.floor(Math.random() * e._burn.length)];
     ember(bx, by - 8);
     if (Math.random() < 0.4) smoke(bx, by - 12, 1, 24);
   } // (the flames themselves: render/flames.js)
@@ -209,7 +210,7 @@ const BOSS_HINT = {
   grave:
     'Spade guards the front, a headstone its back till it breaks · smash the lantern on its left hip and it goes blind',
   chief:
-    'Fireproof · rifles, not buckshot · air tank on its back · walls won’t stop it · blow Engine 4 beside it · the fire hose puts its fire out',
+    'Burning, its gear turns every bullet · the fire hose puts it out · shoot it while it’s out · blow Engine 4 beside it',
   pz: 'Shoot it as it breathes in · break line of sight · roll late when it bolts',
 };
 export function bossHint(e) {
@@ -1274,8 +1275,9 @@ export function bossGrave(dist, dt, e, lead, ph) {
 export function bossChief(dist, dt, e, lead, ph) {
   chiefTick(e, dt, ph);
   if (e.br) return; // (on his way through a wall to you: chief-moves.js)
-  if (chiefLine(e, dist, dt, ph)) return; // kept off: he burns a line down each side of you and comes between them
-  if ((e.rushT -= dt) <= 0 && e.los && dist > 170 * GK && dist < 520 * GK && !carBetween(e, dist)) {
+  const wet = inJet(e); // (leaning into the hose: the axe, if you're that near, and nothing else)
+  if (!wet && chiefLine(e, dist, dt, ph)) return; // kept off: he burns a line down each side of you and comes between them
+  if ((e.rushT -= dt) <= 0 && !wet && e.los && dist > 170 * GK && dist < 520 * GK && !carBetween(e, dist)) {
     e.rushT = [4.2, 3.2, 2.4][ph];
     e.st = 'brace';
     e.line = 0;
@@ -1297,10 +1299,19 @@ export function bossChief(dist, dt, e, lead, ph) {
     sfx.axeRing(e.x, e.y);
     return;
   }
+  if (wet) return;
   if (ph >= 1 && e.summonT <= 0) {
     e.summonT = [99, 12, 9][ph];
+    if (e.noAns) return void (e.summonT = 1e9); // (they've all come: he has stopped calling)
     sfx.radio(e.x, e.y);
-    floatText(e.x, e.y - 90, 'Engine 4, respond…', '#ffb070', 14); // the crew: the dead of Engine 4 walk in from the dark a few seconds later
+    floatText(e.x, e.y - 90, 'Engine 4, respond…', '#ffb070', 14);
+    if (GS.crew.length) return void crewCall(1 + ph); // the crew, on the floor of the station: they get up (game/engine4.js)
+    if (GS.hose) {
+      e.noAns = true;
+      GS.later.push({ t: 1.6, fn: () => !e.dead && floatText(e.x, e.y - 90, 'No answer', '#9aa4ae', 14) });
+      return;
+    }
+    // (no station here: the dead of Engine 4 walk in from the dark a few seconds later)
     GS.later.push({
       t: 4,
       fn: () => {

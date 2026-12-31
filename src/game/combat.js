@@ -69,6 +69,8 @@ import { COLD, brittle, parkBlast, shatter } from './truckpark.js';
 import { guardBlast, guardKeep } from './guardpost.js';
 import { oxyBlast } from './oxygen.js';
 import { stoneBlast } from './headstones.js';
+import { chiefOut } from './hose.js';
+import { chiefHard, chiefTakes } from '../actors/chief-moves.js';
 import { isBlock } from '../render/blocks.js';
 import { carAt, damageCar, firePool, fireball, flame, hitCar, ignite, smoke } from '../world/fire.js';
 import { makeNoise } from './noise.js';
@@ -90,7 +92,7 @@ const BOSS_DEF = {
   abom: { front: 0.55, back: 1.6, fire: 1.5, crack: 160 }, // chitin plates in front; buckshot up close cracks them; soft belly behind; it burns
   roadkill: { front: 0.5, back: 1.6, ap: 0.75 }, // the STOP sign stops pistol rounds and buckshot; rifle rounds punch through it
   grave: { front: 0.6, back: 1.4 }, // the spade held across the body guards the front: get round to the lantern side or behind
-  chief: { front: 0.45, back: 1.6, rifle: 0.8, buck: 0.35, torn: 0.75 }, // turnout gear in front; rifles cut through better; the air tank behind
+  chief: { front: 0.45, back: 1.6, rifle: 0.8, buck: 0.35, torn: 0.75, burn: 0.08, wet: 0.8 }, // turnout gear in front; rifles cut through better; the air tank behind. Burning, it turns nearly everything (burn); hosed down, it's cracked (wet)
   pz: { front: 1, back: 1.3, inhale: 1.5 }, // nothing to stop a bullet: hit it hardest while it breathes in
 };
 function bossDefense(e, dmg, src, hx, hy) {
@@ -145,6 +147,7 @@ function bossDefense(e, dmg, src, hx, hy) {
   else if (gun) {
     let fr = D.front;
     if (bt === 'chief' && e.tankGone) fr = D.torn;
+    if (bt === 'chief' && chiefOut(e)) fr = D.wet;
     if (bt === 'roadkill' && !e.sign) fr = 1;
     if (bt === 'abom' && fam === 'shotgun' && GS.P && d2(GS.P.x, GS.P.y, e.x, e.y) < (D.crack + e.r) ** 2) {
       fr = 0.9;
@@ -157,7 +160,7 @@ function bossDefense(e, dmg, src, hx, hy) {
       fr = D.ap;
       if (front) tag = ['The rifle goes through', '#ffd08a'];
     }
-    if (bt === 'chief' && fam === 'shotgun') fr = Math.min(fr, D.buck); // buckshot just bounces off the turnout coat
+    if (bt === 'chief' && fam === 'shotgun' && !chiefOut(e)) fr = Math.min(fr, D.buck); // buckshot just bounces off the turnout coat
     if (bt === 'chief' && fam === 'rifle') {
       fr = Math.max(fr, D.rifle);
       if (front) tag = ['The rifle goes through', '#ffd08a'];
@@ -175,7 +178,7 @@ function bossDefense(e, dmg, src, hx, hy) {
       if (armor)
         tag =
           bt === 'grave' ? ['The spade stops it · shoot his back', '#9aa4ae'] : ['Armour · shoot its back', '#9aa4ae'];
-    } else if (back && !slab) {
+    } else if (back && !slab && !chiefHard(e)) {
       dmg *= D.back;
       crit = true;
       tag = ['Weak spot', '#ffcf3a'];
@@ -194,7 +197,12 @@ function bossDefense(e, dmg, src, hx, hy) {
       tag = ['The stone stops it · keep shooting', '#9aa4ae'];
     }
   }
-  if (bt === 'chief' && !e.tankGone && gun && back) {
+  if (chiefHard(e)) {
+    dmg *= D.burn;
+    armor = true;
+    crit = false;
+    tag = ['Bullets bounce off while he burns · hose him down', '#ffb070'];
+  } else if (bt === 'chief' && !e.tankGone && gun && back) {
     dmg *= 1.25;
     tankHit(e, dmg, hx, hy);
   } // the air pack on its back
@@ -203,6 +211,7 @@ function bossDefense(e, dmg, src, hx, hy) {
     GS.texts[GS.texts.length - 1].nf = true;
     GS.texts[GS.texts.length - 1].life = 1.1;
   } // tells you what is working (above the boss, never faded by the cursor)
+  if (bt === 'chief') dmg = Math.min(dmg, chiefTakes(e)); // (no more than a third of him each time he's out)
   return { dmg, armor, crit };
 }
 export const SHIELD_TURN = 2.1; // how fast a riot cop can swing its shield round to you (rad/s): circle faster than that and you are behind it

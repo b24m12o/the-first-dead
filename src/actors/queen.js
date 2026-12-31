@@ -1,5 +1,14 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
-import { CHIEF, chiefBreach, chiefLevel, chiefLineEnd, chiefRestock, shutOut } from './chief-moves.js';
+import {
+  CHIEF,
+  chiefBreach,
+  chiefBurn,
+  chiefLevel,
+  chiefLineEnd,
+  chiefRestock,
+  chiefTurn,
+  shutOut,
+} from './chief-moves.js';
 import { GS } from '../core/gs.js';
 import { GK } from '../core/scale.js';
 import { cam } from '../game/state.js';
@@ -43,7 +52,7 @@ import { BILE } from '../render/draw-enemies.js';
 import { NOISE, makeNoise, screamAt } from '../game/noise.js';
 import { arenaPhase, bossName } from '../game/boss-flow.js';
 import { chaseTarget } from '../game/chase.js';
-import { JETW } from '../game/hose.js';
+import { JETW, inJet } from '../game/hose.js';
 import { pitStep, tickDelve, tickPit } from './grave-pits.js';
 const REAR_LOCK = 0.2; // a charge: its line is settled this long before it goes
 const FOOT_DUST = [0.42, 0.39, 0.35];
@@ -84,7 +93,9 @@ export function updateQueen(e, dt, ux, uy, dist) {
       MUS.phJump = ph;
     }
     e.ph = ph;
+    if (bt === 'chief') chiefTurn(e); // hurt that badly, he goes up again
   } // a stinger, and the band moves on to a harder part
+  if (bt === 'chief') chiefBurn(e, dt); // his fire, going down under the hose and coming up again
   const spMul = [1, 1.12, 1.3][ph];
   e.face = Math.atan2(GS.P.y - e.y, GS.P.x - e.x);
   e.clawT = Math.max(0, e.clawT - dt);
@@ -371,8 +382,9 @@ export function updateQueen(e, dt, ux, uy, dist) {
   if (e.st === 'rush') {
     e.stT -= dt;
     e.face = Math.atan2(e.ly, e.lx);
-    e.tvx = e.vx = e.lx * 600 * GK * runUp(e);
-    e.tvy = e.vy = e.ly * 600 * GK * runUp(e);
+    const run = 600 * GK * runUp(e) * (inJet(e) ? JETW.wall : 1);
+    e.tvx = e.vx = e.lx * run;
+    e.tvy = e.vy = e.ly * run;
     if (Math.random() < 0.6) dust(e.x, e.y, 1, 40, 1.2, 0.7);
     if (GS.state === 'play' && hitsP(e.x + e.lx * 30 * GK, e.y + e.ly * 30 * GK, e.r * 0.9) && !e.rushHit) {
       e.rushHit = true;
@@ -511,7 +523,7 @@ export function updateQueen(e, dt, ux, uy, dist) {
   const k = br || round ? 1 : dist > 240 * GK ? 1 : dist < 150 * GK ? -0.35 : 0.25,
     slow =
       (e.recT > 0 ? 0.25 : 1) *
-      (GS.time - (e.hoseT ?? -9) < 0.12 ? JETW.wade : 1) * // (into the hose)
+      (inJet(e) ? JETW.wade : 1) * // (into the hose)
       (bt === 'abom' && dist > ABOM.far * GK
         ? ABOM.farSp
         : bt === 'grave' && dist > GRAVE.far * GK

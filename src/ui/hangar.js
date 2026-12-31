@@ -158,7 +158,7 @@ export function begin() {
     hero: GS.meta.unlocked[GS.meta.hero] ? GS.meta.hero : 'ranger',
     journey: camp,
     district: GS.PRACTICE ? GS.PRACTICE.d : hmAt ? hmAt.map : 'town',
-    layout: hmAt ? hmAt.id : camp ? 'main' : undefined,
+    layout: GS.PRACTICE ? GS.PRACTICE.at : hmAt ? hmAt.id : camp ? 'main' : undefined,
     inf: GS.PRACTICE ? 0 : Math.min(GS.meta.inf || 0, GS.meta.infMax || 0),
     endless: false,
     clean: cleanRun(),

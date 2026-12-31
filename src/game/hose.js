@@ -4,10 +4,13 @@
 //  - Hold fire and it's a jet of water as thick as your arm. It kills nobody. It shoves the dead back down the street and
 //    sweeps the legs from under them, so it holds a crowd off your people while they do the shooting; and it puts out
 //    what's burning, wherever it lands: the Fire Chief's flares and his lines of fire, a car, one of yours alight.
-//  - Kept on him it puts the Chief himself out. It drives him to his knees, and for a while he has no fire to throw.
+//  - Kept on the Fire Chief it puts him out, and that's how he's beaten. While he burns, his gear is baked hard and turns
+//    whatever you fire at it (combat.js). Under the water his flames go down, and out: the hot gear cracks, he drops to
+//    his knees, and till he's alight again he can be hurt and has no fire to throw. Then it's the hose again
+//    (actors/chief-moves.js). A hydrant shot open beside him does it too.
 //  - The pressure falls while it runs and comes back while it doesn't: a long blast, then short ones.
 //  - It's a hose: it reaches so far and no further, you're slow with it, and it lies where you drop it. A roll, or
-//    another gun, and it's out of your hands.
+//    any gun's key, and it's out of your hands.
 // Where the hydrant is, is the layout's (world/layouts.js HOSE).
 import { GS } from '../core/gs.js';
 import { TAU, clamp, d2, lerp, rand, randi } from '../core/util.js';
@@ -40,14 +43,16 @@ export const JETW = {
   slow: [0.74, 0.5], // your pace with it in your hands, and with it running
   fire: 0.38, // how much sooner one slug has a patch of fire out, s
   grab: 24,
-  // the Chief: this long in it, s, and he's out; for how long; on his knees for; what it takes off him; and after he's
-  // alight again, how long before it can be done again. In it, so much of his pace
-  soak: 1.9,
-  out: 13,
+  // the Chief: this long in it, s, and he's out (by his phase: longer the more of him is burning); how quickly it's lost
+  // with the water off him; for how long he's out (by his phase: near the end of him he can hardly get it lit); on his knees for; what it takes off him. In it, so much of his pace
+  // (wade), and of a run he was in already (wall): he leans into it, one step at a time, and starts nothing but the axe
+  soak: [1.7, 2.1, 2.5],
+  dries: 0.25,
+  out: [13, 13, 22],
   kneel: 2,
-  hurt: 0.05,
-  again: 9,
-  wade: 0.6,
+  hurt: 0.02,
+  wade: 0.55,
+  wall: 0.4,
 };
 const SEG = 17, // the hose, joint to joint
   N = 38; // (and how many of them: 13 m of it... and as much again)
@@ -122,6 +127,8 @@ export function hoseReset() {
 }
 export const onHose = p => !!(GS.hose && GS.hose.on && p === GS.P);
 export const hoseSlow = p => (onHose(p) ? JETW.slow[GS.hose.run > 0 ? 1 : 0] : 1);
+// the Fire Chief's up and burning: you're after the hose, and he won't wait while you stand at it. It's yours as you run by
+const needed = () => !!GS.boss && !GS.boss.dead && GS.boss.btype === 'chief' && !chiefOut(GS.boss);
 const dry = H => !!(H.tap && H.tap.jet > 0); // (the hydrant itself shot open: it all goes there)
 
 // ---- the hose ----
@@ -301,7 +308,7 @@ function soak(H, e, w) {
   }
   e.hoseT = GS.time;
   if (boss) {
-    if (e.btype === 'chief') douse(e, w);
+    if (e.btype === 'chief') douse(e, w.k / JETW.rate);
     return;
   }
   const h = H.hits.get(e) || { n: 0, t: GS.time };
@@ -313,25 +320,38 @@ function soak(H, e, w) {
     tripOver(e, Math.atan2(w.vy, w.vx));
   }
 }
-export const chiefOut = e => e.outT > GS.time;
-function douse(e, w) {
-  if (chiefOut(e) || e.dying !== undefined || GS.time < (e.outT ?? -99) + JETW.again || e.st === 'rear' || e.emerge < 1)
-    return;
-  e.soak = Math.max(0, (e.soak || 0) - (GS.time - (e.soakT ?? GS.time)) * 0.12) + w.k / JETW.rate;
+export const chiefOut = e => !!e.out;
+export const inJet = e => GS.time - (e.hoseT ?? -9) < 0.15;
+export const soakFor = e => JETW.soak[clamp(e.ph || 0, 0, 2)];
+// s: how much water he's had just now, as seconds of the jet
+export function douse(e, s) {
+  if (chiefOut(e) || e.dying !== undefined || GS.state !== 'play' || e.st === 'roar' || e.emerge < 1) return; // (roaring, he's flaring up)
+  e.soak = (e.soak || 0) + s;
   e.soakT = GS.time;
   if (Math.random() < 0.3) steam(e.x + rand(-20, 20), e.y - 40, 1);
-  if (e.soak < JETW.soak) return;
-  e.soak = 0;
-  e.outT = GS.time + JETW.out;
+  if (e.soak < soakFor(e)) return;
   e.hp = Math.max(1, e.hp - e.maxHp * JETW.hurt);
-  e.stunT = Math.max(e.stunT || 0, JETW.kneel);
+  putOut(e, JETW.kneel);
+}
+// out: under the hose, or his own engine's blast blew it out (chief-moves.js)
+export function putOut(e, kneel) {
+  e.soak = 0;
+  e.out = true;
+  e.outN = (e.outN || 0) + 1;
+  e.outHp = e.hp;
+  e.outT = GS.time + JETW.out[clamp(e.ph || 0, 0, 2)];
+  e.stunT = Math.max(e.stunT || 0, kneel);
   e.st = 'move';
   e.busyT = 0;
+  e.line = 0;
   sfx.hiss(e.x, e.y);
   sfx.pass(e.x, e.y, 6);
   steam(e.x, e.y - 40, 26);
   shake(0.4);
-  showStreak('His fire is out', `No fire from him for ${JETW.out} seconds · shoot him now`);
+  showStreak(
+    'His fire is out',
+    e.outN < 3 ? `Shoot him now${GS.hose && GS.hose.on ? ' · any gun key drops the hose' : ''}` : 'Shoot him now'
+  );
 }
 // where it comes down, and what it goes through on the way: fire goes out
 function wet(w) {
@@ -375,6 +395,11 @@ function land(w) {
       f.out = 25; // (it smoulders, and takes again)
     }
 }
+// on somebody
+function burst(w) {
+  drops(w, 2);
+  if (Math.random() < 0.4) mist(w.x, w.y, w.z, 1, 1.1);
+}
 function fly(H, dt) {
   for (const w of H.jet) {
     const n = Math.max(1, Math.ceil((Math.hypot(w.vx, w.vy) * dt) / 9));
@@ -384,6 +409,11 @@ function fly(H, dt) {
       w.y += (w.vy * dt) / n;
       w.z += (w.vz * dt) / n;
       w.vz -= (JETW.g * dt) / n;
+      if (w.on > 0 && (w.on -= (Math.hypot(w.vx, w.vy) * dt) / n) <= 0) {
+        w.gone = true;
+        burst(w);
+      }
+      if (w.gone) break;
       if (w.z <= 0) {
         w.z = 0;
         w.gone = true;
@@ -406,10 +436,12 @@ function fly(H, dt) {
             return;
           soak(H, e, w);
           w.hit = e;
-          drops(w, 2);
-          if (Math.random() < 0.4) mist(w.x, w.y, w.z, 1, 1.1);
-          // (most of it stops there; some goes on to the next behind)
-          if (Math.random() < (e.big || e.type === 'queen' ? 1 : 0.55)) w.gone = true;
+          // (most of it stops there; some goes on to the next behind. A boss's reach is wider than he is: it breaks on him)
+          if (e.type === 'queen') w.on = Math.max(1, r - 20);
+          else {
+            burst(w);
+            if (e.big || Math.random() < 0.55) w.gone = true;
+          }
         });
     }
     if (!w.gone && w.z < 26) wet(w);
@@ -425,27 +457,41 @@ export function tickHose(dt) {
   if (!H.tap) H.tap = GS.decor.find(d => d.kind === 'hydrant' && d2(d.x, d.y, H.x, H.y) < 400) || null;
   H.off -= dt;
   const near = Math.hypot(P.x - H.nx, P.y - H.ny),
-    busy = P.dashT > 0 || P.ride || P.pour || P.busy || P.hp <= 0 || P.kickPend > 0 || P.throwT > 0 || P.held > 0;
+    // (throwT is when he last threw something, not how long he has left to: read as that, one throw and the hose could
+    // never be picked up again)
+    busy =
+      P.dashT > 0 ||
+      P.ride ||
+      P.pour ||
+      P.busy ||
+      P.hp <= 0 ||
+      P.kickPend > 0 ||
+      GS.time - (P.throwT ?? -9) < 0.5 ||
+      !!P.held;
   if (H.on) {
-    if (busy || P.swap > 0 || P.gun !== H.gun) letGo(H, P);
+    if (busy || H.drop || P.swap > 0 || P.gun !== H.gun) letGo(H, P);
   } else if (
-    near < JETW.grab &&
+    near < JETW.grab + (needed() ? 8 : 0) &&
     !busy &&
     H.off <= 0 &&
     !(P.swap > 0) &&
-    Math.hypot(P.vx, P.vy) < 30 &&
-    GS.time - (P.lastShotT ?? -9) > 0.8 // (in the middle of shooting, nobody bends down for a hose)
+    (needed() || Math.hypot(P.vx, P.vy) < 30) &&
+    GS.time - (P.lastShotT ?? -9) > (needed() ? 0.25 : 0.8) // (in the middle of shooting, nobody bends down for a hose)
   ) {
-    if ((H.still += dt) > 0.2) {
+    if ((H.still += dt) > (needed() ? 0.05 : 0.2)) {
       H.on = true;
       H.gun = P.gun;
       P.hose = H;
+      H.drop = false;
       P.reload = 0;
       sfx.pump();
       const T = (GS.RUN.told = GS.RUN.told || {});
       if (!T.hoseIn) {
-        T.hoseIn = 1;
-        showStreak('Fire hose', 'Hold fire to spray · it puts out fire and pushes the dead back · roll to drop it');
+        T.hoseIn = T.hose = 1; // (nothing left for the radio to tell you)
+        showStreak(
+          'Fire hose',
+          'Hold fire to spray · it puts out fire and pushes the dead back · any gun key drops it'
+        );
       }
     }
   } else H.still = 0;
@@ -506,7 +552,10 @@ export function hoseMarks() {
   }
   const d = Math.hypot(P.x - H.nx, P.y - H.ny),
     chief = GS.boss && !GS.boss.dead && GS.boss.btype === 'chief';
-  return d < (chief ? 520 : 300) ? [{ x: H.nx, y: H.ny - 6, low: true, col: '#9fd0ff', label: 'FIRE HOSE' }] : [];
+  // (with the Chief burning it's what you need: from anywhere, an arrow to it)
+  return d < 300 || (chief && !chiefOut(GS.boss))
+    ? [{ x: H.nx, y: H.ny - 6, low: true, col: '#9fd0ff', label: 'FIRE HOSE' }]
+    : [];
 }
 
 // ---- drawn ----

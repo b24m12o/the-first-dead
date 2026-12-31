@@ -634,11 +634,13 @@ export function radio(line, who, pri = 1, opt = null) {
   }
 } // a full queue drops its least important line, never the story // every line has a voice: Corporal Reyes on the convoy radio, or Hawk the pilot while she is off the air
 // what a place has that you can use, told once a run as you come up to it (or true: now). Not with a boss on you: that's
-// all you want to hear about then, and it keeps till the thing is dead
+// all you want to hear about then. Nor once the night's boss is down: the place was for that fight, and you're done with it
+// (the hose was explained over the Fire Chief's body)
 export const bossOn = () => !!GS.boss && !GS.boss.dead;
+const fightOver = () => GS.RUN.bossFell === GS.wave;
 export function tellPlace(key, line, who = 'Reyes') {
   const T = (GS.RUN.told = GS.RUN.told || {});
-  if (T[key] || bossOn()) return false;
+  if (T[key] || bossOn() || fightOver()) return false;
   T[key] = 1;
   radio(line, who, 2, { place: key });
   return true;
@@ -724,7 +726,7 @@ export function radioTick(dt) {
   }
   while (GS.radioQ.length && GS.radioQ[0].pri === 0 && GS.time - GS.radioQ[0].at > 20) GS.radioQ.shift();
   // (nor is a place's, with a boss come up while it waited, or half a minute on: you're told when you're next there)
-  while (GS.radioQ.length && GS.radioQ[0].place && (bossOn() || GS.time - GS.radioQ[0].at > 30))
+  while (GS.radioQ.length && GS.radioQ[0].place && (bossOn() || fightOver() || GS.time - GS.radioQ[0].at > 30))
     delete (GS.RUN.told || {})[GS.radioQ.shift().place];
   if (!GS.radioQ.length) return; // a tip that waited too long is no longer about anything
   const q = (GS.radioCur = GS.radioQ.shift()),

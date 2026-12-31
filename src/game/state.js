@@ -196,7 +196,11 @@ export function equip(g, silent) {
   }
 }
 export function switchGun(g) {
-  if (!GS.P || GS.state !== 'play' || !g || GS.P.gun === g || !GS.P.owned.includes(g)) return;
+  if (!GS.P || GS.state !== 'play' || !g || !GS.P.owned.includes(g)) return;
+  if (GS.P.gun === g) {
+    if (GS.P.hose) GS.P.hose.drop = true; // (the hose down, and back to the gun on your back: game/hose.js)
+    return;
+  }
   if (!hasAmmo(g)) {
     floatText(GS.P.x, GS.P.y - 40, `No ammo for the ${GUNS[g].name.toLowerCase()}`, '#ffb08a', 15);
     sfx.dry();

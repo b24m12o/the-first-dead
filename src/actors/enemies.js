@@ -193,7 +193,7 @@ export function makeEnemy(type, x, y) {
     }
     e.btype = bossType(); // the one the night was announced for (on the road, route.js says who waits where)
     if (e.btype === 'chief') {
-      e.hp *= 1.2;
+      e.hp *= GS.hose ? 0.5 : 1.2; // (with the hose he can only be hurt while he's out: chief-moves.js)
       e.maxHp = e.hp;
       e.fireproof = true;
       e.tank = e.maxHp * 0.1;

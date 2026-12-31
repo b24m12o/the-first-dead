@@ -272,6 +272,74 @@ window.__bot2 = () => {
   };
 }
 
+// The Fire Chief at his station (game/hose.js): burning, nothing you fire at him does anything. To the hose, the water on
+// him till he's out, and then a gun again, until he's burning. Out of the way of what he does, the while, as ever
+{
+  const b2 = window.__bot2;
+  window.__bot2 = () => {
+    b2();
+    const p = GS.P,
+      H = GS.hose,
+      q = GS.boss;
+    if (!H || !p || GS.state !== 'play' || !q || q.dead || q.btype !== 'chief') return;
+    if (chiefOut(q)) {
+      if (H.on) switchGun(p.gun);
+      return;
+    }
+    const lane = GS.warns.some(w => w.lane && w.k !== 'friend'),
+      dq = Math.hypot(q.x - p.x, q.y - p.y) || 1,
+      ux = (p.x - q.x) / dq,
+      uy = (p.y - q.y) / dq;
+    if (H.on) {
+      if (dq < 330 && H.press > 0.05) {
+        pad.rx = (q.x - p.x) / 220; // (it comes down where he's standing)
+        pad.ry = (q.y - p.y) / 220;
+        pad.fire = true;
+        if (!lane) {
+          pad.lx = dq < 170 ? ux : 0;
+          pad.ly = dq < 170 ? uy : 0;
+        }
+        __kmApply();
+      } else mouse.down = false;
+      return;
+    }
+    mouse.down = false; // (nobody bends down for it in the middle of shooting)
+    if (lane) return; // (what's coming first)
+    // he's standing over it: off down the road, and he comes after you; then back round him to it
+    const over = Math.hypot(q.x - H.nx, q.y - H.ny);
+    if (over < 130) q.botLure = 1;
+    else if (over > 230) q.botLure = 0;
+    const dx = H.nx - p.x,
+      dy = H.ny - p.y,
+      d = Math.hypot(dx, dy) || 1,
+      lure = q.botLure && d > 40;
+    let tx = lure ? (q.x > WW / 2 ? -1 : 1) : dx / d,
+      ty = lure ? clamp((30.5 * TILE - p.y) / 80, -1, 1) : dy / d;
+    if (dq < 150) {
+      const k = (150 - dq) / 60;
+      tx += ux * k;
+      ty += uy * k;
+      if (!lure) (tx += -uy * 0.8), (ty += ux * 0.8); // (round him, not through)
+    }
+    const l = Math.hypot(tx, ty) || 1;
+    pad.lx = tx / l;
+    pad.ly = ty / l;
+    for (const r of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
+      const c = Math.cos(r),
+        s = Math.sin(r),
+        bx = (tx * c - ty * s) / l,
+        by = (tx * s + ty * c) / l;
+      if (!solidPt(p.x + bx * 30, p.y + by * 30)) {
+        pad.lx = bx;
+        pad.ly = by;
+        break;
+      }
+    }
+    pad.fire = false;
+    __kmApply();
+  };
+}
+
 // The new moves, only when a test asks for them (window.__skills): the shove when they close round, the traps into
 // a crowd. What it did goes in __sk.
 {

@@ -211,7 +211,7 @@ export function generateMap() {
   PIT.tiles.clear(); // (the last place's rock and machines)
   PIT.clear.clear();
   PIT.face.clear();
-  LAYOUT = (GS.RUN && (GS.RUN.journey || GS.RUN.hm) && GS.RUN.layout) || ''; // a campaign stop, or the place Horde Mode is fought on
+  LAYOUT = (GS.RUN && (GS.RUN.journey || GS.RUN.hm || GS.RUN.practice) && GS.RUN.layout) || ''; // a campaign stop, the place Horde Mode is fought on, or the ground a boss you're practising against needs
   if (LAYOUT === 'main' && D !== 'town') LAYOUT = ''; // (Main Street is the town's: anywhere else it's that district's own map)
   HELIPAD = null;
   GARAGE = null;

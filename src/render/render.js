@@ -99,7 +99,6 @@ import { drawObjectiveGlow, objectiveLights } from '../ui/markers.js';
 import { GROUND, drawGround, drawRubble, drawTree } from './ground.js';
 import { journeyLights } from '../game/journey.js';
 import { gunLamp } from '../game/guardpost.js';
-import { chiefOut } from '../game/hose.js';
 import { victims } from '../actors/feeding.js';
 import { roundLift } from '../actors/player-weapons.js';
 // the flashlight is a light in a hand, not a fixed cone: it bobs with your stride, jolts with every shot and,
@@ -403,6 +402,7 @@ export function render() {
     for (const p of GS.pieces) pieceAO(p);
     for (const e of GS.corpses)
       if (HUMAN[e.type] && !(e.z > 2)) bodyAO(e, 0.26 * clamp(((e.keep || 0.55) - e.dying) / 1.5, 0, 1)); // a long soft shadow under the whole body
+    for (const e of GS.crew) bodyAO(e, 0.26); // (Engine 4's, on the station's floor)
   }
   for (const pl of GS.pools) {
     const f = Math.min(1, pl.life / 0.8, (pl.max - pl.life) / 0.25 + 0.2),
@@ -1220,13 +1220,14 @@ export function render() {
         }
       } else if (e.btype === 'chief' && e.dying === undefined) {
         addLight(e.x + Math.cos(e.a) * 110, e.y + Math.sin(e.a) * 110, 170, 0.5, 0.46, 0.36);
-        if (e._burn && !chiefOut(e)) {
-          const k = flicker(5);
+        const lit = e.lit ?? 1; // (how much of him is burning: chief-moves.js)
+        if (e._burn && lit > 0.02) {
+          const k = flicker(5) * lit;
           addLight(e._burn[0][0], e._burn[0][1], 150 + 25 * (e.ph || 0), 1.1 * k, 0.56 * k, 0.19 * k);
         } // (his shoulder, alight)
-        if (e.ph >= 1 && !chiefOut(e)) {
-          const fk = 0.75 + Math.sin(GS.time * 11 + e.id) * 0.15 + Math.sin(GS.time * 4.3) * 0.1;
-          addLight(e.x, e.y, 150 + 60 * e.ph, 0.45 * fk, 0.2 * fk, 0.05 * fk);
+        if (lit > 0.02) {
+          const fk = (0.75 + Math.sin(GS.time * 11 + e.id) * 0.15 + Math.sin(GS.time * 4.3) * 0.1) * lit;
+          addLight(e.x, e.y, 170 + 50 * Math.max(0, e.ph), 0.45 * fk, 0.2 * fk, 0.05 * fk);
         }
       } // the helmet lamp throws a beam ahead of it; hurt, its coat smoulders
       else if (e.btype === 'pz' && e.dying === undefined) {

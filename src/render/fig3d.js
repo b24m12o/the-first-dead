@@ -406,7 +406,7 @@ vec3 dress(vec3 c, vec3 o, int v, float sm, float pm, float seed){
     float pb=step(abs(z-8.2),0.7); pc=mix(pc,refl,pb);
     float n1=fbm(vec2(o.y*0.24+o.x*0.13+seed,z*0.2)), ch=smoothstep(0.42,0.6,n1+0.34*smoothstep(36.0,20.0,z)+0.3*smoothstep(1.0,8.5,o.y)+0.12*bk);
     float cr=abs(vn(vec2(o.y*0.9+o.x*0.5,z*0.75)+seed*3.0)-0.5), cr2=abs(vn(vec2(o.y*0.45-o.x*0.7,z*0.5)+9.0)-0.5);
-    float em=ch*smoothstep(0.055,0.0,min(cr*1.25,cr2))*smoothstep(0.46,0.72,fbm(vec2(z*0.2+seed*2.0,o.y*0.3+o.x*0.2)));
+    float em=ch*smoothstep(0.055,0.0,min(cr*1.25,cr2))*smoothstep(0.46,0.72,fbm(vec2(z*0.2+seed*2.0,o.y*0.3+o.x*0.2)))*vH.x; // (as high as he's burning: his hair, under the helmet, has it)
     vec3 char0=vec3(0.075,0.062,0.055)*(0.7+0.7*vn(vec2(o.y*2.2,z*1.8)));
     s=mix(s,char0,ch); pc=mix(pc,char0,smoothstep(0.35,0.55,n1+0.22*smoothstep(4.0,24.0,z)));
     s=mix(s,vec3(0.95,0.32,0.06),em); gE=vec3(1.25,0.36,0.05)*em*sm; }
@@ -1315,7 +1315,8 @@ const EYE = [0, 0, 0];
 export const MOON = { k: 1.4 };
 function moonLit(e) {
   if (e.dying !== undefined) return -(e._mk || 0) * clamp(1 - e.dying / 1.2, 0, 1); // (it goes out of the moonlight as it goes down, not in a frame)
-  if (e.dead || e.dormant || e.lurk || GS.state === 'menu') return 0;
+  if (e.lurk) return (e._mk = 0); // (so it comes into it bit by bit as it gets up)
+  if (e.dead || e.dormant || GS.state === 'menu') return 0;
   if (!(GS.time - (e._mt ?? -9) < 0.25) || GS.time < e._mt) {
     e._mt = GS.time;
     e._mh = Math.min(1, lampHot(e.x, e.y) * 1.6);
@@ -2011,7 +2012,12 @@ function poseZombie(e, D, o) {
     fl = e.flash > 0 && !dead ? 0.12 * Math.min(1, e.flash / 0.05) : 0,
     // (a body on the ground is in as much light as one on its feet: the shading takes it for the dark round a
     // figure's ankles, and it lay there black, as if burnt. This gives most of that back, by how low its hips are)
-    gT = e.lurk === 'lie' ? 0.62 : 1 + (ground ? 0.4 * clamp(1 - (Jp[2] - (e.z || 0)) / H, 0, 1) : 0); // its own, not the pictures' (GS.gT and the rest belong to whichever was drawn last)
+    // (one that was lying there for dead comes into it as it gets up, over a second, not in one go; and the Fire Chief,
+    // hosed down, is dark with the wet: e.lit)
+    up = e.lurk === 'lie' ? ((e._lieT = GS.time), 0) : clamp((GS.time - (e._lieT ?? -9)) / 1.1, 0, 1),
+    gT =
+      (0.62 + (0.38 + (ground ? 0.4 * clamp(1 - (Jp[2] - (e.z || 0)) / H, 0, 1) : 0)) * up) *
+      (e.lit === undefined ? 1 : 0.66 + 0.34 * e.lit); // its own, not the pictures' (GS.gT and the rest belong to whichever was drawn last)
   D.set([e.x, eyeY(e) + 40, fade * (0.3 + 0.7 * (e.sv ?? 1)), fl || moonLit(e)], q);
   const ice = e.cold > 0 ? 0.88 * frost(e) : 0, // (white with it, out of a refrigerated trailer: truckpark.js)
     rime = (c, k, w) => (ice ? c * k + (w - c * k) * ice : c * k);
@@ -2021,7 +2027,15 @@ function poseZombie(e, D, o) {
     [rime(pa[0], 1, 0.86), rime(pa[1], 1, 0.97), rime(pa[2], 1, 1.1), LK.pa ? LK.paw : hsh(id, 39) < 0.25 ? 0.62 : 1.1],
     q + 12
   );
-  D.set([rime(ha[0], 1, 1.1), rime(ha[1], 1, 1.2), rime(ha[2], 1, 1.3), hsh(id, 41) < 0.12 ? 1 : 0], q + 16);
+  D.set(
+    [
+      e.lit !== undefined ? 0.06 + 0.94 * e.lit : rime(ha[0], 1, 1.1),
+      rime(ha[1], 1, 1.2),
+      rime(ha[2], 1, 1.3),
+      hsh(id, 41) < 0.12 ? 1 : 0,
+    ],
+    q + 16
+  );
   D.set(
     [gT, gT, gT, brute || hop || riot || name === 'armored' ? 0 : LK.pa ? LK.pat : Math.floor(hsh(id, 47) * 5)],
     q + 20
@@ -7140,6 +7154,10 @@ export const GIANT3D = {
       [3, -4.5, 3.5, 48],
       [8, 0, 18, 38],
       [3, -4, -6, 49],
+      [3, -6, -2, 40],
+      [12, 0, -18, 38],
+      [0, -5, 5, 30],
+      [0, 3, -7, 28],
     ],
   },
   grave: {

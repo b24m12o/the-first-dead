@@ -18,7 +18,7 @@ const met = night => ((GS.meta.stats && GS.meta.stats.maxNight) || 0) >= night -
 const at = bt => +Object.keys(BOSS_J).find(n => BOSS_J[n] === bt);
 export const PRACTICE_SET = [
   { bt: 'abom', name: 'Abomination', d: 'town' },
-  { bt: 'chief', name: 'Fire Chief', d: 'town' },
+  { bt: 'chief', name: 'Fire Chief', d: 'highway', at: 'motel' }, // (at his own station: the fight's about its fire hose)
   { bt: 'roadkill', name: 'Roadkill', d: 'highway' },
   { bt: 'grave', name: 'Gravekeeper', d: 'cemetery' },
   { bt: 'pz', name: 'Patient Zero', d: 'town' },
@@ -52,7 +52,7 @@ export function startPractice(bt) {
   // the fight on its own: that night's district, the guns and level you'd have by then, only the boss
   if (gearWait()) return;
   const C = PRACTICE_SET.find(o => o.bt === bt);
-  GS.PRACTICE = { bt, d: C.d, night: C.night };
+  GS.PRACTICE = { bt, d: C.d, at: C.at, night: C.night };
   for (const id of ['practice', 'over', 'settings', 'menu']) $(id).hidden = true;
   begin.inPractice = true;
   begin();
