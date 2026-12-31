@@ -1,0 +1,22 @@
+# The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE.
+# For now only, on this branch alone: the first load on Windows
+name: measure
+on:
+  push:
+    branches: [claude/project-thread-bwa4db]
+jobs:
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: node tools/web/stage.mjs
+      - run: node diag/win.mjs 240
+        env: { VISITS: '2', HLSL: '1' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: out, path: diag/out }
