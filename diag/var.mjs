@@ -2,6 +2,7 @@
 // for now, on this branch only: how long Direct3D's compiler takes over the game's shaders, and over versions of them
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
+import { pre, unret } from './unret.mjs';
 import { createServer } from 'node:http';
 const S = JSON.parse(readFileSync('diag/shaders.json', 'utf8'));
 const must = (s, a, b) => { if (!s.includes(a)) throw new Error('not there: ' + a.slice(0, 60)); return s.replace(a, () => b); };
@@ -13,8 +14,12 @@ const FV = '#version 300 es\nprecision highp float; precision highp int;\n' + OL
 const list = f => f; // (as the game has it: one list of targets)
 const one = f => f.replace(/layout\(location=0\) out vec4 oo\[3\];/, 'layout(location=0) out vec4 q0; vec4 oo[3];').replace(/void main\(\)\{/, 'void body(){') + '\nvoid main(){ body(); q0=oo[0]+oo[1]*0.001+oo[2]*0.001; }';
 const three = f => f.replace(/layout\(location=0\) out vec4 oo\[3\];/, 'layout(location=0) out vec4 q0; layout(location=1) out vec4 q1; layout(location=2) out vec4 q2; vec4 oo[3];').replace(/void main\(\)\{/, 'void body(){') + '\nvoid main(){ body(); q0=oo[0]; q1=oo[1]; q2=oo[2]; }';
+const P = pre(M), N = unret(P, 'matter');
+const nodress = f => must(f, 'if(pat>=10&&uKit==0) c=dress(', 'if(false) c=dress(');
+const no = (f, c) => must(f, c, 'if(false&&' + c.slice(3));
+const C = pre(by('CAR')[1]), Q = pre(by('THING')[1]);
 const G = S.find(q => q[1].includes('sampler2DArray uM'));
-const A = { list: [FV, M], one: [FV, one(M)], three: [FV, three(M)], listcar: [FV, by('CAR')[1]], onecar: [FV, one(by('CAR')[1])], gl: G, gone: [G[0], one(G[1])], gthree: [G[0], three(G[1])] };
+const A = { base: [FV, P], unret: [FV, N], nodress: [FV, nodress(N)], noskin: [FV, nodress(no(N, 'if(skin)'))], nocloth: [FV, nodress(no(N, 'if(cloth&&!skin)'))], noboth: [FV, nodress(no(no(N, 'if(cloth&&!skin)'), 'if(skin)'))], real: [V, N], car: [FV, C], carun: [FV, unret(C, 'matter')], thing: [FV, unret(Q, 'matter')], ground: G };
 const want = (process.argv[2] || Object.keys(A).join()).split(',');
 const srv = createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html' }); r.end('<!doctype html><canvas id=c width=64 height=64>'); }); await new Promise(o => srv.listen(0, '127.0.0.1', o));
 const win = process.platform === 'win32';
