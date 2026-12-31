@@ -203,7 +203,7 @@ export function makeEnemy(type, x, y) {
       e.rushT = 2.5;
       e.tailT = 1.5;
       e.sp *= 1.3;
-      e.dmg *= 0.7; // it hits hard enough as it is: its bite was the campaign's worst spike
+      e.dmg *= GS.hose ? 0.5 : 0.7; // it hits hard enough as it is: its bite was the campaign’s worst spike (and with the hose it’s twice as long a fight)
     }
     if (e.btype === 'pz') {
       e.hp *= 2.2;

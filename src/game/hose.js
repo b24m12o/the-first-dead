@@ -128,7 +128,10 @@ export function hoseReset() {
 export const onHose = p => !!(GS.hose && GS.hose.on && p === GS.P);
 export const hoseSlow = p => (onHose(p) ? JETW.slow[GS.hose.run > 0 ? 1 : 0] : 1);
 // the Fire Chief's up and burning: you're after the hose, and he won't wait while you stand at it. It's yours as you run by
-const needed = () => !!GS.boss && !GS.boss.dead && GS.boss.btype === 'chief' && !chiefOut(GS.boss);
+const chiefUp = () => !!GS.boss && !GS.boss.dead && GS.boss.btype === 'chief';
+const needed = () => chiefUp() && !chiefOut(GS.boss);
+// put out, he's to be shot: you put it down for that, and don't pick it up again between two magazines
+const notNow = P => (chiefUp() && chiefOut(GS.boss)) || (P.reload > 0 && !needed());
 const dry = H => !!(H.tap && H.tap.jet > 0); // (the hydrant itself shot open: it all goes there)
 
 // ---- the hose ----
@@ -475,6 +478,7 @@ export function tickHose(dt) {
     !busy &&
     H.off <= 0 &&
     !(P.swap > 0) &&
+    !notNow(P) &&
     (needed() || Math.hypot(P.vx, P.vy) < 30) &&
     GS.time - (P.lastShotT ?? -9) > (needed() ? 0.25 : 0.8) // (in the middle of shooting, nobody bends down for a hose)
   ) {
