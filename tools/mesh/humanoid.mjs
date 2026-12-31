@@ -285,6 +285,7 @@ export function humanoid(P0 = {}) {
     bare: 0,
     tank: 0,
     kit: 0,
+    fem: 0,
     dress: 0,
     scale: 1,
     mres: 1,
@@ -334,7 +335,7 @@ export function humanoid(P0 = {}) {
   hi[2] += 4 * P.hs;
   const Z = dz; // everything on the trunk and head, up by the legs' extra length
   const BODY = `
-const float HULK=${f(P.hulk)}, TW=${f(P.tw)}, TD=${f(P.td)}, LT=${f(P.lt)}, HS=${f(P.hs)}, JAW=${f(P.jaw)}, BELLY=${f(P.belly)}, THROAT=${f(P.throat)}, BUMPS=${f(P.bumps)}, ZU=${f(Z)}, GRIP=${f(P.grip)}; const int FINGERS=0;
+const float HULK=${f(P.hulk)}, TW=${f(P.tw)}, TD=${f(P.td)}, LT=${f(P.lt)}, HS=${f(P.hs)}, JAW=${f(P.jaw)}, BELLY=${f(P.belly)}, THROAT=${f(P.throat)}, BUMPS=${f(P.bumps)}, ZU=${f(Z)}, GRIP=${f(P.grip)}, FEM=${f(P.fem)}; const int FINGERS=0;
 // bones' joints (see the skeleton); the wrist sits 8 along the forearm bone (as long as its arm), which runs on to the
 // fingertips
 const vec3 SHO=${v(J.uarmR)}, ELB=${v(J.farmR)}, FIN=${v(J.farmRE)};
@@ -678,6 +679,8 @@ export const MODELS = {
     dress: ['helm', 'brim', 'cap', 'beanie', 'long'],
     mres: 0.52,
   }),
+  // and a woman among them (living.mjs FEM): what goes on her head is his, fitted to hers (fig3d.js figFlush)
+  herof: humanoid({ tw: 0.93, td: 0.98, sw: 1.06, lt: 1.1, ll: 0.97, kit: 1, fem: 1, bare: 1, mres: 0.52 }),
   bloat: humanoid({ tw: 1.3, td: 1.25, lt: 1.3, belly: 1, bumps: 0.5, scale: 1.08, mres: 1.25 }), // swollen: the bloater among them, and the spore
   drag: humanoid({
     tw: 1.35,

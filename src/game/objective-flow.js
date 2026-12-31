@@ -150,9 +150,10 @@ export function finishObjective(ok, why, say = showStreak) {
       GS.xp += 10 * n;
       extra = ` · ${n} of ${GS.obj.n0} made it${extra}`;
       if (GS.buddies.length < teamRoom()) {
-        const s = GS.obj.civ.shift(); // the one who stays to fight leaves the group
+        const k = GS.obj.civ.findIndex(q => q.bud),
+          s = GS.obj.civ.splice(Math.max(0, k), 1)[0]; // the one who stays to fight leaves the group
         if ((LV.buddy || 0) < 3) LV.buddy = (LV.buddy || 0) + 1;
-        GS.RUN.nextBud = rollBud();
+        GS.RUN.nextBud = (s && s.bud) || rollBud();
         UP.find(u => u.id === 'buddy').apply();
         const b = GS.buddies[GS.buddies.length - 1];
         if (s) {

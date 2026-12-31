@@ -4253,6 +4253,7 @@ function heroLooks(p, D, o, id) {
   D.set([1, 1, 1, L.pat], q + 20);
   D.set([0, L.hat || 0, 0, 2 + bloodOn(p)], q + 24);
   p._kits = L.kits || (L.kits = [L.hd]);
+  p._fem = !!L.fem;
   D.set([0, 0, 0, 0], q + 28);
 }
 // what one of your people has on, as plain numbers: kept with them when they turn (actors/turned.js)
@@ -5481,7 +5482,7 @@ function helpHand(p, side, t, aim, Hl) {
 }
 // what you and they wear: skin, shirt, trousers, the scarf's colour (or the hair's, bareheaded), how far down the sleeves
 // come (2 to the wrist, 1.7 rolled to the elbow), the cloth's pattern (5 camouflage, 1 plaid), what's on the head and
-// its two colours (HAT in the shader)
+// its two colours (HAT in the shader), and fem, a woman's build
 const HERO_LOOK = [
   {
     sk: [0.8, 0.6, 0.47],
@@ -5512,6 +5513,7 @@ const HERO_LOOK = [
     pat: 0,
     hd: 'long',
     hat: 0,
+    fem: true,
   },
   {
     sk: [0.42, 0.3, 0.22],
@@ -7989,7 +7991,8 @@ export function figFlush() {
           e.still ||
           (e.veh3d ? d < 460 : d < LOD.r && FIG.drawn + near < LOD.n) || // (a car's light mesh loses its stripes and trim: it keeps its full one on the screen)
           GS.buddies.includes(e)),
-      mn = modelOf(queue[i]) || 'zombie',
+      mn0 = modelOf(queue[i]) || 'zombie',
+      mn = mn0 === 'hero' && e._fem && e === queue[i] && FIG.models.herof ? 'herof' : mn0, // (posed as he is, on the one skeleton)
       K = meshesOf(mn);
     if (full && e === queue[i]) near++;
     if (e.piece)
@@ -8001,7 +8004,7 @@ export function figFlush() {
         const k = e._kits[j];
         let km = K.kits.get(k);
         if (km === undefined) {
-          km = FIG.models[mn + '+' + k] ? mn + '+' + k : 'zombie+' + k; // its own, or the ordinary zombie's fitted to it
+          km = FIG.models[mn0 + '+' + k] ? mn0 + '+' + k : 'zombie+' + k; // its own, or the ordinary zombie's fitted to it
           if (!FIG.models[km]) km = null;
           km = km && { full: km, play: lighter(km, 'm') || km, shade: lighter(km, 's') || km };
           K.kits.set(k, km);

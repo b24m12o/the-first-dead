@@ -2308,8 +2308,10 @@ body[data-st='cine'] #radio {
 
 /* the weapon wheel is open: nothing is written over it */
 body.wheelup #banner,
-body.wheelup #streak {
+body.wheelup #streak,
+.underwheel {
   opacity: 0 !important;
+  transition: none !important;
 }
 
 /* ==== the screens: loading, the title, the setup, settings, pause, the end of a run ====

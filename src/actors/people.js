@@ -6,7 +6,7 @@
 // here, for that reason.
 // after: what became of them, if they got out with you (the winning screen: ui/summary.js)
 // look: what the 3D figure wears (render/fig3d.js HERO_LOOK has what each part is). vo: one of the four voices; two who
-// share one are never with you together (backups.js rollBud)
+// share one are never with you together (backups.js rollBud). fem: a woman, with a woman's build (tools/mesh/living.mjs)
 export const PEOPLE8 = {
   Priya: {
     tr: 'medic',
@@ -14,6 +14,7 @@ export const PEOPLE8 = {
     was: 'Night nurse at the county hospital',
     after: 'Back on nights, across the river. She still asks every patient if they are thirsty.',
     look: {
+      fem: true,
       sk: [0.55, 0.38, 0.27],
       sh: [0.16, 0.42, 0.44],
       pa: [0.14, 0.36, 0.38],
@@ -94,6 +95,7 @@ export const PEOPLE8 = {
     was: 'Forest ranger',
     after: 'Keeps the count at the new camp. Every morning, by name.',
     look: {
+      fem: true,
       sk: [0.86, 0.68, 0.56],
       sh: [0.5, 0.45, 0.32],
       pa: [0.2, 0.28, 0.18],
@@ -124,6 +126,7 @@ export const PEOPLE8 = {
     was: 'Tow-truck driver',
     after: 'Drives the lead truck. She stops for everybody.',
     look: {
+      fem: true,
       sk: [0.62, 0.44, 0.33],
       sh: [0.62, 0.27, 0.07],
       pa: [0.17, 0.2, 0.28],
@@ -212,6 +215,7 @@ export const PEOPLE8 = {
     was: 'Prison guard for twenty years',
     after: 'Runs the gate. Nobody was ever this glad to see a prison guard.',
     look: {
+      fem: true,
       sk: [0.84, 0.66, 0.56],
       sh: [0.13, 0.14, 0.15],
       pa: [0.24, 0.24, 0.22],
@@ -237,4 +241,25 @@ export const PEOPLE8 = {
     },
   },
 };
-export const personOf = s => (s && Object.hasOwn(PEOPLE8, s.nm || '') ? PEOPLE8[s.nm] : null);
+// Dr. Hale, the convoy's doctor: not one of the eight, since nobody meets her by chance (objectives.js: her own night), but
+// as much herself wherever she is. She sounds as she does on Channel 9 (tools/voices/radio_add.py), and says what
+// everyone says: she has no lines of her own but those
+export const HALE = {
+  tr: 'medic',
+  vo: 'bF1',
+  was: 'The convoy’s doctor',
+  after: 'Writing it all down. Her brother is on the first page.',
+  look: {
+    fem: true,
+    sk: [0.84, 0.66, 0.55],
+    sh: [0.74, 0.76, 0.74], // what's left of a white coat, under the vest
+    pa: [0.2, 0.24, 0.3],
+    ha: [0.64, 0.5, 0.31],
+    sl: 2,
+    pat: 0,
+    kits: ['long'],
+  },
+  say: {},
+};
+export const personOf = s =>
+  !s ? null : s.nm === 'Dr. Hale' ? HALE : Object.hasOwn(PEOPLE8, s.nm || '') ? PEOPLE8[s.nm] : null;

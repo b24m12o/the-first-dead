@@ -20,7 +20,7 @@ const MID = { err: 0.16, bend: 0.2, edge: 3.2, from: 2400 },
   PROP = { err: 0.16, bend: 1, edge: 0, from: 2400 },
   SHADE = { err: 0.45, bend: 0.35, edge: 6, from: 900 };
 const LIGHT = /@[ms]$/,
-  CLOSE = /^(hero|hand)(\+|$)/, // seen both in play and close
+  CLOSE = /^(herof?|hand)(\+|$)/, // seen both in play and close
   CAST = /^(st_|v_|hero|hand|pk_|heli|tyre)/, // (the dead have a light mesh already)
   STREET = /^(st_|v_burnt)/; // (and the burnt-out cars)
 

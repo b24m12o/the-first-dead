@@ -5,7 +5,9 @@
 // It's made in pieces (PIECES), each a closed shape on a grid of its own, as fine as it needs, so that where a boot meets
 // its sole or a strap its pouch the edge is clean; far off, all of them together on one coarse grid (humanoid.mjs).
 // Each: what it is (REGION), which of the 14 bones it rides (GLSL, at p), its shape, how fine its grid is.
-// In the skeleton's own space: x forward, y to his right, z up. lq(p): the same on a trunk of the ordinary build
+// In the skeleton's own space: x forward, y to his right, z up. lq(p): the same on a trunk of the ordinary build.
+// FEM (0 or 1): a woman's build on the same skeleton, so every pose, gun and hand fits her as it does him: narrower in
+// the shoulder, the arm and the neck, in at the waist and out at the hip, a finer jaw and nose
 
 const SHAPES = `
 vec3 lq(vec3 p){ return vec3(p.x/TD,p.y/TW,p.z-ZU); }
@@ -13,27 +15,28 @@ vec3 ay(vec3 q){ return vec3(q.x,abs(q.y),q.z); }
 float bump(float x, float c, float w){ float t=(x-c)/w; return exp(-t*t); }
 // ---------- his body ----------
 float ltorso(vec3 p){ vec3 q=ay(lq(p));
-  float c=sdEll(q,vec3(-0.3,0.0,40.0),vec3(3.7,5.5,5.6)); // the ribs
-  c=smin(c,sdCap(q,vec3(-0.6,0.0,44.6),vec3(-0.6,6.3,44.1),2.0,1.9),1.6); // the yoke of the shoulders
-  c=smin(c,sdSph(q,vec3(-0.45,7.1,43.7),2.35),1.2);
+  float c=sdEll(q,vec3(-0.3,0.0,40.0),vec3(3.7,mix(5.5,5.3,FEM),5.6)); // the ribs
+  c=smin(c,sdCap(q,vec3(-0.6,0.0,44.6),vec3(-0.6,6.3,44.1),mix(2.0,1.75,FEM),mix(1.9,1.55,FEM)),1.6); // the yoke of the shoulders
+  c=smin(c,sdSph(q,vec3(-0.45,mix(7.1,6.8,FEM),43.7),mix(2.35,1.95,FEM)),1.2);
+  if(FEM>0.0) c=smin(c,sdEll(q,vec3(2.2,2.2,40.4),vec3(1.75,1.95,1.9)),1.0);
   c=smin(c,sdCap(q,vec3(-0.9,1.2,47.4),vec3(-0.8,4.6,44.8),1.0,1.3),1.2); // from the neck down to them
-  c=smin(c,sdEll(q,vec3(-0.2,0.0,34.4),vec3(3.35,4.75,4.6)),1.8); // the waist
-  c=smin(c,sdEll(q,vec3(-0.2,0.0,30.6),vec3(3.5,5.2,3.0)),1.4);
+  c=smin(c,sdEll(q,vec3(-0.2,0.0,34.4),vec3(mix(3.35,3.0,FEM),mix(4.75,4.2,FEM),4.6)),1.8); // the waist
+  c=smin(c,sdEll(q,vec3(-0.2,0.0,30.6),vec3(3.5,mix(5.2,5.75,FEM),3.0)),1.4);
   return c+folds(p,1.0)*0.7; }
-float lneck(vec3 p){ return smin(sdCap(p,NB+vec3(-0.6,0.0,-2.6),HC+vec3(-0.7,0.0,-2.2),2.05,1.8),sdCap(ay(p),NB+vec3(0.9,0.7,-2.0),HC+vec3(-0.9,1.7,-1.6),0.55,0.6),0.7); }
+float lneck(vec3 p){ return smin(sdCap(p,NB+vec3(-0.6,0.0,-2.6),HC+vec3(-0.7,0.0,-2.2),mix(2.05,1.65,FEM),mix(1.8,1.45,FEM)),sdCap(ay(p),NB+vec3(0.9,0.7,-2.0),HC+vec3(-0.9,mix(1.7,1.4,FEM),-1.6),mix(0.55,0.4,FEM),mix(0.6,0.42,FEM)),0.7); }
 // a sleeve rolled above the elbow, the forearm out of it: thick below the elbow, drawn in to the wrist
-float lupper(vec3 q){ float u=sdCap(q,SHO+vec3(0.0,0.1,-0.4),ELB,2.25,1.8); u=smin(u,sdEll(q,mix(SHO,ELB,0.42)+vec3(0.35,0.0,0.0),vec3(1.75,1.7,2.9)),0.8);
+float lupper(vec3 q){ float u=sdCap(q,SHO+vec3(0.0,mix(0.1,-0.75,FEM),-0.4),ELB,mix(2.25,1.85,FEM),mix(1.8,1.5,FEM)); u=smin(u,sdEll(q,mix(SHO,ELB,0.42)+vec3(0.35,-0.3*FEM,0.0),vec3(1.75,1.7,2.9)*mix(1.0,0.82,FEM)),0.8);
   return u+folds(q,1.0)*0.8+0.1*sin(dot(q-ELB,normalize(SHO-ELB))*2.6+q.x*1.1)*bump(length(q-ELB),2.0,2.6); }
-float lfore(vec3 q){ vec3 d=normalize(FIN-ELB), W=ELB+d*length(FIN-ELB)*0.57; float f=sdCap(q,ELB,W,1.6,1.02);
-  f=smin(f,sdEll(q,mix(ELB,W,0.27)+vec3(0.15,0.1,0.0),vec3(1.65,1.6,2.7)),0.9); return smax(f,dot(q-W,d)-1.7,0.5); }
+float lfore(vec3 q){ vec3 d=normalize(FIN-ELB), W=ELB+d*length(FIN-ELB)*0.57; float f=sdCap(q,ELB,W,mix(1.6,1.32,FEM),mix(1.02,0.92,FEM));
+  f=smin(f,sdEll(q,mix(ELB,W,0.27)+vec3(0.15,0.1,0.0),vec3(1.65,1.6,2.7)*mix(1.0,0.82,FEM)),0.9); return smax(f,dot(q-W,d)-1.7,0.5); }
 float larm(vec3 p, out float u, out float f){ vec3 q=ay(p); u=lupper(q); f=lfore(q); return smin(u,f,0.6); }
 float lbody(vec3 p){ float u,f; return smin(smin(ltorso(p),larm(p,u,f),1.4),lneck(p),0.8); }
 // the turned-up cuff of a rolled sleeve, two turns of cloth
 float lcuff(vec3 p){ vec3 q=ay(p), d=normalize(FIN-ELB); float s=dot(q-ELB,d), r=length(q-ELB-d*s);
-  float w=0.07*sin(atan(q.x-ELB.x,q.z-ELB.z)*5.0+s*2.0); return smax(r-2.02-w-0.1*bump(s,1.0,0.35)-0.1*bump(s,2.1,0.35),abs(s-1.6)-1.05,0.35); }
+  float w=0.07*sin(atan(q.x-ELB.x,q.z-ELB.z)*5.0+s*2.0); return smax(r-mix(2.02,1.75,FEM)-w-0.1*bump(s,1.0,0.35)-0.1*bump(s,2.1,0.35),abs(s-1.6)-1.05,0.35); }
 // ---------- his trousers: loose, pockets on the thighs, bagged at the knee and gathered over the boot ----------
 float llegs(vec3 p){ vec3 a=ay(p); vec3 q=ay(lq(p));
-  float hp=sdEll(q,vec3(-0.3,0.0,29.9),vec3(3.75,5.6,3.6)); hp=smin(hp,sdEll(q,vec3(-1.6,2.5,28.3),vec3(2.6,2.7,3.0)),1.0); hp=smin(hp,sdCap(q,vec3(-0.2,0.0,31.5),vec3(-0.2,0.0,32.2),3.2,3.2),1.0);
+  float hp=sdEll(q,vec3(-0.3,0.0,29.9),vec3(3.75,mix(5.6,6.1,FEM),3.6)); hp=smin(hp,sdEll(q,vec3(-1.6,2.5,28.3),vec3(2.6,2.7,3.0)),1.0); hp=smin(hp,sdCap(q,vec3(-0.2,0.0,31.5),vec3(-0.2,0.0,32.2),3.2,3.2),1.0);
   vec3 K=KNEE+vec3(0.15,0.0,0.0);
   float t=sdCap(a,HIP+vec3(-0.1,0.25,0.0),K,3.35,2.45);
   vec3 B=mix(KNEE,ANK,0.62);
@@ -78,13 +81,13 @@ vec3 fh(vec3 p){ return (vec3(p.x,abs(p.y),p.z)-HC)/HS; }
 float eyeC(vec3 q){ return sdSph(q,vec3(2.12,1.02,0.52),0.66); }
 float lhead(vec3 p){ vec3 q=fh(p);
   float d=sdEll(q,vec3(-0.45,0.0,1.0),vec3(3.1,2.5,3.05)); // the skull
-  d=smin(d,sdEll(q,vec3(1.0,0.0,-0.7),vec3(1.75,1.72,2.5)),0.8); // the face
-  d=smin(d,sdCap(q,vec3(-0.1,1.5,-1.5),vec3(1.9,0.4,-2.75),0.72,0.62),0.7); // the jaw, to the chin
+  d=smin(d,sdEll(q,vec3(1.0,0.0,-0.7),vec3(1.75,1.72,2.5)*mix(1.0,0.95,FEM)),0.8); // the face
+  d=smin(d,sdCap(q,vec3(-0.1,mix(1.5,1.25,FEM),-1.5),vec3(1.9,mix(0.4,0.2,FEM),mix(-2.75,-2.6,FEM)),mix(0.72,0.58,FEM),mix(0.62,0.52,FEM)),0.7); // the jaw, to the chin
   d=smin(d,sdEll(q,vec3(1.75,1.28,-0.25),vec3(0.75,0.6,0.65)),0.6); // the cheekbones
-  d=smin(d,sdCap(q,vec3(2.42,0.3,1.2),vec3(2.0,1.5,1.25),0.4,0.36),0.45); // the brow
+  d=smin(d,sdCap(q,vec3(2.42,0.3,1.2),vec3(2.0,1.5,1.25),mix(0.4,0.28,FEM),mix(0.36,0.27,FEM)),0.45); // the brow
   d=smax(d,-sdEll(q,vec3(2.95,1.0,0.5),vec3(0.62,0.62,0.46)),0.35); // the sockets
   float lid=max(sdSph(q,vec3(2.12,1.02,0.52),0.74),-sdEll(q,vec3(2.8,1.02,0.46),vec3(0.6,0.5,0.155))); d=smin(d,lid,0.1);
-  d=smin(d,sdCap(q,vec3(2.55,0.0,1.0),vec3(3.2,0.0,-0.3),0.26,0.36),0.3); d=smin(d,sdSph(q,vec3(2.85,0.32,-0.42),0.26),0.16); // the nose
+  d=smin(d,sdCap(q,vec3(2.55,0.0,1.0),vec3(mix(3.2,3.08,FEM),0.0,-0.3),mix(0.26,0.22,FEM),mix(0.36,0.27,FEM)),0.3); d=smin(d,sdSph(q,vec3(2.85,0.32,-0.42),0.26),0.16); // the nose
   d=smin(d,sdEll(q,vec3(2.3,0.0,-1.55),vec3(0.62,0.95,0.7)),0.4); // about the mouth
   d=smax(d,-sdEll(q,vec3(2.98,0.0,-1.5),vec3(0.35,0.82,0.07)),0.1); // the lips' line, shut
   float e=smax(sdEll(q,vec3(-0.35,2.55,0.25),vec3(0.8,0.34,1.1)),-sdEll(q,vec3(-0.15,2.95,0.35),vec3(0.42,0.3,0.68)),0.12); d=smin(d,e,0.2); // the ears
@@ -94,7 +97,7 @@ float lhair(vec3 p){ vec3 q=fh(p); float h=sdEll(q,vec3(-0.5,0.0,1.05),vec3(3.2,
   return h*HS; }
 float leyes(vec3 p){ return eyeC(fh(p))*HS; }
 float liris(vec3 p){ vec3 q=fh(p); return sdEll(q,vec3(2.62,0.98,0.5),vec3(0.2,0.24,0.24))*HS; }
-float lbrows(vec3 p){ vec3 q=fh(p); return (sdCap(q,vec3(2.72,0.42,1.2),vec3(2.3,1.55,1.25),0.17,0.1))*HS; }
+float lbrows(vec3 p){ vec3 q=fh(p); return (sdCap(q,vec3(2.72,0.42,1.2),vec3(2.3,1.55,1.25),mix(0.17,0.1,FEM),mix(0.1,0.07,FEM)))*HS; }
 float llips(vec3 p){ vec3 q=fh(p); return smax(min(sdEll(q,vec3(2.62,0.0,-1.32),vec3(0.34,0.72,0.17)),sdEll(q,vec3(2.58,0.0,-1.68),vec3(0.36,0.62,0.2))),-sdEll(q,vec3(2.98,0.0,-1.5),vec3(0.35,0.82,0.05)),0.05)*HS; }
 // ---------- what he wears over it ----------
 // a plate carrier: a shell off the body, front and back, its sides, its straps over the shoulders
@@ -115,7 +118,7 @@ float lscarf(vec3 p){ vec3 q=lq(p); float an=atan(q.y,q.x-0.1); vec2 c=vec2(leng
   d=smin(d,length((c-vec2(2.6,47.4-w))*vec2(0.95,1.0))-0.95,0.3);
   float hang=sdEll(q,vec3(3.55,0.7,44.2),vec3(0.75,1.9,2.2)); d=smin(d,smax(hang,43.0-q.z-0.4*abs(q.y-0.7),0.3),0.6); // its end tucked in front
   return d+0.13*sin(c.y*3.4+an*2.0+sin(an*3.0)*1.3)*smoothstep(-1.0,0.4,d+0.6)+0.07*sin(an*9.0+c.y*1.7); }
-float lhipE(vec3 q, float k){ return sdEll(vec3(q.x,q.y,0.0),vec3(-0.25,0.0,0.0),vec3(3.85+k,5.6+k,1.0)); }
+float lhipE(vec3 q, float k){ return sdEll(vec3(q.x,q.y,0.0),vec3(-0.25,0.0,0.0),vec3(3.85+k,mix(5.6,6.0,FEM)+k,1.0)); }
 float lbelt(vec3 p){ vec3 q=lq(p); return smax(lhipE(q,0.35),abs(q.z-31.2)-0.72,0.15); }
 float lpouch(vec3 p){ vec3 q=lq(p); float d=sdBox(q,vec3(-0.4,-6.0,30.3),vec3(1.05,0.5,1.35),0.35); d=min(d,sdBox(q,vec3(-0.4,-6.15,31.55),vec3(1.12,0.55,0.35),0.28)); // on the belt: one on his left, its flap,
   vec3 a=ay(q); d=min(d,sdBox(a,vec3(-4.0+0.1*a.y,2.1,30.4),vec3(0.5,1.05,1.05),0.32)); // two behind,

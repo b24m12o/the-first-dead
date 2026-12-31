@@ -100,7 +100,8 @@ export function rollBud(n) {
       .concat(
         GS.RUN.lost || [],
         (GS.RUN.nextBud && GS.RUN.nextBud.nm) || [],
-        (GS.obj && GS.obj.s && GS.obj.s.bud && GS.obj.s.bud.nm) || []
+        (GS.obj && GS.obj.s && GS.obj.s.bud && GS.obj.s.bud.nm) || [],
+        ((GS.obj && GS.obj.civ) || []).filter(s => s.bud).map(s => s.bud.nm)
       ),
     all = Object.keys(PEOPLE8).filter(n => !here.some(b => b.nm === n)),
     ok = all.filter(n => !out.includes(n)), // (nobody comes back from the dead to join you: anyoneLeft)
@@ -118,21 +119,26 @@ export const anyoneLeft = () =>
   );
 export const budMax = b =>
   (100 + 12 * Math.max(1, GS.wave)) * (b.tr === 'cop' ? 1.4 : b.tr === 'deputy' ? 1.7 : b.tr === 'slinger' ? 0.95 : 1);
-export function budSetup(b, r) {
-  b.nm = r.nm;
-  b.tr = r.tr;
+// someone dressed as who they are (r: nm, tr), from the first you see of them: the one you go out for, or who'll stay with
+// you from a house you held, looked like anybody till they joined you, and then changed clothes, and man for woman
+export function dressAs(b, r) {
   b.hv = TRAITS[r.tr].hero || null; // (their own voice)
   if (b.hv) {
     b.look = TRAITS[r.tr].look; // and their own clothes, untinted
     b.tint = null;
-    if (GS.RUN) (GS.RUN.met = GS.RUN.met || {})[r.tr] = true;
   }
-  const who = personOf(b); // one of the eight: their voice and their clothes
+  const who = personOf(r); // one of the eight, or Dr. Hale: their voice and their clothes
   b.wear = who ? who.look : null;
   if (who) {
     b.vo = who.vo;
     b.tint = null;
   }
+}
+export function budSetup(b, r) {
+  b.nm = r.nm;
+  b.tr = r.tr;
+  dressAs(b, r);
+  if (b.hv && GS.RUN) (GS.RUN.met = GS.RUN.met || {})[r.tr] = true;
   b.gun = TRAITS[r.tr].gun;
   b.max = Math.max(b.max, budMax(b));
   b.hp = b.max;
@@ -544,11 +550,11 @@ export function buddyHurt(s, p, dt) {
       s.strideAmp = 0;
       bleed(s.x, s.y, 16, 0, 0, 20, BLOOD, 300, 1.2);
       pool(s.x, s.y, 1.1, BLOOD);
-      sfx.grunt && sfx.grunt(s.x, s.y);
+      sfx.fallen(s.x, s.y, !!(s.wear && s.wear.fem));
       if (Math.abs(s.x - cam.x - viewW / 2) > viewW / 2 || Math.abs(s.y - cam.y - viewH / 2) > viewH / 2)
         sfx.radio(GS.P.x, GS.P.y);
       showStreak(`${s.nm || 'Your teammate'} is down`, 'Stand next to them to help them up', true);
-      s.callT = 2.2; // the grunt first, then the shouting
+      s.callT = 2.2; // the breath knocked out of them first, then the shouting
     }
     return false;
   }
