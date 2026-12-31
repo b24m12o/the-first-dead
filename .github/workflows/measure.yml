@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { set: ['orig,shadow,ground,canopy,light,ball', 'tex,texvn,noshots', 'nocoach,nodress,nomatter', 'people,cars'] }
+      matrix: { set: ['man,car,thing', 'nodress,noskin,nocloth,nomat', 'walls,walls2,ground,final'] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

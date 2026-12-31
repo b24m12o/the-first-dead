@@ -326,15 +326,19 @@ void main(){
   vE=X7.xyz; vH=HA.rgb; vSk=SK.rgb;`
   }
 }`;
+// Soft noise, the corners of its cells worked out once and kept in a little block on the card (grains): asked for a hundred
+// times over in a figure's shader, and worked out there each time, eight sums to a corner, it was most of what Windows'
+// shader compiler had to chew through: 24 seconds of it, the first time the game was opened on a machine
 const NOISE = `
-// (a cell's number, worked out in whole numbers: in fractions the two sides of a cell could come to different ones on some
-// cards, and a bloodstain ended in a ruled line across a back)
-float h21(vec2 p){ uvec2 q=uvec2(ivec2(p))*uvec2(1597334677u,3812015801u); uint n=(q.x^q.y)*1597334677u; n^=n>>15; return float(n>>8)/16777215.0; }
-float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
-float fbm(vec2 p){ float s=0.0, a=0.5; for(int i=0;i<3;i++){ s+=a*vn(p); p=p*2.03+vec2(17.1,9.2); a*=0.5; } return s*1.15; }`;
+uniform highp sampler3D uNz;
+float vn(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.0-2.0*f); vec4 a=texelFetch(uNz,ivec3(ivec2(i)&63,7),0); a.xy=mix(a.xz,a.yw,f.x); return mix(a.x,a.y,f.y); }
+float fbm(vec2 p){ return (0.5*vn(p)+0.25*vn(p*2.03+vec2(17.1,9.2))+0.125*vn(p*4.1209+vec2(51.813,27.876)))*1.15; }
+float v3(vec3 q){ vec3 i=floor(q), f=q-i; f=f*f*(3.0-2.0*f); ivec3 k=ivec3(i)&63; vec4 a=mix(texelFetch(uNz,k,0),texelFetch(uNz,ivec3(k.xy,(k.z+1)&63),0),f.z); a.xy=mix(a.xz,a.yw,f.x); return mix(a.x,a.y,f.y); }
+float grain(vec2 c){ return texelFetch(uNz,ivec3(ivec2(c)&63,7),0).x; } // (one corner's number)
+vec3 gE=vec3(0.0); // (what of its clothes is burning, or of a car's lamps lit: the light it gives off)
+float hsh(float x){ return fract(sin(x*91.7)*43758.5); }`;
 const DRESS = `
-float hsh(float x){ return fract(sin(x*91.7)*43758.5); }
-vec3 gE=vec3(0.0); // (what of its clothes is burning: the light it gives off)
+#if MAN
 // what it died in, painted on the body as it was cut (o: the body's own place, made to the ordinary build): the
 // uniforms with their badges and bands, the jackets, the hoodie's pocket, a tie, a cardigan's buttons
 float inb(vec2 p, vec2 c, vec2 h){ vec2 d=abs(p-c)-h; return step(max(d.x,d.y),0.0); }
@@ -441,7 +445,7 @@ vec3 dress(vec3 c, vec3 o, int v, float sm, float pm, float seed){
     s=mix(s,s*vec3(0.78,0.5,0.44),smoothstep(0.62,0.75,fbm(o.yz*0.9+7.0))*(1.0-vest)*0.8); } // road rash
   return mix(mix(c,s,sm),pc,pm*step(0.5,1.0-sm));
 }
-`;
+#endif`;
 // what things are made of: cloth in folds, with its weave close up; the dead's skin, mottled, veined and torn open;
 // leather; webbing in rows; a helmet's scuffed shell; a gun's steel worn bright along its edges, its stippled polymer
 // and oiled walnut; a car's paint, chalked, scratched and rusting; wet blood. Each sets the colour, the height of the
@@ -449,11 +453,9 @@ vec3 dress(vec3 c, vec3 o, int v, float sm, float pm, float seed){
 // crawls at the size the game is played at, and a figure far off costs next to nothing more
 const MATTER = `
 uniform vec4 uCa; uniform vec4 uCb; uniform vec4 uCc; uniform vec4 uCd; // a car's proportions (CARS)
-float h31(vec3 p){ uvec3 q=uvec3(ivec3(p))*uvec3(1597334677u,3812015801u,2798796415u); uint n=(q.x^q.y^q.z)*1597334677u; n^=n>>15; return float(n>>8)/16777215.0; }
-float v3(vec3 q){ vec3 i=floor(q), f=fract(q); f=f*f*(3.0-2.0*f);
-  return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
 float rdg(vec3 q){ return 1.0-abs(2.0*v3(q)-1.0); }
 float fd(float f, float px){ return 1.0-smoothstep(0.3,0.75,f*px); } // how much of a detail (f of it to a unit) a pixel can show
+#if CAR
 // a car's coachwork, drawn to its proportions and not to its mesh, so its edges are clean at any size: the glass in its
 // black rubber, the shut lines round its bonnet, boot and doors, the vents at the foot of its windscreen, the handles,
 // the wipers, a sunroof on a few, the lamps at its corners, its bumpers, the plates. Gives what the point is (30 paint,
@@ -503,6 +505,8 @@ vec3 inCar(vec2 g, float seed, float px, vec3 c){
     float ht=abs(fract(v*0.62)-0.5)*1.6; c+=vec3(0.028,0.016,0.008)*smoothstep(a,0.0,ht-0.07)*fd(0.6,px); } // the heater's wires
   else if(g.y<5.5){ float v=(g.y-4.0)*11.0; c=mix(c,cl,smoothstep(a,-a,max(abs(abs(g.x-uCd.y)-5.0)-2.0,v-7.0)-0.6)*0.8); } // the seats, from the side
   return c; }
+#endif
+#if THING
 // the holes shot in a door (world/leaf.js leafHole; posePick puts them in its row): dark through the middle, the paint
 // chipped off round it to raw wood; and where the round came out, the wood burst along its grain, pale and long
 void shots(vec3 p, float px, vec3 w, inout vec3 c, inout float h, inout float sp){
@@ -513,6 +517,8 @@ void shots(vec3 p, float px, vec3 w, inout vec3 c, inout float h, inout float sp
     float raw=1.0-smoothstep(R1-e/H.z,R1+e/H.z,q), hole=1.0-smoothstep(R0-e,R0+e,length(d*vec2(1.0,0.6)));
     vec3 wd=mix(1.0,1.25,o)*mix(vec3(0.42,0.3,0.18),vec3(0.66,0.52,0.35),v3(vec3(p.x*2.8,s,p.z*0.35)));
     c=mix(c,wd,raw*0.92); h-=raw*0.1; c=mix(c,vec3(0.008,0.006,0.005),hole); h-=hole*0.25; sp=mix(sp,0.03,raw); } }
+#endif
+#if CAR
 // a car on fire (k: how far it has got, 0 to 1): out from under the bonnet and back along it, the paint browning and
 // blistering ahead of it and black behind, its glass sooted over; the same car all the while
 void charred(float k, float seed, float px, inout vec3 c, inout float h, inout float sp, inout float rk){
@@ -522,13 +528,17 @@ void charred(float k, float seed, float px, inout vec3 c, inout float h, inout f
   c=mix(c,c*vec3(0.5,0.36,0.26)+vec3(0.02,0.011,0.005),brown*0.85);
   c=mix(c,vec3(0.034,0.03,0.028)*(0.7+0.7*n4)+c*0.06,black*0.94);
   h+=(n4-0.5)*0.2*brown*fd(2.1,px); sp=mix(sp,0.07,brown); rk=mix(rk,0.1,brown); }
-void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec3 c, inout float h, inout float sp, inout float rk){
+#endif
+void matter(int R, float px, float seed, float bl, float turn, bool bare, inout vec3 c, inout float h, inout float sp, inout float rk){
   vec3 p=vO, w=vec3(seed*0.37,seed*0.11,seed*0.23);
-  float edge=0.0; { vec3 nn=normalize(vN); float cv=(length(dFdx(nn))+length(dFdy(nn)))/max(px,1e-3); edge=smoothstep(0.35,1.3,cv)*fd(0.8,px); } // where it turns sharply: what rubs
+  float edge=smoothstep(0.35,1.3,turn)*fd(0.8,px); // where it turns sharply: what rubs
+#if MAN
   bool cloth=R==47||R==50||R==3||R==4||R==5||R==6||R==7||R==9||R==10||R==23;
   bool skin=(R==0||R==2||R==8||R==12||R==17||((R==6||R==7||R==3||R==4)&&vS<0.5))&&car==0;
   if(bare) skin=true;
   if(R==10&&vM.x>0.5&&distance(vC,vSk)<0.02) skin=true; // (a bare shin)
+#endif
+#if CAR
   float seam=0.0, gv=0.0; vec2 gl=vec2(0.0);
   if(car==1&&uCd.w>0.5&&R<57){ int R0=R; float sk=uCd.w>1.5?1.9:0.0; if(R==40||R==32&&sk>0.0) R0=30; R=coach(R0==40?30:R0,vec3(p.xy,p.z+sk),normalize(vec3(vH.x*vN.x+vH.y*vN.y,vH.x*vN.y-vH.y*vN.x,vN.z)),px,seed,seam,gl,gv);
     if(sk>0.0){ // burnt out: holes where the glass was, rust and ash all over
@@ -561,8 +571,8 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
     h=-seam*0.06-gv*0.22+rust*0.1*n5+(v3(p*0.13+w*2.0)-0.5)*0.7; // a dent here and there
     float run=smoothstep(0.62,0.8,v3(vec3(p.x*0.8,p.y*0.8,p.z*0.1)+w))*smoothstep(0.75,0.35,abs(un.z)); c=mix(c,c*0.6,run*0.5); // streaks down its sides
     float leaf=0.0; if(own&&un.z>0.6){ // leaves come down on it, and lie thickest at the foot of the windscreen
-      vec2 lc=floor(p.xy*0.42+seed), lf=fract(p.xy*0.42+seed)-0.5; float r1=h21(lc), r2=h21(lc+37.0), dn=0.035*hsh(seed+3.0)+(0.15+0.5*hsh(seed+4.0))*smoothstep(4.0,0.0,abs(p.x-uCa.x-2.4))*step(uCa.x,p.x); lf-=(vec2(r2,h21(lc+71.0))-0.5)*0.4; float an=r2*6.3; lf=vec2(cos(an)*lf.x+sin(an)*lf.y,cos(an)*lf.y-sin(an)*lf.x);
-      leaf=step(r1,dn)*smoothstep(0.05,-0.05,abs(lf.y)-0.15*(1.0-lf.x*lf.x*(9.0+14.0*h21(lc+13.0))))*fd(0.5,px); c=mix(c,mix(vec3(0.2,0.12,0.05),vec3(0.11,0.075,0.04),r2)*(1.0-0.45*smoothstep(0.03,0.0,abs(lf.y))),leaf); h+=leaf*0.15; }
+      vec2 lc=floor(p.xy*0.42+seed), lf=fract(p.xy*0.42+seed)-0.5; float r1=grain(lc), r2=grain(lc+37.0), dn=0.035*hsh(seed+3.0)+(0.15+0.5*hsh(seed+4.0))*smoothstep(4.0,0.0,abs(p.x-uCa.x-2.4))*step(uCa.x,p.x); lf-=(vec2(r2,grain(lc+71.0))-0.5)*0.4; float an=r2*6.3; lf=vec2(cos(an)*lf.x+sin(an)*lf.y,cos(an)*lf.y-sin(an)*lf.x);
+      leaf=step(r1,dn)*smoothstep(0.05,-0.05,abs(lf.y)-0.15*(1.0-lf.x*lf.x*(9.0+14.0*grain(lc+13.0))))*fd(0.5,px); c=mix(c,mix(vec3(0.2,0.12,0.05),vec3(0.11,0.075,0.04),r2)*(1.0-0.45*smoothstep(0.03,0.0,abs(lf.y))),leaf); h+=leaf*0.15; }
     if(R==58&&p.x>60.0) c=mix(c,vec3(0.13,0.016,0.012),0.85*smoothstep(0.5,0.66,v3(p*0.24+w*2.0)*0.6+n2*0.4)); // what its ram has been through
     sp=mix(0.66,0.12,max(max(rust,leaf),low*0.6))*(1.0-0.6*gv); rk=0.3; return; }
   if(car==1&&uCd.w>0.5&&(R==34||R==35)&&uCc.x>20.0){ // a lamp: a clear lens, its bright bowls in it; or a red one, ribbed
@@ -574,7 +584,9 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
     if(uCd.w>0.5){ // what it reflects: the sky, more of it the higher up the screen; on some, smashed: a white star of cracks from where something hit it
       float ty=fract(gl.y*0.5)*2.0, bn=smoothstep(0.42,0.5,fract(gl.x*0.045+ty*0.5+seed))*smoothstep(0.86,0.72,fract(gl.x*0.045+ty*0.5+seed)); c=c*(1.0-0.45*bn)+vec3(0.055,0.07,0.092)*bn*(0.3+ty)+vec3(0.014,0.018,0.024)*(0.4+ty);
       if(hsh(seed+floor(p.x*0.05)*3.0)>0.62){ vec2 q=vec2(gl.x-(hsh(seed)-0.5)*14.0,(ty-0.5)*13.0); float ra=length(q), an=atan(q.y,q.x); float st=smoothstep(0.86,1.0,abs(sin(an*5.0+v3(vec3(q*0.35,seed))*3.0)))*smoothstep(9.0,0.5,ra)+smoothstep(0.88,1.0,abs(sin(ra*1.5+v3(vec3(q*0.5,seed))*2.0)))*smoothstep(6.0,0.5,ra)*0.7; c=mix(c,vec3(0.5,0.54,0.56),clamp(st,0.0,1.0)*0.65*fd(0.45,px)+0.25*smoothstep(2.4,0.0,ra)); } } sp=0.95; rk=0.12; return; }
+#endif
   if(R==33||R==28||(R==32&&car==1)){ float t=step(0.5,fract(atan(p.z-5.4,p.x)*0.0+(p.y+p.x*0.35)*0.9)); if(R==32){ c*=0.8+0.4*v3(p*0.9+w); sp=0.3; return; } c*=0.8+0.4*v3(p*1.1+w); c=mix(c,vec3(0.16,0.145,0.12),smoothstep(0.55,0.75,v3(p*0.4+w))*0.4); h=t*0.08*fd(1.0,px); sp=0.12; return; }
+#if MAN
   if(cloth&&!skin){ // cloth: it hangs in folds, deeper where it bunches; the weave close up; hard wear on the knees and cuffs
     float lie=v3(p*vec3(0.2,0.2,0.13)+w);
     // (long and soft, down from the shoulders, with a few short ones pulled across them. As round dents with sharp rims, all of a size, it was hammered clay)
@@ -622,6 +634,7 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
   if(R==1){ // hair, or a bare scalp
     if(distance(vC,vSk*0.92)<0.03){ c*=0.8+0.3*v3(p*1.2+w); sp=0.35; if(uLive==0) { float q=v3(p*0.5+w*2.0)*0.7+v3(p*1.7+w)*0.3; c=mix(c,vec3(0.2,0.03,0.025),smoothstep(0.62,0.7,q)*0.75); }; return; }
     float st=v3(vec3(p.x*0.7,p.y*3.4,p.z*1.1)+w); c*=0.6+0.75*st; h=st*0.35*fd(1.7,px); sp=0.32; rk=0.2; return; }
+#endif
   if(R==14||R==24||R==46||R==51||(R==63&&uLive==1)){ // webbing and canvas: rows of loops stitched across it, scuffed along its edges
     float ro=abs(fract(p.z*0.62)-0.5)*2.0, rw=smoothstep(0.35,0.55,ro), co=smoothstep(0.86,0.97,abs(fract(p.y*0.5+0.25)-0.5)*2.0);
     if(R==51){ vec2 q=abs(vec2(p.y,p.z-uB.z-37.0)); c=mix(c,vec3(0.86,0.84,0.78),step(min(q.x,q.y),0.34)*step(max(q.x,q.y),1.05)); }
@@ -630,6 +643,7 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
     else { float f1=rdg(p*vec3(0.3,0.3,0.24)+w); h=f1*f1*0.7; c*=0.74+0.5*f1*f1; }
     float wk=uLive==1?2.6:1.0, wv=sin(p.y*15.0*wk)*sin((p.z+p.x)*15.0*wk); c*=1.0+wv*0.08*fd(2.4*wk,px); c*=0.84+0.3*v3(p*0.5+w); c=mix(c,c*1.5+0.03,edge*0.6); sp=0.09; rk=0.17;
     if(uLive==0){ c=mix(c,vec3(0.17,0.022,0.018),smoothstep(0.62,0.7,v3(p*0.3+w))*0.8); } return; }
+#if MAN
   if(R==15||R==18||R==19||R==16||R==21||R==47){ // a hard shell (a helmet, a shield), or a cap's cloth: chipped, scuffed, dirtied
     float n2=v3(p*1.1+w), n1=v3(p*0.32+w); c*=0.8+0.34*n1; float ch=smoothstep(0.76,0.82,n2*0.7+edge*0.25)*fd(1.0,px); c=mix(c,c*1.9+0.07,ch*0.6);
     c=mix(c,vec3(0.1,0.085,0.065),smoothstep(0.6,0.85,n1)*0.4); if(uLive==0) { float q=v3(p*0.45+w*1.3)*0.7+v3(p*1.6+w)*0.3; c=mix(c,vec3(0.17,0.022,0.018),smoothstep(0.64,0.7,q)*0.8); }
@@ -638,9 +652,10 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
     float cr=rdg(p*1.3+w), lv=uLive==1?0.45:1.0; c*=mix(0.95,0.72+0.5*cr,lv); c=mix(c,c*1.9+0.05,max(edge*0.6,smoothstep(0.6,0.8,v3(p*0.7+w))*0.35)*lv); h=cr*0.14*lv*fd(1.3,px);
     if(uLive==1&&R!=29){ c=mix(c,vec3(0.2,0.175,0.14),0.55*smoothstep(3.2,0.4,p.z+1.6*(v3(p*0.9+w)-0.5))); } // (the street's dust on his boots)
      sp=0.3; rk=0.2; return; }
+#endif
   if(R==25){ // blued steel: worn to bright metal along its edges, fine scratches down its length
     float s1=smoothstep(0.9,0.99,rdg(vec3(p.x*0.35+p.z*0.8,p.y*3.0,p.z*2.0-p.x*0.25)+w))*step(0.6,v3(p*0.7+w))*fd(3.0,px), n1=v3(p*0.9);
-    { vec3 nn=normalize(vN); edge=smoothstep(2.2,6.0,(length(dFdx(nn))+length(dFdy(nn)))/max(px,1e-3))*fd(1.6,px); }
+    edge=smoothstep(2.2,6.0,turn)*fd(1.6,px);
     c*=0.75+0.7*n1; c=mix(c,vec3(0.36,0.37,0.385),edge*(0.3+0.5*n1)+s1*0.16); h=(v3(p*3.0)-0.5)*0.02*fd(3.0,px); sp=0.82; rk=0.38; return; }
   if(R==38||R==41){ float n1=v3(p*0.7+w); c*=0.78+0.4*n1; c=mix(c,c*1.4+0.05,edge*0.6); c=mix(c,vec3(0.22,0.11,0.06),smoothstep(0.72,0.8,v3(p*0.45+w))*0.6); sp=0.62; rk=0.34; return; }
   if(R==52){ sp=0.95; rk=0.4; c*=0.7+0.6*v3(p*0.8); return; }
@@ -649,6 +664,7 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
   if(R==45){ // oiled walnut, the grain along it
     float g=v3(vec3(p.x*0.22,p.y*2.2,p.z*2.2)), g2=v3(vec3(p.x*0.6,p.y*7.0,p.z*7.0)); c=mix(c*0.55,c*1.75,g); c*=0.86+0.28*g2*fd(5.0,px); c=mix(c,c*1.4+0.04,edge*0.5); sp=0.46; rk=0.28; return; }
   if(R==20||R==35){ c*=0.8+0.4*v3(p*1.2); c=mix(c,c*1.7+0.1,edge*0.5); sp=0.6; rk=0.3; return; }
+#if THING
   if(R==98){ // old stone (the graves: tools/mesh/graves.mjs): pitted, stained black where the rain runs down it, lichen on it, moss on what faces the sky and at its foot
     float big=v3(p*0.17+w), n1=v3(p*0.85+w), n2=v3(p*3.1+w), up=smoothstep(0.35,0.85,normalize(vN).z);
     c*=(0.86+0.34*big+0.24*n1)*(1.0+0.26*(n2-0.5)*fd(3.1,px));
@@ -658,23 +674,35 @@ void matter(int R, float px, float seed, float bl, int car, bool bare, inout vec
     float mo=max(0.62*up*smoothstep(0.56,0.86,v3(p*0.3+w.yzx)+0.4*(n1-0.5)),0.75*smoothstep(3.6,0.2,p.z+4.0*(big-0.4)+1.6*(n1-0.5)));
     c=mix(c,mix(vec3(0.21,0.24,0.12),vec3(0.36,0.38,0.2),n1)*(0.75+0.5*n2),mo);
     h=((n1-0.5)*0.12+(n2-0.5)*0.1*fd(3.1,px))*(1.0+mo); sp=0.1; rk=0.16; return; }
+#endif
+#if CAR
   if(car==1&&R==37){ // a pickup's bed: a ribbed liner, scuffed grey where things were dragged over it, dirt and leaves blown into its corners
     float rb=smoothstep(0.3,0.5,abs(fract(p.y*0.3)-0.5))*fd(0.3,px), n1=v3(p*0.5+w), up=step(0.6,normalize(vN).z); c=vec3(0.13,0.13,0.128)*(0.75+0.35*n1)*(1.0-0.45*rb*up); c=mix(c,vec3(0.2,0.2,0.195),smoothstep(0.6,0.8,v3(vec3(p.x*0.06,p.y*0.9,1.0)+w))*0.6*up); c=mix(c,vec3(0.17,0.13,0.08),up*smoothstep(0.5,0.75,v3(p*0.2+w*2.0)*0.6+v3(p*1.9+w)*0.4)*0.8); h=rb*up*0.2; sp=0.2; rk=0.15; return; }
+#endif
+#if THING
   if(car==1&&R==97){ // a door: brushed paint, worn off it to the wood along its edges and its foot and in chips (told corner by corner, a whole width of its edge was one or the other: it was striped like a barrier)
     if(abs(p.y)<1.5){ vec3 wd=vec3(0.215,0.125,0.062)*(0.62+0.6*v3(vec3(p.x*1.9,p.y*1.9,p.z*0.13)+w)); float nn=v3(vec3(p.x*0.42,p.y*0.6,p.z*0.2)+w)*0.58+v3(p*1.3+w)*0.30+v3(p*3.1+w)*0.12, wr=nn+edge*0.13+0.16*smoothstep(9.0,0.5,p.z)+0.05*smoothstep(50.5,52.4,p.z);
       float ba=smoothstep(0.655,0.675,wr), lp=smoothstep(0.62,0.655,wr)*(1.0-ba); c*=0.86+0.16*v3(vec3(p.x*2.6,p.y,p.z*0.2)+w)+0.1*v3(p*0.3+w); c=mix(c,c*0.66+vec3(0.02,0.016,0.01),0.55*smoothstep(0.5,0.75,v3(p*0.14+w*2.0))); if(abs(p.y)<1.05&&p.z<51.0&&p.x>3.0) c*=mix(1.0,0.72,smoothstep(1.05,0.7,abs(p.y))); c=mix(c,c*1.25+0.02,lp*0.6); c=mix(c,wd,ba); h=-ba*0.12; sp=mix(0.24,0.06,ba); rk=0.2; shots(p,px,w,c,h,sp); return; }
     c*=0.8+0.3*v3(p*1.1+w); c=mix(c,c*1.4+0.04,edge*0.4); sp=0.5; rk=0.25; return; }
+#endif
+#if !MAN
   if(car==1&&R==99){ // a thing painted corner by corner (what you pick up, the street's own furniture): scuffed, chipped at its edges
     float n1=v3(p*0.8+w), n2=v3(p*2.6+w); c*=0.84+0.2*n1+0.14*n2*fd(2.0,px); c=mix(c,c*1.35+0.04,edge*0.45); h=(n2-0.5)*0.05*fd(2.0,px); sp=0.3; rk=0.24; return; }
+#endif
   c*=0.8+0.34*fbm(p.yz*0.42+p.x*0.3+seed); c=mix(c,vec3(0.17,0.022,0.018),bl*0.9);
 }`;
-const FS = shadow => `#version 300 es
+// (what they're made of, in three programs and not one: people, vehicles, and all the other things. In one, any pixel of
+// any of them carried the coachwork of a car, a skin's veins and a door's bullet holes, and Windows' compiler took all
+// of it on in one piece)
+const FS = kind => `#version 300 es
+${['MAN', 'CAR', 'THING'].map(k => `#define ${k} ${+(k === kind)}`).join('\n')}
+const int car=1-MAN;
 precision highp float; precision highp int;
 uniform highp sampler2D uBones; uniform float uShA; uniform int uInk; uniform vec4 uHole; uniform float uTl; uniform vec4 uBack;
 in vec3 vC; in vec3 vN; in vec3 vO; in vec3 vW; in float vAO; in float vS; in vec4 vM; flat in vec4 vK; flat in vec4 vF; flat in vec3 vE; flat in vec3 vH; flat in vec3 vSk;
 uniform vec4 uB; uniform vec4 uHC; uniform int uKit; uniform int uLive;
-${shadow ? 'layout(location=0) out vec4 o0;' : 'layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;'}
-${shadow ? '' : NOISE + DRESS + MATTER}
+${kind === 'SHADOW' ? 'layout(location=0) out vec4 o0;' : 'layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;'}
+${kind === 'SHADOW' ? '' : NOISE + DRESS + MATTER}
 void main(){
   float pit=1.0;
   if(vW.z<-0.6){ // under the street (climbing out of it): hidden, but down in a hole of its own (uHole: where, how wide, how deep), and there it's dark
@@ -683,12 +711,18 @@ void main(){
     pit=mix(0.05,0.8,smoothstep(-abs(uHole.w),0.0,vW.z)); }
   float a=vK.x;
   ${
-    shadow
+    kind === 'SHADOW'
       ? 'o0=vec4(uShA*a*(1.0-0.7*smoothstep(0.2,1.0,vS)));' // (a lamp's shadow pales as it runs out from the figure: the lamp's head isn't a point, and a long one is mostly penumbra. Hard to its tip, every body in a crowd under a lamp threw a long dark spoke, and the street between them came up as bands of light)
       : `if(uInk==1){ float s=a*uShA; o0=vec4(0.0,0.0,0.0,s); o1=vec4(0.0); o2=vec4(0.5*s,0.5*s,0.1*s,s); return; }
-  vec3 n=vN*inversesqrt(max(dot(vN,vN),1e-8)); if(int(vF.z)==97){ vec3 fn=cross(dFdx(vW),dFdy(vW)); float fl=length(fn); if(fl>1e-9){ fn/=fl; n=dot(fn,n)<0.0?-fn:fn; } } // (a door's flat: lit by its corners, it had pale triangles across its ends)
+  // (how things change from this pixel to the next, all of it read here and none within an if: there, Direct3D has both sides of every if around it worked out)
+  vec3 sx=dFdx(vW), sy=dFdy(vW), ox=dFdx(vO), oy=dFdy(vO), un=normalize(vN); float px=max(length(ox),length(oy)), turn=(length(dFdx(un))+length(dFdy(un)))/max(px,1e-3); // px: how much of it a pixel covers: what is finer than that is left out; turn: how sharply it turns here
+  vec3 n=vN*inversesqrt(max(dot(vN,vN),1e-8));
+#if THING
+  if(int(vF.z)==97){ vec3 fn=cross(sx,sy); float fl=length(fn); if(fl>1e-9){ fn/=fl; n=dot(fn,n)<0.0?-fn:fn; } } // (a door's flat: lit by its corners, it had pale triangles across its ends)
+#endif
   vec3 N0=n; float nz=max(n.z,0.0), seed=(vK.w<-0.5&&vK.w>-1.5&&uCd.w>0.5?vH.z:vK.z)*61.0; // (a car's is its own, by the way it faces: poseCar)
-  vec3 c=vC;
+  vec3 c=vC; float bl=0.0; bool bare=false; int sty=0;
+#if MAN
   // the shirt's pattern, on the body as it was cut: plaid, stripes, an open jacket or vest over it, or plain
   int pat=int(vF.x+0.5);
   if(vS>0.01||(pat==5&&vM.x>0.5)){ vec3 o=vO; float m=0.0;
@@ -700,25 +734,30 @@ void main(){
   }
   if(pat>=10&&uKit==0) c=dress(c,vec3(vO.x/uB.x,vO.y/uB.y,vO.z-uB.z),pat-10,vS,vM.x,seed); // a uniform, a jacket, a dress: who it was
   // its head: a beard, stubble, a bandana over the scalp
-  int sty=int(vF.y+0.5);
+  sty=int(vF.y+0.5);
   if(sty>0&&uKit==0){ vec3 q=(vO-uHC.xyz)/uHC.w;
     if(sty==1||sty==2) c=mix(c,vH*0.8,vM.z*step(0.9,q.x)*step(q.z,-0.4)*step(-4.4,q.z)*(0.75+0.25*vn(q.yz*6.0)));
     if(sty==2) c=mix(c,mix(vec3(0.5,0.09,0.07),vec3(0.82,0.76,0.64),step(0.68,vn(q.yz*3.2+q.x))),vM.y);
     if(sty==3) c=mix(c,vSk*0.62*(0.8+0.4*vn(q.yz*9.0)),vM.y); }
   // what it's made of (MATTER): its own colour worn, stained and torn, the lie of its surface, how it shines
-  float bl=smoothstep(0.58,0.7,fbm(vO.xz*0.16+vO.y*0.11+seed*1.7))*clamp(vK.w,0.0,1.99); // old blood, soaked in
+  bl=smoothstep(0.58,0.7,fbm(vO.xz*0.16+vO.y*0.11+seed*1.7))*clamp(vK.w,0.0,1.99); // old blood, soaked in
   if(vK.w>=2.0){ // the living: what has come off the dead and out of them so far tonight (bloodOn), in splashes and flecks, their front first
     float gb=vK.w-2.0, fr=smoothstep(-3.0,5.0,vO.x), hv=fbm(vO.yz*0.27+vO.x*0.19+3.7);
     bl=max(bl*0.12,smoothstep(0.0,0.07,hv-(0.76-gb*(0.12+0.12*fr)))*step(0.01,gb));
     bl=max(bl,smoothstep(0.0,0.08,vn(vO.yz*0.85+vO.x*0.4)-(1.02-gb*(0.1+0.14*fr)))*0.9); }
+  bare=vS>0.5&&uKit==0&&pat>=10&&distance(vC,vSk)>0.02&&distance(c,vSk*0.86)<(pat==29?0.2:pat==26?0.1:0.04);
+#endif
   bool pk=vK.w<-1.5; // a thing to pick up (posePick): low on the street, so not darkened as a figure's feet are
   float sp=0.1, hgt=0.0, rimK=0.2;
-  float px=max(length(dFdx(vO)),length(dFdy(vO))); // how much of it a pixel covers: what is finer than that is left out
-  matter(int(vF.z), px, seed, bl, vK.w<-0.5?1:0, vS>0.5&&uKit==0&&pat>=10&&distance(vC,vSk)>0.02&&distance(c,vSk*0.86)<(pat==29?0.2:pat==26?0.1:0.04), c, hgt, sp, rimK);
+  matter(int(vF.z), px, seed, bl, turn, bare, c, hgt, sp, rimK);
+#if CAR
   if(vK.w<-1.0&&!pk) charred((-1.0-vK.w)*2.5,seed,px,c,hgt,sp,rimK);
+#endif
+#if MAN
   if(vK.w>=2.0){ c=mix(c,vec3(0.21,0.018,0.014)*(0.7+0.6*v3(vO*0.8)),bl*0.88); sp=mix(sp,0.5,bl); } // (on skin and kit as much as on cloth)
+#endif
   { // the lie of its surface, as light falls on it: the height turned into a tilt of its normal
-    vec3 sx=dFdx(vW), sy=dFdy(vW); float k=length(sx)/max(length(dFdx(vO)),1e-4);
+    float k=length(sx)/max(length(ox),1e-4);
     vec3 r1=cross(sy,n), r2=cross(n,sx); float dt=dot(sx,r1);
     vec3 g=sign(dt)*(dFdx(hgt)*r1+dFdy(hgt)*r2)*k*smoothstep(0.02,0.4,dot(n,vec3(0.0,0.41,0.912))); // (less where it turns away)
     float gl2=length(g), m2=abs(dt)*1.2; if(gl2>m2) g*=m2/gl2; // (never past the horizon at its edges)
@@ -726,20 +765,26 @@ void main(){
   // (pale stone holds what light there is on its upright faces too: at night the graves are what you see first) (a door too: it stands in the light of your torch)
   float sh=(int(vF.z)==98||int(vF.z)==97?0.66+0.34*nz:0.4+0.6*pow(nz,1.2))*mix(1.0,vAO,0.8)*(pk?mix(0.8,1.0,smoothstep(0.0,5.0,vW.z)):mix(0.62,1.0,smoothstep(0.0,26.0,vW.z)));
   vec3 em=vec3(0.5,0.64,0.82)*pow(1.0-clamp(dot(N0,vec3(0.0,0.41,0.912)),0.0,1.0),2.2)*(int(vF.z)==96?0.0:rimK)+vec3(pk?0.0:max(vK.y,0.0))+vE*vM.w*(vK.w<-0.5&&(int(vF.z)==34||int(vF.z)==35)?uCd.w>0.5&&uCc.x>20.0?vec3(0.0):int(vF.z)==35?vec3(1.3,0.08,0.05):vec3(0.8):vec3(1.0))+gE; // (a car's own lamps, lit: matter(). All the lens shone alike, front and back, and it was a jagged cream line round its corners)
+#if MAN
   if(int(vF.z)==55){ float ly=max(dot(normalize(vN),vec3(0.0,0.41,0.912)),0.0); // (the bile's own light comes from deep in the sac: through the middle of it, less by its edges where the skin's thicker, none through a vein)
     em-=vE*vM.w*(1.0-clamp((0.12+1.0*ly*ly*ly)*(0.25+2.6*dot(c,vec3(0.6,0.5,0.0)))*(1.0+1.2*vM.w),0.05,1.4))*vec3(0.86,1.0,1.0); }
+#endif
   if(!pk&&vK.y<0.0){ // moonlight (moonLit): on what of it is turned to the moon, up and to the left as the shadows have it
     float ml=max(dot(n,vec3(-0.52,-0.42,0.744)),0.0), edge=smoothstep(0.1,0.9,dot(normalize(vN),vec3(-0.78,-0.62,0.0)));
     em-=vK.y*vec3(0.62,0.78,1.0)*(ml*ml*(0.05+c*0.42)+(int(vF.z)==96?0.0:edge*0.16)); }
   // ...and now and then a shine runs across it, corner to corner (vK.y: where the band is, in its own units), as light
   // catches a lid or a can: what tells you at a glance it's a thing you could take, not more of the street
+#if !MAN
   if(pk) em+=vec3(1.0,0.93,0.78)*0.75*exp(-pow((vO.x*0.8-vO.y*0.6-vK.y)/1.7,2.0))*(0.35+0.65*nz);
+#endif
   if(sty==0) em+=vec3(0.42,0.52,0.66)*vM.z*(0.12*smoothstep(0.55,1.0,nz)*(0.45+0.55*vn(vO.xy*0.07+n.xy*2.2+seed))+0.13*pow(1.0-clamp(dot(n,vec3(0.0,0.41,0.912)),0.0,1.0),2.5)); // a car's paint and glass, a gun's steel: the sky in them
   sh*=pit; em*=pit;
+#if MAN
   if(uInk==2){ // behind a lit window (behindGlass): under the room's own lamps, up and behind it; dimmer the further back it stands, with the grime of the glass over it
     float up=max(dot(n,vec3(0.0,-0.3,0.954)),0.0), fr=max(dot(n,vec3(0.0,0.9,0.43)),0.0), far=1.0-uBack.w;
     vec3 lit=c*uBack.rgb*(0.2+1.3*up*up+0.75*fr)*far+uBack.rgb*pow(1.0-abs(n.y),3.0)*0.05*up;
     o0=vec4(c*sh*0.34*far,1.0); o1=vec4(mix(lit*mix(1.0,vAO,0.7),uBack.rgb*0.16,uBack.w*0.55),1.0); o2=vec4(n.xy*0.5+0.5,0.2,1.0); return; }
+#endif
   o0=vec4(c*sh*a,a); o1=vec4(em*a,a); o2=vec4((n.xy*0.5+0.5)*a,sp*a,a);`
   }
 }`;
@@ -750,7 +795,7 @@ function warm() {
   if (P || bad || pend || !gl) return;
   try {
     const ext = gl.getExtension('KHR_parallel_shader_compile'),
-      one = shadow => {
+      one = kind => {
         const p = gl.createProgram(),
           sh = (type, src) => {
             const o = gl.createShader(type);
@@ -759,12 +804,12 @@ function warm() {
             gl.attachShader(p, o);
             return o;
           },
-          vs = sh(gl.VERTEX_SHADER, VS(shadow)),
-          fs = sh(gl.FRAGMENT_SHADER, FS(shadow));
+          vs = sh(gl.VERTEX_SHADER, VS(kind === 'SHADOW')),
+          fs = sh(gl.FRAGMENT_SHADER, FS(kind));
         gl.linkProgram(p);
         return { p, vs, fs };
       };
-    pend = { ext, body: one(false), shadow: one(true) };
+    pend = { ext, all: { man: one('MAN'), car: one('CAR'), thing: one('THING'), shadow: one('SHADOW') } };
   } catch (err) {
     fail(err);
   }
@@ -779,22 +824,15 @@ function ready() {
   if (bad) return false;
   if (!pend) warm();
   if (!pend) return false;
-  const { ext, body, shadow } = pend;
-  if (
-    ext &&
-    !(
-      gl.getProgramParameter(body.p, ext.COMPLETION_STATUS_KHR) &&
-      gl.getProgramParameter(shadow.p, ext.COMPLETION_STATUS_KHR)
-    )
-  )
-    return false;
+  const { ext, all } = pend;
+  if (ext && !Object.values(all).every(q => gl.getProgramParameter(q.p, ext.COMPLETION_STATUS_KHR))) return false;
   pend = null;
-  for (const { p, vs, fs } of [body, shadow])
+  for (const { p, vs, fs } of Object.values(all))
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
       fail(gl.getShaderInfoLog(vs) || gl.getShaderInfoLog(fs) || gl.getProgramInfoLog(p));
       return false;
     }
-  P = { body: progFinish(body.p), shadow: progFinish(shadow.p) };
+  P = Object.fromEntries(Object.entries(all).map(([k, q]) => [k, progFinish(q.p)]));
   return true;
 }
 export const fig3dWarm = warm;
@@ -825,6 +863,45 @@ function tex() {
     DATA = new Float32Array(TW * 4 * ROWS);
   }
   return TEX;
+}
+// the soft noise the shaders wear their cloth, skin and paint down with: 64 cells each way and round again, the four
+// corners of a cell in one look, and the four above them in another
+let GRAIN = null;
+function grains() {
+  gl.activeTexture(gl.TEXTURE9);
+  if (GRAIN) return gl.bindTexture(gl.TEXTURE_3D, GRAIN);
+  const S = 64,
+    v = new Uint8Array(S * S * S),
+    px = new Uint8Array(S * S * S * 4);
+  for (let z = 0, i = 0; z < S; z++)
+    for (let y = 0; y < S; y++)
+      for (let x = 0; x < S; x++, i++) {
+        const n = Math.imul(Math.imul(x, 1597334677) ^ Math.imul(y, 3812015801) ^ Math.imul(z, 2798796415), 1597334677);
+        v[i] = (n ^ (n >>> 15)) >>> 24;
+      }
+  for (let z = 0, i = 0; z < S; z++)
+    for (let y = 0; y < S; y++)
+      for (let x = 0; x < S; x++, i++) {
+        const k = z * S * S,
+          l = ((y + 1) % S) * S,
+          r = (x + 1) % S;
+        px[i * 4] = v[i];
+        px[i * 4 + 1] = v[k + y * S + r];
+        px[i * 4 + 2] = v[k + l + x];
+        px[i * 4 + 3] = v[k + l + r];
+      }
+  GRAIN = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_3D, GRAIN);
+  gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RGBA8, S, S, S);
+  const flip = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL),
+    pre = gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); // (not allowed for a block)
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, S, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flip);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, pre);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 }
 // its row this frame, posed
 // how e was drawn last, all its bones and its looks, for what comes off it (pieces.js); null if it wasn't
@@ -7897,8 +7974,11 @@ export const LOD = { r: 230, n: 20 };
 const GROUPS = new Map(),
   runs = []; // the groups with something in them, in the order they were first asked for
 const NOKN = [1, 1, 0, 1, 0.5, 0, 51.2];
-function groupOf(name, who) {
-  const key = who ? name + '|' + who : name;
+// (thing: one of the things or the vehicles, by what its row says of it, posePick and poseCar. A gun in a hand is told of
+// as the hand is, and by the program people are drawn in; the same gun on the ground, by the other)
+function groupOf(name, who, row = -1) {
+  const thing = row >= 0 && DATA[row * TW * 4 + NB * 12 + 27] < -0.5,
+    key = (who ? name + '|' + who : name) + (thing ? '~' : '');
   let g = GROUPS.get(key);
   if (!g || g.M !== FIG.models[g.name]) {
     const nm = who || FIG.models[name] ? name : 'zombie',
@@ -7913,6 +7993,7 @@ function groupOf(name, who) {
       live: /^(hero|hand)/.test(who || nm) || GUNSHAPE.test(nm) ? 1 : 0,
       car: CARS[nm] || null,
       dead: !!(FIG.models[who || nm.replace(/@.*/, '')] || M).rest14 && !/^hero/.test(who || nm), // one of the dead, or what one wears
+      by: !thing ? 'man' : nm.startsWith('v_') ? 'car' : 'thing', // which program draws it
       cut: 0,
       rows: [],
     };
@@ -7964,14 +8045,36 @@ export function behindGlass(e, x0, y0, x1, y1, haze) {
   CLR = true;
   gl.disable(gl.SCISSOR_TEST);
 }
+const TOLD = []; // (which programs have been, this go)
+// what every mesh of one go is told alike, by the program that draws it
+function toldAll(u, m, ink, shade) {
+  gl.uniform1i(u.uBones, 7);
+  if (u.uNz) gl.uniform1i(u.uNz, 9);
+  if (CAM) gl.uniform4f(u.uCam, CAM[0], CAM[1], CAM[2], CAM[3]);
+  else gl.uniform4f(u.uCam, GS.camX, GS.camY, viewW, viewH);
+  if (u.uTilt) gl.uniform1f(u.uTilt, FLAT ? 0 : BACK ? PANE.tilt : TILT);
+  if (u.uHole) HOLE ? gl.uniform4f(u.uHole, HOLE[0], HOLE[1], HOLE[2], HOLE[3]) : gl.uniform4f(u.uHole, 0, 0, 0, 0);
+  if (u.uTl) gl.uniform1f(u.uTl, m || FLAT ? 0 : TILT);
+  if (u.uSide) gl.uniform2f(u.uSide, BACK ? PANE.side : 0, BACK ? BACK.y : 0);
+  gl.uniform1i(u.uMode, m);
+  gl.uniform2f(u.uSun, SUNV[0], SUNV[1]);
+  if (m === 2) {
+    const [lx, ly, lh] = lampNow();
+    gl.uniform4f(u.uLight, lx, ly, lh / SH3, 50); // the lamp's head as high over these figures as over the pictured ones (they stand taller in their own units)
+  } else if (m === 3) gl.uniform4f(u.uLight, GS.FLX, GS.FLY, 0, 0);
+  if (m) gl.uniform1f(u.uShA, GS.SHS || 0.6);
+  if (!shade) {
+    gl.uniform1i(u.uInk, BACK ? 2 : ink ? 1 : 0);
+    if (BACK) gl.uniform4f(u.uBack, ...BACK);
+  }
+}
 export function figFlush() {
   if (!queue.length || (held && queue.length < 300)) return;
   figsFirst(null);
   flush();
   const m = mode(),
     ink = m === 1 && inking(), // painting a body's shadow into the street: dark, in the body's own shape
-    prog = m && !ink ? P.shadow : P.body,
-    u = prog.u;
+    shade = m && !ink;
   // the near ones in full, the rest (and all of a big crowd but the nearest) in the lighter mesh: a figure a hand's
   // breadth tall on the screen shows nothing the full one adds. You, your people and a boss always in full; a
   // shadow, soft and smeared, never needs the full one
@@ -7996,8 +8099,8 @@ export function figFlush() {
       K = meshesOf(mn);
     if (full && e === queue[i]) near++;
     if (e.piece)
-      e.only || into(groupOf(m && !ink ? K.shade : K.play || K.light), row); // (what came off a body)
-    else into(groupOf(m && !ink ? K.shade : full ? (!close && K.play) || K.full : K.light), row);
+      e.only || into(groupOf(m && !ink ? K.shade : K.play || K.light, null, row), row); // (what came off a body)
+    else into(groupOf(m && !ink ? K.shade : full ? (!close && K.play) || K.full : K.light, null, row), row);
     // and what it wears over its body (one mesh each, near and far), riding the same bones
     if (e._kits && e === queue[i])
       for (let j = 0; j < e._kits.length; j++) {
@@ -8009,7 +8112,7 @@ export function figFlush() {
           km = km && { full: km, play: lighter(km, 'm') || km, shade: lighter(km, 's') || km };
           K.kits.set(k, km);
         }
-        if (km) into(groupOf(m && !ink ? km.shade : close ? km.full : km.play, mn), row);
+        if (km) into(groupOf(m && !ink ? km.shade : close ? km.full : km.play, mn, row), row);
       }
   }
   let n = 0;
@@ -8023,25 +8126,7 @@ export function figFlush() {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, upTo, TW, rowN - upTo, gl.RGBA, gl.FLOAT, DATA, upTo * TW * 4);
     upTo = rowN;
   }
-  gl.useProgram(prog.p);
-  gl.uniform1i(u.uBones, 7);
-  if (CAM) gl.uniform4f(u.uCam, CAM[0], CAM[1], CAM[2], CAM[3]);
-  else gl.uniform4f(u.uCam, GS.camX, GS.camY, viewW, viewH);
-  if (u.uTilt) gl.uniform1f(u.uTilt, FLAT ? 0 : BACK ? PANE.tilt : TILT);
-  if (u.uHole) HOLE ? gl.uniform4f(u.uHole, HOLE[0], HOLE[1], HOLE[2], HOLE[3]) : gl.uniform4f(u.uHole, 0, 0, 0, 0);
-  if (u.uTl) gl.uniform1f(u.uTl, m || FLAT ? 0 : TILT);
-  if (u.uSide) gl.uniform2f(u.uSide, BACK ? PANE.side : 0, BACK ? BACK.y : 0);
-  gl.uniform1i(u.uMode, m);
-  gl.uniform2f(u.uSun, SUNV[0], SUNV[1]);
-  if (m === 2) {
-    const [lx, ly, lh] = lampNow();
-    gl.uniform4f(u.uLight, lx, ly, lh / SH3, 50); // the lamp's head as high over these figures as over the pictured ones (they stand taller in their own units)
-  } else if (m === 3) gl.uniform4f(u.uLight, GS.FLX, GS.FLY, 0, 0);
-  if (m) gl.uniform1f(u.uShA, GS.SHS || 0.6);
-  if (prog === P.body) {
-    gl.uniform1i(u.uInk, BACK ? 2 : ink ? 1 : 0);
-    if (BACK) gl.uniform4f(u.uBack, ...BACK);
-  }
+  if (!shade) grains();
   gl.bindBuffer(gl.ARRAY_BUFFER, rowBuf());
   if (rbAt + n > ROWBUF) {
     gl.bufferData(gl.ARRAY_BUFFER, ROWBUF * 4, gl.DYNAMIC_DRAW);
@@ -8076,18 +8161,29 @@ export function figFlush() {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
   let from = rbAt,
-    left = n;
+    left = n,
+    on = null;
+  TOLD.length = 0;
   for (const g of runs) {
     const { M, kn, kb } = g,
+      prog = shade ? P.shadow : P[g.by],
+      u = prog.u,
       cnt = Math.min(g.rows.length, left),
       cut = Math.min(g.cut, cnt);
     g.rows.length = 0;
     if (!cnt) continue;
     left -= cnt;
+    if (prog !== on) {
+      gl.useProgram((on = prog).p);
+      if (!TOLD.includes(prog)) {
+        TOLD.push(prog);
+        toldAll(u, m, ink, shade);
+      }
+    }
     // a thing worn, made for one build, fitted to another's head: moved and scaled about the head's middle
     gl.uniform3f(u.uKp, kb[4], kb[5], kb[6]);
     gl.uniform4f(u.uKt, kn[4] - kb[4], kn[5] - kb[5], kn[6] - kb[6], kn[3] / kb[3]);
-    if (prog === P.body) {
+    if (!shade) {
       // its build, for the clothes painted onto it; and whether this is a thing it wears (painted plain)
       gl.uniform4f(u.uB, kn[0], kn[1], kn[2], kn[3]);
       gl.uniform4f(u.uHC, kn[4], kn[5], kn[6], kn[3]);
