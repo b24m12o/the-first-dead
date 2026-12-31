@@ -657,7 +657,7 @@ void matter(int R, float px, float seed, float bl, float turn, bool bare, inout 
     float s1=smoothstep(0.9,0.99,rdg(vec3(p.x*0.35+p.z*0.8,p.y*3.0,p.z*2.0-p.x*0.25)+w))*step(0.6,v3(p*0.7+w))*fd(3.0,px), n1=v3(p*0.9);
     edge=smoothstep(2.2,6.0,turn)*fd(1.6,px);
     c*=0.75+0.7*n1; c=mix(c,vec3(0.36,0.37,0.385),edge*(0.3+0.5*n1)+s1*0.16); h=(v3(p*3.0)-0.5)*0.02*fd(3.0,px); sp=0.82; rk=0.38; return; }
-  if(R==38||R==41){ float n1=v3(p*0.7+w); c*=0.78+0.4*n1; c=mix(c,c*1.4+0.05,edge*0.6); c=mix(c,vec3(0.22,0.11,0.06),smoothstep(0.72,0.8,v3(p*0.45+w))*0.6); sp=0.62; rk=0.34; return; }
+  if(R==38||R==39||R==41){ float n1=v3(p*0.7+w); c*=0.78+0.4*n1; c=mix(c,c*1.4+0.05,edge*0.6); c=mix(c,vec3(0.22,0.11,0.06),smoothstep(0.72,0.8,v3(p*0.45+w))*0.6); sp=0.62; rk=0.34; return; }
   if(R==52){ sp=0.95; rk=0.4; c*=0.7+0.6*v3(p*0.8); return; }
   if(R==26||R==49||R==53||R==54){ // polymer: stippled where it's held, rubbed smooth and pale at its corners
     float s1=v3(p*11.0)*0.6+0.2; edge*=0.45; c*=0.62+0.34*s1*fd(5.0,px)+0.16*v3(p*0.8); h=s1*0.05*fd(5.0,px); c=mix(c,c*1.8+0.05,edge*0.65); sp=0.28; rk=0.28; return; }
@@ -8209,5 +8209,5 @@ export function figFlush() {
   }
   gl.bindVertexArray(null);
   gl.activeTexture(gl.TEXTURE0);
-  gl.useProgram(GS.curProg.p);
+  if (GS.curProg) gl.useProgram(GS.curProg.p); // (the guns' pictures come before the first of the street)
 }
