@@ -8,9 +8,11 @@ const srv=createServer((q,r)=>{const p=join(root,new URL(q.url,'http://x').pathn
 const b=await chromium.launch({channel:'chrome',args:['--headless=new','--use-gl=angle','--use-angle='+(process.env.ANGLE||'d3d11-warp'),'--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--disable-blink-features=AutomationControlled','--autoplay-policy=no-user-gesture-required']});
 const cx=await b.newContext({viewport:{width:960,height:540}});
 for(let v=0;v<+(process.env.VISITS||1);v++){
-const pg=await cx.newPage();const t0=Date.now(),at=()=>((Date.now()-t0)/1000).toFixed(1).padStart(6);
+const pg=await cx.newPage();const cdp=await cx.newCDPSession(pg);if(process.env.TRACE){await cdp.send('Profiler.enable');await cdp.send('Profiler.setSamplingInterval',{interval:2000});await cdp.send('Profiler.start');await b.startTracing(pg,{categories:['gpu.angle','gpu','toplevel','disabled-by-default-gpu.service','disabled-by-default-gpu.decoder','__metadata']});}
+const t0=Date.now(),at=()=>((Date.now()-t0)/1000).toFixed(1).padStart(6);
 pg.on('console',m=>/WebGL/.test(m.text())||console.log(at(),'console',m.text().slice(0,260)));pg.on('pageerror',e=>console.log(at(),'ERR',String(e.stack).slice(0,300)));
 if(process.env.PROBE)await pg.addInitScript('window.__probe=1');
+await pg.addInitScript(()=>{const P=CanvasRenderingContext2D.prototype;window.__e2=[];for(const k of ['getImageData','drawImage','putImageData','fill','fillRect','stroke','fillText']){const o=P[k];P[k]=function(...a){const t=performance.now(),r=o.apply(this,a),d=performance.now()-t;if(d>60&&window.__ev)__ev.push('2d.'+k+' '+Math.round(d)+'ms@'+Math.round(t));return r;}}});
 await pg.addInitScript(()=>{const P=WebGL2RenderingContext.prototype;window.__P=[];window.__ev=[];const now=()=>Math.round(performance.now());
  const oFin=P.finish,oRP=P.readPixels;const W=(k,f)=>{const o=P[k];P[k]=function(...a){const t=performance.now();const r=o.apply(this,a);const d=performance.now()-t;f&&f(this,a,r,d);if(d>60)__ev.push(k+(a[0]&&a[0].__i!==undefined?'#'+a[0].__i:'')+' '+Math.round(d)+'ms@'+now());return r;};};
  W('createProgram',(g,a,r)=>{r.__i=__P.length;__P.push({i:r.__i,sh:[]});r.__o=__P[r.__i];});
@@ -31,5 +33,10 @@ while(Date.now()-t0<secs*1000){let q;try{q=JSON.parse(await pg.evaluate(()=>JSON
 await pg.screenshot({type:'jpeg',quality:80,path:`${out}/menu${v}.jpg`,timeout:60000}).catch(e=>console.log('shot',String(e).slice(0,99)));
 const P=JSON.parse(await pg.evaluate(()=>JSON.stringify(__P.map(({i,t0,done,len})=>({i,len,t0,ms:done-t0})))));console.log('visit',v,'programs over 150 ms:');for(const p of P.filter(p=>p.ms==null||p.ms>=150))console.log(' ',JSON.stringify(p));console.log('  of',P.length);
 if(!v&&process.env.HLSL){const r=await pg.evaluate(()=>{const c=[...document.querySelectorAll('canvas')].map(c=>c.id);const g=document.getElementById('gl').getContext('webgl2'),x=g.getExtension('WEBGL_debug_shaders');return __P.filter(p=>p.len&&p.len.some(l=>l>20000)).map(p=>[p.i,p.sh.map(s=>x?x.getTranslatedShaderSource(s):'none')]);}).catch(e=>[['e',[String(e)]]]);for(const [i,s] of r)s.forEach((t,k)=>writeFileSync(`${out}/p${i}-${k}.hlsl`,t));}
+if(process.env.TRACE){const tr=JSON.parse((await b.stopTracing()).toString()).traceEvents,{profile:R}=await cdp.send('Profiler.stop');
+ const nm={};for(const e of tr)if(e.name==='thread_name'||e.name==='process_name')nm[e.name[0]+e.pid+(e.name[0]==='t'?':'+e.tid:'')]=e.args.name;const z=Math.min(...tr.filter(e=>e.ts).map(e=>e.ts));
+ const L=tr.filter(e=>e.dur>150000).sort((a,b)=>a.ts-b.ts);console.log('TRACE',tr.length,'events; those over 150 ms:');for(const e of L.slice(0,120))console.log('  ',((e.ts-z)/1e6).toFixed(2),(e.dur/1e3|0)+'ms',nm['p'+e.pid],'/',nm['t'+e.pid+':'+e.tid],e.name,JSON.stringify(e.args||{}).slice(0,120));
+ const c=new Map();R.samples.forEach((x,i)=>c.set(x,(c.get(x)||0)+(R.timeDeltas[i]||0)));const N=new Map(R.nodes.map(n=>[n.id,n]));const q=new Map();for(const [i,t] of c){const f=N.get(i).callFrame,k=f.functionName+':'+f.lineNumber+':'+f.columnNumber;q.set(k,(q.get(k)||0)+t);}
+ console.log('SELF',[...q].sort((a,b)=>b[1]-a[1]).slice(0,16).map(([k,t])=>k+' '+(t/1e3|0)).join(' | '));}
 await pg.close();}
 await b.close();srv.close();process.exit();
