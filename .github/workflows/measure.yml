@@ -8,14 +8,10 @@ jobs:
   win:
     runs-on: windows-latest
     timeout-minutes: 15
-    strategy: { matrix: { probe: ['', '1'] } }
+    strategy: { matrix: { set: ['list,one,three', 'listcar,onecar,gl,gone,gthree'] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run build
-      - run: node tools/web/stage.mjs
-      - run: node diag/win.mjs 100
-        env: { VISITS: '2', PROBE: "${{ matrix.probe }}" }
-      - run: node -e "const f=require('fs');for(const p of f.readdirSync('diag/out').filter(n=>/png|jpg/.test(n))){console.log('IMG '+p);const s=f.readFileSync('diag/out/'+p).toString('base64');for(let i=0;i<s.length;i+=3000)console.log('B64 '+s.slice(i,i+3000));}"
+      - run: node diag/var.mjs ${{ matrix.set }}
