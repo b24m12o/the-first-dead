@@ -177,6 +177,7 @@ export function markerList() {
         col: '#d8e4a8',
         on: by ? null : W.on,
         label: W.label === 'POUR FUEL' && by ? `${by.nm.toUpperCase()} · FILLING THE TANK` : W.label,
+        far: W.far,
         f: W.label === 'POUR FUEL' ? W.board : 0,
         seg: W.label === 'POUR FUEL' ? GS.truck.cans.length : 1,
       });

@@ -26,6 +26,7 @@ export async function run(b) {
     fresh(); put(GS.hose.nx - 90, GS.hose.ny); P.gun = 'pistol'; P.mag.pistol = 12; to = [GS.hose.nx, GS.hose.ny]; go(0.4); fire = true; go(0.6); fire = false; out.said = GS.hose.said !== undefined; out.offHand = !GS.hose.on;
     // in the middle of shooting; and not
     put(GS.hose.nx, GS.hose.ny); P.lastShotT = GS.time; go(0.4); out.busy = GS.hose.on; out.taken = take();
+    P.throwT = GS.time; go(1); out.thrown = take(); // (a grenade thrown, some time since)
     // the dead, coming: the same walk with the water off, and on
     const walk = on => { take(); const L = [0, 1, 2, 3].map(i => mk(P.x + 210 + i * 12, P.y + (i - 1.5) * 12)), hp = L.reduce((s, e) => s + e.hp, 0); fire = on; let down = 0; go(2.4, () => { const n = L.reduce((a, e) => (Math.hypot(e.x - P.x, e.y - P.y) < Math.hypot(a.x - P.x, a.y - P.y) ? e : a)); to = [n.x, n.y]; for (const e of L) if (e.down > 0) down = 1; }); fire = false; return { d: Math.round(L.reduce((s, e) => s + Math.hypot(e.x - P.x, e.y - P.y), 0) / 4), down, hurt: Math.round(hp - L.reduce((s, e) => s + e.hp, 0)), press: GS.hose.press }; };
     out.dry = walk(false); out.wet = walk(true);
@@ -40,7 +41,7 @@ export async function run(b) {
     // the Chief: out, and no fire of his while he is; then alight again
     take(); const E = makeEnemy('queen', P.x + 220, P.y - 10); E.btype = 'chief'; E.emerge = 1; E.hp = E.maxHp * 0.3; E.ph = 2; const hp0 = E.hp; let t = 0;
     fire = true; go(6, () => { to = [E.x, E.y - 6]; E.x += (P.x + 220 - E.x) * 0.2; E.y += (P.y - 10 - E.y) * 0.2; if (!chiefOut(E)) t += 1 / 60; else fire = false; }); out.soak = +t.toFixed(1); out.out = chiefOut(E); out.took = hp0 - E.hp > 0; out.knelt = E.stunT !== undefined;
-    GS.firePools.length = 0; let lit = 0; go(5, () => { put(E.x + 420, 1400); lit += GS.mortars.filter(m => m.flare).length + GS.firePools.filter(f => f.chief || f.line).length; E.hp = hp0; }); out.lit = lit; GS.time += 12; out.again = !chiefOut(E);
+    GS.firePools.length = 0; let lit = 0; go(5, () => { put(E.x + 420, 1400); lit += GS.mortars.filter(m => m.flare).length + GS.firePools.filter(f => f.chief || f.line).length; E.hp = hp0; }); out.lit = lit; let back = 0; go(26, i => { put(E.x + 420, 1400); if (!back && !chiefOut(E)) back = 5 + i / 60; }); out.again = +back.toFixed(1);
     // as far as it goes; dropped by a roll, and by another gun; and it lies there
     take(); keys.add('d'); to = [P.x + 900, P.y]; let far = 0; go(7, () => { to = [P.x + 200, P.y]; far = Math.max(far, Math.hypot(P.x - GS.hose.x, P.y - GS.hose.y)); }); keys.clear(); out.far = Math.round(far); out.still = GS.hose.on; out.str = Math.max(...GS.hose.pts.map((p, i, a) => (i ? Math.hypot(p.x - a[i - 1].x, p.y - a[i - 1].y) : 0)));
     P.dashT = 0.2; go(0.1); out.rolled = GS.hose.on; const at = [GS.hose.nx, GS.hose.ny]; keys.add('a'); go(1); keys.clear(); out.lies = Math.hypot(GS.hose.nx - at[0], GS.hose.ny - at[1]);
@@ -53,6 +54,7 @@ export async function run(b) {
   check(!o.bad, 'the nozzle can be walked to, and the hose lies in one piece', o.bad);
   check(o.said && o.offHand, 'shot at, it says to stand at it');
   check(!o.busy && o.taken, 'stand at it and you take it, but not in the middle of shooting', `${o.busy} ${o.taken}`);
+  check(o.thrown, 'and after you’ve thrown something');
   check(o.wet.d > o.dry.d + 60 && o.wet.down, 'it holds them off', JSON.stringify([o.dry, o.wet]));
   check(o.wet.hurt === 0, 'and kills nobody', o.wet.hurt);
   check(o.pool[0] > 0 && !o.pool[1] && o.body, 'fire goes out', `${o.pool} ${o.body}`);
@@ -60,7 +62,7 @@ export async function run(b) {
   check(o.low < 0.05 && o.back > 0.95, 'its pressure runs down and comes back', `${o.low} ${o.back}`);
   check(o.tap[0] < 0.2 && o.tap[1], 'nothing in it with its hydrant shot open', o.tap.join());
   check(o.out && o.soak < 4 && o.took, 'it puts the Fire Chief out', `${o.soak} s`);
-  check(!o.lit && o.again, 'who has no fire till he’s alight again', o.lit);
+  check(!o.lit && o.again > 12 && o.again < 27, 'who has no fire till he’s alight again', `${o.lit} ${o.again} s`);
   check(o.far > 500 && o.far < 630 && o.still && o.str < 26, 'it reaches so far', `${o.far} ${o.str}`);
   check(
     !o.rolled && !o.swapped && o.lies < 1,

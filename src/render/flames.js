@@ -12,7 +12,6 @@ import { WINDX } from '../world/physics.js';
 import { cars, fires, houses } from '../world/map.js';
 import { fromAbove } from '../world/roofs.js';
 import { drumLit, throughRoof } from '../world/fire.js';
-import { chiefOut } from '../game/hose.js';
 import { R, region } from './atlas.js';
 import { atHalf, quad, viewH, viewW } from './sprites.js';
 
@@ -449,26 +448,31 @@ function drawBlazes() {
       all.push({ x: q.x, y: q.y, z: 0, a: q.r * 1.1, b: q.r * 0.8, h: 34 + q.r, k: 1, al: o.fade }); // (thinner as the roof goes, not smaller)
   }
   all.push(...WINDOWS.splice(0));
-  // the Fire Chief never went out: his right shoulder and arm, and more of him the more he's hurt (where: fig3d.js giantFK)
+  // the Fire Chief never went out: his right shoulder and arm, his back, the skirts of his coat (where: fig3d.js giantFK).
+  // Higher the more he's hurt; down to nothing under the hose, and up again from nothing (e.lit: chief-moves.js)
   for (const e of GS.enemies)
-    if (e.btype === 'chief' && e._burn && !e.dead && !chiefOut(e))
-      e._burn.slice(0, 2 + (e.ph || 0)).forEach(([x, y], i) =>
+    if (e.btype === 'chief' && e._burn && !e.dead && (e.lit ?? 1) > 0.02) {
+      const k = e.lit ?? 1,
+        s = 0.45 + 0.55 * k;
+      e._burn.forEach(([x, y], i) => {
+        const main = i < 4; // (his shoulder and arm: the worst of it)
         all.push({
           x,
           y: y + 3,
           z: 0,
-          a: 8 - i * 0.7,
-          b: 6.5,
-          h: 34 - i * 3 + 4 * (e.ph || 0),
+          a: (main ? 8 - i * 0.7 : 6) * s,
+          b: (main ? 6.5 : 5.5) * s,
+          h: ((main ? 34 - i * 3 : 21) + 4 * Math.max(0, e.ph || 0)) * k,
           f: 2.2,
           k: 0.9,
-          al: 0.9,
+          al: 0.9 * Math.min(1, k * 2.5),
           ph: i * 2.3,
           vx: clamp((e.vx || 0) / 26, -7, 7),
           vy: clamp((e.vy || 0) / 26, -7, 7),
           small: true,
-        })
-      );
+        });
+      });
+    }
   for (const e of GS.enemies) {
     if (!(e.burnV > 0) || e.dead) continue;
     const big = e.r > BIG_R,

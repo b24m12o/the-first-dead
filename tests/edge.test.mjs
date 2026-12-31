@@ -1,7 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // Every place has a road out of it at each end (world/edge.js): no wall across it, a checkpoint with a gap wide enough
 // for the truck, the road painted on past it. The truck leaves through the gap and the barricades go with it; on foot
-// they're pulled aside. And nothing stands across the way in or out
+// you push them round and walk out (game/passage.js). And nothing stands across the way in or out
 import { openGame, check } from './lib/harness.mjs';
 
 export const name = 'edge: the road runs on out of every place, and the truck leaves by it';
@@ -33,9 +33,24 @@ export async function run(b) {
     const e = last[0] > WW / 2 ? 'e' : 'w', M = roadMouth(e);
     out.truck = { state: GS.state, x: Math.round(e === 'e' ? WW - last[0] : last[0]), off: Math.round(Math.abs(last[1] - M.c)), gone: GS.decor.filter(d => d.kind === 'horse' && d.edge === e && d.gone).length }; void m;
     travelStep(); wait();
-    // on foot: the barricades pulled aside
-    GS.queue = []; GS.enemies.length = 0; markRoadOut(); GS.nightLive = false; GS.nightDone = true; for (let i = 0; i < 90; i++) fr();
-    { const M = roadMouth('e'), H = GS.decor.filter(d => d.kind === 'horse' && d.edge === 'e' && Math.abs(d.c - M.c) < 90); out.foot = H.map(d => Math.round(Math.abs(d.y - M.c))); }
+    // on foot, out of every place you walk from: up the road with your people, and from the gap on it's done for you. The
+    // barricades pushed round, all of you through, the place gone; and in at the next one's west side the same way, on open ground
+    out.foot = [];
+    for (let q = 0; q < STOPS.length; q++) {
+      if (STOPS[q].leave !== 'foot') continue;
+      if (q) { GS.RUN.stop = q - 1; GS.wave = STOPS[q - 1].to; leaveStop('foot'); travelStep(); } else { GS.RUN.stop = 0; GS.RUN.layout = 'main'; GS.RUN.district = STOPS[0].map; newRun(); GS.state = 'play'; placeArrival(); }
+      wait(); GS.queue = []; GS.later.length = 0; GS.nightLive = false; GS.nightDone = true; GS.interT = 999; GS.RUN.moveOut = 'foot'; GS.wave = STOPS[q].to;
+      const o = { id: STOPS[q].id }, m = roadMouth('e'); out.foot.push(o);
+      for (let i = 0; i < 300 && passing(); i++) fr();
+      GS.buddies = ['Priya', 'Dale'].map(nm => { const s = Object.assign(makeSurvivor(P2().x, P2().y), { a: 0, cd: 0, aim: 0 }); budSetup(s, { nm, tr: PEOPLE8[nm].tr }); return s; });
+      o.txt = ROAD_TO_AT && ROAD_TO_AT.txt; o.clear = [-40, 0, 40].every(v => [30, 90, 150, 210].every(u => !blockPt(WW - 80 - u, m.c + v)));
+      markRoadOut(); o.reach = !solidPt(GS.roadOut.x, GS.roadOut.y); GS.P.x = WW - 200; GS.P.y = m.c + 30; GS.buddies.forEach((b, i) => { b.x = WW - 230 - i * 20; b.y = m.c; });
+      keys.add('d'); let t = 0, began = -1, last = null; for (; t < 600 && GS.state === 'play'; t++) { fr(); if (began < 0 && passing()) began = t; if (GS.state === 'play') last = [WW - GS.P.x, ...GS.buddies.map(b => WW - b.x)].map(Math.round); } keys.clear();
+      o.took = +((t - began) / 60).toFixed(2); o.end = GS.state; o.last = last;
+      o.gap = Math.round(Math.min(...GS.decor.filter(d => d.kind === 'horse' && d.edge === 'e' && Math.abs(d.c - m.c) < 90).map(d => Math.min(...[-1, 1].map(k => Math.abs(d.y + k * 21 * Math.sin(d.a) - m.c))))));
+      GS.buddies = []; travelStep(); wait(); GS.queue = []; const x0 = GS.P.x; let n = 0; for (; n < 400 && passing(); n++) fr();
+      o.in = [Math.round(x0), Math.round(GS.P.x), +(n / 60).toFixed(2), solidPt(GS.P.x, GS.P.y), GS.P.busy];
+    }
     return JSON.stringify(out);
   })()`)
   );
@@ -47,10 +62,13 @@ export async function run(b) {
       );
   check(o.truck.x < 40 && o.truck.off < 26, `the truck leaves down the road (${JSON.stringify(o.truck)})`);
   check(o.truck.gone === 2, `through the barricades (${o.truck.gone})`);
-  check(
-    o.foot.length === 2 && o.foot.every(d => d > 40),
-    `on foot they are pulled out of the middle of the road (${o.foot})`
-  );
+  check(o.foot.length === 4, `four places are left on foot (${o.foot.length})`);
+  for (const f of o.foot) {
+    check(f.txt && f.clear && f.reach, `${f.id}: where the road goes written on it, and nothing in the way: ${JSON.stringify(f)}`); // prettier-ignore
+    check(f.end === 'travel' && f.took > 1 && f.took < 2.6, `${f.id}: from the gap you walk on out, a second or two of it: ${JSON.stringify(f)}`); // prettier-ignore
+    check(f.last.every(v => v < 80) && f.gap > 24, `${f.id}: all of you through, the barricades pushed clear: ${JSON.stringify(f)}`); // prettier-ignore
+    check(f.in[0] < 80 && f.in[1] > 100 && f.in[2] < 3 && !f.in[3] && !f.in[4], `${f.id}: and in at the next place: ${JSON.stringify(f)}`); // prettier-ignore
+  }
   check(!errs.length, 'page errors: ' + errs.join(' | '));
   return `${o.places.length} places, a road out at both ends; the truck out at ${o.truck.x} px from the end, ${o.truck.off} px off its middle`;
 }

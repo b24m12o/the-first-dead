@@ -17,10 +17,7 @@ import { stat } from '../game/challenges.js';
 import { personOf } from '../actors/people.js';
 import { roadSoFar } from '../game/deeds.js';
 
-const afterOf = nm =>
-  nm === 'Dr. Hale'
-    ? 'Writing it all down. Her brother is on the first page.'
-    : personOf({ nm })?.after || 'Made it across the river.';
+const afterOf = nm => personOf({ nm })?.after || 'Made it across the river.';
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const clock = s => `${Math.floor((s || 0) / 60)}:${String(Math.floor((s || 0) % 60)).padStart(2, '0')}`;
 // what you did on the road, a line each (deeds.js)

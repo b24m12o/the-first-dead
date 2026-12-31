@@ -193,7 +193,7 @@ export function makeEnemy(type, x, y) {
     }
     e.btype = bossType(); // the one the night was announced for (on the road, route.js says who waits where)
     if (e.btype === 'chief') {
-      e.hp *= 1.2;
+      e.hp *= GS.hose ? 0.5 : 1.2; // (with the hose he can only be hurt while he's out: chief-moves.js)
       e.maxHp = e.hp;
       e.fireproof = true;
       e.tank = e.maxHp * 0.1;
@@ -203,7 +203,7 @@ export function makeEnemy(type, x, y) {
       e.rushT = 2.5;
       e.tailT = 1.5;
       e.sp *= 1.3;
-      e.dmg *= 0.7; // it hits hard enough as it is: its bite was the campaign's worst spike
+      e.dmg *= GS.hose ? 0.5 : 0.7; // it hits hard enough as it is: its bite was the campaign’s worst spike (and with the hose it’s twice as long a fight)
     }
     if (e.btype === 'pz') {
       e.hp *= 2.2;

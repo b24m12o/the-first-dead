@@ -445,7 +445,9 @@ export function updateFire(dt) {
     query(fp.x, fp.y, fp.r + 30, e => {
       if (!e.dead && e.z < 12 && d2(e.x, e.y, fp.x, fp.y) < (fp.r + e.r * 0.5) ** 2) ignite(e, 2.6);
     });
-    if (GS.P.inv <= 0 && !inPool(GS.P.x, GS.P.y) && d2(GS.P.x, GS.P.y, fp.x, fp.y) < (fp.r * 0.8) ** 2) {
+    const H = GS.P.hose,
+      wet = inPool(GS.P.x, GS.P.y) || (H && H.run > 0 && H.press > 0.05); // (behind the fire hose, in its spray, you don't burn)
+    if (GS.P.inv <= 0 && !wet && d2(GS.P.x, GS.P.y, fp.x, fp.y) < (fp.r * 0.8) ** 2) {
       const t = performance.now();
       if (hurtPlayer(5 + GS.wave * 0.4, undefined, undefined, 'fire') && t - (GS.burnSaid || 0) > 3000) {
         GS.burnSaid = t;

@@ -90,7 +90,8 @@ function missed(e, p) {
     e.wbT = 0.6;
   } else if (e.type === 'hound') e.stag = Math.max(e.stag || 0, NICK.dog);
   else if (!tripOver(e, Math.atan2(e.ly, e.lx))) return;
-  p.dashCd = Math.min(p.dashCd, S.dashCd * NICK.again);
+  // (and not before he's on his feet again: thrown out of the middle of a roll, he'd be upside down)
+  p.dashCd = Math.min(p.dashCd, Math.max(S.dashCd * NICK.again, p.tumble || 0, (p.dashT || 0) + 0.12));
   GS.slowmo = Math.max(GS.slowmo, big ? 0.26 : 0.12); // (a held breath, no more)
   sfx.nick(big);
   floatText(e.x, e.y - 34, 'Off balance', '#cfd6d9', 13);

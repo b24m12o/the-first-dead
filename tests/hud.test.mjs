@@ -26,6 +26,20 @@ export async function run(b) {
     s.x = P.x + 120 * GK; s.y = P.y; let ok = false; if (!los(P.x, P.y, s.x, s.y)) { s.x = P.x - 120 * GK; } GS.obj.done = false;
     for (let i = 0; i < 20; i++) { s.x = P.x + Math.sign(s.x - P.x) * 120 * GK; s.y = P.y; updateObjective(1 / 60); }
     return { st: GS.obj.state, d: Math.round(Math.hypot(s.x - P.x, s.y - P.y)), reach: RESCUE_REACH }; })()`);
+  // the weapon wheel up: no panel of the page's lies over it, at a laptop's size or a small window's; let go, they're back
+  const wheel = [];
+  for (const size of [
+    { width: 1132, height: 692 },
+    { width: 1920, height: 940 },
+  ]) {
+    await pg.setViewportSize(size);
+    wheel.push(
+      await ev(`(() => { resize(); GS.state = 'play'; WHEEL.open = true; WHEEL.sel = -1; WHEEL.ax = VW / 2; WHEEL.ay = VH * 0.4; HUDF.t = 0; updateHud();
+      const W = wheelGeom(), R = W.R0 + 54 * W.k, seen = id => +getComputedStyle($(id)).opacity > 0.05,
+        over = ['wavePlate', 'gauge', 'scorePlate', 'gunPlate'].filter(id => { const r = $(id).getBoundingClientRect(); const x = Math.max(r.left, Math.min(W.cx, r.right)) - W.cx, y = Math.max(r.top, Math.min(W.cy, r.bottom)) - W.cy; return x * x + y * y < R * R; });
+      const o = { over, seen: over.filter(seen) }; WHEEL.open = false; HUDF.t = 0; updateHud(); o.back = !$('wavePlate').classList.contains('underwheel'); return o; })()`)
+    );
+  }
   await pg.close();
   const same = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
   check(
@@ -35,6 +49,10 @@ export async function run(b) {
   check(f.n === 3 && f1 === f.at, `a key held when the cards came up should not move their focus: ${f.at} → ${f1}`);
   check(f2 !== f1, `a fresh press should still walk the cards: ${f1} → ${f2}`);
   check(r.st === 'follow', `a survivor ${r.d} px off and in sight should fall in: ${r.st}`);
+  check(
+    wheel.some(w => w.over.includes('wavePlate')) && wheel.every(w => !w.seen.length && w.back),
+    `nothing over the weapon wheel: ${JSON.stringify(wheel)}`
+  );
   check(!errs.length, 'page errors: ' + errs.join(' | '));
   return `map at ${o.off[0]}, ${o.off[1]} with and without a chain; held D leaves the cards; survivor joins at ${r.d} px`;
 }

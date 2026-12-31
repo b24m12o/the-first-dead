@@ -39,7 +39,6 @@ export function updateHint() {
     $('hint').classList.remove('tut');
   }
   $('pauseHint').textContent = ht + (pad ? ' · Start resume' : ' · Esc resume');
-  if ($('dawnKey')) $('dawnKey').textContent = pad ? 'Back' : 'Enter';
   {
     const kl = $('keysLine');
     if (kl)

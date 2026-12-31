@@ -536,6 +536,15 @@ export const sfx = {
     noise(hard ? 0.45 : 0.3, hard ? 0.16 : 0.09, 520, 160, 'bandpass', 0, b);
     tone(rand(66, 86), hard ? 0.42 : 0.26, 'sawtooth', hard ? 0.05 : 0.03, 0.7, 0, 380, b);
   }, // a heavy breath out: the boss is open
+  // one of your people goes down: the breath knocked out of them, a woman's higher than a man's (it was the boss's, a
+  // giant's groan out of anyone)
+  fallen(x, y, fem) {
+    if (!thr('grunt', 250)) return;
+    const b = spat(x, y),
+      k = fem ? 1.75 : 1;
+    noise(0.28, 0.13, 760 * k, 300 * k, 'bandpass', 0, b);
+    tone(rand(112, 126) * k, 0.2, 'triangle', 0.035, 0.72, 0, 900 * k, b);
+  },
   windup(x, y) {
     if (!thr('windup', 300)) return;
     const b = spat(x, y);

@@ -63,6 +63,7 @@ export function sightTick(dt) {
   };
   for (const e of GS.enemies) upd(e);
   for (const e of GS.corpses) upd(e);
+  for (const e of GS.crew) upd(e);
 }
 /* ---------- HUD + world ticking ---------- */
 

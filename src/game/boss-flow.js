@@ -15,7 +15,7 @@ import { roofStop } from '../world/roofs.js';
 import { viewH, viewW } from '../render/sprites.js';
 import { MUS, noise, spat } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
-import { S, cam, dropAmmo } from './state.js';
+import { S, cam, dropAmmo, ownGun } from './state.js';
 import { showStreak } from '../ui/callouts.js';
 import { makeEnemy } from '../actors/enemies.js';
 import { banner, lastNight, spawnPoint } from './waves.js';
@@ -67,8 +67,11 @@ const BOSS_RADIO = {
     dawn: 'Fog is lifting off Hollow Hill. First quiet morning up there in a long time.',
   },
   chief: {
-    pre: 'Engine 4 went into a fire the first night and never came back out. Something in turnout gear just walked out of the smoke.',
-    p1: 'It is calling Engine 4 on the fire channel. Its crew is still answering.',
+    pre: [
+      'Engine 4 went into a fire the first night and never came back out. Something in turnout gear just walked out of the smoke.',
+      'That thing is on fire, nine, and bullets bounce off it. Get the fire hose at the station and put it out. Then shoot.',
+    ],
+    p1: 'It is calling Engine 4 on the fire channel. The dead on the station floor are getting up, nine. That is its crew.',
     p2: 'It is all burning out there now. Keep moving, nine.',
     kill: 'Engine 4, stand down. Rest easy, Chief.',
     dawn: 'Smoke is still going up from Main Street. The road is open again, nine.', // no count: the Chief is night 8 on the road, 10 elsewhere
@@ -186,6 +189,7 @@ function stageSpot(d0, d1, room) {
       y = P.y + Math.sin(a) * r;
     if (!freeAround(x, y, 30 * GK) || roofed(x, y) || (k < 120 && !framed(x, y))) continue;
     if (room && carWithin(x, y, HOLE_CLEAR)) continue;
+    if (room && k < 135 && !freeAround(x - Math.cos(a) * 34, y - Math.sin(a) * 34, 32)) continue; // (nor a wall where it stands up out of it, a step your way: it was thrown back out of it)
     if (strict && !openUp(x, y, room)) continue; // (room round it for all of it: walls and trees don't cut into it)
     const tx = Math.floor(x / TILE),
       ty = Math.floor(y / TILE);
@@ -530,7 +534,7 @@ export function bossArrive(x, y, walk) {
 // each boss's entrance, staged as a scene (cine.js): [time, fn] steps, the moment it comes out, when the camera goes
 // back. Its card: the name, and one line of what the radio knows.
 // how long a quick kill of each takes (from the fights' start): inside this, and the crate is richer
-const BOSS_PAR = { abom: 75, chief: 95, roadkill: 80, grave: 95, pz: 120 };
+const BOSS_PAR = { abom: 75, chief: 150, roadkill: 80, grave: 95, pz: 120 };
 const SUB = {
   abom: 'Dead Acre · it lives down in the wiring',
   chief: 'Engine 4 · went into the fire and never came back out',
@@ -1667,6 +1671,7 @@ export function bossDown(e, alone) {
   } else GS.RUN.pBest = tr.nb;
   if (!alone) return; // Ground Zero: the other one is still up
   GS.bossDue = false;
+  GS.RUN.bossFell = GS.wave; // (radio.js tellPlace: nothing more about what the place has to fight it with)
   GS.later.push({
     t: 0.9,
     fn: () => {
@@ -1724,7 +1729,7 @@ export function bossDown(e, alone) {
     const rw =
       (bt === 'chief' || GS.wave >= 10) && !GS.P.owned.includes('launcher')
         ? 'launcher'
-        : !GS.P.owned.includes('auto')
+        : !ownGun('auto')
           ? 'auto'
           : null;
     if (rw)

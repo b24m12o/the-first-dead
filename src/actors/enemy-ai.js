@@ -525,12 +525,15 @@ export function updateEnemy(e, dt, p) {
         e.sgT = h > 260 && h > (e.lastHD ?? 1e9) - 12 ? (e.sgT || 0) + 1 : 0;
         e.lastHD = h;
       }
-      const busy = sieging(e) || pounding(e); // at the siege house, or at a door
+      // at the siege house, or at a door; or walking in with the horde, which isn't after you yet (its walk is slower than
+      // what's asked of one coming for you, so a dozen seconds in they were put down beside you, a handful at a time)
+      const busy = sieging(e) || pounding(e) || !!(e.lure && e.lure.horde);
       // (no nearer by a good half of what its own pace makes: measured as a walker's, one on its hands was never coming,
       // and was put back to the far end of the street every 15 seconds, so the night went on for good)
       const got = Math.min(25, Math.max(4, e.sp * 0.5 * (e.crawl ? crawlK(e) : 1)));
       e.noProg =
         !busy && !dirRelax() && (d > 260 * GK || !e.los) && d > (e.lastPD ?? 1e9) - got ? (e.noProg || 0) + 1 : 0; // far off, or near but walled off from you (two were left 240 px away behind a wall all night)
+      const nearing = d < 620 && d <= (e.lastPD ?? 1e9) - got; // (on its way, and not far: let it come)
       e.lastPD = d;
       // one of the last few, out of sight and not coming: nobody hunts the last of them round the map
       const seen =
@@ -538,7 +541,8 @@ export function updateEnemy(e, dt, p) {
         e.x < cam.x + viewW + 60 * GK &&
         e.y > cam.y - 60 * GK &&
         e.y < cam.y + viewH + 60 * GK;
-      e.offN = !busy && !seen && !e.lurk && lastFew() && GS.nightLive && !GS.nightDone ? (e.offN || 0) + 1 : 0;
+      e.offN =
+        !busy && !seen && !nearing && !e.lurk && lastFew() && GS.nightLive && !GS.nightDone ? (e.offN || 0) + 1 : 0;
       // (at the quarry all night long, and sooner: walk off from the pit and a hundred of them were strung out in a line
       // on the long way round it, with two or three ever near you)
       const pit = LAYOUT === 'quarry' && !seen && !e.lurk && !e.kind && !GS.nightDone;

@@ -80,7 +80,7 @@ const s16 = d => (d << 16) >> 16;
 // and what stands on Main Street. These go first in the file, and the title comes up as soon as they're in (core/main.js),
 // with the rest still on its way. tests/firstload.test.mjs says so if the title ever wants a model that isn't here
 export const FIRST =
-  /^(hero|zombie|brute|spitter|hand|pistol|rifle|shotgun|smg|auto|hunter|lever|lmg|launcher|mag_\w+|v_(car|suv|police|fuelvan|hatch|wagon|pickup|burnt(_[a-z]+)?)|st_(bench|bin|burn|cart|cone|door\d|drum|dump|ebox\d|grave0|hydrant|lamp|lamphead|mailbox|news|paintlid|painttub|roller|shelf\d|shelter|stop|table|till|tl\d|tyre|weed\d))(\+\w+)?(@\w+)?$/;
+  /^(herof?|zombie|brute|spitter|hand|pistol|rifle|shotgun|smg|auto|hunter|lever|lmg|launcher|mag_\w+|v_(car|suv|police|fuelvan|hatch|wagon|pickup|burnt(_[a-z]+)?)|st_(bench|bin|burn|cart|cone|door\d|drum|dump|ebox\d|grave0|hydrant|lamp|lamphead|mailbox|news|paintlid|painttub|roller|shelf\d|shelter|stop|table|till|tl\d|tyre|weed\d))(\+\w+)?(@\w+)?$/;
 // models: { name: { ...its header entry, vb (16 bytes a corner), ix (Uint16Array) } }
 // Gives back the file, and how much of it is down once the title's models are (lead)
 export function packMeshes(models) {

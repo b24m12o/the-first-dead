@@ -3,10 +3,10 @@ import { onSign, signHere } from '../game/sign.js';
 import { growWeeds } from './weeds.js';
 import { buildMasonry, isRuin } from '../render/masonry.js';
 import { kindOf } from '../render/houses.js';
-import { buildEdge } from './edge.js';
+import { buildEdge, inApproach, roadMouth } from './edge.js';
 import { GROUND, STANDING_WATER, groundMap } from '../render/ground.js';
 import { GS } from '../core/gs.js';
-import { paintMarks, paintSchool } from './marks.js';
+import { paintMarks, paintRoadTo, paintSchool } from './marks.js';
 import { dryBlood, paintDrag, paintPuddle, paintSkid, paintTyre, curve } from './stains.js';
 import { paintBoards } from './boards.js';
 import { paintCarpet, paintRug } from './carpets.js';
@@ -70,6 +70,7 @@ export let lamps, cars, houses, fires, roofs;
 export let ROAD;
 export let RX, RY;
 export let LAYOUT = '';
+export let ROAD_TO_AT = null; // where it's written on the road out, and what
 export let MARKS_AT = [], // where each place's messages were sprayed, and what was dropped at the school (marks.js)
   SCHOOL_AT = []; // which place's layout this map is, in the campaign (layouts.js); '' for a district's own
 export let HELIPAD = null; // the helipad, where a layout has one: the evac lands there
@@ -210,7 +211,7 @@ export function generateMap() {
   PIT.tiles.clear(); // (the last place's rock and machines)
   PIT.clear.clear();
   PIT.face.clear();
-  LAYOUT = (GS.RUN && (GS.RUN.journey || GS.RUN.hm) && GS.RUN.layout) || ''; // a campaign stop, or the place Horde Mode is fought on
+  LAYOUT = (GS.RUN && (GS.RUN.journey || GS.RUN.hm || GS.RUN.practice) && GS.RUN.layout) || ''; // a campaign stop, the place Horde Mode is fought on, or the ground a boss you're practising against needs
   if (LAYOUT === 'main' && D !== 'town') LAYOUT = ''; // (Main Street is the town's: anywhere else it's that district's own map)
   HELIPAD = null;
   GARAGE = null;
@@ -853,6 +854,23 @@ export function generateMap() {
     barrelSpots.push({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE });
     i++;
   }
+  // on the road between places, nothing's left across the way up to its checkpoints: you walk in through one and out
+  // through the other, and what's written on the road there is to be read
+  if (GS.RUN && GS.RUN.journey)
+    for (let i = cars.length - 1; i >= 0; i--) {
+      const c = cars[i];
+      if (c.pumper || c.tanker || !inApproach(c)) continue;
+      cars.splice(i, 1);
+      for (let ty = c.ty - 1; ty <= c.ty + 3; ty++)
+        for (let tx = c.tx - 1; tx <= c.tx + 3; tx++)
+          if (
+            ttype[ty * MW + tx] === 6 &&
+            grid[ty * MW + tx] &&
+            Math.abs((tx + 0.5) * TILE - c.x) < (c.truck ? 62 : 42) &&
+            Math.abs((ty + 0.5) * TILE - c.y) < 24
+          )
+            grid[ty * MW + tx] = ttype[ty * MW + tx] = 0;
+    }
   // a car blocks where it is drawn: a jack-knifed one's ends stick out past the row of tiles it was set down on, so
   // every tile whose middle is under the car blocks too. The dead path round it, and the way you're blocked (nav.js)
   // agrees with the way that's walked: no gap that looks open to the pathing but not to you
@@ -1925,6 +1943,7 @@ function bakeMap() {
           TILE,
           isWall,
           avoid: (x, y) =>
+            (x > WW - 560 && Math.abs(y - WH / 2 - TILE / 2) < 90) || // (and of the way out's, below)
             (id === 'main' &&
               (Math.hypot(x - cx, y - cy) < 300 ||
                 (Math.abs(x - 19 * TILE) < 200 && Math.abs(y - 28.5 * TILE) < 70))) || // clear of the HELP at the crossroads, and of the diner's own
@@ -1932,6 +1951,10 @@ function bakeMap() {
             (id === 'gas' && x > 14 * TILE && x < 32 * TILE && y > 43 * TILE && y < 48 * TILE), // and of what's written before the trailers
         })
       : [];
+    {
+      const m = id && !GS.RUN.hm && !GS.RUN.practice ? roadMouth('e') : null;
+      ROAD_TO_AT = m ? paintRoadTo(a, { id, sc: MAPS, x: WW - 2 * TILE, y: m.c }) : null;
+    }
     SCHOOL_AT = id === 'clinic' ? paintSchool(a, 21 * TILE, 33 * TILE, 54 * TILE, 35 * TILE) : []; // the school's front walk (layouts.js)
     for (const o of SCHOOL_AT)
       if (o.col)

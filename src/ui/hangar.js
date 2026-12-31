@@ -158,7 +158,7 @@ export function begin() {
     hero: GS.meta.unlocked[GS.meta.hero] ? GS.meta.hero : 'ranger',
     journey: camp,
     district: GS.PRACTICE ? GS.PRACTICE.d : hmAt ? hmAt.map : 'town',
-    layout: hmAt ? hmAt.id : camp ? 'main' : undefined,
+    layout: GS.PRACTICE ? GS.PRACTICE.at : hmAt ? hmAt.id : camp ? 'main' : undefined,
     inf: GS.PRACTICE ? 0 : Math.min(GS.meta.inf || 0, GS.meta.infMax || 0),
     endless: false,
     clean: cleanRun(),
@@ -259,7 +259,9 @@ export function renderPauseGuns() {
     .map((g, i) => {
       const G = GUNS[g],
         am = G.ammo
-          ? `${Math.floor(GS.P.mag[g] ?? 0)} loaded, ${Math.floor(GS.P.ammo[G.ammo] || 0)} ${AMMO_NAME[G.ammo] || 'more'}`
+          ? GS.P.temp === g
+            ? `${Math.floor(GS.P.mag[g] ?? 0)} left, then you throw it away`
+            : `${Math.floor(GS.P.mag[g] ?? 0)} loaded, ${Math.floor(GS.P.ammo[G.ammo] || 0)} ${AMMO_NAME[G.ammo] || 'more'}`
           : 'Never runs dry';
       const kt = (GS.RUN.kits || []).filter(k => KITS[k] && KITS[k].gun === g).map(k => KITS[k].name);
       return `<div class="g${g === GS.P.gun ? ' on' : ''}"><canvas data-g="${g}" aria-hidden="true"></canvas><span class="n">${i < 9 ? `<kbd>${i + 1}</kbd>` : '<span></span>'}<b>${esc(G.name)}</b><i>${esc(am)}${kt.length ? '. ' + esc(kt.join(', ')) : ''}</i></span></div>`;

@@ -584,7 +584,9 @@ export function dijk(out, seeds, crowd, blk = grid, pen = null, step = null) {
                 : -1;
       if (nb < 0 || blk[nb] || (step && !step(c, nb))) continue;
       if (rail && q > 1 && railCut(cx, cy, cx, cy + (q === 2 ? -1 : 1))) continue;
-      const nd = dc + 2 + (crowd ? Math.min(6, dens[nb] * 2) : 0) + (pen ? pen[nb] : 0);
+      // (a street full of them counts as twice as long, no more: at four times, half of a horde turned away from you
+      // and ran right round the school, and stood off the screen for a quarter of a minute)
+      const nd = dc + 2 + (crowd && dens[nb] ? 2 : 0) + (pen ? pen[nb] : 0);
       if (nd < out[nb]) {
         out[nb] = nd;
         if (n < heap.length) push((nd << 12) | nb);

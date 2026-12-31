@@ -7,7 +7,7 @@ import { GS } from '../core/gs.js';
 import { $ } from '../core/errors.js';
 import { TAU, clamp, d2, rand, randi } from '../core/util.js';
 import { viewH, viewW } from '../render/sprites.js';
-import { MW, TILE, WH, WW, isWall } from '../world/map.js';
+import { MH, MW, TILE, WH, WW, isWall } from '../world/map.js';
 import { cam } from './state.js';
 import { FINAL_NIGHT, INF } from './districts.js';
 import { BOSS_J, HILL_J } from './route.js';
@@ -134,7 +134,27 @@ export function spawnNear(minD = 420, maxD = 620) {
     for (let j = -1; j <= 1 && ok; j++) for (let i = -1; i <= 1 && ok; i++) if (isWall(tx + i, ty + j)) ok = false;
     if (ok && reachPt(x, y) && flow[ty * MW + tx] <= (r / TILE) * (1.6 + k / 40) + 3) return [x, y]; // (fussier first)
   }
-  return ringAt(lo, maxD * GK);
+  return nearSpot(lo) || ringAt(lo, maxD * GK);
+}
+// you in a corner of the map, or down a narrow strip along its edge, where chance finds nothing: the shortest walk to
+// you there is from out of sight. (It came to anywhere on the map, and one on its hands put down 2000 units off never got
+// to you before it was moved again, so the night went on for good)
+function nearSpot(lo) {
+  const P = GS.P,
+    m = 40 * GK;
+  let best = 65535,
+    at = null;
+  for (let ty = 2; ty < MH - 2; ty++)
+    for (let tx = 2; tx < MW - 2; tx++) {
+      const f = flow[ty * MW + tx],
+        x = (tx + 0.5) * TILE,
+        y = (ty + 0.5) * TILE;
+      if (f >= best || isWall(tx, ty) || d2(x, y, P.x, P.y) < lo * lo) continue;
+      if (x > cam.x - m && x < cam.x + viewW + m && y > cam.y - m && y < cam.y + viewH + m) continue;
+      best = f;
+      at = [x, y];
+    }
+  return at;
 }
 export function spawnPoint(minD = 480, edge = false) {
   return pointAt(minD * GK, edge);

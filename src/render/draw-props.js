@@ -469,6 +469,7 @@ export function drawCasters() {
   } // the wrecks across the convoy's road: there from the moment you arrive at a place you'll leave by truck
   if (!GS.SHMODE) for (const h of HATCHES) if (h.open > 0 && h.open < 1 && vis(h.x, h.y)) push(h.y - 60, drawHatch, h); // (a lid being shoved off, lifted as it goes: with the street's things; lying flat, with the street: drawFlatHatches)
   for (const e of GS.corpses) if (!e.offRoof && vis(e.x, e.y)) push(e.y - 18, drawEnemy, e);
+  for (const e of GS.crew) if (vis(e.x, e.y)) push(e.y - 18, drawEnemy, e); // (Engine 4's: game/engine4.js)
   for (const p of GS.pieces) if (!aloft(p) && vis(p.x, p.y)) push(p.y - 16, drawFig3D, p); // (an arm, a leg, a shield: pieces.js)
   for (const q of GS.parts)
     if (q.pc && !aloft(q.pc) && vis(q.x, q.y)) push(q.y - 16 + Math.min(24, q.z), drawFig3D, q.pc);

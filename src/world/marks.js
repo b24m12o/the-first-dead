@@ -14,6 +14,17 @@ export const MARKS = {
   hill: ['DONT GO UP', 'THEY RISE AT NIGHT', 'PRAY'],
   hospital: ['FULL GO EAST', 'HELIPAD THIS WAY', 'GOD HELP US'],
 };
+// and at the checkpoint on the road out, where it goes: the convoy's own hand, in white, big enough to read from a cab
+export const ROAD_TO = {
+  main: 'ST MARYS',
+  clinic: 'RT 9 GAS',
+  gas: 'MOTEL',
+  motel: 'QUARRY',
+  quarry: 'MILL RIVER',
+  bridge: 'HOLLOW HILL',
+  hill: 'HOSPITAL',
+};
+const WORN = '#b3ac9b'; // (its white, driven over since)
 const INK = ['#b23a2c', '#ded6c2', '#1c1c1e', '#cf7a2a']; // red, white, black and orange cans
 // How a hand with a can writes a letter: its strokes, on a grid 4 wide and 6 high (a run of more than four points is a
 // curve through them). In a printer's heavy capitals, one laid on the other, it was a sticker on the road
@@ -54,9 +65,11 @@ const HAND = {
   6: [[3.2, 0, 1.2, 1.4, 0.2, 3.8, 0.9, 5.7, 2.6, 6, 3.7, 4.6, 2.8, 3.1, 1.2, 3.2, 0.4, 4.2]],
   7: [[0.1, 0.1, 3.9, 0, 1.4, 6.1]],
   8: [[2, 2.9, 0.5, 1.9, 0.9, 0.3, 2.2, -0.1, 3.4, 0.9, 2.9, 2.3, 1, 3.5, 0.2, 4.9, 1.4, 6.1, 3.2, 5.8, 3.7, 4.4, 2, 2.9]],
+  '>': [[0, 3.1, 7, 2.8, 14, 3], [10.2, -0.3, 14, 3, 10, 6.3]], // (an arrow)
   9: [[3.5, 1.9, 2.3, 3.2, 0.6, 2.7, 0.4, 0.9, 1.9, -0.1, 3.4, 0.7, 3.5, 2.4, 3, 6.1]],
 };
-const wideOf = ch => (ch === ' ' ? 2.6 : ch === 'I' || ch === '1' ? 2 : ch === 'M' || ch === 'W' ? 4.8 : 4);
+const wideOf = ch =>
+  ch === '>' ? 14 : ch === ' ' ? 2.6 : ch === 'I' || ch === '1' ? 2 : ch === 'M' || ch === 'W' ? 4.8 : 4;
 // one message, sprayed by hand: the line soft at its edges, a fatter spot where the can started, thin where the hand ran
 // quick, a haze of overspray and specks round it
 export function spray(a, sc, x, y, txt, rot, col, size) {
@@ -150,6 +163,17 @@ export function paintMarks(a, { id, sc, ROAD, at, MW, MH, TILE, isWall, avoid })
     placed.push({ x, y, txt: 'DONT OPEN' });
   }
   return placed;
+}
+// where the road goes, in the lane that runs to the checkpoint (x: its line, y: the road's middle): the name over the
+// centre line, the arrow under it
+export function paintRoadTo(a, { id, sc, x, y }) {
+  const txt = ROAD_TO[id];
+  if (!txt) return null;
+  const size = 32,
+    w = [...txt].reduce((n, ch) => n + (wideOf(ch) + 1.45) * size * 0.135, 0);
+  spray(a, sc, x - 60 - w / 2, y - 30, txt, rand(-0.02, 0.02), WORN, size);
+  spray(a, sc, x - 60 - 46, y + 29, '>', rand(-0.03, 0.03), WORN, 42);
+  return { x: x - 60 - w / 2, y: y - 30, w, txt };
 }
 // what was dropped on a school's front walk, from (x0, y0) to (x1, y1) in px: loose pages, painted on it; and backpacks,
 // a shoe, a lunchbox, a book, which are things that lie on it and are kicked about (tools/mesh/school.mjs; map.js sets

@@ -406,7 +406,7 @@ vec3 dress(vec3 c, vec3 o, int v, float sm, float pm, float seed){
     float pb=step(abs(z-8.2),0.7); pc=mix(pc,refl,pb);
     float n1=fbm(vec2(o.y*0.24+o.x*0.13+seed,z*0.2)), ch=smoothstep(0.42,0.6,n1+0.34*smoothstep(36.0,20.0,z)+0.3*smoothstep(1.0,8.5,o.y)+0.12*bk);
     float cr=abs(vn(vec2(o.y*0.9+o.x*0.5,z*0.75)+seed*3.0)-0.5), cr2=abs(vn(vec2(o.y*0.45-o.x*0.7,z*0.5)+9.0)-0.5);
-    float em=ch*smoothstep(0.055,0.0,min(cr*1.25,cr2))*smoothstep(0.46,0.72,fbm(vec2(z*0.2+seed*2.0,o.y*0.3+o.x*0.2)));
+    float em=ch*smoothstep(0.055,0.0,min(cr*1.25,cr2))*smoothstep(0.46,0.72,fbm(vec2(z*0.2+seed*2.0,o.y*0.3+o.x*0.2)))*vH.x; // (as high as he's burning: his hair, under the helmet, has it)
     vec3 char0=vec3(0.075,0.062,0.055)*(0.7+0.7*vn(vec2(o.y*2.2,z*1.8)));
     s=mix(s,char0,ch); pc=mix(pc,char0,smoothstep(0.35,0.55,n1+0.22*smoothstep(4.0,24.0,z)));
     s=mix(s,vec3(0.95,0.32,0.06),em); gE=vec3(1.25,0.36,0.05)*em*sm; }
@@ -1315,7 +1315,8 @@ const EYE = [0, 0, 0];
 export const MOON = { k: 1.4 };
 function moonLit(e) {
   if (e.dying !== undefined) return -(e._mk || 0) * clamp(1 - e.dying / 1.2, 0, 1); // (it goes out of the moonlight as it goes down, not in a frame)
-  if (e.dead || e.dormant || e.lurk || GS.state === 'menu') return 0;
+  if (e.lurk) return (e._mk = 0); // (so it comes into it bit by bit as it gets up)
+  if (e.dead || e.dormant || GS.state === 'menu') return 0;
   if (!(GS.time - (e._mt ?? -9) < 0.25) || GS.time < e._mt) {
     e._mt = GS.time;
     e._mh = Math.min(1, lampHot(e.x, e.y) * 1.6);
@@ -2011,7 +2012,12 @@ function poseZombie(e, D, o) {
     fl = e.flash > 0 && !dead ? 0.12 * Math.min(1, e.flash / 0.05) : 0,
     // (a body on the ground is in as much light as one on its feet: the shading takes it for the dark round a
     // figure's ankles, and it lay there black, as if burnt. This gives most of that back, by how low its hips are)
-    gT = e.lurk === 'lie' ? 0.62 : 1 + (ground ? 0.4 * clamp(1 - (Jp[2] - (e.z || 0)) / H, 0, 1) : 0); // its own, not the pictures' (GS.gT and the rest belong to whichever was drawn last)
+    // (one that was lying there for dead comes into it as it gets up, over a second, not in one go; and the Fire Chief,
+    // hosed down, is dark with the wet: e.lit)
+    up = e.lurk === 'lie' ? ((e._lieT = GS.time), 0) : clamp((GS.time - (e._lieT ?? -9)) / 1.1, 0, 1),
+    gT =
+      (0.62 + (0.38 + (ground ? 0.4 * clamp(1 - (Jp[2] - (e.z || 0)) / H, 0, 1) : 0)) * up) *
+      (e.lit === undefined ? 1 : 0.66 + 0.34 * e.lit); // its own, not the pictures' (GS.gT and the rest belong to whichever was drawn last)
   D.set([e.x, eyeY(e) + 40, fade * (0.3 + 0.7 * (e.sv ?? 1)), fl || moonLit(e)], q);
   const ice = e.cold > 0 ? 0.88 * frost(e) : 0, // (white with it, out of a refrigerated trailer: truckpark.js)
     rime = (c, k, w) => (ice ? c * k + (w - c * k) * ice : c * k);
@@ -2021,7 +2027,15 @@ function poseZombie(e, D, o) {
     [rime(pa[0], 1, 0.86), rime(pa[1], 1, 0.97), rime(pa[2], 1, 1.1), LK.pa ? LK.paw : hsh(id, 39) < 0.25 ? 0.62 : 1.1],
     q + 12
   );
-  D.set([rime(ha[0], 1, 1.1), rime(ha[1], 1, 1.2), rime(ha[2], 1, 1.3), hsh(id, 41) < 0.12 ? 1 : 0], q + 16);
+  D.set(
+    [
+      e.lit !== undefined ? 0.06 + 0.94 * e.lit : rime(ha[0], 1, 1.1),
+      rime(ha[1], 1, 1.2),
+      rime(ha[2], 1, 1.3),
+      hsh(id, 41) < 0.12 ? 1 : 0,
+    ],
+    q + 16
+  );
   D.set(
     [gT, gT, gT, brute || hop || riot || name === 'armored' ? 0 : LK.pa ? LK.pat : Math.floor(hsh(id, 47) * 5)],
     q + 20
@@ -3689,8 +3703,9 @@ function heroArms(p, D, o, C) {
     TK =
       tuck > 0
         ? (() => {
-            // (across his chest, muzzle up by his left shoulder, its top away from him)
-            const x = nrm(mv(Rc, [0.18, -0.72, 0.67])),
+            // (across him, muzzle up to his left, its top away from him; far enough out that his left arm, on the
+            // fore-end, is bent and not folded shut: folded, its elbow had no way of its own and flicked about)
+            const x = nrm(mv(Rc, [0.12, -0.84, 0.5])),
               zc = nrm(mv(Rc, [1, 0.1, 0.1])),
               z = nrm(sub(zc, mul(x, dot(zc, x)))),
               y = cross(z, x);
@@ -3735,7 +3750,15 @@ function heroArms(p, D, o, C) {
       at = v3(shL[0] + (af[0] * f - ar[0] * 1.5) * k[0], shL[1] + (af[1] * f - ar[1] * 1.5) * k[0], shL[2] - 11 * k[1]);
     G = lerp3(G, sub(at, W(H.fore)), gw);
   }
-  if (TK) G = lerp3(G, add(Jc, mv(Rc, sc3([6.2, 3.4, -5.5], k))), tuck);
+  if (TK) {
+    G = lerp3(G, add(Jc, mv(Rc, sc3([8.6, 4.6, -7.5], k))), tuck);
+    // (and on its way there and back never up against his shoulder: out ahead of his chest by what it takes)
+    const f = nrm(mv(Rc, [1, 0, 0])),
+      d = sub(add(G, W(H.fore)), shL),
+      b = dot(d, f),
+      c = dot(d, d) - (12 * k[0] * lyS(0, 0.8, tuck)) ** 2;
+    if (c < 0) G = add(G, mul(f, Math.sqrt(b * b - c) - b));
+  }
   p._grip = [G[0], G[1], G[2]]; // copies: the pools are handed out afresh when the gun itself is posed
   p._gunR = Rg.slice();
   {
@@ -3911,8 +3934,8 @@ function heroArms(p, D, o, C) {
   if (C.task) {
     const K = C.task;
     p._head = [Jh[0], Jh[1], Jh[2]]; // (what's held before his face goes by it)
-    GH = lerp3(GH, K.R, K.e * K.kr);
-    HL = lerp3(HL, K.L, K.e * K.kl);
+    if (K.kr > 0) GH = lerp3(GH, K.R, K.e * K.kr);
+    if (K.kl > 0) HL = lerp3(HL, K.L, K.e * K.kl);
     if (K.e * K.kr > 0.4) onR = K.onR;
     if (K.e * K.kl > 0.4) onL = K.onL;
   }
@@ -4048,8 +4071,9 @@ function heroArms(p, D, o, C) {
           wide = 0.25 + (KE && (C.task.out - 0.25) * KE);
         w = lerp3(w, add(mul(ar, wide * out), add(mul(af, -0.9), [0, 0, -0.5])), sl);
         w = lerp3(w, add(mul(ar, 0.22 * out), add(mul(af, -0.5), [0, 0, -0.9])), lk(side));
+        if (C.elbows) w = lerp3(w, sub(C.elbows.at[side], side ? shR : shL), C.elbows.w * sl);
       }
-      return w;
+      return elbowRound(p, side, w, tuck > 0, Rc, side ? shR : shL, side ? tR : tL, C.dt || 0);
     };
   const [RfR, wR] = limb(
     D,
@@ -4108,6 +4132,30 @@ function heroArms(p, D, o, C) {
     }
   }
   heroLooks(p, D, o, id);
+}
+// which way an elbow points (side 1 his right, 0 his left): the way it's asked to, w, but into a roll and out of it swung
+// round the arm there from where it was on him, at an arm's own pace. Aiming to his left as he went over, where it was
+// held under the gun and where he tucks it were opposite ways, and his left elbow flicked across him in two frames
+const ELBOW = 17; // (rad/s)
+function elbowRound(p, side, w, over, Rc, sh, hand, dt) {
+  const E = (p._elb ||
+      (p._elb = [
+        { v: null, on: false },
+        { v: null, on: false },
+      ]))[side],
+    ax = nrm(sub(hand, sh)),
+    flat = v => nrm(sub(v, mul(ax, dot(v, ax))));
+  let to = flat(w);
+  if (over) E.on = true;
+  if (E.on && E.v) {
+    const was = flat(mv(Rc, E.v)),
+      th = Math.atan2(dot(cross(was, to), ax), dot(was, to)),
+      go = clamp(th, -ELBOW * dt, ELBOW * dt);
+    if (Math.abs(th) > Math.abs(go)) to = add(mul(was, Math.cos(go)), mul(cross(ax, was), Math.sin(go)));
+    else if (!over) E.on = false;
+  }
+  E.v = Array.from(mTv(Rc, to));
+  return E.on ? to : w;
 }
 // a jump in his arms being eased out (inertia.js), the gun goes with his right hand and his left arm eased on its own: the
 // hand came off the fore-end and hung in the air beside it. It's kept to where it should be on the gun (from where it
@@ -4205,6 +4253,7 @@ function heroLooks(p, D, o, id) {
   D.set([1, 1, 1, L.pat], q + 20);
   D.set([0, L.hat || 0, 0, 2 + bloodOn(p)], q + 24);
   p._kits = L.kits || (L.kits = [L.hd]);
+  p._fem = !!L.fem;
   D.set([0, 0, 0, 0], q + 28);
 }
 // what one of your people has on, as plain numbers: kept with them when they turn (actors/turned.js)
@@ -4381,9 +4430,10 @@ function hopAt(s) {
   };
 }
 // where a foot of his is, s seconds in: held where it was till it shoves off, through the air, and held where it lands
-// (n 0 his right, the back one; 1 his left). at: where it would land, were he there now
+// (n 0 the one that leads, on the side he goes to: his right, the back one, straight back; 1 the other). at: where it
+// would land, were he there now
 function hopFoot(L, n, s, at) {
-  const t0 = n ? 0.045 : 0.075, // (his front foot leaves first, and is down last)
+  const t0 = n ? 0.045 : 0.075, // (his weight comes off the leading foot last, and it's down first)
     t1 = n ? HOP.down + 0.015 : HOP.down - 0.02,
     u = clamp((s - t0) / (t1 - t0), 0, 1),
     e = u * u * (3 - 2 * u);
@@ -4617,12 +4667,24 @@ function poseHeroFK(p, D, o) {
   // toes, both feet behind him)
   if (started) p._fph = Math.floor(p._fph || 0) + 0.5;
   // hopping back: how far in, s, and how much of him it has (his stride waits for him to land)
-  if (p.dashT > 0 && p.dashBack && !(t - (p._hopT0 ?? -9) < HOP.end)) {
-    p._hopT0 = t;
-    p._hopNew = true;
+  // (each one thrown is one made, however soon after the last: ready again at once after a close call, he slid along
+  // through the second as he finished the first)
+  const thrown = p.dashT > 0 && p.dashN !== p._dashN;
+  if (thrown) {
+    p._dashN = p.dashN;
+    if (p.dashBack) {
+      p._hopT0 = t; // (out of a roll, he springs up from the crouch he comes out of it in: rollK)
+      p._hopNew = true;
+    } else {
+      if (t - (p._rollT0 ?? -9) < ROLL_T) p._ease = 0.14; // (out of the last into this)
+      p._hopT0 = undefined;
+    }
   }
   const hopS = t - (p._hopT0 ?? -9),
     hop = hopS >= 0 && hopS < HOP.end && !(p.dashT > 0 && !p.dashBack) ? hopAt(hopS) : null,
+    // (which way he goes by the way he aims: how much back, and how much to his right)
+    hopB = hop ? -Math.cos((p.dashA ?? aim) - aim) : 0,
+    hopR = hop ? Math.sin((p.dashA ?? aim) - aim) : 0,
     hopK = hop ? lyS(0, 0.03, hopS) * (1 - lyS(HOP.held, HOP.end, hopS)) : 0,
     rate = cyc > 0.01 && sL > 0.25 && !(hop && hopS < HOP.held) ? sL / cyc : 0;
   if (rate > 0) {
@@ -4668,13 +4730,14 @@ function poseHeroFK(p, D, o) {
   }
   // the dodge roll: the recording's roll, through in half a second, the way it was thrown; then back on its feet and
   // round to the aim. Thrown back from what he aims at it's a hop, on his feet and on his aim (hopAt)
-  if (p.dashT > 0 && !p.dashBack && !(t - (p._rollT0 ?? -9) < (p._rollD || ROLL_T) + 0.05)) {
+  if (thrown && !p.dashBack) {
     p._rollT0 = t;
     p._rollA = p.dashA ?? yaw;
     p._rollD = ROLL_T;
   }
   const rollU = (t - (p._rollT0 ?? -9)) / (p._rollD || ROLL_T);
   let rollK = rollU >= 0 && rollU < 1 ? lyS(0, 0.17, rollU) * (1 - lyS(0.74, 1, rollU)) : 0;
+  if (hop) rollK *= 1 - lyS(0, 0.12, hopS);
   if (rollK > 0) {
     fkSnap(FK2, FKR2, C.roll, rollAt(rollU), false);
     for (let b = 0; b < 22; b++) fkMix(FKQ, FK2, b, rollK);
@@ -4691,6 +4754,13 @@ function poseHeroFK(p, D, o) {
   if (!downed && p._deadT !== undefined && (!p.npc || gap > 0.5 || !p._sit)) p._deadT = undefined;
   const dK = p._deadT !== undefined ? sitUp(p, t, dt, downed) : 0;
   const allK = Math.max(rollK, dK); // (every bone as recorded: rolling, down, getting up)
+  // a move of his own as it was recorded, all of him from the hips up (game/hands.js playMove): the shoulders and the back
+  // go with the arms (his feet stay his)
+  const mv0 = p.move && t - p.move.t < 0.12 && p.move.w > 0 && allK === 0 ? p.move : null;
+  if (mv0) {
+    fkSnap(FK2, FKR2, X[mv0.k], mv0.s, false);
+    for (let b = 1; b <= 13; b++) fkMix(FKQ, FK2, b, mv0.w);
+  }
   // a throw: the trunk winds up and comes through with it as recorded (the overhand throw's wind-up to its follow-
   // through; the arm keeps its own path, as heroArms throws it), his weight back on it and then in after it
   const TH = allK === 0 ? throwU(p, t) : null;
@@ -4784,7 +4854,7 @@ function poseHeroFK(p, D, o) {
         0.4 * hmgK +
         (hmgK && p.hmg.w ? 0.045 * Math.abs(p.hmg.w) * hmgK : 0) + // (his weight into it as he shoves it round)
         0.62 * pb +
-        (hop ? hop.lean : 0) +
+        (hop ? hop.lean * Math.max(0.4, hopB) : 0) +
         0.5 * (p.lean || 0) +
         0.1 * (p.bow || 0) +
         (task ? task.lean * task.e : 0)) *
@@ -4792,6 +4862,8 @@ function poseHeroFK(p, D, o) {
       (1 - LK),
     roll =
       -0.13 * acc[1] * (1 - allK) * (1 - LK) +
+      // (hopping to one side he folds the other way, over the feet he lands on)
+      (hop ? 0.8 * hop.lean * hopR * (1 - allK) : 0) +
       (task ? task.side * task.e : 0) +
       (hmgK && p.hmg.w ? 0.05 * p.hmg.w * hmgK : 0), // (into the turn, not out of it)
     // his weight coming over each foot as he runs: the shoulders turn against the hips and dip to the foot that's down
@@ -4871,7 +4943,14 @@ function poseHeroFK(p, D, o) {
       const rr = mv(Ry, [FKR[0] * Hl, FKR[1] * Hl, 0]);
       // (his knees take the stop: down into it, and up)
       const brake = Math.max(0, -acc[0]) * (1 - allK);
-      sink = (0.09 * brake + 0.05 * wJog + 0.07 * thD + 0.09 * Math.max(0, bl.x) + 0.08 * hmgK) * Hl;
+      sink =
+        (0.09 * brake +
+          0.05 * wJog +
+          0.07 * thD +
+          0.09 * Math.max(0, bl.x) +
+          0.08 * hmgK +
+          (task ? task.dip * task.e : 0)) *
+        Hl;
       if (hop) sink = lerp(sink, 0, hopK) + (0.1 * hop.load + 0.2 * hop.land) * Hl - HOP.h * hop.air;
       J[0] = [p.x + rr[0], p.y + rr[1], r[0][2] * k[1] + FKR[2] * Hl - sink];
       if (p.gone) p._lay = { yaw: yawR, x: J[0][0], y: J[0][1] }; // (as they lie: they may get up from it, actors/turned.js)
@@ -4879,6 +4958,11 @@ function poseHeroFK(p, D, o) {
         // (over the feet he stands on: they're held, so his weight goes from one to the other)
         J[0][0] += Math.cos(p.throwA) * thF * 0.11 * Hl;
         J[0][1] += Math.sin(p.throwA) * thF * 0.11 * Hl;
+      }
+      if (task && task.sway) {
+        // (his weight over one foot or the other: to his right, in legs' lengths)
+        J[0][0] -= Math.sin(aim) * task.sway * task.e * Hl;
+        J[0][1] += Math.cos(aim) * task.sway * task.e * Hl;
       }
       J[0][0] += bl.dx * 0.17 * Hl;
       J[0][1] += bl.dy * 0.17 * Hl;
@@ -4930,7 +5014,7 @@ function poseHeroFK(p, D, o) {
           L.ry += L.py || 0;
           L.pw = L.px = L.py = 0;
         };
-      if (hop && hopS < HOP.held && allK === 0) {
+      if (hop && hopS < HOP.held && dK === 0) {
         // (off the ground and down again, each foot where it is in the street: he goes back over them, not they with him)
         if (p._hopNew) {
           L.hx = L.lx ?? ank[0];
@@ -4942,8 +5026,12 @@ function poseHeroFK(p, D, o) {
           s = Math.sin(aim),
           left = Math.max(0, HOP.down - hopS),
           f = (i ? 0.2 : -0.24) * Hl,
-          q = (i ? -0.16 : 0.2) * Hl,
-          F = hopFoot(L, i, hopS, [J[0][0] + p.vx * left + f * c - q * s, J[0][1] + p.vy * left + f * s + q * c]),
+          // (going to one side the foot on that side leads, and lands wider: the other after it, never across it)
+          q = (i ? -0.16 : 0.2) * (1 + 0.6 * Math.abs(hopR)) * Hl,
+          F = hopFoot(L, hopR < -0.25 ? 1 - i : i, hopS, [
+            J[0][0] + p.vx * left + f * c - q * s,
+            J[0][1] + p.vy * left + f * s + q * c,
+          ]),
           tg = [F.x, F.y, r[ti + 2][2] * k[1] + 0.3 * Hl * F.up + 0.1 * Hl * F.pit + L.hz * (1 - lyS(0, 0.08, hopS))],
           // (his knees point the way he aims, and in and out of it the way his stride has them)
           kn = lerp3(
@@ -5054,9 +5142,22 @@ function poseHeroFK(p, D, o) {
     return;
   }
   if (aid) p._shL = Array.from(J[11]); // (where the hand they're given comes from)
+  // (into a roll the gun comes round with him, out in front of his chest: left on the target as he turned away from it,
+  // it went by behind his left shoulder, and that arm folded up and flicked across him)
+  const front = yawR + tw * (1 - allK),
+    most = lerp(2, 0.7, rollK);
+  let inHand = aim;
+  if (rollK > 0 || p._off !== undefined) {
+    // (how far round from his chest it is: over from the one side to the other by way of his front, at an arm's pace)
+    const to = rollK > 0 ? clamp(angDiff(front, aim), -most, most) : angDiff(front, aim),
+      was = clamp(p._off ?? to, -most, most),
+      go = clamp(to - was, -22 * dt, 22 * dt);
+    p._off = rollK > 0 || Math.abs(to - was) > Math.abs(go) + 1e-6 ? was + go : undefined;
+    inHand = front + was + go;
+  }
   // the arms and the gun as before, from the recorded shoulders
   heroArms(p, D, o, {
-    aim,
+    aim: inHand,
     k,
     r,
     D3,
@@ -5067,6 +5168,8 @@ function poseHeroFK(p, D, o) {
     sw,
     give: aid && aid.hand > 0 ? aid : null,
     task,
+    // (and the elbows where they were)
+    elbows: mv0 ? { w: mv0.w, at: [J[12], J[8]] } : null,
     lad,
     // (his arms' own swing, as recorded: his fingertips, left and right)
     loose:
@@ -5080,7 +5183,20 @@ function poseHeroFK(p, D, o) {
               return { k: 'work', b: [0.4 * c - o * s, 0.4 * s + o * c, 0], a: [c, s, -0.4], wa: 0.6 };
             }
             const a0 = nrm(sub(MODEL_END[b], r[b]));
-            return { k: 'loose', a: mv(R[b], a0), b: mv(R[b], sub([1, 0, 0], mul(a0, a0[0]))), wa: 0 };
+            const a = mv(R[b], a0),
+              th = mv(R[b], sub([1, 0, 0], mul(a0, a0[0]))),
+              up = mv0 ? lyS(-0.55, 0.12, (J[b][2] - J[b - 2][2]) / Hl) : 0;
+            if (!(up > 0)) return { k: 'loose', a, b: th, wa: 0 };
+            // (raised in a recorded move, it's held open, its palm ahead and up, to what he waves at, its thumb in: a wrist's turn is what
+            // a recording like that has worst)
+            const pm = [Math.cos(aim), Math.sin(aim), 0.75],
+              to = nrm(cross(sub(pm, mul(a, dot(pm, a))), a));
+            return {
+              k: J[b][2] > J[b - 1][2] ? 'spread' : 'loose',
+              a,
+              b: lerp3(nrm(th), i ? to : mul(to, -1), up),
+              wa: 0,
+            };
           })
         : null,
     free:
@@ -5102,7 +5218,7 @@ function poseHeroFK(p, D, o) {
     arms: [7, 8, 11, 12],
     hands: [9, 13],
     // rolling, he hugs the gun to his chest in both hands, across him, and brings it up out of the roll
-    tuck: rollK > 0 ? lyS(0, 0.2, rollU) * (1 - lyS(0.62, 0.95, rollU)) : 0,
+    tuck: rollK > 0 ? lyS(0, 0.27, rollU) * (1 - lyS(0.62, 0.95, rollU)) : 0,
     Rh0: R[5],
     run: wJog,
     beat: 2 * Math.PI * ph,
@@ -5366,7 +5482,7 @@ function helpHand(p, side, t, aim, Hl) {
 }
 // what you and they wear: skin, shirt, trousers, the scarf's colour (or the hair's, bareheaded), how far down the sleeves
 // come (2 to the wrist, 1.7 rolled to the elbow), the cloth's pattern (5 camouflage, 1 plaid), what's on the head and
-// its two colours (HAT in the shader)
+// its two colours (HAT in the shader), and fem, a woman's build
 const HERO_LOOK = [
   {
     sk: [0.8, 0.6, 0.47],
@@ -5397,6 +5513,7 @@ const HERO_LOOK = [
     pat: 0,
     hd: 'long',
     hat: 0,
+    fem: true,
   },
   {
     sk: [0.42, 0.3, 0.22],
@@ -7039,6 +7156,10 @@ export const GIANT3D = {
       [3, -4.5, 3.5, 48],
       [8, 0, 18, 38],
       [3, -4, -6, 49],
+      [3, -6, -2, 40],
+      [12, 0, -18, 38],
+      [0, -5, 5, 30],
+      [0, 3, -7, 28],
     ],
   },
   grave: {
@@ -7870,7 +7991,8 @@ export function figFlush() {
           e.still ||
           (e.veh3d ? d < 460 : d < LOD.r && FIG.drawn + near < LOD.n) || // (a car's light mesh loses its stripes and trim: it keeps its full one on the screen)
           GS.buddies.includes(e)),
-      mn = modelOf(queue[i]) || 'zombie',
+      mn0 = modelOf(queue[i]) || 'zombie',
+      mn = mn0 === 'hero' && e._fem && e === queue[i] && FIG.models.herof ? 'herof' : mn0, // (posed as he is, on the one skeleton)
       K = meshesOf(mn);
     if (full && e === queue[i]) near++;
     if (e.piece)
@@ -7882,7 +8004,7 @@ export function figFlush() {
         const k = e._kits[j];
         let km = K.kits.get(k);
         if (km === undefined) {
-          km = FIG.models[mn + '+' + k] ? mn + '+' + k : 'zombie+' + k; // its own, or the ordinary zombie's fitted to it
+          km = FIG.models[mn0 + '+' + k] ? mn0 + '+' + k : 'zombie+' + k; // its own, or the ordinary zombie's fitted to it
           if (!FIG.models[km]) km = null;
           km = km && { full: km, play: lighter(km, 'm') || km, shade: lighter(km, 's') || km };
           K.kits.set(k, km);

@@ -25,6 +25,7 @@ import { magReset } from './magnet.js';
 import { guardReset } from './guardpost.js';
 import { oxyReset } from './oxygen.js';
 import { hoseReset } from './hose.js';
+import { crewReset } from './engine4.js';
 import { resetTraps } from './traps.js';
 import { resetSpecials } from '../actors/specials.js';
 let mapCache = { fresh: false, d: '' };
@@ -57,7 +58,7 @@ export function newRun(forMenu = false) {
   resetStats();
   {
     const D0 = (GS.RUN && GS.RUN.district) || 'town',
-      L0 = (GS.RUN && (GS.RUN.journey || GS.RUN.hm) && GS.RUN.layout) || ''; // as map.js reads it
+      L0 = (GS.RUN && (GS.RUN.journey || GS.RUN.hm || GS.RUN.practice) && GS.RUN.layout) || ''; // as map.js reads it
     if (!forMenu && mapCache.fresh && mapCache.d === D0 && mapCache.l === L0) {
       mapCache.fresh = false;
       resetWear();
@@ -107,6 +108,7 @@ export function newRun(forMenu = false) {
     dashT: 0,
     dashA: 0,
     tumble: 0, // head over heels in a roll for this long yet: no shooting (update.js)
+    dashN: 0, // how many he's thrown (fig3d.js: each is played from its start)
     landT: 0, // down from a hop back, his weight not yet his own (update.js)
     dashBack: false, // hopping back, away from the aim (abilities.js)
     inv: 0,
@@ -142,6 +144,7 @@ export function newRun(forMenu = false) {
   faceReset(); // the quarry's last shot (quarryshot.js)
   magReset(); // County's scanner (magnet.js)
   hoseReset(); // the fire station's hose (hose.js)
+  crewReset(); // and its crew, on the station's floor (engine4.js)
   momentsReset(); // the diner, the school bell, the canopy's lights (moments.js)
   deedsReset(); // what there is to do on the way, and what you did (deeds.js)
   resetSpecials();

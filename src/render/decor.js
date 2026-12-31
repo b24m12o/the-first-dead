@@ -25,6 +25,7 @@ import { cam } from '../game/state.js';
 import { chips, decal, part, sparks } from './effects.js';
 import { flicker } from './flames.js';
 import { propShot } from '../world/physics.js';
+import { douse } from '../game/hose.js';
 import { WST, WSTN, hsh, windows } from './blocks.js';
 import { O_SIZES, O_TURNS, RF_SIZES } from './bake.js';
 // the same stone each time it's looked at: which of the eight, its size, where it stands on its plot, how it leans
@@ -938,6 +939,7 @@ export function updateJets(dt) {
         e.kx += Math.cos(a) * 200 * dt;
         e.ky += Math.sin(a) * 200 * dt;
         if (e.burn > 0) e.burn = 0;
+        if (e.btype === 'chief') douse(e, dt * 1.2); // (stood in it, he goes out as he would under the hose)
       }
     });
   }

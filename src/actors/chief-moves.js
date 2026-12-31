@@ -7,8 +7,8 @@
 //   already burning (his flares', his engine's), so the street closes up around you as the fight goes on. He walks
 //   through it; you can't.
 // - Engine 4. The engine he came in is part of the fight: its lights strobe red the whole time; at his first turn it
-//   catches and burns, slowly; shot (or burnt) through, it goes up, and if he's beside it then it throws him down and
-//   takes a piece of him with it. His road flares are kept in it: he carries four, and when they're gone he walks back
+//   catches and burns, slowly; shot (or burnt) through, it goes up, and if he's beside it then it throws him down, blows
+//   his fire out and takes a piece of him with it. His road flares are kept in it: he carries four, and when they're gone he walks back
 //   to it for more (a moment at its locker with his back to you); once it's gone, so are the flares.
 // - The fire lines. Kept at arm's length he does what a fire crew does to hold a blaze: he burns a line down either side
 //   of it. The axe comes down, two lines of fire run along the street from it, one each side of where you're heading and
@@ -26,9 +26,13 @@ import { dust, flashLight, floatText, shake, sparks } from '../render/effects.js
 import { sfx } from '../audio/sfx.js';
 import { bossAct, bossWarn } from './bosses.js';
 import { showStreak } from '../ui/callouts.js';
-import { chiefOut } from '../game/hose.js';
+import { JETW, chiefOut, putOut, soakFor } from '../game/hose.js';
 
-// - Water. The station's hose puts him out for a while (game/hose.js): no flares, no lines, no blaze till he's alight.
+// - Water. He's on fire, and while he is his gear is baked hard: bullets, blasts and fire do next to nothing to him. The
+//   station's hose puts him out (game/hose.js): his flames go down as it plays on him, then he's out, on his knees and
+//   steaming, his gear cracked, with no flares, no lines and no blaze. He stays out for JETW.out seconds, or till you've
+//   had a third of his health off him; then he lights a road flare on himself and it all comes up again. So it takes the
+//   hose three times at the least. (Anywhere there's no hose he's fought as he is: chiefHard)
 export const CHIEF = {
   // forcible entry: how much longer than straight at you the way round must be before he goes through instead (in
   // tiles: x times the straight run, plus), how near the wall must be to bother, and how close he stands to swing
@@ -53,6 +57,9 @@ export const CHIEF = {
   restockTry: 14,
   restockFar: 1800, // (further from his engine than this, he doesn't go back: the axe and the rush will do)
   giveFor: 12,
+  takes: 0.34, // (of all his health, the most he can lose each time he's out)
+  spent: 0.14, // (with less of his health left than this he can't get it lit again: he's out for good)
+  relight: 1.3, // (how long he stands and roars as it comes up again)
   blastR: 280,
   blastHurt: 0.08,
   blastStun: 2.2,
@@ -79,6 +86,48 @@ export const CHIEF = {
   lineNear: 180,
   lineAgain: [0, 1, 1],
 };
+// his fire's armour is up
+export const chiefHard = e => e.btype === 'chief' && !!GS.hose && !chiefOut(e);
+// how much can still be taken off him before he goes up again: a third of him for each time he's out, till his last turn
+export const chiefTakes = e =>
+  !GS.hose || (e.ph || 0) >= 2 ? Infinity : Math.max(0, e.hp - ((e.outHp ?? e.hp) - e.maxHp * CHIEF.takes));
+// at one of his turns (queen.js, his phases) it comes up again, unless he's only just been put out
+export const chiefTurn = e => chiefOut(e) && e.outHp - e.hp > e.maxHp * 0.15 && chiefRelight(e, true);
+// alight again. turn: at one of his turns, which has a roar of its own
+export function chiefRelight(e, turn) {
+  if (!chiefOut(e)) return;
+  e.out = false;
+  e.soak = 0;
+  if (!turn) {
+    e.st = 'roar';
+    e.stT = e.busyT = CHIEF.relight;
+    sfx.roar(e.x, e.y, 'chief');
+    if ((e.relitN = (e.relitN || 0) + 1) === 1) showStreak('He is burning again', 'Put him out with the hose', true);
+  }
+  e.toss = [GS.time + 0.1]; // (the flare, struck in his left hand)
+  sfx.flareLight(e.x, e.y);
+  const [x, y] = (e._burn && e._burn[0]) || [e.x, e.y - 40];
+  sparks(x, y, [1, 0.6, 0.25], 22, 260);
+  flashLight(x, y, 260, [1.6, 0.8, 0.35], 0.35);
+}
+// every frame, whatever he's doing (queen.js): how high he's burning (e.lit, 0 to 1: render/flames.js), and when he's
+// alight again. The flames go down as the water's on him, and climb back
+export function chiefBurn(e, dt) {
+  if (!chiefOut(e) && e.soak > 0 && GS.time - (e.soakT ?? 0) > 0.4) e.soak = Math.max(0, e.soak - JETW.dries * dt);
+  const to = chiefOut(e) ? 0 : 1 - 0.8 * Math.min(1, (e.soak || 0) / soakFor(e)),
+    k = e.lit ?? 1;
+  e.lit = k + Math.max(-2.5 * dt, Math.min(0.8 * dt, to - k));
+  if (
+    chiefOut(e) &&
+    !(e.ph >= 2 && e.hp < e.maxHp * CHIEF.spent) &&
+    (GS.time >= e.outT || chiefTakes(e) <= 0) &&
+    e.st === 'move' &&
+    !(e.stunT > 0) &&
+    !(e.spinT > 0) &&
+    GS.state === 'play'
+  )
+    chiefRelight(e);
+}
 // a wall he can take down: a building's or a fence, not the map's edge, the garage the truck is kept in, or a crypt
 function breakable(i) {
   const t = ttype[i],
@@ -481,10 +530,11 @@ export function engineBlast(c) {
   for (const e of GS.enemies) {
     if (e.dead || e.type !== 'queen' || e.btype !== 'chief') continue;
     if (d2(e.x, e.y, c.x, c.y) > (CHIEF.blastR * GK) ** 2) continue;
-    e.hp -= e.maxHp * CHIEF.blastHurt;
+    e.hp -= Math.min(e.maxHp * CHIEF.blastHurt, chiefTakes(e));
     e.stunT = Math.max(e.stunT || 0, CHIEF.blastStun);
     e.st = 'move';
     e.busyT = 0;
+    if (GS.hose) putOut(e, CHIEF.blastStun); // (a blast that near takes the fire off him, as it does off an oil well)
     floatText(e.x, e.y - 100, 'His own fire truck knocks him down!', '#ffd27a', 18);
     shake(0.6);
   }

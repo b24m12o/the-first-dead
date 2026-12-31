@@ -5,7 +5,7 @@
 //  · a nurse: Adrenaline, a pair of auto-injectors. Faster on your feet, reloads twice as quick, nothing holds you.
 //  · a cop: their go-bag (every gun topped up), or a box of duty rounds (every shot goes through and hits harder).
 //  · a firefighter: a Fire coat. Fire and blasts can't touch you; everything else hurts less.
-//  · an armored one in riot gear: an auto shotgun, one magazine, then it's gone.
+//  · an armored one in riot gear: an auto shotgun, one magazine, then it's gone (its count says so: state.js spare).
 import { GS } from '../core/gs.js';
 import { $ } from '../core/errors.js';
 import { d2 } from '../core/util.js';
@@ -33,7 +33,7 @@ export const BOONS = {
   },
   drum: {
     name: 'Auto shotgun',
-    sub: 'Fires as fast as you hold it · one magazine, then it’s gone',
+    sub: '24 shells, then you throw it away · it can’t be reloaded',
     t: 0,
     col: '#ff7a6a',
   },
@@ -108,7 +108,7 @@ function dropTemp(P) {
   P.owned = P.owned.filter(o => o !== g);
   delete P.mag[g];
   if (P.gun === g) equip(P.owned.includes(P.lastGun) ? P.lastGun : P.owned[0] || 'pistol');
-  floatText(P.x, P.y - 40, 'Auto shotgun empty', '#ffb08a', 15);
+  floatText(P.x, P.y - 40, 'Auto shotgun empty · thrown away', '#ffb08a', 15);
 }
 export function tickBoons(dt) {
   const P = GS.P;

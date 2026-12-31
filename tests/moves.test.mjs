@@ -19,7 +19,7 @@ export async function run(b) {
       for (let dx = -300; dx <= 300 && ok; dx += 20) for (let dy = -90; dy <= 90 && ok; dy += 20) if (blockPt(x + dx, y + dy)) ok = false; if (ok) spot = [x, y]; }
     if (!spot) return { err: 'no open ground' };
     P.x = spot[0]; P.y = spot[1];
-    const fr = () => { GS.enemies.length = 0; P.hp = S.maxHp; cam.x = P.x - viewW / 2; cam.y = P.y - viewH / 2; mouse.x = viewW * ZOOM / 2 + 300; mouse.y = viewH * ZOOM / 2; mouse.seen = true;
+    let toA = 0; const fr = () => { GS.enemies.length = 0; P.hp = S.maxHp; cam.x = P.x - viewW / 2; cam.y = P.y - viewH / 2; mouse.x = viewW * ZOOM / 2 + 300 * Math.cos(toA); mouse.y = viewH * ZOOM / 2 + 300 * Math.sin(toA); mouse.seen = true;
       update(1 / 60); tickWorld(1 / 60); fig3dFrame(); drawHero3D(P); };
     fr(); out.stands = J(P, 5).every(Number.isFinite) && J(P, 5)[2] > 25;
     for (let i = 0; i < 30; i++) fr();
@@ -29,6 +29,16 @@ export async function run(b) {
     // a roll: the lowest any joint of him, or his pack, goes
     // a dodge always goes as far: a roll 3.7 m; thrown back from what you aim at, a hop of 2 m
     out.dash = [1, -1].map(d => { P.x = spot[0]; P.y = spot[1]; P.vx = P.vy = 0; P.aimA = P.bodyA = 0; P.dashCd = 0; keys.clear(); keys.add(d > 0 ? 'd' : 'a'); tryDash(); const x = P.x; for (let i = 0; i < 60 && P.dashT > 0; i++) fr(); keys.clear(); return [(P.x - x) * d, P.dashBack]; });
+    // a roll aiming to his left: his left elbow and hand come round with the gun, no flick across him; and one dodge right
+    // after another is played as well, not slid through
+    { const own = P.owned, gun = P.gun; P.owned = ['rifle']; P.mag.rifle = 9; equip('rifle', true); let worst = 0; for (const d of [-60, -90, -115, 90]) { P.x = spot[0]; P.y = spot[1]; P.vx = P.vy = 0; P.dashT = P.dashCd = 0; keys.clear(); keys.add('d'); toA = P.aimA = P.bodyA = (d * Math.PI) / 180; for (let i = 0; i < 24; i++) fr(); P.dashCd = 0; tryDash(); const L = [];
+      for (let i = 0; i < 34; i++) { fr(); L.push([12, 13].map(b => { const q = J(P, b); return [q[0] - P.x, q[1] - P.y, q[2]]; })); }
+      for (let i = 2; i < L.length; i++) for (const b of [0, 1]) worst = Math.max(worst, Math.hypot(...[0, 1, 2].map(j => L[i][b][j] - 2 * L[i - 1][b][j] + L[i - 2][b][j]))); }
+      toA = 0; P.owned = own; equip(gun, true); for (let i = 0; i < 40; i++) fr(); out.elbowL = +worst.toFixed(1);
+      const again = k => { P.dashCd = 0; P.dashT = 0; keys.clear(); keys.add(k); tryDash(); keys.clear(); fr(); return P.dashBack ? GS.time - P._hopT0 < 0.05 : GS.time - P._rollT0 < 0.05; };
+      P.aimA = P.bodyA = 0; out.again = []; for (const k of ['a', 'a', 'd', 'd', 'a']) { out.again.push(again(k)); for (let i = 0; i < 27; i++) fr(); } for (let i = 0; i < 60; i++) fr(); }
+    // walking sideways, whichever side of square he aims, it's a roll; by the diagonal it's the hop
+    out.side = [70, 90, 118, -118, 135, -135].map(d => { P.x = spot[0]; P.y = spot[1]; P.vx = P.vy = 0; P.dashT = P.dashCd = 0; P.aimA = P.bodyA = (d * Math.PI) / 180; keys.clear(); keys.add('d'); tryDash(); keys.clear(); P.dashT = 0; return P.dashBack ? 'hop' : 'roll'; }).join(' ');
     P.x = spot[0]; P.y = spot[1]; for (let i = 0; i < 40; i++) fr();
     keys.add('d'); for (let i = 0; i < 20; i++) fr(); P.dashCd = 0; tryDash(); let low = 99;
     for (let i = 0; i < 40; i++) { fr(); for (let b = 0; b < 22; b++) low = Math.min(low, J(P, b)[2]);
@@ -51,6 +61,9 @@ export async function run(b) {
   })()`);
   await pg.close();
   check(!o.err, o.err);
+  check(o.elbowL < 17, `rolling as he aims to his left, his left arm jumps ${o.elbowL} in a frame`);
+  check(o.again.every(Boolean), `one dodge after another, each played: ${o.again}`);
+  check(o.side === 'roll roll roll roll hop hop', `to the side a roll, back a hop: ${o.side}`);
   check(
     Math.abs(o.dash[0][0] - 74) < 4 && !o.dash[0][1] && Math.abs(o.dash[1][0] - 40) < 4 && o.dash[1][1],
     `a roll goes 3.7 m, a hop back 2 m: ${JSON.stringify(o.dash)}`
