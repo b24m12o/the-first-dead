@@ -8,6 +8,11 @@ const must = (s, a, b) => { if (!s.includes(a)) throw new Error('not there: ' + 
 const [V, M] = S[8], ms = S[18];
 const h2 = ms[1].replace(/float h2\(vec2 p\)\{.*/, 'float h2(vec2 p){ return texelFetch(uSg,ivec2(p)&255,0).x; }').replace(/float vn\(vec2 p\)\{.*/, 'float vn(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.0-2.0*f); vec4 c=texelFetch(uSg,ivec2(i)&255,0); vec2 m=mix(c.xz,c.yw,f.x); return mix(m.x,m.y,f.y); }');
 const A = { man: S[8], car: S[9], thing: S[10], nodress: [V, must(M, 'if(pat>=10&&uKit==0) c=dress(', 'if(false) c=dress(')], noskin: [V, must(M, 'if(skin){ // skin', 'if(false){')], nocloth: [V, must(M, 'if(cloth&&!skin){', 'if(false){')], nomat: [V, must(M, 'void matter(int R, float px, float seed, float bl, float turn, bool bare, inout vec3 c, inout float h, inout float sp, inout float rk){', 'void matter(int R, float px, float seed, float bl, float turn, bool bare, inout vec3 c, inout float h, inout float sp, inout float rk){ return;')], walls: ms, walls2: [ms[0], h2], ground: S[17], final: S[6] };
+{ const one = f => f.replace(/layout\(location=0\) out vec4 o0; layout\(location=1\) out vec4 o1; layout\(location=2\) out vec4 o2;/, 'layout(location=0) out vec4 o0; vec4 o1, o2;');
+A.one = [V, one(M)]; A.onecar = [V, one(S[9][1])]; A.nodisc = [V, M.replace(/discard;/g, 'pit=0.0;')];
+A.prag = [V, M.replace('#version 300 es', '#version 300 es\n#pragma optimize(off)')];
+A.arr = [V, M.replace(/layout\(location=0\) out vec4 o0;.*\n/, 'layout(location=0) out vec4 oo[3];\n').replace(/\bo0\b/g, 'oo[0]').replace(/\bo1\b/g, 'oo[1]').replace(/\bo2\b/g, 'oo[2]')];
+A.brk = [V, M.replace('void main(){', 'void main(){ for(int i=0;i<2;i++){ for(int j=0;j<2;j++){ if(vC.x>9.0+float(j)) break; } if(vC.y>99.0) discard; }')]; }
 const want = (process.argv[2] || Object.keys(A).join()).split(',');
 const srv = createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html' }); r.end('<!doctype html><canvas id=c width=64 height=64>'); }); await new Promise(o => srv.listen(0, '127.0.0.1', o));
 const win = process.platform === 'win32';
