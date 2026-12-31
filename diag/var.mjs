@@ -13,6 +13,11 @@ A.one = [V, one(M)]; A.onecar = [V, one(S[9][1])]; A.nodisc = [V, M.replace(/dis
 A.prag = [V, M.replace('#version 300 es', '#version 300 es\n#pragma optimize(off)')];
 A.arr = [V, M.replace(/layout\(location=0\) out vec4 o0;.*\n/, 'layout(location=0) out vec4 oo[3];\n').replace(/\bo0\b/g, 'oo[0]').replace(/\bo1\b/g, 'oo[1]').replace(/\bo2\b/g, 'oo[2]')];
 A.brk = [V, M.replace('void main(){', 'void main(){ for(int i=0;i<2;i++){ for(int j=0;j<2;j++){ if(vC.x>9.0+float(j)) break; } if(vC.y>99.0) discard; }')]; }
+{ const nz = f => f.replace(/float v3\(vec3 q\)\{.*/, 'float v3(vec3 q){ return fract(q.x+q.y*0.37+q.z*0.71); }').replace(/float vn\(vec2 p\)\{.*/, 'float vn(vec2 p){ return fract(p.x+p.y*0.37); }');
+const tri = f => f.replace(/float v3\(vec3 q\)\{.*/, 'float v3(vec3 q){ vec3 i=floor(q), f=q-i; return textureLod(uNz,(i+0.5+f*f*(3.0-2.0*f))/64.0,0.0).x; }').replace(/float vn\(vec2 p\)\{.*/, 'float vn(vec2 p){ return v3(vec3(p,7.0)); }').replace(/(uniform highp sampler3D uNz;)/, '$1 float v3(vec3 q);');
+A.cheap = [V, nz(M)]; A.cheapcar = [V, nz(S[9][1])]; A.cheapwalls = [ms[0], nz(ms[1])]; A.tri = [V, tri(M)]; A.tricar = [V, tri(S[9][1])];
+A.vs = [V, M.slice(0, M.indexOf('uniform highp sampler3D')) + ' void main(){ o0=vec4(vC*vS,vAO)+vM+vK+vF; o1=vec4(vE+vH+vSk+vN,1.0); o2=vec4(vO+vW,1.0); }'];
+A.cheapnodress = [V, must(nz(M), 'if(pat>=10&&uKit==0) c=dress(', 'if(false) c=dress(')]; A.cheapnomat = [V, nz(A.nomat[1])]; A.bare = [V, must(A.nomat[1], 'if(pat>=10&&uKit==0) c=dress(', 'if(false) c=dress(')]; }
 const want = (process.argv[2] || Object.keys(A).join()).split(',');
 const srv = createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html' }); r.end('<!doctype html><canvas id=c width=64 height=64>'); }); await new Promise(o => srv.listen(0, '127.0.0.1', o));
 const win = process.platform === 'win32';

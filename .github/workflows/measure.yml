@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { set: ['one,onecar,nodisc', 'prag,arr,brk'] }
+      matrix: { set: ['cheap,cheapcar,cheapwalls,vs', 'tri,tricar,cheapnodress,cheapnomat,bare'] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
