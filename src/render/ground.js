@@ -14,7 +14,7 @@ import { clamp, rand, randi } from '../core/util.js';
 import { PACK, picture } from '../core/assets.js';
 import { DLOOK } from '../core/profile.js';
 import { FS_VS } from './bake.js';
-import { gl, program } from './gl.js';
+import { OUT3, gl, soon } from './gl.js';
 import { RW, bset, emptyVAO, flush, gfxPreset, quad, setH, viewH, viewW } from './sprites.js';
 import {
   LAYOUT,
@@ -60,8 +60,8 @@ const FS = () => `#version 300 es
 precision highp float; precision highp sampler2DArray;
 uniform sampler2D uAlb; uniform sampler2D uEmi; uniform sampler2D uNrm; uniform sampler2DArray uM; uniform sampler2D uId;
 uniform vec4 uCam; uniform vec2 uW; uniform vec3 uGr; uniform vec2 uDry; uniform float uK[5]; uniform float uHi; uniform float uRW; uniform vec4 uRiv; uniform vec4 uSpn; uniform vec4 uPol; uniform vec4 uPoS; uniform vec2 uPoW; uniform vec4 uSk; uniform sampler2D uDip; uniform sampler2D uNz; uniform vec2 uPud; uniform vec4 uGrv[12]; uniform int uGn;
-in vec2 vUv; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
-float hs(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+in vec2 vUv;
+${OUT3}float hs(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 // (soft noise: the four corners of a cell in one look at a small picture of them, worked out once. Six to thirty of these to a pixel)
 float vn(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.0-2.0*f); vec4 c=texelFetch(uNz,ivec2(i)&255,0); vec2 m=mix(c.xz,c.yw,f.x); return mix(m.x,m.y,f.y); }
 int id(vec2 w){ return int(texelFetch(uId,clamp(ivec2(floor(w/${TILE}.0)),ivec2(0),ivec2(${MW - 1},${MH - 1})),0).r*255.0+0.5); }
@@ -245,10 +245,21 @@ const pixels = im => {
   x.drawImage(im, 0, 0);
   return x.getImageData(0, 0, c.width, c.height);
 };
+// its shader, set going as the page opens (gl.js soon). Not to be had, the painted ground is drawn as it was
+export const groundWarm = () =>
+  soon(
+    FS_VS,
+    FS(),
+    q => {
+      P = q;
+      GROUND.on = !!texId;
+    },
+    e => console.warn('The First Dead: no ground surfaces this time, the painted ground stands in', e)
+  );
 // the pictures in and onto the card, while the loading screen is up
 export async function groundPrep() {
   const G = PACK.ground;
-  if (!G || GROUND.on) return;
+  if (!G || texId) return;
   try {
     const [m, h, t, n] = (await Promise.all([pic(G.m), pic(G.h), pic(G.t), pic(G.n)])).map(pixels);
     const L = 5;
@@ -297,8 +308,7 @@ export async function groundPrep() {
         v1: (y + hh) / t.height,
       };
     texId = gl.createTexture();
-    P = program(FS_VS, FS());
-    GROUND.on = true;
+    GROUND.on = !!P;
   } catch (e) {
     console.warn('The First Dead: no ground surfaces this time, the painted ground stands in', e);
   }
@@ -395,7 +405,7 @@ function dipTexture() {
   for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
   for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
 }
-function noiseTexture() {
+export function noiseTexture() {
   if (texNz) return texNz;
   const N = 256,
     v = new Uint8Array(N * N),

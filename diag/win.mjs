@@ -6,7 +6,7 @@ const root='build/web/game',out='diag/out',secs=+(process.argv[2]||150);mkdirSyn
 const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.woff2':'font/woff2','.avif':'image/avif','.mp3':'audio/mpeg'};
 const srv=createServer((q,r)=>{const p=join(root,new URL(q.url,'http://x').pathname.replace(/\/$/,'/index.html'));if(!existsSync(p)||!statSync(p).isFile()){r.writeHead(404);return r.end();}r.writeHead(200,{'Content-Type':T[extname(p)]||'x/y','Cache-Control':'no-store'});r.end(readFileSync(p));});await new Promise(o=>srv.listen(0,'127.0.0.1',o));
 const b=await chromium.launch({channel:'chrome',args:['--headless=new','--use-gl=angle','--use-angle='+(process.env.ANGLE||'d3d11-warp'),'--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--disable-blink-features=AutomationControlled','--autoplay-policy=no-user-gesture-required']});
-const cx=await b.newContext({viewport:{width:640,height:360}});
+const cx=await b.newContext({viewport:{width:960,height:540}});
 for(let v=0;v<+(process.env.VISITS||1);v++){
 const pg=await cx.newPage();const t0=Date.now(),at=()=>((Date.now()-t0)/1000).toFixed(1).padStart(6);
 pg.on('console',m=>console.log(at(),'console',m.text().slice(0,260)));pg.on('pageerror',e=>console.log(at(),'ERR',String(e.stack).slice(0,300)));
@@ -24,7 +24,7 @@ while(Date.now()-t0<secs*1000){let q;try{q=JSON.parse(await pg.evaluate(()=>JSON
  const ev=q.ev;delete q.ev;if(ev.length)console.log(at(),'  ',ev.join(' | ').slice(0,1500));const j=JSON.stringify(q);if(j!==last)console.log(at(),j);last=j;
  if(q.menu&&q.ld==='-'&&!end){end=Date.now();}
  if(end&&Date.now()-end>3000)break;await new Promise(o=>setTimeout(o,200));}
-await pg.screenshot({path:`${out}/menu${v}.png`,timeout:60000}).catch(e=>console.log('shot',String(e).slice(0,99)));
+await pg.screenshot({type:'jpeg',quality:80,path:`${out}/menu${v}.jpg`,timeout:60000}).catch(e=>console.log('shot',String(e).slice(0,99)));
 const P=JSON.parse(await pg.evaluate(()=>JSON.stringify(__P.map(({i,t0,done,len})=>({i,len,t0,ms:done-t0})))));console.log('visit',v,'programs over 150 ms:');for(const p of P.filter(p=>p.ms==null||p.ms>=150))console.log(' ',JSON.stringify(p));console.log('  of',P.length);
 if(!v&&process.env.HLSL){const r=await pg.evaluate(()=>{const c=[...document.querySelectorAll('canvas')].map(c=>c.id);const g=document.getElementById('gl').getContext('webgl2'),x=g.getExtension('WEBGL_debug_shaders');return __P.filter(p=>p.len&&p.len.some(l=>l>20000)).map(p=>[p.i,p.sh.map(s=>x?x.getTranslatedShaderSource(s):'none')]);}).catch(e=>[['e',[String(e)]]]);for(const [i,s] of r)s.forEach((t,k)=>writeFileSync(`${out}/p${i}-${k}.hlsl`,t));}
 await pg.close();}

@@ -3,6 +3,15 @@ import { $ } from '../core/errors.js';
 /* =====================================================================
    WebGL
    ===================================================================== */
+// what a shader that paints into several pictures at once gives (the colours, the light they give off, the lie of the
+// surface), told as one list and not one by one. Told one by one, Chrome on Windows (ANGLE, over Direct3D) builds it
+// for the first of them alone, off to the side, and finds out only when it's first drawn with that it wasn't the one:
+// it then builds it over again with the page, and the whole browser, standing still. For the figures that was half a
+// minute, the first time the game was ever opened. As a list it is built once, off to the side, and right
+const outs = n =>
+  `layout(location=0) out vec4 oo[${n}];\n` + [0, 1, 2].slice(0, n).map(i => `#define o${i} oo[${i}]\n`).join('');
+export const OUT2 = outs(2),
+  OUT3 = outs(3);
 export let glc, uic, ui;
 export let gl;
 export let hasCBF;
@@ -20,6 +29,47 @@ export function program(vs, fs) {
   gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   return progFinish(p);
+}
+// The shaders are all set going at once, as the page opens, for the card's driver to build at its own pace behind it
+// (soon), and none is asked after till it says it's done: to ask is to wait, and the page stands still meanwhile. then:
+// told of the program; bad: of what went wrong, if the game can do without it
+let going = [];
+export function soon(vs, fs, then, bad) {
+  const p = gl.createProgram(),
+    sh = [
+      [gl.VERTEX_SHADER, vs],
+      [gl.FRAGMENT_SHADER, fs],
+    ].map(([type, src]) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      gl.attachShader(p, s);
+      return s;
+    });
+  gl.linkProgram(p);
+  going.push({ p, sh, then, bad });
+}
+// hands over those that are ready, one a turn; how many are still to come
+export function shadersLeft() {
+  const ext = gl.getExtension('KHR_parallel_shader_compile'),
+    i = going.findIndex(q => !ext || gl.isContextLost() || gl.getProgramParameter(q.p, ext.COMPLETION_STATUS_KHR));
+  if (i < 0) return going.length;
+  const { p, sh, then, bad } = going.splice(i, 1)[0];
+  if (gl.getProgramParameter(p, gl.LINK_STATUS)) then(progFinish(p));
+  else {
+    const err = new Error(sh.map(s => gl.getShaderInfoLog(s)).join('') || gl.getProgramInfoLog(p) || 'no word why');
+    if (!bad) throw err;
+    bad(err);
+  }
+  return going.length;
+}
+// ...all of them, however long it takes (left: told how many there are to go). There's no limit to it: the title used to
+// come up without the figures' after half a minute, in the old painted ones
+export async function shadersIn(left = () => {}) {
+  for (let n = shadersLeft(); n; n = shadersLeft()) {
+    left(n);
+    await new Promise(r => setTimeout(r, 12));
+  }
 }
 export function progFinish(p) {
   const u = {};
@@ -63,8 +113,7 @@ export function init() {
   precision highp float;
   uniform sampler2D uAlb; uniform sampler2D uEmi; uniform sampler2D uNrm; uniform float uAdd; uniform vec4 uHole;
   in vec2 vUv; in vec4 vTint; in vec4 vEmit; in vec4 vRot;
-  layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
-  void main(){
+  ${OUT3}  void main(){
     vec4 a=texture(uAlb,vUv); vec4 e=texture(uEmi,vUv);
     if(uHole.w>0.0){ float h=1.0-uHole.w*(1.0-smoothstep(0.55,1.0,length(gl_FragCoord.xy-uHole.xy)/uHole.z)); a*=h; e*=h; } // (a roof over the place where you stand: masonry.js)
     float al=a.a*vTint.a;

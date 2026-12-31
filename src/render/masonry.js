@@ -9,8 +9,9 @@
 import { GS } from '../core/gs.js';
 import { MH, MW, TILE, houses, ttype } from '../world/map.js';
 import { WINAT } from './blocks.js';
-import { gl, program } from './gl.js';
+import { OUT2, gl, soon } from './gl.js';
 import { R } from './atlas.js';
+import { noiseTexture } from './ground.js';
 import { bset, flush, hole, makeTex, quad, setH, shadeLast, slabShadow } from './sprites.js';
 import { texFromCanvas } from '../world/nav.js';
 import { planBuildings, ribsOf, roofedAt, wallLine } from './houses.js';
@@ -68,11 +69,14 @@ const FS = `#version 300 es
 precision highp float;
 in vec3 W; in vec3 L; flat in vec3 Nn; flat in vec4 Mt; flat in vec4 Sd;
 uniform sampler2D uSg;
-layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
+${OUT2}uniform sampler2D uNz; uniform int uOct;
 float h1(float n){ return fract(sin(n*91.345)*47453.5453); }
 float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
-float fb(vec2 p){ return vn(p)*0.5+vn(p*2.03+7.1)*0.27+vn(p*4.1+3.3)*0.15+vn(p*8.3+1.7)*0.08; }
+// (soft noise, a cell's four corners in one look: ground.js noiseTexture. Worked out from sines here, some three hundred times over in
+// all, it was seven seconds' work for Windows' shader compiler)
+float vn(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.0-2.0*f); vec4 c=texelFetch(uNz,ivec2(i)&255,0); vec2 m=mix(c.xz,c.yw,f.x); return mix(m.x,m.y,f.y); }
+const vec4 OC[4]=vec4[4](vec4(1.0,0.0,0.5,0.0),vec4(2.03,7.1,0.27,0.0),vec4(4.1,3.3,0.15,0.0),vec4(8.3,1.7,0.08,0.0));
+float fb(vec2 p){ float s=0.0; for(int i=0;i<uOct;i++) s+=vn(p*OC[i].x+OC[i].y)*OC[i].z; return s; } // (uOct: four. Told from outside, so that the compiler leaves it a loop, and doesn't write it out four times over in eighty places)
 vec3 hx(int c){ return vec3(float((c>>16)&255),float((c>>8)&255),float(c&255))/255.0; }
 vec3 brickCol(float r, float r2){
   vec3 a=hx(0x7d4534), b=hx(0x5e3227), c=hx(0x94604a), d=hx(0x4a2c26);
@@ -547,10 +551,18 @@ export function buildMasonry() {
   if (texS) gl.deleteTexture(texS);
   texS = null;
 }
+// its shader, set going as the page opens (gl.js soon)
+export const wallsWarm = () =>
+  soon(
+    VS,
+    FS,
+    q => (P = q),
+    e => console.warn('The First Dead: the buildings stand as painted this time', e)
+  );
 // pieces: each a list of faces (L), drawn as the camera sees it, side by side on the sheet; S: how many of its dots to a
 // unit, as many as the sheet has room for; done: told where on it each piece came to be
 function renderAll(pieces, sheet, S, room, done) {
-  if (!P) P = program(VS, FS);
+  if (!P) throw new Error('no shader for them');
   if (!tex0) {
     const z = document.createElement('canvas');
     z.width = z.height = 2;
@@ -625,6 +637,11 @@ function renderAll(pieces, sheet, S, room, done) {
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, texS || tex0);
   gl.uniform1i(P.u.uSg, 0);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, noiseTexture());
+  gl.uniform1i(P.u.uNz, 1);
+  gl.uniform1i(P.u.uOct, 4);
+  gl.activeTexture(gl.TEXTURE0);
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
   const F = 20;

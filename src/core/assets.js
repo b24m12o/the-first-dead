@@ -7,7 +7,8 @@ import { GS } from './gs.js';
 import { SBV, gunHD } from '../audio/audio.js';
 import { MSN, loadMusic } from '../audio/music.js';
 import { BAKE } from '../render/bake.js';
-import { fig3dSoon, meshFeed } from '../render/fig3d.js';
+import { shadersIn } from '../render/gl.js';
+import { meshFeed } from '../render/fig3d.js';
 
 // what arrived: the pack's version, the 3D pictures (bake), and which of the sound sets came in
 export const PACK = {
@@ -319,18 +320,16 @@ export async function assetsPrep(step) {
     console.warn('The First Dead: the asset pack could not be reached, playing with the built-in basics', e);
   }
 }
-// the 3D models the title shows, in (or not coming: the download gives up by itself), and their shaders built, which
-// the graphics card's driver takes its own time over the first time it sees them
+// the 3D models the title shows, in (or not coming: the download gives up by itself), and every shader built
 export async function figuresIn(step) {
-  if (!figsIn) return;
   const tick = setInterval(() => titleStep(step), 120);
   try {
     await figsIn;
   } finally {
     clearInterval(tick);
   }
-  for (const t = performance.now(); fig3dSoon() && performance.now() - t < 30000; )
-    await new Promise(r => setTimeout(r, 30));
+  const t = performance.now();
+  await shadersIn(n => performance.now() - t > 600 && step('Setting up your graphics card. It takes longest the first time.', 0.8 + 0.08 / n));
 }
 
 // runs once, in order with every other part's init, when the game starts (see src/index.js)

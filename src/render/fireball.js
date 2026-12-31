@@ -9,7 +9,7 @@ import { clamp } from '../core/util.js';
 import { GK, TILT } from '../core/scale.js';
 import { WINDX } from '../world/physics.js';
 import { fromAbove } from '../world/roofs.js';
-import { gl, program } from './gl.js';
+import { OUT3, gl, soon } from './gl.js';
 import { viewH, viewW } from './sprites.js';
 
 // (a gun's flash: muzzle3d.js)
@@ -29,8 +29,7 @@ void main(){ vec2 e=aPos*vec2(2.3,2.0)+vec2(0.0,-0.75); vP=e; vec2 p=(uB.xy+e*uB
 const BALL_FS = `#version 300 es
 precision highp float; precision highp sampler3D;
 uniform sampler3D uN; uniform vec4 uB, uT; uniform float uS; in vec2 vP;
-layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
-float t, r, thin; vec3 C;
+${OUT3}float t, r, thin; vec3 C;
 // how thick it is at p, and how deep in a fold of it that is (0 on top of a billow, 1 down between them)
 vec2 body(vec3 p){
   vec3 q=(p-C)/r; float rho=length(q.xy); q.z*=q.z<0.0?1.25:1.0;
@@ -134,7 +133,7 @@ function billows() {
 }
 // made while the loading screen is up, not at the first grenade
 export function fireballPrep() {
-  ballP = program(BALL_VS, BALL_FS);
+  soon(BALL_VS, BALL_FS, q => (ballP = q));
   billowT = billows();
   ballVAO = gl.createVertexArray();
   gl.bindVertexArray(ballVAO);

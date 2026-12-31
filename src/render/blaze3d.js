@@ -7,7 +7,7 @@ import { GS } from '../core/gs.js';
 import { clamp } from '../core/util.js';
 import { TILT } from '../core/scale.js';
 import { WINDX } from '../world/physics.js';
-import { gl, program } from './gl.js';
+import { OUT3, gl, soon } from './gl.js';
 import { FILM, billowTex } from './fireball.js';
 import { viewH, viewW } from './sprites.js';
 
@@ -22,8 +22,7 @@ void main(){ vec2 hf=vec2(length(uE.xy*uE.zw),length(uE.xy*vec2(uE.w,uE.z)))*1.1
 const BLAZE_FS = `#version 300 es
 precision highp float; precision highp sampler3D;
 uniform sampler3D uN; uniform vec4 uA, uE, uH, uO[3], uXa, uXb; uniform vec2 uW; in vec2 vP;
-layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
-${FILM}
+${OUT3}${FILM}
 void main(){
   float T=uH.w, f=uH.z, K=${TALL}, H=uH.x, y0=vP.y+uA.z*${TILT}, k=0.35+0.65*uH.y;
   bool own=uXb.w<-0.5; vec2 o=own?uA.xy:vec2(0.0); // (whoever carries it takes it along; what lies on the road burns where the road is, and patches meet)
@@ -55,7 +54,7 @@ void main(){
 let blazeP = null,
   blazeVAO = null;
 export function blazePrep() {
-  blazeP = program(BLAZE_VS, BLAZE_FS);
+  soon(BLAZE_VS, BLAZE_FS, q => (blazeP = q));
   blazeVAO = gl.createVertexArray();
   gl.bindVertexArray(blazeVAO);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());

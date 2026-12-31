@@ -7,7 +7,7 @@
 import { GS } from '../core/gs.js';
 import { TILT } from '../core/scale.js';
 import { TAU, clamp, lerp } from '../core/util.js';
-import { gl, program } from './gl.js';
+import { OUT3, gl, soon } from './gl.js';
 import { figClear } from './fig3d.js';
 import { flush, lineQ, viewH, viewW } from './sprites.js';
 import { R } from './atlas.js';
@@ -274,8 +274,7 @@ void main(){ vN=aN; vU=aU; vW=aP; vec2 s=(vec2(aP.x,aP.y-aP.z*uTilt)-uCam.xy)/uC
 const FS = `#version 300 es
 precision highp float;
 in vec3 vN; in vec2 vU; in vec3 vW; uniform float uA; uniform float uLoose; uniform float uSeed;
-layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
-float h1(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+${OUT3}float h1(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y); }
 void main(){
   vec3 n=normalize(vN); vec3 eye=vec3(0.0,0.41,0.912);
@@ -302,12 +301,20 @@ void main(){
   o0=vec4(c*1.25*sh*a,a); o1=vec4(em*a,a); o2=vec4((n.xy*0.5+0.5)*a,0.06*a,a);
 }`;
 // built while the game loads: the first drop of the night held the picture up while the card made it ready
-export const clothPrep = () => ready();
+export const clothPrep = () =>
+  soon(
+    VS,
+    FS,
+    q => (P0 = q),
+    err => {
+      bad = true;
+      console.warn('The First Dead: the parachute could not be built here', err);
+    }
+  );
 function ready() {
-  if (P0) return true;
-  if (bad || !gl) return false;
+  if (VAO) return true;
+  if (bad || !P0) return false;
   try {
-    P0 = program(VS, FS);
     VAO = gl.createVertexArray();
     gl.bindVertexArray(VAO);
     // (one side more than there are: its last gore ends where its first begins)
@@ -341,10 +348,9 @@ function ready() {
     gl.bindVertexArray(null);
   } catch (err) {
     bad = true;
-    P0 = null;
     console.warn('The First Dead: the parachute could not be built here', err);
   }
-  return !!P0;
+  return !bad;
 }
 const UP = new Float32Array((N + 1) * RINGS * 3);
 const send = (buf, A) => {

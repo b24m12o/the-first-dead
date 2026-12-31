@@ -14,7 +14,7 @@ import { WRIST, handAlong, handBones, handOn } from './hands.js';
 import { GS } from '../core/gs.js';
 import { opt } from '../core/settings.js';
 import { angDiff, orNum, clamp, lerp } from '../core/util.js';
-import { gl, progFinish } from './gl.js';
+import { OUT3, gl, shadersLeft, soon } from './gl.js';
 import { RW, SUNV, figsFirst, flush, inking, lampNow, viewH, viewW } from './sprites.js';
 import { DOWN_T, downEl, downReal, lyState, pantsOf, supOK } from './draw-bodies.js';
 import { CAN_K, GK, HEROIC, PER_M, TILT, gaitOfSpeed, strideLen } from '../core/scale.js';
@@ -701,7 +701,7 @@ precision highp float; precision highp int;
 uniform highp sampler2D uBones; uniform float uShA; uniform int uInk; uniform vec4 uHole; uniform float uTl; uniform vec4 uBack;
 in vec3 vC; in vec3 vN; in vec3 vO; in vec3 vW; in float vAO; in float vS; in vec4 vM; flat in vec4 vK; flat in vec4 vF; flat in vec3 vE; flat in vec3 vH; flat in vec3 vSk;
 uniform vec4 uB; uniform vec4 uHC; uniform int uKit; uniform int uLive;
-${kind === 'SHADOW' ? 'layout(location=0) out vec4 o0;' : 'layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;'}
+${kind === 'SHADOW' ? 'layout(location=0) out vec4 o0;' : OUT3}
 ${kind === 'SHADOW' ? '' : NOISE + DRESS + MATTER}
 void main(){
   float pit=1.0;
@@ -793,53 +793,32 @@ let P = null,
   pend = null;
 function warm() {
   if (P || bad || pend || !gl) return;
-  try {
-    const ext = gl.getExtension('KHR_parallel_shader_compile'),
-      one = kind => {
-        const p = gl.createProgram(),
-          sh = (type, src) => {
-            const o = gl.createShader(type);
-            gl.shaderSource(o, src);
-            gl.compileShader(o);
-            gl.attachShader(p, o);
-            return o;
-          },
-          vs = sh(gl.VERTEX_SHADER, VS(kind === 'SHADOW')),
-          fs = sh(gl.FRAGMENT_SHADER, FS(kind));
-        gl.linkProgram(p);
-        return { p, vs, fs };
-      };
-    pend = { ext, all: { man: one('MAN'), car: one('CAR'), thing: one('THING'), shadow: one('SHADOW') } };
-  } catch (err) {
-    fail(err);
-  }
-}
-function fail(err) {
-  bad = true;
-  pend = null;
-  console.warn('The First Dead: the 3D figures could not be built here, so the pictures stand in', err);
+  pend = {};
+  const kinds = { man: 'MAN', car: 'CAR', thing: 'THING', shadow: 'SHADOW' };
+  for (const [k, kind] of Object.entries(kinds))
+    soon(
+      VS(kind === 'SHADOW'),
+      FS(kind),
+      q => {
+        pend[k] = q;
+        if (!bad && Object.keys(kinds).every(k => pend[k])) P = pend;
+      },
+      err => {
+        bad = true;
+        console.warn('The First Dead: the 3D figures could not be built here, so the pictures stand in', err);
+      }
+    );
 }
 function ready() {
   if (P) return true;
   if (bad) return false;
-  if (!pend) warm();
-  if (!pend) return false;
-  const { ext, all } = pend;
-  if (ext && !Object.values(all).every(q => gl.getProgramParameter(q.p, ext.COMPLETION_STATUS_KHR))) return false;
-  pend = null;
-  for (const { p, vs, fs } of Object.values(all))
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
-      fail(gl.getShaderInfoLog(vs) || gl.getShaderInfoLog(fs) || gl.getProgramInfoLog(p));
-      return false;
-    }
-  P = Object.fromEntries(Object.entries(all).map(([k, q]) => [k, progFinish(q.p)]));
-  return true;
+  warm();
+  shadersLeft(); // (switched on in the settings, after the rest are in)
+  return !!P;
 }
 export const fig3dWarm = warm;
 // whether the 3D figures draw now: switched on, the meshes in, the shaders built
 export const fig3dOn = () => opt.b3d !== false && !bad && !!gl && !!FIG.models && ready();
-// whether they still may (the meshes are here, and the shaders are being built)
-export const fig3dSoon = () => opt.b3d !== false && !bad && !!gl && !!FIG.models && !ready();
 
 // ---------- each frame: one row of the bone texture per figure ----------
 let TEX = null,

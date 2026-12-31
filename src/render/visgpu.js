@@ -5,7 +5,7 @@
 // wall it hits and nothing behind it.
 import { isBarrier } from '../world/edge.js';
 import { GS } from '../core/gs.js';
-import { gl, program } from './gl.js';
+import { gl, soon } from './gl.js';
 import { VH, VW, viewH, viewW } from './sprites.js';
 import { MH, MW, TILE, grid, ttype } from '../world/map.js';
 
@@ -29,10 +29,7 @@ export let visTex = null,
 const opaque = i => grid[i] === 1 && ((ttype[i] === 5 && !isBarrier(i)) || ttype[i] === 13); // (13: a building's tall furniture: shelves, a fridge, a rack) // walls and the map's edge; fences, cars and trees don't block the view
 // (built while the game loads: the first picture of the night waited on it)
 export function visPrep() {
-  if (!P) setup();
-}
-function setup() {
-  P = program(VS, FS);
+  soon(VS, FS, q => (P = q));
   vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
   vbo = gl.createBuffer();
@@ -65,7 +62,6 @@ function size() {
 }
 // the mask, seen from (ox, oy); leaves the framebuffer unbound
 export function buildVisGPU(ox, oy) {
-  if (!P) setup();
   size();
   const FAR = Math.hypot(viewW, viewH) * 1.5 + 400,
     tx0 = Math.max(0, Math.floor((GS.camX - 80) / TILE)),

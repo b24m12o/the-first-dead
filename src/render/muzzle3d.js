@@ -6,7 +6,7 @@
 import { GS } from '../core/gs.js';
 import { TILT } from '../core/scale.js';
 import { fromAbove } from '../world/roofs.js';
-import { gl, program } from './gl.js';
+import { OUT3, gl, soon } from './gl.js';
 import { GLOW, billowTex } from './fireball.js';
 import { flush, viewH, viewW } from './sprites.js';
 
@@ -25,8 +25,7 @@ void main(){ vP=aPos*1.35; vec2 p=(uF.xy+vP*uF.z-uCam.xy)/uCam.zw; gl_Position=v
 const MUZZLE_FS = `#version 300 es
 precision highp float; precision highp sampler3D;
 uniform sampler3D uN; uniform vec4 uF, uG; uniform vec2 uT; in vec2 vP;
-layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
-${GLOW}
+${OUT3}${GLOW}
 // a jet of it down the x of p, len long and wide thick: how much is there, and how hot
 vec2 jet(vec3 p, float len, float wide, float sd){
   float u=p.x/len; if(u<-0.12||u>1.25) return vec2(0.0);
@@ -48,7 +47,7 @@ let flashP = null,
   flashVAO = null,
   flashWarm = false;
 export function muzzlePrep() {
-  flashP = program(MUZZLE_VS, MUZZLE_FS);
+  soon(MUZZLE_VS, MUZZLE_FS, q => (flashP = q));
   flashVAO = gl.createVertexArray();
   gl.bindVertexArray(flashVAO);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());

@@ -14,6 +14,8 @@ import { init as initSprites } from './render/sprites.js';
 import { init as initAtlas } from './render/atlas.js';
 import { init as initVisGpu } from './render/visgpu.js';
 import { fig3dWarm } from './render/fig3d.js';
+import { wallsWarm } from './render/masonry.js';
+import { groundWarm } from './render/ground.js';
 import './render/atlas-paint.js';
 import { init as initMap } from './world/map.js';
 import { init as initNav } from './world/nav.js';
@@ -89,10 +91,13 @@ initProfile();
 initGl();
 initBake();
 initBakeShapes();
-initSprites();
 initAtlas();
 initVisGpu();
-fig3dWarm(); // the 3D figures' shaders, built in the background (fig3d.js)
+// every shader there is, built in the background from here on (gl.js soon): the ones that take longest first
+fig3dWarm();
+wallsWarm();
+groundWarm();
+initSprites();
 initMap();
 initNav();
 initAudioCore();

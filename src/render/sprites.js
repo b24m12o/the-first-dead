@@ -3,7 +3,7 @@ import { GK, PEOPLE, TILT } from '../core/scale.js';
 import { GS } from '../core/gs.js';
 import { SOFT3, clamp } from '../core/util.js';
 import { TS, TSH } from '../core/settings.js';
-import { LIGHT_FS, LIGHT_VS, SHADOW_FS, SPRITE_FS, SPRITE_VS, gl, glc, hasCBF, program, uic } from './gl.js';
+import { LIGHT_FS, LIGHT_VS, SHADOW_FS, SPRITE_FS, SPRITE_VS, gl, glc, hasCBF, soon, uic } from './gl.js';
 import { FS_VS } from './bake.js';
 import { COMP_FS, DOWN_FS, FINAL_FS, LSH_FS, UP_FS } from './post.js';
 import { R } from './atlas.js';
@@ -564,14 +564,14 @@ export function addLight(x, y, r, cr, cg, cb, dir = 0, cw = 0) {
 
 // runs once, in order with every other part's init, when the game starts (see src/index.js)
 export function init() {
-  P_SPRITE = program(SPRITE_VS, SPRITE_FS);
-  P_SHADOW = program(SPRITE_VS, SHADOW_FS);
-  P_LIGHT = program(LIGHT_VS, LIGHT_FS);
-  P_COMP = program(FS_VS, COMP_FS);
-  P_DOWN = program(FS_VS, DOWN_FS);
-  P_UP = program(FS_VS, UP_FS);
-  P_FINAL = program(FS_VS, FINAL_FS);
-  P_LSH = program(FS_VS, LSH_FS);
+  soon(SPRITE_VS, SPRITE_FS, q => (P_SPRITE = q));
+  soon(SPRITE_VS, SHADOW_FS, q => (P_SHADOW = q));
+  soon(LIGHT_VS, LIGHT_FS, q => (P_LIGHT = q));
+  soon(FS_VS, COMP_FS, q => (P_COMP = q));
+  soon(FS_VS, DOWN_FS, q => (P_DOWN = q));
+  soon(FS_VS, UP_FS, q => (P_UP = q));
+  soon(FS_VS, FINAL_FS, q => (P_FINAL = q));
+  soon(FS_VS, LSH_FS, q => (P_LSH = q));
   emptyVAO = gl.createVertexArray();
   VW = 1;
   VH = 1;

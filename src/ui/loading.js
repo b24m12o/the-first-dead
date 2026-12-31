@@ -1,8 +1,8 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // The loading screen, and the wait for the rest at the menu. The 3D art, the ground and the 3D models the title shows have
-// to be in before the menu does, so the needle of a dial goes along as they download, then while the town is painted. There is no picture of the
-// street behind it: a still of it was never quite the street that came after. The rest of
-// the models, the gun sounds, the voices and the band keep coming in behind the menu, and the Start buttons wait for them:
+// to be in before the menu does, and the shaders that draw them built, so a light goes along the game's name as they
+// come, then while the town is painted. There is no picture of the street behind it: a still of it was never quite the
+// street that came after. The rest of the models, the gun sounds, the voices and the band keep coming in behind the menu, and the Start buttons wait for them:
 // a night never starts on stand-in pictures or sounds and swaps them mid-fight. For the sounds they wait twenty seconds,
 // and what hasn't arrived fills in when it does; for the models, until they're in (or have stopped coming: core/assets.js).
 import { $ } from '../core/errors.js';
@@ -31,29 +31,25 @@ let tipI = 0,
   given = false;
 const mb = b => (b / 1048576).toFixed(1);
 
-// the loading screen's line and bar (frac 0..1)
+// the loading screen's line, and how much of the name is lit (frac 0..1)
 export function loadStep(text, frac) {
   const s = $('ldStat'),
-    d = $('ldDial');
+    d = $('ldName');
   if (s) s.textContent = text;
   if (d && frac != null) {
     const p = Math.max(0, Math.min(1, frac));
-    $('loading').style.setProperty('--p', p.toFixed(3)); // (the needle)
+    $('loading').style.setProperty('--p', p.toFixed(3));
     d.setAttribute('aria-valuenow', Math.round(p * 100));
   }
 }
-// the game is in: the needle comes to Channel 9, it lights, and the street comes up out of the dark
+// the game is in: the last of the name lights, and the street comes up out of the dark behind it
 export function loadedAway() {
   const l = $('loading');
   if (navigator.webdriver) return void (l.hidden = true);
-  const then = (ms, f) => setTimeout(f, ms); // (each from when the one before it was seen to, however slow the frames)
-  then(450, () => {
-    l.classList.add('on');
-    then(500, () => {
-      l.classList.add('done');
-      then(1250, () => (l.hidden = true));
-    });
-  });
+  setTimeout(() => {
+    l.classList.add('done');
+    setTimeout(() => (l.hidden = true), 1250);
+  }, 550);
 }
 // gives the browser a moment to draw the screen before a long piece of work
 export const breathe = () => new Promise(r => setTimeout(r, 30));

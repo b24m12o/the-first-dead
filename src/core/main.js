@@ -238,15 +238,15 @@ async function boot() {
     }
   });
   try {
-    await assetsPrep(loadStep);
-    loadStep('Unpacking the 3D art…');
-    await breathe();
-    await bakePrep();
     fireballPrep();
     blazePrep();
     muzzlePrep();
     clothPrep();
     visPrep();
+    await assetsPrep(loadStep);
+    loadStep('Unpacking the 3D art…');
+    await breathe();
+    await bakePrep();
     await groundPrep();
   } catch (err) {
     BAKE.ok = false;
