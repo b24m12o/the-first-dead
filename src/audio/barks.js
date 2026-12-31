@@ -60,7 +60,7 @@ let lastAt = -99,
   lastEnd = -99;
 function voiceOf(s) {
   if (s.vo) return s.vo;
-  if (s.nm === 'Dr. Hale') return (s.vo = 'bF1'); // (as she sounds on Channel 9: tools/voices/radio_add.py)
+  if (personOf(s)) return (s.vo = personOf(s).vo);
   const g = BUD_F && BUD_F.has(s.nm) ? 'F' : 'M',
     n = BARK_VOICES[g].length,
     used = GS.buddies.filter(b => b !== s && b.vo).map(b => b.vo),

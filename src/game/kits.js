@@ -174,7 +174,7 @@ export function kitCarry(t) {
 // two kits for the next case, for two different guns you carry where possible, never one you already have
 export function kitOffer() {
   const have = new Set((GS.RUN && GS.RUN.kits) || []),
-    owned = (GS.P && GS.P.owned) || [],
+    owned = ((GS.P && GS.P.owned) || []).filter(g => g !== GS.P.temp), // (no parts for one you won't have in a minute)
     open = Object.keys(KITS).filter(id => !have.has(id) && owned.includes(KITS[id].gun)),
     byGun = {};
   for (const id of open) (byGun[KITS[id].gun] = byGun[KITS[id].gun] || []).push(id);

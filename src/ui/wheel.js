@@ -5,7 +5,7 @@
 import { GS } from '../core/gs.js';
 import { TAU, clamp } from '../core/util.js';
 import { GUNS } from '../game/arsenal.js';
-import { WHEEL, WHEEL_SLOTS, isTrap, magSize, slotA, slotHave, slotOk, wheelGeom } from '../game/state.js';
+import { WHEEL, WHEEL_SLOTS, isTrap, magSize, slotA, slotHave, slotOk, spare, wheelGeom } from '../game/state.js';
 import { TRAP, anyTraps, have } from '../game/traps.js';
 import { ui } from '../render/gl.js';
 import { VH, VW } from '../render/sprites.js';
@@ -116,12 +116,12 @@ export function drawWheel() {
       ui.fillText(trap ? `×${have()[id]}` : `${Math.floor(P.mag[id] ?? 0)} / ∞`, x, ty);
     } else {
       const m = Math.floor(P.mag[id] ?? 0),
-        s = Math.floor(P.ammo[G.ammo] || 0),
+        s = Math.floor(spare(id) || 0),
         bw = 46 * k,
         q = clamp(m / Math.max(1, magSize(id)), 0, 1);
       ui.font = F(600, 10.5 * k);
       ui.fillStyle = ok ? 'rgba(242,234,216,0.88)' : '#e0705a';
-      ui.fillText(ok ? `${m} / ${s}` : 'EMPTY', x, ty);
+      ui.fillText(!ok ? 'EMPTY' : P.temp === id ? `${m} LEFT` : `${m} / ${s}`, x, ty);
       ui.fillStyle = 'rgba(0,0,0,0.5)';
       ui.fillRect(x - bw / 2, ty + 8 * k, bw, 2.6 * k);
       ui.fillStyle = TYPE[G.ammo] || amber;
@@ -228,11 +228,13 @@ export function drawWheel() {
         : 'Not found yet'
       : trap
         ? TRAP[id].desc
-        : id === P.gun
-          ? 'In your hands'
-          : slotOk(id)
-            ? 'Release to draw it'
-            : 'No ammo';
+        : id === P.temp
+          ? 'Cannot be reloaded · thrown away when empty'
+          : id === P.gun
+            ? 'In your hands'
+            : slotOk(id)
+              ? 'Release to draw it'
+              : 'No ammo';
   ui.font = F(600, 11 * k);
   const lw = ui.measureText(line).width + 22 * k,
     ly = W.cy + r1 + 20 * k;

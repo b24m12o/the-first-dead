@@ -11,7 +11,7 @@ import { hideCallouts } from '../ui/callouts.js';
 import { bossNight, lastNight } from './waves.js';
 import { updateHint } from '../ui/settings-ui.js';
 import { cars } from '../world/map.js';
-import { TRAITS, freeSpot, makeSurvivor, rollBud } from '../actors/backups.js';
+import { TRAITS, dressAs, freeSpot, makeSurvivor, rollBud } from '../actors/backups.js';
 import { RADIO, radio, radioKey } from '../audio/radio.js';
 import { OBJ_NAME } from './objective-flow.js';
 import { planHorde, smallHorde } from './horde.js';
@@ -130,11 +130,7 @@ export function nightSetup() {
         GS.obj.rw = J.rw;
         if (GS.obj.s && J.rw && J.rw.nm) {
           GS.obj.s.bud = J.rw;
-          const T = TRAITS[J.rw.tr];
-          if (T && T.hero) {
-            GS.obj.s.look = T.look; // the one you go out for is him, as he'll be at your side
-            GS.obj.s.tint = null;
-          }
+          dressAs(GS.obj.s, J.rw); // the one you go out for is them, as they'll be at your side
         }
       }
     }

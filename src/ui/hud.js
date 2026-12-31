@@ -11,7 +11,7 @@ import { clamp } from '../core/util.js';
 import { GUNS } from '../game/arsenal.js';
 import { ui } from '../render/gl.js';
 import { VH, VW, ZOOM } from '../render/sprites.js';
-import { S, hasAmmo, magSize, standing } from '../game/state.js';
+import { S, WHEEL, hasAmmo, magSize, spare, standing, wheelGeom } from '../game/state.js';
 import { placeStreak, seatBig, seatLines } from './callouts.js';
 import { AB, abCd, shoveCd } from '../game/abilities.js';
 import { FINAL_NIGHT } from '../game/districts.js';
@@ -127,6 +127,16 @@ export function safeLabel(txt, x, y) {
   }
   return [x, y];
 }
+// is a panel over the open weapon wheel (or the line under it)? They're on the page, over the picture it's drawn in: the
+// night's panel lay across its top guns
+function overWheel(q) {
+  if (!WHEEL.open) return false;
+  const W = wheelGeom(),
+    r = W.R0 + 64 * W.k,
+    dx = W.cx - clamp(W.cx, q.l, q.r),
+    dy = W.cy - clamp(W.cy, q.t, q.b);
+  return dx * dx + dy * dy < r * r || inRect(W.cx, W.cy + r + 10 * W.k, q, 14 * W.k);
+}
 export const inRect = (x, y, q, pad) => x > q.l - pad && x < q.r + pad && y > q.t - pad && y < q.b + pad;
 function hudFade() {
   const now = performance.now() / 1000,
@@ -149,13 +159,15 @@ function hudFade() {
     const aimUnder = mouse.seen && GS.state === 'play' && inRect(mouse.x, mouse.y, q, 18),
       hid = pts.some(([x, y]) => inRect(x, y, q, 22)),
       hw = q.id === 'wavePlate' && hc.dawnCd, // how to start the night stays readable
+      whl = overWheel(q), // the weapon wheel is up, under it: out of the way at once, and back when it's let go
       tgt = aimUnder ? 0.35 : hid ? (q.id === 'gauge' || q.id === 'gunPlate' || hw ? 0.8 : 0.5) : 1, // so do your guns and health
       cur = HUDF.a[q.id] ?? 1,
       v = cur + (tgt - cur) * Math.min(1, dt * (hid || aimUnder ? 9 : 4));
     HUDF.a[q.id] = v;
     if (q.id === 'radar' || q.id === 'fps') continue; // (drawn, not on the page)
-    const el = $(q.id),
-      fv = (v * op).toFixed(2);
+    const el = $(q.id);
+    if (el._whl !== whl) el.classList.toggle('underwheel', (el._whl = whl));
+    const fv = (v * op).toFixed(2);
     if (el.dataset.hf !== fv) {
       el.dataset.hf = fv;
       el.style.setProperty('--hf', fv);
@@ -251,9 +263,9 @@ function gunPanel() {
   }
   const G = GUNS[GS.P.gun],
     mag = GS.P.mag[GS.P.gun],
-    res = G.ammo ? GS.P.ammo[G.ammo] : null,
+    res = G.ammo ? spare(GS.P.gun) : null,
     rl = GS.P.reload > 0,
-    pl = G.ammo && got[G.ammo] && now < got[G.ammo].until ? got[G.ammo].n : 0;
+    pl = G.ammo && GS.P.temp !== GS.P.gun && got[G.ammo] && now < got[G.ammo].until ? got[G.ammo].n : 0;
   setT(
     'gunName',
     rl
@@ -439,13 +451,18 @@ export function updateHud() {
     }
   }
   {
-    const gk = GS.P.owned.map(g => g + GS.P.mag[g]).join() + JSON.stringify(GS.P.ammo) + GS.P.gun + (GS.P.reload > 0);
+    const gk =
+      GS.P.owned.map(g => g + GS.P.mag[g]).join() +
+      JSON.stringify(GS.P.ammo) +
+      GS.P.gun +
+      (GS.P.temp || '') +
+      (GS.P.reload > 0);
     if (hc.guns !== gk) {
       hc.guns = gk;
       $('gunRow').innerHTML = GS.P.owned
         .map((g, i) => {
           const G = GUNS[g];
-          return `<span class="${GS.P.gun === g ? 'on' : ''}${hasAmmo(g) ? '' : ' empty'}"><b>${i + 1}</b>${G.name}<em class="${GS.P.reload > 0 && GS.P.gun === g ? 'rl' : ''}">${GS.P.mag[g] + ' / ' + (G.ammo ? GS.P.ammo[G.ammo] : '∞')}</em></span>`;
+          return `<span class="${GS.P.gun === g ? 'on' : ''}${hasAmmo(g) ? '' : ' empty'}"><b>${i + 1}</b>${G.name}<em class="${GS.P.reload > 0 && GS.P.gun === g ? 'rl' : ''}">${GS.P.mag[g] + ' / ' + (G.ammo ? spare(g) : '∞')}</em></span>`;
         })
         .join('');
     }

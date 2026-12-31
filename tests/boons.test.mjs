@@ -43,6 +43,11 @@ export async function run(b) {
     out.drumGun = P.gun; out.drumMag = P.mag.auto; out.temp = P.temp; out.save = runData().P.owned.includes('auto') || runData().P.gun === 'auto';
     let n = 0; while (P.gun === 'auto' && n++ < 4000) { P.fireCd = 0; P.swap = 0; P.reload = 0; firePlayer(P.x + 300, P.y, P, null); fr(1); }
     out.after = P.gun; out.kept = P.owned.includes('auto');
+    // its count says what's in it, not the shells you carry for the pump; and a crate's own auto shotgun is yours to keep,
+    // though you had one of these in your hands when it came
+    const drum = () => { P.owned = ['pistol', 'shotgun', 'auto']; P.temp = 'auto'; P.mag.auto = 11; P.ammo.shells = 100; equip('auto', true); P.swap = 0; };
+    drum(); updateHud(); out.count = $('gunAmmo').textContent; out.noKeep = !ownGun('auto'); startReload(); out.noLoad = !(P.reload > 0);
+    giveGun('auto'); P.swap = 0; P.mag.auto = 0; P.fireCd = 0; fr(3); out.keeps = P.owned.includes('auto') && ownGun('auto'); startReload(); out.loads = P.reload > 0; updateHud(); out.count2 = $('gunAmmo').textContent;
     BOON.chance = ch0;
     return out;
   })()`);
@@ -67,6 +72,10 @@ export async function run(b) {
   check(
     o.after !== 'auto' && !o.kept && !o.save,
     `the empty drum gun: in hand ${o.after}, kept ${o.kept}, saved ${o.save}`
+  );
+  check(
+    o.count === '11 / last mag' && o.noKeep && o.noLoad && o.keeps && o.loads && /\/ \d+/.test(o.count2),
+    `one you can't reload, and one that's yours: ${JSON.stringify([o.count, o.noKeep, o.noLoad, o.keeps, o.loads, o.count2])}`
   );
   check(!errs.length, 'page errors: ' + errs.join(' | '));
   return `adrenaline reloads in ${o.rlFast} frames (${o.rlSlow} without), duty rounds +${o.duty[0]} through ×${o.duty[1]}, gear: no fire, hits ×0.65, the drum gun gone when spent`;

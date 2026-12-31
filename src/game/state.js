@@ -176,9 +176,13 @@ export function armGuns(p) {
   p.ammo = { light: 0, shells: 0, rifle: 0, heavy: 0, gren: 0 };
   equip('pistol', true);
 }
+// a gun that's yours to keep: not one picked up with only what's in it (boons.js)
+export const ownGun = g => GS.P.owned.includes(g) && GS.P.temp !== g;
+// the rounds you have to reload it with: none for one of those, whatever you carry for the others
+export const spare = g => (!GUNS[g].ammo ? Infinity : GS.P.temp === g ? 0 : GS.P.ammo[GUNS[g].ammo]);
 export function hasAmmo(g) {
   const G = GUNS[g];
-  return !G.ammo || GS.P.mag[g] > 0 || GS.P.ammo[G.ammo] > 0;
+  return !G.ammo || GS.P.mag[g] > 0 || spare(g) > 0;
 }
 export function equip(g, silent) {
   const p = GS.P;
@@ -340,7 +344,9 @@ export function reloadTime(g) {
 }
 // the reload key: a reload begun, or, pressed again as it goes, the timed one (quickload.js)
 export function reloadKey() {
-  if (GS.P.reload > 0) quickPress(GS.P);
+  const p = GS.P;
+  if (p.reload > 0) quickPress(p);
+  else if (p.temp && p.temp === p.gun) floatText(p.x, p.y - 40, 'This one cannot be reloaded', '#ffb08a', 15);
   else startReload();
 }
 export function startReload() {
@@ -512,6 +518,11 @@ export function giveGun(g) {
   const p = GS.P,
     G = GUNS[g];
   LV['gun_' + g] = 1; // combos that need this gun can come up now
+  if (p.temp === g) {
+    // you had one with only what was in it (boons.js): this one stays (it was thrown away with the other's last shell)
+    p.temp = null;
+    p.mag[g] = Math.max(p.mag[g] || 0, magSize(g));
+  }
   if (!p.owned.includes(g)) {
     p.owned.push(g);
     if (p.owned.length === 3) GS.later.push({ t: 2.5, fn: () => tip('wheel') }); // new guns join the end of the row, so the number keys you know never move

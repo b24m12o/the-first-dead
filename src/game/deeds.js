@@ -263,7 +263,9 @@ function tickCans(E, dt) {
   makeNoise(P.x, P.y, 700); // (the clank of it)
   knot(DEED.canDead, 460, 720);
   floatText(P.x, P.y - 44, `Fuel can ${n} / ${DEED.cans}`, '#ffd08a', 16);
-  if (n >= DEED.cans) showStreak('Two cans of fuel', 'You keep them for the truck at the quarry · now you can blow this one up', true); // prettier-ignore
+  // (what it's for, said at the first as well: a can filled was a can filled, and nobody knew why)
+  if (n >= DEED.cans) showStreak('Two cans of fuel', 'The truck out of the quarry needs three · now you only have one to find there', true); // prettier-ignore
+  else showStreak('A can of fuel', 'The truck out of the quarry needs three · that is one less to find there', true); // prettier-ignore
 }
 
 // ---- the knocking ----
@@ -502,7 +504,7 @@ export function deedMarks() {
           y: c.y - 10,
           col: '#ffd08a',
           low: near,
-          label: E.on ? `FILLING A CAN · ${(did().cans || 0) + 1} / ${DEED.cans}` : near ? 'STAND STILL · FILL A CAN' : 'FUEL TRUCK',
+          label: E.on ? `FUEL FOR THE QUARRY TRUCK · CAN ${(did().cans || 0) + 1} / ${DEED.cans}` : near ? 'STAND STILL · FUEL FOR THE QUARRY TRUCK' : 'FUEL TRUCK',
           f: E.t / DEED.can,
         }); // prettier-ignore
     }

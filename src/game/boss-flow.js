@@ -15,7 +15,7 @@ import { roofStop } from '../world/roofs.js';
 import { viewH, viewW } from '../render/sprites.js';
 import { MUS, noise, spat } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
-import { S, cam, dropAmmo } from './state.js';
+import { S, cam, dropAmmo, ownGun } from './state.js';
 import { showStreak } from '../ui/callouts.js';
 import { makeEnemy } from '../actors/enemies.js';
 import { banner, lastNight, spawnPoint } from './waves.js';
@@ -1725,7 +1725,7 @@ export function bossDown(e, alone) {
     const rw =
       (bt === 'chief' || GS.wave >= 10) && !GS.P.owned.includes('launcher')
         ? 'launcher'
-        : !GS.P.owned.includes('auto')
+        : !ownGun('auto')
           ? 'auto'
           : null;
     if (rw)

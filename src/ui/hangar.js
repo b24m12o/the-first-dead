@@ -259,7 +259,9 @@ export function renderPauseGuns() {
     .map((g, i) => {
       const G = GUNS[g],
         am = G.ammo
-          ? `${Math.floor(GS.P.mag[g] ?? 0)} loaded, ${Math.floor(GS.P.ammo[G.ammo] || 0)} ${AMMO_NAME[G.ammo] || 'more'}`
+          ? GS.P.temp === g
+            ? `${Math.floor(GS.P.mag[g] ?? 0)} left, then you throw it away`
+            : `${Math.floor(GS.P.mag[g] ?? 0)} loaded, ${Math.floor(GS.P.ammo[G.ammo] || 0)} ${AMMO_NAME[G.ammo] || 'more'}`
           : 'Never runs dry';
       const kt = (GS.RUN.kits || []).filter(k => KITS[k] && KITS[k].gun === g).map(k => KITS[k].name);
       return `<div class="g${g === GS.P.gun ? ' on' : ''}"><canvas data-g="${g}" aria-hidden="true"></canvas><span class="n">${i < 9 ? `<kbd>${i + 1}</kbd>` : '<span></span>'}<b>${esc(G.name)}</b><i>${esc(am)}${kt.length ? '. ' + esc(kt.join(', ')) : ''}</i></span></div>`;

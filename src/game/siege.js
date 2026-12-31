@@ -15,7 +15,8 @@ import { playR } from '../audio/audio.js';
 import { hurtEnemy } from './combat.js';
 import { chips, floatText, shake } from '../render/effects.js';
 import { showStreak } from '../ui/callouts.js';
-import { makeSurvivor } from '../actors/backups.js';
+import { dressAs, makeSurvivor, rollBud } from '../actors/backups.js';
+import { teamRoom } from './objectives.js';
 import { finishObjective } from './objective-flow.js';
 import { BAR_R, boardAt, tickBoards } from './boards.js';
 
@@ -100,6 +101,10 @@ export function planSiege() {
     s.gun = 'pistol';
     s.hp = s.max = 70 + 6 * GS.wave;
     civ.push(s);
+  }
+  if (civ.length && GS.buddies.length < teamRoom()) {
+    civ[0].bud = rollBud(); // who'll stay with you, if they live: themselves from the start
+    dressAs(civ[0], civ[0].bud);
   }
   const fl = new Uint16Array(MW * MH);
   dijk(
