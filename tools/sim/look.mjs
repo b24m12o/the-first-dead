@@ -36,6 +36,16 @@ await pg.exposeFunction('__keep', async (w, at, why) => {
 });
 const saves = SAVES && existsSync(SAVES) ? JSON.parse(readFileSync(SAVES, 'utf8')) : {};
 await ev(js('notes.js'));
+// (the lines at the bottom edge go by the clock on the wall, and the run goes faster than that: by the game's, or they
+// stay up long after they're so)
+await ev(`(() => {
+  const t0 = Date.now(), on = new Set();
+  let id = 5e6;
+  Date.now = () => t0 + __clock() * 1000;
+  const ci = window.clearInterval.bind(window);
+  window.setInterval = (f, ms) => { const me = ++id, go = () => { if (on.has(me)) { f(); setTimeout(go, ms); } }; on.add(me); setTimeout(go, ms); return me; };
+  window.clearInterval = i => { if (!on.delete(i)) ci(i); };
+  return 1; })()`);
 await ev(
   `(() => { initAudio(); GS.meta.tutDone = false; GS.meta.stats = {}; GS.meta.tips = {}; GS.meta.hero = 'ranger'; window.__most = ${MOST}; window.__player = ${JSON.stringify(SKILLS.new)}; window.__deeds = 'all'; begin(false); return 1; })()`
 );

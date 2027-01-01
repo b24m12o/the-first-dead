@@ -271,6 +271,7 @@
   const st = window.setTimeout.bind(window);
   window.__rest = () => new Promise(ok => st(ok, 0));
   window.setTimeout = (f, ms = 0, ...a) => (timers.set(++tid, { at: clock + ms / 1000, f: () => f(...a) }), tid);
+  window.__clock = () => clock;
   const ct = window.clearTimeout.bind(window);
   window.clearTimeout = id => timers.delete(id) || ct(id);
   const ring = dt => {
