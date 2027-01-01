@@ -280,6 +280,7 @@ export const roadLine = k => {
     e = GS.boss;
   if (!K || !e || e.dead) return null;
   if (e.st === 'stuck') return `Truck ${k}% · it is stuck · he runs it down`;
+  if (K.car.alarm > 0) return `Truck ${k}% · it’s after the car alarm`;
   if (GS.RUN.chase.hold || baitMark()) return `Truck ${k}% · shoot the parked car to set off its alarm`;
   return null;
 };

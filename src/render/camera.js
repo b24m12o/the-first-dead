@@ -26,8 +26,10 @@ export function updateCamera(dt) {
   }
   const K = GS.state === 'play' && GS.P.ride === 'truck' && GS.truck && GS.RUN.chase && GS.RUN.chase.front && stand();
   if (K) {
-    tlx = tlx * 0.35 + (K.x + (K.car.x - K.x) * 0.6 - GS.truck.x) * 0.72;
-    tly = tly * 0.35 + (K.y + (K.car.y - K.y) * 0.6 - GS.truck.y) * 0.72;
+    const mx = viewW / 2 - 110,
+      my = viewH / 2 - 78; // (the truck stays in the picture, whichever way the road goes)
+    tlx = clamp(tlx * 0.35 + (K.x + (K.car.x - K.x) * 0.6 - GS.truck.x) * 0.72, -mx, mx);
+    tly = clamp(tly * 0.35 + (K.y + (K.car.y - K.y) * 0.6 - GS.truck.y) * 0.72, -my, my);
   } // it's in the road ahead: that, and the car beside it (rundown.js)
   else if (GS.state === 'play' && GS.P.ride === 'truck' && GS.truck) {
     const r = GS.truck.ride,
