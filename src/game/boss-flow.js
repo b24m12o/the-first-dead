@@ -60,10 +60,13 @@ const BOSS_RADIO = {
     dawn: 'Dawn on Route 9. Nothing out there chasing alarms anymore.',
   },
   grave: {
-    pre: 'There was a keeper on Hollow Hill. Blind, but it hears everything. The quieter you are, the longer you live.',
+    pre: [
+      'There was a gravekeeper on Hollow Hill. He put this whole town in the ground, and nobody was left to bury him.',
+      'Bullets barely hurt him, nine. Get him into an open grave and knock the headstone over on him. Then shoot.',
+    ],
     p1: 'It is pulling up headstones. Do not stand where it can reach.',
     p2: 'Fog has swallowed the hill. The lantern on its hip is the only light left.',
-    kill: 'The bell has stopped. The hill is yours, nine.',
+    kill: 'The bell has stopped. He is in the ground with the rest of them now. The hill is yours, nine.',
     dawn: 'Fog is lifting off Hollow Hill. First quiet morning up there in a long time.',
   },
   chief: {
@@ -534,12 +537,12 @@ export function bossArrive(x, y, walk) {
 // each boss's entrance, staged as a scene (cine.js): [time, fn] steps, the moment it comes out, when the camera goes
 // back. Its card: the name, and one line of what the radio knows.
 // how long a quick kill of each takes (from the fights' start): inside this, and the crate is richer
-const BOSS_PAR = { abom: 75, chief: 150, roadkill: 80, grave: 95, pz: 120 };
+const BOSS_PAR = { abom: 75, chief: 150, roadkill: 80, grave: 140, pz: 120 };
 const SUB = {
   abom: 'Dead Acre · it lives down in the wiring',
   chief: 'Engine 4 · went into the fire and never came back out',
   roadkill: 'Highway 9 · anything loud, it goes for',
-  grave: 'Hollow Hill · blind, and it hears everything',
+  grave: 'Hollow Hill · he buried the whole town, and nobody buried him',
   pz: 'County Hospital · where it started',
 };
 // a few steps out into the open (t seconds at sp px/s), then (if roar) it stands and roars. dark: how unlit it starts

@@ -17,6 +17,7 @@ import { stoneAt } from '../render/decor.js';
 import { bleed, chips, dust, shake, sparks } from '../render/effects.js';
 import { BLOOD } from '../render/draw-enemies.js';
 import { hurtEnemy } from './combat.js';
+import { BURY, heldIn, pitOf, slideOf, stoneComes, stoneOn, stoneUp } from '../actors/bury.js';
 
 // hits: how many rounds it takes, a pistol's, and the fewest of anything's (per: what a pistol's does); fall: how long it
 // takes to go over (s); slack: how far over it stands once it's loose, and lean: how far the rounds alone get it (0 up,
@@ -51,6 +52,9 @@ function topple(i) {
   if (s.going) return;
   s.going = true;
   s.t = 0;
+  s.pit = pitOf(i); // (the Gravekeeper in the grave it's over: actors/bury.js)
+  if (s.pit && !heldIn(s.pit)) s.pit = null;
+  if (s.pit) stoneComes(GS.boss);
   sfx.scrape(s.g.x, s.g.y);
   dust(s.g.x, s.g.y + 4, 4, 40, 0.9, 0.7, EARTH);
   chips(s.g.x, s.g.y, 5, [0.36, 0.28, 0.2], 3, 130);
@@ -62,7 +66,12 @@ export function stoneOver(i) {
     slack = STONE.slack * clamp((GS.time - GS.shook.get(i) - 1) * 2, 0, 1), // (it never quite stood up again)
     lean = slack + (STONE.lean - slack) * (s ? s.k : 0);
   if (!s) return lean;
-  return s.going ? lean + (LIES - lean) * clamp(s.t / STONE.fall, 0, 1) ** 2.2 : lean;
+  return s.going ? lean + ((s.pit ? BURY.rest : LIES) - lean) * clamp(s.t / STONE.fall, 0, 1) ** 2.2 : lean;
+}
+// and how far its foot has gone from under it, toward whoever's in the grave
+export function stoneSlid(i) {
+  const s = GS.tombs && GS.tombs.get(i);
+  return s && s.going && s.pit ? slideOf(s.g, clamp(s.t / STONE.fall, 0, 1)) : 0;
 }
 
 // ---- what sends it over ----
@@ -123,6 +132,10 @@ export function stoneBlast(x, y, Rg) {
 function land(s) {
   const { x, y } = s.g;
   s.down = true;
+  if (s.pit && heldIn(s.pit)) {
+    stoneUp(s.i);
+    return stoneOn(GS.boss, s.pit, s);
+  }
   grid[s.i] = 0;
   ttype[s.i] = 0;
   GS.flowTile = -1;

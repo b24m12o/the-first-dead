@@ -1,6 +1,6 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // The Gravekeeper's own fight (actors/grave-pits.js): open graves dug as his night falls, out of sight. Seeing, he goes
-// round them; blind (the lantern smashed) he walks at the gunfire and into one, is hit harder down there, keeps to
+// round them; blind (the lantern smashed) he walks at the gunfire and into one, is hit harder down there (how he's killed there: bury.test.mjs), keeps to
 // it through a turn of the fight, and hauls himself out; the grave caves in behind him. Kept off, he hunts you under the
 // hill; led across an open grave, he breaks out into it. The stones on the hill are all there in 3D, stand where they
 // block, and the one he throws stays where it lands.

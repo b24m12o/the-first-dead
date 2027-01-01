@@ -1,5 +1,6 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
-import { delveStart } from './grave-pits.js';
+import { delveStart, openPits, sinkGrave } from './grave-pits.js';
+import { graveHard, pitOf } from './bury.js';
 import { CHIEF, chiefChopWall, chiefLine, chiefTick, carBetween } from './chief-moves.js';
 import { GS } from '../core/gs.js';
 import { GK, TILT, figK } from '../core/scale.js';
@@ -208,7 +209,7 @@ const BOSS_HINT = {
   abom: 'Chitin in front · buckshot up close, or get round and shoot its tail',
   roadkill: 'The sign stops bullets · rifles punch through · enough fire knocks it loose · alarms bait it',
   grave:
-    'Spade guards the front, a headstone its back till it breaks · smash the lantern on its left hip and it goes blind',
+    'Bullets barely hurt him · lead him into an open grave and knock the headstone over on him · smash his lantern and he walks at gunfire',
   chief:
     'Burning, its gear turns every bullet · the fire hose puts it out · shoot it while it’s out · blow Engine 4 beside it',
   pz: 'Shoot it as it breathes in · break line of sight · roll late when it bolts',
@@ -225,8 +226,9 @@ export function bossHint(e) {
     return e.signAt
       ? 'Sign stuck in the road · shoot it apart before it gets it back, or hit its back as it pulls'
       : 'The sign is gone · nothing stops your rounds now · alarms still bait it';
-  if (e.btype === 'grave' && e.st === 'pit') return 'In the grave · pour it on before he hauls himself out';
-  if (e.btype === 'grave' && !e.lant)
+  if (e.btype === 'grave' && e.st === 'buried') return 'Under the headstone · pour it on before he throws it off';
+  if (e.btype === 'grave' && e.st === 'pit') return 'In the grave · shoot or shove the headstone over on him';
+  if (e.btype === 'grave' && (GS.pits && GS.pits.length ? e.blindT > 0 : !e.lant))
     return GS.pits && GS.pits.some(p => !p.filled)
       ? 'Blind · he walks at gunfire · shoot from across an open grave and he walks into it'
       : 'Lantern smashed · it burns now · fire hurts it double';
@@ -365,9 +367,11 @@ export function breakLantern(e) {
   const [lx, ly] = toWorld(e, -4, -39, e.sc || 1);
   firePool(lx, ly, 56, 3.2);
   ignite(e, 3);
-  interruptBoss(e);
-  e.st = 'move';
-  e.stunT = Math.max(e.stunT || 0, 1.2);
+  if (e.st !== 'pit' && e.st !== 'buried') {
+    interruptBoss(e);
+    e.st = 'move';
+    e.stunT = Math.max(e.stunT || 0, 1.2);
+  }
   e.blindT = 8;
   e.hx2 = GS.P.x;
   e.hy2 = GS.P.y;
@@ -394,9 +398,9 @@ export function breakLantern(e) {
   shake(0.3);
   showStreak(
     'Lantern smashed',
-    GS.pits && GS.pits.some(p => !p.filled)
-      ? 'It is blind · it walks at gunfire · fire from across an open grave'
-      : 'It is blind · it hunts by sound now'
+    openPits()
+      ? 'He is blind and walks at gunfire · fire from across an open grave'
+      : 'He is blind · he hunts by sound now'
   ); // (the open graves: grave-pits.js)
 }
 // the headstone on the Gravekeeper's back: rounds chip it, and enough of them break it in two. He staggers as the weight
@@ -410,7 +414,7 @@ export function slabHit(e, dmg, hx, hy) {
   e.slabGone = true;
   const bx = e.x - Math.cos(e.a) * 30 * GK,
     by = e.y - Math.sin(e.a) * 30 * GK;
-  if (e.st !== 'pit' && e.st !== 'delve') {
+  if (e.st !== 'pit' && e.st !== 'delve' && e.st !== 'buried') {
     interruptBoss(e);
     e.st = 'move';
     e.stunT = Math.max(e.stunT || 0, 1.6);
@@ -424,7 +428,8 @@ export function slabHit(e, dmg, hx, hy) {
   sfx.crunch(bx, by);
   sfx.boom(bx, by, 0.7);
   sfx.grunt(e.x, e.y);
-  showStreak('The stone is broken', 'Shoot him in the back now');
+  if (e.st === 'buried') return; // (broken under another: bury.js)
+  showStreak('The stone on his back is broken', 'He is stunned for a moment');
 }
 export function tankHit(e, dmg, hx, hy) {
   e.tank -= dmg;
@@ -484,6 +489,7 @@ export const GRAVE = {
   knellEvery: [9, 8, 7],
   knellN: [2, 3, 3],
   knellLead: 1.1,
+  graves: 2, // (and with fewer open graves than this, one more falls in)
   knellMin: 100,
   knellMax: 340,
 };
@@ -498,6 +504,7 @@ function knellGraves(n) {
       const x = (tx + 0.5) * TILE,
         y = (ty + 0.5) * TILE + 22,
         d = d2(x, y, P.x, P.y);
+      if (pitOf(ty * MW + tx)) continue;
       if (d < (GRAVE.knellMin * GK) ** 2 || d > R * R || solidPt(x, y)) continue;
       out.push({ x, y, d });
     }
@@ -1077,12 +1084,14 @@ export function bossRoadkill(dist, dt, e, lead, ph, spMul) {
 }
 export function bossGrave(dist, dt, e, lead, ph) {
   if (delveStart(e, dist, dt, ph)) return;
-  if ((e.knT = (e.knT ?? 4) - dt) <= 0 && dist > GRAVE.knellR * GK) {
+  // (with no grave left to lose him in he rings wherever you are, and one falls in: bury.js)
+  const few = graveHard(e) && openPits() < GRAVE.graves;
+  if ((e.knT = (e.knT ?? 4) - dt) <= 0 && (dist > GRAVE.knellR * GK || few)) {
     e.knT = GRAVE.knellEvery[ph] * rand(0.9, 1.1);
     // the knell: kept away from, he rings his spade on a headstone and the graves round you open. The ground cracks
     // over them first (a moment to move), then the dead climb out: a gravekeeper raising his graves
     const G = knellGraves(GRAVE.knellN[ph]);
-    if (G.length) {
+    if (G.length || few) {
       bossAct(
         e,
         'knell',
@@ -1091,7 +1100,11 @@ export function bossGrave(dist, dt, e, lead, ph) {
           sfx.bell(e.x, e.y);
           sfx.signClang(e.x, e.y);
           sparks(e.x + Math.cos(e.face) * 60 * GK, e.y + Math.sin(e.face) * 60 * GK, [1, 0.9, 0.7], 6, 160);
-          if (!GS.RUN.knellTold) {
+          const p = few && sinkGrave();
+          if (p && !GS.RUN.sunkTold) {
+            GS.RUN.sunkTold = true;
+            showStreak('The ground falls in', 'Another open grave, near you');
+          } else if (!GS.RUN.knellTold && G.length) {
             GS.RUN.knellTold = true;
             showStreak('He rings the bell', 'The graves near you open · stay close to him and they don’t');
           }
@@ -1192,7 +1205,7 @@ export function bossGrave(dist, dt, e, lead, ph) {
       for (let tx = Math.floor((e.x - 300 * GK) / TILE); tx <= Math.floor((e.x + 300 * GK) / TILE); tx++) {
         if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) continue;
         const i = ty * MW + tx;
-        if (ttype[i] !== 8) continue;
+        if (ttype[i] !== 8 || pitOf(i)) continue; // (not one that's over an open grave)
         const dd = d2((tx + 0.5) * TILE, (ty + 0.5) * TILE, e.x, e.y);
         if (dd < gd) {
           gd = dd;

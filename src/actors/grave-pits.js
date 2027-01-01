@@ -3,8 +3,8 @@
 // headstone with the spoil heaped beside it. You can't cross one and the dead go round them, but rounds fly over.
 // Seeing, the Gravekeeper knows his hill and steps round them. Once his lantern is smashed he's blind and walks
 // straight at the last gunshot he heard, so shoot from across an open grave and he walks into it. He's stuck in it
-// to the chest, and every hit lands as on an opening, until he hauls himself out. The sides cave in behind him,
-// and that grave is filled.
+// to the chest until he hauls himself out, and it's then that its headstone can be brought down on him, which is how he's
+// beaten (bury.js). The sides cave in behind him, and that grave is filled.
 // And while he can see, there's no keeping him at arm's length: it's his hill. Kept off long enough he drives his spade in,
 // goes down into the ground where he stands and hunts you under it, by your footsteps, faster than you can run. The turf
 // heaves along his way, and cracks under you before he's out of it: get off it, and then he's yours for a moment. He's no
@@ -25,18 +25,35 @@ import { freeAround, roofed } from '../game/boss-flow.js';
 import { R } from '../render/atlas.js';
 import { stoneAt } from '../render/decor.js';
 import { thr } from '../audio/audio.js';
+import { BURY, SINK, headOf } from './bury.js';
 
 // n: graves dug; near: how far from you they're dug (px, life size); hold: how long he's stuck in one (by phase);
 // out: how long he takes to haul himself out; sink: how far down he stands in it (his figure's units: waist-deep);
-// dmg: how much harder he's hit down there
-export const PIT = { n: 3, near: [170, 720], gap: 4, hold: [4.6, 4.1, 3.6], out: 0.9, sink: -42, dmg: 1.35 };
+// stand: where in it, toward its headstone; drop: how long he takes to go down into it from its edge (s);
+// reach: his spade's, from down there (px)
+// tall: the stones that are a match for him, the crosses and the obelisks; bad: the ones too low to bury anyone under, or
+// with something lying by them that would be left (tools/mesh/graves.mjs)
+export const GRAVE_PIT = {
+  n: 3,
+  near: [170, 720],
+  gap: 4,
+  hold: [6.2, 5.8, 5.4],
+  out: 0.9,
+  sink: -42,
+  stand: -10,
+  drop: 0.2,
+  reach: 72,
+  tall: [1, 4, 5],
+  bad: [6, 7],
+};
 
 export function resetPits() {
   for (const p of GS.pits || []) {
-    if (!p.filled) openTiles(p, false);
+    if (!p.filled && !p.sinks) openTiles(p, false);
     for (const [i, g] of p.turf || []) grassCells[i].push(g);
   }
   GS.pits = [];
+  GS.tomb = null;
 }
 function openTiles(p, solid) {
   for (const i of p.tiles) {
@@ -60,15 +77,27 @@ function cutTurf(p) {
     }
 }
 const freeT = (x, y) => x > 2 && y > 2 && x < MW - 3 && y < MH - 3 && !grid[y * MW + x] && !ROAD[y * MW + x];
-// three graves dug below their headstones round where you stand as his night falls: one tile wide, two long
-export function digPits(cx = GS.P.x, cy = GS.P.y) {
-  resetPits();
+// (a crypt right below it would stand up over it, as would one of the tall stones at its foot, or a tree)
+const hidden = (tx, ty) => {
+  const at = (x, k) => (grid[(ty + k) * MW + x] ? ttype[(ty + k) * MW + x] : 0);
+  for (let d = -1; d <= 1; d++) {
+    const t = at(tx + d, 3);
+    if (t && t !== 8 && t !== 5) return true;
+    if (d === 0 && t === 8 && GRAVE_PIT.tall.includes(stoneAt((ty + 3) * MW + tx).k)) return true;
+    for (let k = 4; k <= 6; k++) if (at(tx + d, k) === 1) return true;
+  }
+  return false;
+};
+// where there's room for one, below its headstone: one tile wide, two long. From near to far of (cx, cy); sunk: one that
+// falls in by itself, so you may see it happen
+function plots(cx, cy, near, sunk) {
   const spots = [];
   for (let ty = 3; ty < MH - 5; ty++)
     for (let tx = 3; tx < MW - 4; tx++) {
       if (ttype[ty * MW + tx] !== 8) continue; // a headstone
       const a = ty + 1,
-        b = ty + 2;
+        b = ty + 2,
+        g = stoneAt(ty * MW + tx);
       if (
         !freeT(tx, a) ||
         !freeT(tx, b) ||
@@ -78,30 +107,43 @@ export function digPits(cx = GS.P.x, cy = GS.P.y) {
         !freeT(tx + 1, b)
       )
         continue; // (the ground either side free: a way round it, and the spoil heaped on the right)
-      if (ttype[(ty + 3) * MW + tx] === 8) continue; // (and no stone at its foot: the next row's would stand up into it)
+      if (hidden(tx, ty) || GRAVE_PIT.bad.includes(g.k) || (sunk && g.kerb)) continue; // (a kerb round it would be left standing on nothing)
       const x = (tx + 0.5) * TILE,
         y = (ty + 2) * TILE,
         d = Math.hypot(x - cx, y - cy);
-      if (d < PIT.near[0] || d > PIT.near[1]) continue;
+      if (d < near[0] || d > near[1]) continue;
+      if (GS.pits.some(p => Math.abs(p.tx - tx) < GRAVE_PIT.gap && Math.abs(p.ty - a) < GRAVE_PIT.gap + 1)) continue;
       if (!reachPt(x - TILE, y) || !reachPt(x + TILE, y)) continue;
       // dug already, out of sight: not where you're looking (or as near it as there's ground for)
       const seen =
         Math.abs(x - GS.camX - viewW / 2) < viewW / 2 + 40 && Math.abs(y - GS.camY - viewH / 2) < viewH / 2 + 60;
-      spots.push({ tx, ty: a, x, y, d: d + rand(0, 120) + (seen ? 600 : 0) });
+      spots.push({
+        tx,
+        ty: a,
+        x,
+        y,
+        d: d + rand(0, 120) + (seen && !sunk ? 600 : 0) + (GRAVE_PIT.tall.includes(g.k) ? 0 : 260),
+      });
     }
-  spots.sort((p, q) => p.d - q.d);
-  for (const s of spots) {
-    if (GS.pits.length >= PIT.n) break;
-    if (GS.pits.some(p => Math.abs(p.tx - s.tx) < PIT.gap && Math.abs(p.ty - s.ty) < PIT.gap + 1)) continue;
-    const p = {
-      tx: s.tx,
-      ty: s.ty,
-      x: s.x,
-      y: s.y,
-      tiles: [s.ty * MW + s.tx, (s.ty + 1) * MW + s.tx],
-      filled: false,
-      held: 0,
-    };
+  return spots.sort((p, q) => p.d - q.d);
+}
+const pitAt = s => ({
+  tx: s.tx,
+  ty: s.ty,
+  x: s.x,
+  y: s.y,
+  tiles: [s.ty * MW + s.tx, (s.ty + 1) * MW + s.tx],
+  filled: false,
+  held: 0,
+  fill: 0,
+});
+// three graves dug round where you stand as his night falls
+export function digPits(cx = GS.P.x, cy = GS.P.y) {
+  resetPits();
+  for (const s of plots(cx, cy, GRAVE_PIT.near)) {
+    if (GS.pits.length >= GRAVE_PIT.n) break;
+    if (GS.pits.some(p => Math.abs(p.tx - s.tx) < GRAVE_PIT.gap && Math.abs(p.ty - s.ty) < GRAVE_PIT.gap + 1)) continue;
+    const p = pitAt(s);
     stoneAt((s.ty - 1) * MW + s.tx).kerb = false; // (dug up with it)
     openTiles(p, true);
     cutTurf(p);
@@ -109,6 +151,25 @@ export function digPits(cx = GS.P.x, cy = GS.P.y) {
   }
   return GS.pits.length;
 }
+// how many there are for him to go into
+export const openPits = () => (GS.pits || []).filter(p => !p.filled).length;
+// another falls in, near you (he rings for them: bosses.js bossGrave; how it goes: bury.js tickSinking)
+export function sinkGrave() {
+  const P = GS.P,
+    s = plots(P.x, P.y, SINK.far, true)[0] || plots(P.x, P.y, SINK.else, true)[0];
+  if (!s) return null;
+  const p = pitAt(s);
+  p.fill = 1;
+  p.sinks = SINK.t;
+  p.sunk = true;
+  p.open = () => openTiles(p, true);
+  cutTurf(p);
+  GS.pits.push(p);
+  return p;
+}
+// down an open grave, or still on the turf (or on the earth that's filled it)? (world/tick.js: what's thrown about)
+export const inGrave = (x, y) =>
+  GS.pits.some(p => !p.filled && (p.fill || 0) < 0.6 && Math.abs(x - p.x) < 17 && Math.abs(y - p.y) < 36);
 // how far a point is from an open grave's edge (0 inside it)
 function edgeD(p, x, y) {
   const dx = Math.max(0, Math.abs(x - p.x) - TILE / 2),
@@ -119,7 +180,7 @@ function edgeD(p, x, y) {
 export function pitStep(e, ph) {
   if (!GS.pits || !GS.pits.length || e.emerge < 1) return false;
   for (const p of GS.pits) {
-    if (p.filled) continue;
+    if (p.filled || p.sinks) continue;
     const d = edgeD(p, e.x, e.y);
     if (e.blindT > 0) {
       if (d < 6 * GK) {
@@ -145,13 +206,15 @@ export function pitStep(e, ph) {
 function fallIn(e, p, ph) {
   interruptBoss(e);
   e.st = 'pit';
-  e.stT = PIT.hold[ph] ?? PIT.hold[0];
+  e.stT = GRAVE_PIT.hold[ph] ?? GRAVE_PIT.hold[0];
   e.busyT = e.stT;
   e.pit = p;
   e.pitZ = 0;
+  e.ducks = false;
   e.tvx = e.tvy = e.vx = e.vy = e.kx = e.ky = 0;
   p.held++;
   openTiles(p, false); // (he fills it: the ground there is his till he's out)
+  if (ttype[headOf(p)] === 8) (GS.shook = GS.shook || new Map()).set(headOf(p), GS.time); // (its headstone rocks, and only just stands: headstones.js)
   dust(p.x, p.y, 14, 90, 1.4, 1);
   chips(p.x, p.y, 10, [0.36, 0.28, 0.2], 4, 260);
   sfx.thump(p.x, p.y);
@@ -159,26 +222,49 @@ function fallIn(e, p, ph) {
   sfx.roar(p.x, p.y);
   shake(0.4);
   GS.hitstop = Math.max(GS.hitstop || 0, 0.05);
-  showStreak('He fell in a grave', 'He is stuck · shoot now');
+  showStreak('He is in the grave', 'Shoot or shove the loose headstone, and it falls on him', true);
+}
+const behind = p => GS.P.y < p.y - TILE - 10 && Math.abs(GS.P.x - p.x) < TILE;
+export function shutGrave(p) {
+  p.filled = true;
+  openTiles(p, false);
 }
 // down in it: he claws at the sides, the spade thrown up over the edge, and hauls himself out
 export function tickPit(e, dt) {
   const p = e.pit;
   e.stT -= dt;
-  e.x = p.x;
-  e.y = p.y;
+  const k = Math.min(1, dt / GRAVE_PIT.drop) * 1.6;
+  e.x += (p.x - e.x) * Math.min(1, k);
+  e.y += (p.y + GRAVE_PIT.stand - e.y) * Math.min(1, k);
   e.tvx = e.tvy = e.vx = e.vy = e.kx = e.ky = 0;
-  e.face = Math.atan2(GS.P.y - e.y, GS.P.x - e.x);
-  const up = e.stT < PIT.out ? 1 - e.stT / PIT.out : 0;
-  e.pitZ = Math.min(1, (e.pitZ || 0) + dt * 6) * (1 - up);
-  e.z = PIT.sink * e.pitZ;
+  e.face = e.ducks ? Math.PI / 2 : Math.atan2(GS.P.y - e.y, GS.P.x - e.x); // (the stone coming down on him: he turns from it)
+  const up = e.stT < GRAVE_PIT.out ? 1 - e.stT / GRAVE_PIT.out : 0;
+  e.pitZ = (e.pitZ > 1 ? Math.max(1, e.pitZ - dt * 6) : Math.min(1, (e.pitZ || 0) + dt * 6)) * (1 - up);
+  e.z = GRAVE_PIT.sink * e.pitZ;
   p.fill = up; // (the sides come in under him as he climbs: render/ground.js)
   if (Math.random() < dt * 5) dust(p.x + rand(-16, 16), p.y + rand(-30, 30), 1, 40, 1, 0.7);
   if (Math.random() < dt * 1.5) sfx.dig(p.x, p.y);
+  // he swings at whoever comes near: all but from behind his headstone
+  const P = GS.P,
+    d = Math.hypot(P.x - e.x, P.y - e.y);
+  if (!e.ducks && !up && d < GRAVE_PIT.reach && !behind(p) && e.clawT <= 0 && GS.time > (e.swingCd || 0)) {
+    e.clawW = e.clawT = 0.85;
+    e.swingCd = GS.time + 1.5;
+    const tok = (e.atk = (e.atk || 0) + 1);
+    sfx.grunt(e.x, e.y);
+    GS.later.push({
+      t: 0.55,
+      fn: () => {
+        if (e.dead || e.atk !== tok || e.st !== 'pit' || e.ducks || GS.state !== 'play') return;
+        sfx.crunch(e.x, e.y);
+        if (Math.hypot(P.x - e.x, P.y - e.y) < GRAVE_PIT.reach && !behind(p)) hurtPlayer(e.dmg * 0.7, e.x, e.y);
+      },
+    });
+  }
   if (e.stT <= 0) {
     e.z = 0;
     e.pit = null;
-    p.filled = true;
+    shutGrave(p);
     e.st = 'move';
     e.recT = 0.5;
     e.busyT = 0;
@@ -186,7 +272,13 @@ export function tickPit(e, dt) {
     chips(p.x, p.y, 8, [0.36, 0.28, 0.2], 4, 220);
     sfx.roar(p.x, p.y);
     shake(0.3);
-    floatText(p.x, p.y - 50, 'The grave closes', '#c8b898', 14);
+    if (e.dirt) {
+      e.dirt = false;
+      e.blindT = Math.max(e.blindT || 0, BURY.blind);
+      e.hx2 = GS.P.x;
+      e.hy2 = GS.P.y;
+      showStreak('Earth in his eyes', 'He is blind and walks at gunfire · fire from across an open grave');
+    } else floatText(p.x, p.y - 50, 'The grave closes', '#c8b898', 14);
   }
 }
 
@@ -198,11 +290,12 @@ export function tickPit(e, dt) {
 // long till he's out of it, lead: how far on along your way it cracks (s), r: what he throws off it. rest: how long he's
 // open after; sly: hurt, he only comes up if you're still over him: off it too soon and he's after you again, this many
 // times, by phase, before he comes up whatever you do (so it's the last moment to roll, not the first). again: how many
-// more times, by phase, he goes straight back under if you've got clear of him (past clear)
+// more times, by phase, he goes straight back under if you've got clear of him (past clear). falls: this near an open
+// grave's edge its side gives way, and he's in it (px)
 export const DELVE = {
   far: 330,
   wait: 1.6,
-  every: [10, 8.5, 7],
+  every: [7, 6.5, 6],
   down: 0.55,
   run: 330,
   near: 165,
@@ -218,6 +311,7 @@ export const DELVE = {
   sly: [0, 1, 2],
   clear: 200,
   deep: -118,
+  falls: 12,
 };
 const EARTH = [0.3, 0.23, 0.16];
 // ground he can come up through: open, clear of the walls and the stones, and somewhere you could walk to
@@ -360,14 +454,18 @@ export function tickDelve(e, dt, ph) {
     }
     if (thr('delve', 150)) sfx.scrape(D.x, D.y);
     // he can't see under there: an open grave across his way, and he breaks out into it
-    const pit = (GS.pits || []).find(p => !p.filled && edgeD(p, D.x, D.y) < 3);
+    const pit = (GS.pits || []).find(p => !p.filled && !p.sinks && edgeD(p, D.x, D.y) < DELVE.falls);
     if (pit) {
       heaveDown(e);
       e.dv = null;
       e.under = false;
       e.dvN = 0;
       fallIn(e, pit, ph);
-      e.pitZ = 1; // (up into it from below)
+      // up through the floor of it, from as deep as he was
+      e.x = clamp(D.x, pit.x - 6, pit.x + 6);
+      e.y = clamp(D.y, pit.y - 20, pit.y + 12);
+      e.pitZ = DELVE.deep / GRAVE_PIT.sink;
+      e._ax = null;
       return;
     }
     const late = D.t > DELVE.down + DELVE.max,
@@ -404,7 +502,7 @@ export function tickDelve(e, dt, ph) {
         dy = P.y - D.y,
         d = Math.hypot(dx, dy) || 1;
       if (GS.state === 'play' && d < DELVE.r && P.inv <= 0) {
-        hurtPlayer(e.dmg * 0.8, D.x, D.y, 'the Gravekeeper');
+        hurtPlayer(e.dmg * 0.6, D.x, D.y, 'the Gravekeeper');
         P.vx += (dx / d) * 420 * GK;
         P.vy += (dy / d) * 420 * GK;
       }

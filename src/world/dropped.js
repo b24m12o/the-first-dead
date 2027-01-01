@@ -38,6 +38,10 @@ THINGS.tyre.p = Array.from({ length: 12 }, (_, i) => {
   const a = (Math.floor(i / 2) / 6) * Math.PI * 2;
   return [Math.cos(a) * 10, Math.sin(a) * 10, i % 2 ? 3.3 : -3.3];
 });
+// (the hill's headstones, thrown off him who was under one: actors/bury.js)
+[[12, 3.4, 38], [11, 5, 64], [20, 3.4, 36], [12, 3.4, 37], [11, 11, 80], [12, 5, 65]].forEach(([w, d, h], k) => {
+  THINGS['st_grave' + k] = { p: box(w, d, h / 2).map(([x, y, z]) => [x, y, z + h / 2]), ring: 'logDown', mu: 1.6 };
+}); // prettier-ignore
 const FALL = 420,
   STEP = 1 / 120;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
@@ -208,7 +212,7 @@ export function droppedTick(dt) {
         if (!d.hits || thr('dropped', 120)) sfx[THINGS[d.n].ring](d.x, d.y);
         if (!d.hits) {
           dust(d.x, d.y, 4, 50, 1, 0.7);
-          if (!d.T.wood && d.n !== 'ivbag' && d.n !== 'tyre' && d.n !== 'gkstone')
+          if (!d.T.wood && d.n !== 'ivbag' && d.n !== 'tyre' && d.T.ring !== 'logDown' && d.n !== 'gkstone')
             sparks(d.x, d.y, [1, 0.85, 0.5], 5, 140);
           if (d.n === 'lantern' && d.lit && GS.state === 'play') firePool(d.x, d.y, 24, 6); // (its oil burns out)
         }
@@ -244,7 +248,7 @@ export function dropAll(e) {
         ],
         [rand(-2, 2), rand(-2, 2), rand(-1.5, 1.5)]
       );
-    if (d && n === 'lantern') d.lit = true;
+    if (d && n === 'lantern') d.lit = e.st !== 'buried'; // (gone out under the stone: bury.js)
   }
   return H.length > 0;
 }

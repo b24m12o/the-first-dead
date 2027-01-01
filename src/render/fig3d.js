@@ -726,7 +726,7 @@ void main(){
   float pit=1.0;
   if(vW.z<-0.6){ // under the street (climbing out of it): hidden, but down in a hole of its own (uHole: where, how wide, how deep), and there it's dark
     if(uHole.z<1.0) discard;
-    vec2 q=vW.xy-vec2(0.0,vW.z*uTl)-uHole.xy; float an=atan(q.y,q.x); if(uHole.w<0.0?abs(q.x)>17.5||abs(q.y)>37.0:length(q)>uHole.z*(1.0+0.05*sin(an*7.0)+0.05*sin(an*11.0+2.0))) discard; // (uHole.w under nothing: an open grave, ground.js)
+    vec2 q=vW.xy-vec2(0.0,vW.z*uTl)-uHole.xy; float an=atan(q.y,q.x); if(uHole.w<0.0?abs(q.x)>17.5||abs(q.y)>37.0||vW.z<uHole.w-2.0:length(q)>uHole.z*(1.0+0.05*sin(an*7.0)+0.05*sin(an*11.0+2.0))) discard; // (uHole.w under nothing: an open grave, ground.js, and nothing under its floor)
     pit=mix(0.05,0.8,smoothstep(-abs(uHole.w),0.0,vW.z)); }
   float a=vK.x;
   ${
@@ -5861,6 +5861,9 @@ const TYRE_R = 6.6, // (a car tyre, the model drawn at 0.66: its radius and half
 // can't: the picture draws
 const STREET_E = new Map();
 // (e: its own record, where there are too many of them to look up; sz: its scale upward)
+// a thing standing at a turned over on its foot, by fall (0 up, 1 lying) toward fa
+export const tipped = (fall, fa, a = 0, roll = 0) =>
+  fall > 0 ? mm(Rz(fa), mm(Ryb((fall * Math.PI) / 2), Rz(a - fa + roll * fall))) : Rz(a);
 export function drawStreet3D(name, x, y, a = 0, s = 1, fall = 0, fa = 0, roll = 0, z = 0, k = 0, e = null, sz = s) {
   if (!pick3dOn('st_' + name)) return false;
   const id = e ? '' : name + (k || Math.round(x) + ',' + Math.round(y));
@@ -5872,7 +5875,7 @@ export function drawStreet3D(name, x, y, a = 0, s = 1, fall = 0, fa = 0, roll = 
   e.x = x;
   e.y = y;
   poolReset();
-  const Rm = [...(fall > 0 ? mm(Rz(fa), mm(Ryb((fall * Math.PI) / 2), Rz(a - fa + roll * fall))) : Rz(a))];
+  const Rm = [...tipped(fall, fa, a, roll)];
   return drawPick3D(e, 'st_' + name, Rm, x, y, z, s, sz, GS.gA ?? 1, 9999);
 }
 // where a point of it is, up its own height h: (what stands on the top of a post, falling with it)
@@ -6763,6 +6766,19 @@ function giantPose(e, t) {
     wind = clamp(e.wind || 0, 0, 1),
     claw = clamp(e.claw || 0, 0, 1),
     heave = Math.sin(t * 7);
+  if (st === 'buried') {
+    // (face down over the edge of a grave, a stone across his back: he gets his arms under him and it lifts, and then he's up)
+    const p = e.push || 0;
+    return [
+      1.16 - 0.15 * p - 0.06 * Math.max(0, p - 1) ** 2,
+      0.07 * Math.sin(t * 3.1),
+      0.06 * Math.sin(t * 2.3),
+      0,
+      0,
+      300,
+    ];
+  }
+  if (st === 'tomb') return [lerp(1.16, 0.7, clamp((e.tombT || 0) / 0.9, 0, 1)), 0, 0.05 * Math.sin(t * 2), 0, 0, 60];
   if (e.stunT > 0) return [0.42, 0.12 * Math.sin(t * 2.6), 0.16 * Math.sin(t * 1.9), 0.16, 0, 45];
   if (st === 'chop' || st === 'gslam' || act === 'line')
     return e.stT > (st === 'chop' ? 0.15 : 0.12)
@@ -7346,7 +7362,7 @@ export function drawGiant3D(e) {
   if (G.beast) return drawBeast3D(e);
   if (e._f3 === frame) e._f3 = -1;
   if (!drawFig3D(e)) return false;
-  if (FIG.models[G.prop] && A.X && e.dying === undefined) {
+  if (FIG.models[G.prop] && A.X && e.dying === undefined && !e.bare) {
     const s = FIGK * G.k,
       X = A.X,
       Z = A.Z,
@@ -7911,7 +7927,7 @@ export function drawFig3D(e) {
   if (e.pit) {
     // (down in an open grave: on his own, with it round him)
     figFlush();
-    HOLE = [e.pit.x, e.pit.y, 1, -46];
+    HOLE = [e.pit.x, e.pit.y, 1, Math.min(-1, -46 * (1 - (e.pit.fill || 0)))]; // (the earth coming in over him)
     queue.push(e);
     qRow.push(e._r3);
     figFlush();

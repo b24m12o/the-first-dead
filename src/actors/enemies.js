@@ -218,9 +218,10 @@ export function makeEnemy(type, x, y) {
       e.sign = true;
     }
     if (e.btype === 'grave') {
-      e.hp *= 1.5; // long enough for his graves and his bell to matter
+      e.hp *= GS.pits.length ? 1 : 1.5; // (among the graves he can only be hurt while he's under a headstone: bury.js. Else, long enough for his bell to matter)
       e.maxHp = e.hp;
       e.mortT = 3;
+      if (GS.pits.length) e.dmg *= 0.5; // (twice as long a fight)
       e.lant = 1;
       e.lantHits = 0;
     }

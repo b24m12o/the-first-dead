@@ -126,6 +126,7 @@ const ALL = [
   'chief',
   'cornered',
   'grave',
+  'bury',
   'solid',
   'mend',
   'pz',

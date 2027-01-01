@@ -388,6 +388,51 @@ export function giantMove(e, t, key, fkT) {
       arm: { r: [0.75, 0.2, 0.25 + 0.2 * Math.sin(t * 6)], l: [0.75, 0.15, 0.25 - 0.2 * Math.sin(t * 6)] },
       haft: [0, 28, 8, 13, 0],
     };
+  if (st === 'buried') {
+    // (under a headstone: clawing at the grass ahead of him, one arm and then the other; then both hands flat, pushing)
+    const w = Math.min(1, e.push || 0),
+      c = Math.sin(t * 5.2),
+      to = (a, b) => a.map((v, i) => v + (b[i] - v) * w);
+    return {
+      ...go,
+      id: 'buried',
+      c: C.zidle,
+      t,
+      still: null,
+      arms: null,
+      fade: 0.16,
+      lean: 1,
+      tw: 1,
+      aw: 0.3,
+      arm: {
+        r: to([0.8 + 0.16 * c, 0.24, -0.1 - 0.12 * c], [0.5, 0.46, -0.5]),
+        l: to([0.8 - 0.16 * c, 0.24, -0.1 + 0.12 * c], [0.5, 0.46, -0.5]),
+      },
+      haft: [-24, 4, 8, 13, 0],
+    };
+  }
+  if (st === 'tomb') {
+    // (sliding down: reaching up out of it, and then not)
+    const u = e.tombT || 0,
+      c = Math.sin(t * 3.4);
+    return {
+      ...go,
+      id: 'tomb',
+      c: C.zidle,
+      t,
+      still: null,
+      arms: null,
+      fade: 0.3,
+      lean: 1,
+      aw: 0.3,
+      arm: {
+        r: [0.55 + 0.1 * c, 0.3, Math.min(0.75, u) + 0.1 * c],
+        l: [0.6 - 0.1 * c, 0.25, Math.min(0.6, u * 0.8) - 0.1 * c],
+      },
+      haft: null,
+      u: 14,
+    };
+  }
   if (st === 'brace')
     return {
       id: 'brace' + (X.n % 2),

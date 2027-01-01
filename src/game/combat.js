@@ -71,6 +71,7 @@ import { oxyBlast } from './oxygen.js';
 import { stoneBlast } from './headstones.js';
 import { chiefOut } from './hose.js';
 import { chiefHard, chiefTakes } from '../actors/chief-moves.js';
+import { BURY, graveHard, graveTakes, layToRest } from '../actors/bury.js';
 import { isBlock } from '../render/blocks.js';
 import { carAt, damageCar, firePool, fireball, flame, hitCar, ignite, smoke } from '../world/fire.js';
 import { makeNoise } from './noise.js';
@@ -83,7 +84,6 @@ import { TRAP, giveTraps, trapKitShow } from './traps.js';
 import { dropCarried, sporeBurst } from '../actors/specials.js';
 import { turnedDown } from '../actors/turned.js';
 import { climbFall } from '../actors/climb.js';
-import { PIT } from '../actors/grave-pits.js';
 import { bark, heroSay, nearestUp } from '../audio/barks.js';
 GS.HITB = null; // the player's bullet being resolved right now (gun family for boss armour)
 const CHOKE_W = { hunter: 4, lever: 3, pistol: 1.6 }; // so every gun can choke Patient Zero in a 1.3 s inhale
@@ -115,7 +115,7 @@ function bossDefense(e, dmg, src, hx, hy) {
   const df = Math.abs(angDiff(e.a, Math.atan2(hy - e.y, hx - e.x))),
     back = df > 1.75,
     front = df < 1.0,
-    open = e.recT > 0 || e.stunT > 0 || e.st === 'roar' || e.st === 'pit';
+    open = e.recT > 0 || e.stunT > 0 || e.st === 'roar' || e.st === 'pit' || e.st === 'buried';
   // the headstone roped to the Gravekeeper's back takes what's fired at it, until it breaks (bosses.js slabHit)
   const slab = bt === 'grave' && !e.slabGone && gun && back;
   let armor = false,
@@ -126,13 +126,9 @@ function bossDefense(e, dmg, src, hx, hy) {
     dmg *= 2;
     tag = tag || ['He burns well', '#ffb070'];
   } // the lantern oil on its coat
-  if (e.st === 'pit') {
-    dmg *= PIT.dmg;
-    tag = tag || ['Stuck', '#ffcf3a'];
-  } // down in an open grave to the chest, he can't turn a hit (actors/grave-pits.js)
   if (open) {
     dmg *= 1.3;
-    if (gun && back && !slab) {
+    if (gun && back && !slab && e.st !== 'buried') {
       dmg *= 1.5;
       crit = true;
       tag = ['Weak spot', '#ffcf3a'];
@@ -206,12 +202,21 @@ function bossDefense(e, dmg, src, hx, hy) {
     dmg *= 1.25;
     tankHit(e, dmg, hx, hy);
   } // the air pack on its back
+  else if (graveHard(e)) {
+    const pit = e.st === 'pit';
+    dmg *= pit ? BURY.pit : BURY.hard;
+    armor = true;
+    crit = false;
+    tag = pit ? ['Now knock the headstone over on him', '#ffcf3a'] : ['Bullets barely hurt him · bury him', '#9aa4ae'];
+    if (gun && thr('gkearth', 60)) chips(hx, hy, 2, [0.3, 0.23, 0.16], 3, 120); // (it's the hill that's on him that comes off)
+  }
   if (tag && (b || src === 'fire') && thr('btag' + tag[0], armor ? 3200 : 1600)) {
     floatText(e.x, e.y - (e.z || 0) - e.r - 34 * GK, tag[0], tag[1], 15);
     GS.texts[GS.texts.length - 1].nf = true;
     GS.texts[GS.texts.length - 1].life = 1.1;
   } // tells you what is working (above the boss, never faded by the cursor)
   if (bt === 'chief') dmg = Math.min(dmg, chiefTakes(e)); // (no more than a third of him each time he's out)
+  if (bt === 'grave') dmg = Math.min(dmg, graveTakes(e)); // (nor of the Gravekeeper, each time he's under a stone)
   return { dmg, armor, crit };
 }
 export const SHIELD_TURN = 2.1; // how fast a riot cop can swing its shield round to you (rad/s): circle faster than that and you are behind it
@@ -400,7 +405,7 @@ export function hurtEnemy(e, dmg, crit, kx, ky, kb = 1, src = 'bolt', hx, hy) {
       showStreak('Scream stopped', 'You shot it while it took a breath');
     }
   } // shoot it while it breathes in and it chokes
-  if (e.type === 'queen' && e.btype === 'grave' && e.lant && (src === 'bolt' || src === 'buddy')) {
+  if (e.type === 'queen' && e.btype === 'grave' && e.lant && !e.pit && (src === 'bolt' || src === 'buddy')) {
     const [lx, ly] = toWorld(e, -4, -39, e.sc || 1),
       la = Math.atan2(ly - e.y, lx - e.x),
       ha = Math.atan2(hy - e.y, hx - e.x);
@@ -974,7 +979,9 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
       e.kx = e.ky = 0;
       e.vz = src === 'boom' || imp > 330 * GK ? imp * 0.45 : 0;
     }
-    GS.corpses.push(e);
+    if (e.btype === 'grave' && (e.st === 'buried' || e.st === 'pit'))
+      layToRest(e); // (in the ground: that's where he stays)
+    else GS.corpses.push(e);
     {
       const cap = GS.horde && !GS.horde.done ? 70 : 50;
       if (GS.corpses.length > cap && (!remainsFull() || GS.corpses.length > cap + 80)) GS.corpses.shift(); // over-full: the oldest is painted into the ground; only with nothing drawing does one just go
@@ -1061,13 +1068,16 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
     }
   }
   GS.xp += src === 'truck' ? 0 : e.cvy && GS.P.ride ? e.xp * 0.5 : e.xp; // the bumper's kills are the driver's; your gun's pay half on a ride
-  const ac =
-    (big ? 3 : e.type === 'beetle' ? 0.4 : e.type === 'hopper' || e.type === 'wasp' ? 0.14 : 0.08) *
-    (INF(7) && !big ? 0.65 : 1) *
-    (S.scav ? 1.3 : 1);
+  const laid = e.dying === 99, // (in his grave: what he had on him is beside it)
+    lx = laid ? e.pit.x - TILE * 1.15 : e.x,
+    ac =
+      (big ? 3 : e.type === 'beetle' ? 0.4 : e.type === 'hopper' || e.type === 'wasp' ? 0.14 : 0.08) *
+      (INF(7) && !big ? 0.65 : 1) *
+      (S.scav ? 1.3 : 1);
   const ac2 = big ? ac : ac * 1.25 * ammoNeed() * (GS.wave <= 4 ? 1.25 : GS.wave >= 10 ? 0.8 : GS.wave >= 6 ? 1.2 : 1); // a little more early, before the drops can keep up with a new gun, and on the crowded nights of Route 9 and the quarry (waves.js crowdK); a little less late, when every calibre is stocked
   const lost = e.cvy && GS.P.ride; // shot from the back of a moving truck: whatever it drops stays on the road behind
-  for (let i = 0; i < (lost ? 0 : Math.floor(ac2) + (Math.random() < ac2 % 1 ? 1 : 0)); i++) dropAmmo(e.x, e.y, 1, 90); // fewer drops while you are well stocked
+  for (let i = 0; i < (lost ? 0 : Math.floor(ac2) + (Math.random() < ac2 % 1 ? 1 : 0)); i++)
+    dropAmmo(lx, e.y, 1, laid ? 30 : 90); // fewer drops while you are well stocked
   if (!lost && src !== 'truck' && !big) runDry(e);
   const hc =
     (big
@@ -1077,7 +1087,7 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
     (INF(4) && !big ? 0.5 : 1) *
     (e.horde ? (GS.RUN.hm ? 0.3 : 0.5) : 1); // a horde is hundreds of kills: it can't be hundreds of medkits too // like ammo: fewer medkits while you are healthy, more when you are hurt
   if (!lost && Math.random() < hc)
-    GS.pickups.push({ k: 'hp', v: 25, x: e.x, y: e.y, vx: rand(-60, 60), vy: rand(-60, 60), t: 0 });
+    GS.pickups.push({ k: 'hp', v: 25, x: lx, y: e.y, vx: rand(-60, laid ? 0 : 60), vy: rand(-60, 60), t: 0 });
   if (e.type === 'beetle' || big) {
     shake(big ? 0.8 : 0.3);
     GS.hitstop = Math.max(GS.hitstop, big ? 0.3 : 0.05);
@@ -1094,7 +1104,7 @@ export function killEnemy(e, dmg = 0, src = '', dx = 0, dy = 0, crit = false) {
       GS.mortars.length = 0;
       GS.warns.length = 0;
     }
-    for (let i = 0; i < 7; i++)
+    for (let i = 0; i < (laid ? 0 : 7); i++)
       GS.later.push({
         t: i * 0.14,
         fn: () => {

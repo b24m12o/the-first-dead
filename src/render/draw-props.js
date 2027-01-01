@@ -1,5 +1,6 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { heaveK } from '../actors/grave-pits.js';
+import { tombProps } from '../actors/bury.js';
 import { drawWeed, drawWeeds } from '../world/weeds.js';
 import { drawOpened } from '../world/opened.js';
 import { CAN } from '../game/traps.js';
@@ -478,7 +479,8 @@ export function drawCasters() {
   if (!GS.SHMODE) for (const e of victims) if (vis(e.x, e.y, 20)) push(e.y - 17, drawFlies, e); // (the town's dead too)
   for (const r of rats) if (vis(r.x, r.y, 20)) push(r.y, drawRat, r);
   for (const s of sheets) if (vis(s.x, s.y, 30)) push(s.y - 6, drawSheet, s); // (lying flat: under whoever walks over it)
-  if (GS.pits) for (const p of GS.pits) if (vis(p.x, p.y, 70)) push(p.y - 30, drawSpoil, p);
+  if (GS.pits) for (const p of GS.pits) if (!p.sunk && vis(p.x, p.y, 70)) push(p.y - 30, drawSpoil, p);
+  tombProps(push); // (the Gravekeeper under a headstone)
   for (const h of heaves()) if (vis(h.x, h.y, 40)) push(h.y - 6 - (1 - heaveK(GS.boss, h)) * 4, drawHeave, h);
   for (const c of crows) if (vis(c.x, c.y - c.z * 0.5, 60)) push(c.y + (c.z > 30 ? 60 + c.z : 0), drawCrow, c);
   {

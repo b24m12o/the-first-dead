@@ -1,4 +1,6 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { tickTomb } from '../actors/bury.js';
+import { inGrave } from '../actors/grave-pits.js';
 import { pieceTick } from '../render/pieces.js';
 import { boxTick } from './powerbox.js';
 import { GS } from '../core/gs.js';
@@ -41,6 +43,7 @@ export function tickWorld(dt) {
   updateAsh(dt);
   tickLife(dt); // crows, steam (life.js)
   updateFire(dt);
+  tickTomb(dt); // (the Gravekeeper, going into the ground: actors/bury.js)
   updateWeather(dt);
   if (GS.evac && GS.state !== 'play') updateEvac(dt);
   for (const q of GS.parts) {
@@ -75,6 +78,13 @@ export function tickWorld(dt) {
     if (q.vz !== undefined) {
       q.vz -= 600 * GK * dt;
       q.z += q.vz * dt;
+      if (q.z < (q.floor || 0) && GS.pits && GS.pits.length && !q.pc && inGrave(q.x, q.y)) {
+        // (over the edge of an open grave: down it, and gone in the dark)
+        q.floor = -1e4;
+        q.life = Math.min(q.life, 0.22);
+        q.vx *= 0.3;
+        q.vy *= 0.3;
+      }
       if (q.z < (q.floor || 0)) {
         if (q.k === 11) {
           q.life = 0;
@@ -111,6 +121,7 @@ export function tickWorld(dt) {
       (q.k === 3 || q.k === 4) &&
       q.life > 0 &&
       q.life < dt * 1.5 &&
+      q.floor !== -1e4 &&
       (GS.decals.length < 380 || q.reg === R.bonnet) && // (a street full of marks: no more chips, but a car's bonnet doesn't vanish)
       (q.stay || Math.random() < 0.35)
     ) {

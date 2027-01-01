@@ -480,7 +480,8 @@ function drawBlazes() {
       L = ALIGHT.get(e) || ALIGHT.set(e, big ? [{}, {}, {}] : [{}]).get(e);
     L.at = GS.time;
     L.forEach((q, i) => {
-      const R0 = big ? e.r * ((boss ? 0.42 : 0.72) - 0.06 * i) : Math.max(e.r, 8),
+      const low = e.pit ? 0.55 : 1, // (down in a grave: low, so the headstone coming over on him can be seen)
+        R0 = (big ? e.r * ((boss ? 0.42 : 0.72) - 0.06 * i) : Math.max(e.r, 8)) * low,
         a = (e.a || 0) + [2.6, 0.7, -1.9][i],
         d = big ? e.r * (boss ? 0.8 : 0.62) : 0;
       Object.assign(q, {
@@ -489,7 +490,7 @@ function drawBlazes() {
         z: (e.z || 0) + (big ? 6 + e.r * 0.8 : 8 + R0 * 0.9),
         a: R0 * (big ? 1.1 : 0.95),
         b: R0 * (big ? 0.95 : 0.8),
-        h: big ? 20 + R0 * 2 : 28 + R0 * 2,
+        h: (big ? 20 : 28) * low + R0 * 2,
         f: 2.4,
         ph: (e.id || 0) * 3.7 + i * 1.9,
         k: e.burnV * clamp(e.burn / 0.5, 0, 1),

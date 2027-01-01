@@ -10,7 +10,7 @@ import { PROP_K, TILT } from '../core/scale.js';
 import { R } from './atlas.js';
 import { MAS, drawRoof, roofUp } from './masonry.js';
 import { stoneShake } from '../game/ways-up.js';
-import { stoneOver } from '../game/headstones.js';
+import { stoneOver, stoneSlid } from '../game/headstones.js';
 import { drawStreet3D, figFlush, pick3dOn, streetTop } from './fig3d.js';
 import { GARAGE, LAYOUT, MH, MW, ROAD, RX, RY, TILE, cars, grid, houses, lamps, ttype } from '../world/map.js';
 import { OXY, PARK, PIT, inPool, onSpanT } from '../world/layouts.js';
@@ -76,7 +76,7 @@ export function drawGrave(i) {
       lx = (g.lx + sh * 0.022) * (1 - over),
       ly = g.ly * (1 - over) + over;
     if (g.kerb && !GS.SHMODE) drawStreet3D('gravekerb', g.x, g.y + 26, 0, 1, 0, 0, 0, 0, 'k' + i);
-    drawStreet3D('grave' + g.k, x, y, g.a, g.s, Math.hypot(lx, ly), Math.atan2(ly, lx), 0, 0, g.id);
+    drawStreet3D('grave' + g.k, x, y + stoneSlid(i), g.a, g.s, Math.hypot(lx, ly), Math.atan2(ly, lx), 0, 0, g.id);
     return;
   }
   const sc = g.sc,

@@ -11,6 +11,7 @@ import { EVOS, renderMods, upgradePool } from './upgrades.js';
 import { hideCallouts } from '../ui/callouts.js';
 import { banner } from './waves.js';
 import { begin } from '../ui/hangar.js';
+import { digPits } from '../actors/grave-pits.js';
 import { bossEntrance, bossName, fmtT } from './boss-flow.js';
 import { BOSS_J, STOPS, stopAt } from './route.js';
 const met = night => ((GS.meta.stats && GS.meta.stats.maxNight) || 0) >= night - 1; // got as far as that night in a run
@@ -20,7 +21,7 @@ export const PRACTICE_SET = [
   { bt: 'abom', name: 'Abomination', d: 'town' },
   { bt: 'chief', name: 'Fire Chief', d: 'highway', at: 'motel' }, // (at his own station: the fight's about its fire hose)
   { bt: 'roadkill', name: 'Roadkill', d: 'highway' },
-  { bt: 'grave', name: 'Gravekeeper', d: 'cemetery' },
+  { bt: 'grave', name: 'Gravekeeper', d: 'cemetery', at: 'hill' }, // (among the graves: the fight's about them)
   { bt: 'pz', name: 'Patient Zero', d: 'town' },
 ]
   .map(o => ({ ...o, night: at(o.bt) }))
@@ -95,6 +96,7 @@ export function startPractice(bt) {
   GS.interT = 99;
   GS.RUN.t0 = GS.time;
   GS.RUN.taken = 0;
+  if (bt === 'grave') digPits();
   bossEntrance(bt, true); // the same staged arrival as in a run, only sooner
 }
 export function practiceReport(won) {
@@ -109,7 +111,7 @@ export function practiceReport(won) {
     if (GS.P) GS.P.inv = 1e9;
   } // nothing left can take the win away
   GS.later.push({
-    t: won ? 2.5 : 0,
+    t: won ? (GS.tomb ? 3.8 : 2.5) : 0, // (the Gravekeeper's stone lies down on him first)
     fn: () => {
       if (won) GS.state = 'over';
       $('oWhy').textContent = 'Boss practice: nothing earned, nothing lost.';

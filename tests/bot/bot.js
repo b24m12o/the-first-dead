@@ -340,6 +340,68 @@ window.__bot2 = () => {
   };
 }
 
+// The Gravekeeper (actors/bury.js): bullets do nothing to him on his feet. Round to the far side of an open grave from him,
+// and hold off while he can see (kept off, he goes under and comes along the ground at you: across it); blind, gunfire
+// fetches him. In it, his headstone; under that, him
+{
+  const b2 = window.__bot2;
+  window.__bot2 = () => {
+    b2();
+    const p = GS.P,
+      q = GS.boss;
+    if (!p || GS.state !== 'play' || !q || q.dead || q.btype !== 'grave' || !(GS.pits || []).length) return;
+    const aim = (x, y) => {
+        pad.rx = (x - p.x) / 220;
+        pad.ry = (y - p.y) / 220;
+        pad.fire = true;
+      },
+      near = GS.warns.some(w => w.k !== 'friend' && (w.lane || Math.hypot(w.x - p.x, w.y - p.y) < w.r + 40)),
+      go = (x, y) => {
+        const dx = x - p.x,
+          dy = y - p.y,
+          l = Math.hypot(dx, dy) || 1;
+        pad.lx = pad.ly = 0;
+        if (l < 14) return;
+        for (const r of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1]) {
+          const c = Math.cos(r),
+            s = Math.sin(r),
+            bx = (dx * c - dy * s) / l,
+            by = (dx * s + dy * c) / l;
+          if (!solidPt(p.x + bx * 30, p.y + by * 30) && !solidPt(p.x + bx * 16, p.y + by * 16)) {
+            pad.lx = bx;
+            pad.ly = by;
+            break;
+          }
+        }
+      },
+      D = Math.hypot(q.x - p.x, q.y - p.y);
+    if (q.st === 'buried') {
+      aim(q.x, q.y);
+      if (!near) go(q.x + ((p.x - q.x) / D) * 110, q.y + ((p.y - q.y) / D) * 110);
+      return __kmApply();
+    }
+    if (q.st === 'pit') {
+      const g = stoneAt(headOf(q.pit)),
+        sd = p.x < q.x ? -1 : 1;
+      go(g.x + sd * 90, g.y + 4);
+      if (Math.abs(p.y - g.y) < 40 || p.y < g.y) aim(g.x, g.y - 8);
+      return __kmApply();
+    }
+    if (near) return;
+    const L = GS.pits
+        .filter(o => !o.filled && !o.sinks)
+        .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)),
+      o = L[0];
+    if (!o) return;
+    const bx = o.x - q.x,
+      by = o.y - q.y,
+      bl = Math.hypot(bx, by) || 1;
+    const far = q.blindT > 0 ? 95 : 150; // (while he can see: far enough off that he goes under)
+    go(o.x + (bx / bl) * far, o.y + (by / bl) * far);
+    __kmApply();
+  };
+}
+
 // The new moves, only when a test asks for them (window.__skills): the shove when they close round, the traps into
 // a crowd. What it did goes in __sk.
 {

@@ -54,6 +54,7 @@ import { arenaPhase, bossName } from '../game/boss-flow.js';
 import { chaseTarget } from '../game/chase.js';
 import { JETW, inJet } from '../game/hose.js';
 import { pitStep, tickDelve, tickPit } from './grave-pits.js';
+import { tickBuried } from './bury.js';
 const REAR_LOCK = 0.2; // a charge: its line is settled this long before it goes
 const FOOT_DUST = [0.42, 0.39, 0.35];
 export function updateQueen(e, dt, ux, uy, dist) {
@@ -77,7 +78,7 @@ export function updateQueen(e, dt, ux, uy, dist) {
       banner(ph === 1 ? `${bossName()} is hurt` : `${bossName()} is frenzied`, '', true); // (no how-to in the fight)
       sfx.roar(e.x, e.y);
       shake(0.4);
-      if (e.st !== 'pit' && e.st !== 'delve') {
+      if (e.st !== 'pit' && e.st !== 'delve' && e.st !== 'buried') {
         interruptBoss(e);
         e.st = 'roar';
         e.stT = 1.5;
@@ -446,6 +447,7 @@ export function updateQueen(e, dt, ux, uy, dist) {
   } // (broken off some way: never left down there)
   if (e.st === 'delve') return tickDelve(e, dt, ph); // under the hill (grave-pits.js)
   if (e.st === 'pit') return tickPit(e, dt); // in an open grave (grave-pits.js)
+  if (e.st === 'buried') return tickBuried(e, dt, ph); // and its headstone down on him (bury.js)
   if (e.st === 'act') {
     e.stT -= dt;
     if (e.actFace !== undefined) e.face = e.actFace;
@@ -469,7 +471,7 @@ export function updateQueen(e, dt, ux, uy, dist) {
       e.hx2 = NOISE.x;
       e.hy2 = NOISE.y;
     }
-    if (e.blindT <= 0) showStreak('He found you', 'His lantern is broken, but he knows where you are now');
+    if (e.blindT <= 0) showStreak('He found you', 'He can’t be fooled by gunfire now');
     else if (dist > 130 * GK) {
       const tx = e.hx2 ?? e.x,
         ty = e.hy2 ?? e.y,

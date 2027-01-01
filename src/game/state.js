@@ -32,6 +32,7 @@ GS.bangs = [];
 GS.balls = [];
 GS.whiteFlash = 0;
 GS.freshGraves = [];
+GS.tomb = null; // (the Gravekeeper, going into the ground for good: actors/bury.js)
 GS.pits = []; // the Gravekeeper's open graves (actors/grave-pits.js)
 GS.enemies = [];
 GS.corpses = [];

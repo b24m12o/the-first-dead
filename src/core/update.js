@@ -121,6 +121,7 @@ import { leaveStop } from '../game/night-flow.js';
 import { hatchFor, openHatch, tickHatches } from '../world/sewers.js';
 import { cameUp, wayUp } from '../game/ways-up.js';
 import { graveShut, tickStones } from '../game/headstones.js';
+import { tickSinking } from '../actors/bury.js';
 import { makePinned } from '../actors/idle.js';
 import { DASH, landShove } from '../game/abilities.js';
 // Bodies shove each other apart, the lighter giving way. A fine grid of its own (cells as wide as two walkers) in flat
@@ -468,6 +469,7 @@ export function update(dt) {
   tickGuard(dt); // the Guard's post at Mill River
   tickOxygen(dt); // St. Mary's oxygen
   tickStones(dt); // the hill's headstones, going over
+  tickSinking(dt); // and its graves, falling in
   tickHose(dt); // the fire station's hose
   tickStation(dt); // the gas station's tanks, once a pump has blown
   tickHatches(dt);
