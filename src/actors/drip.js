@@ -43,7 +43,7 @@ export const DRIP = {
   clang: 0.02,
   spear: 0.05,
   reach: 300,
-  lane: 64,
+  lane: 88,
   hold: [6.5, 6, 7],
   rest: 7,
   work: [0.65, 0.15],
@@ -402,7 +402,7 @@ export function throwAt(e) {
     bs = 1e9;
   for (let i = 0; GS.mag && i < 72; i++) {
     const a = (i / 24) * Math.PI * 2,
-      r = 190 + Math.floor(i / 24) * 45,
+      r = 170 + Math.floor(i / 24) * 35,
       x = SCAN.x + Math.cos(a) * r,
       y = SCAN.y + Math.sin(a) * r;
     if (x < 3 * TILE || y < 3 * TILE || x > WW - 3 * TILE || y > WH - 3 * TILE || !clearAt(x, y, 26)) continue;
@@ -413,7 +413,7 @@ export function throwAt(e) {
     if ((off < 42 && ahead) || !los(x, y, SCAN.x, SCAN.y)) continue;
     // (south of it, by choice: the switch is on that side)
     const far = Math.hypot(x - e.x, y - e.y),
-      s = Math.abs(far - 210) + (y < SCAN.y + 90 ? 260 : 0) + Math.abs(r - 235) * 0.4;
+      s = Math.abs(far - 210) + (y < SCAN.y + 90 ? 260 : 0) + Math.abs(r - 190) * 1.2; // (and near the scanner: from further off the line was long, and he wandered off it for a minute)
     if (s < bs) (bs = s), (best = [x, y]);
   }
   return best || [e.x + Math.cos(a0) * 46 * GK, e.y + Math.sin(a0) * 46 * GK];
@@ -446,18 +446,18 @@ export function drawLine() {
       dx = SCAN.x - x,
       dy = SCAN.y - y,
       l = Math.hypot(dx, dy) || 1,
-      n = Math.round(l / 4.5),
+      n = Math.round(l / 2.6),
       on = inLine(e) ? 1 : 0;
     d.lit = (d.lit ?? 0) + (on - (d.lit ?? 0)) * 0.15;
     for (let i = 0; i < n; i++) {
       const q = ((i * 0.618034) % 1) * 1,
         u = (i / n + GS.time * (0.05 + 0.02 * q)) % 1,
-        w = (((i * 0.7548777) % 1) - 0.5) * 13,
+        w = (((i * 0.7548777) % 1) - 0.5) * (16 + 22 * (1 - u)),
         k = Math.min(1, u * 7, (1 - u) * 5),
         px = x + dx * u - (dy / l) * w,
         py = y + dy * u + (dx / l) * w,
-        b = (0.35 + 0.65 * Math.sin(GS.time * 5 - u * 22 + q) ** 2) * k * (0.7 + 1.1 * d.lit),
-        s = 0.14 + 0.16 * q;
+        b = (0.6 + 0.4 * Math.sin(GS.time * 5 - u * 22 + q) ** 2) * k * (2.2 + 3 * d.lit),
+        s = 0.28 + 0.24 * q;
       quad(i % 3 ? REG.chip : REG.rockchip, px, py, Math.atan2(dy, dx) + (q - 0.5), s * 1.5, s * 0.7, 0.7, 0.75, 0.85, k, 0.25 * b, 0.55 * b, 0.95 * b, 0); // prettier-ignore
     }
   }

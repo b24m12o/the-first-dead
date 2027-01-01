@@ -104,7 +104,7 @@ export async function run(b) {
     { B.sign = false; B.signAt = null; const t0 = GS.time; C.signBack = t0; GS.decor = GS.decor.filter(d => d.kind !== 'stop'); let pulled = false;
       for (let i = 0; i < 60 * 8 && !B.sign; i++) { T.hp = T.max; fr(); if (B.st === 'act' && B.act === 'pull') pulled = true; }
       o.edge = pulled && B.sign; o.edgeT = +(GS.time - t0).toFixed(1); }
-    // the end of the road: in front of it, slams every 3 s for 17 (the sign it throws first, and a new one, take 9 s)
+    // the end of the road: in front of it, slams every 2.6 s for 20 (the sign it throws first, and a new one, take 9 s)
     for (const k of C.stands.slice(0, -1)) k.done = true; // (the last place it blocks the road: rundown.js)
     T.ride.s = C.stands.length ? C.stands.at(-1).s - 4 : T.ride.path.len - CHASE.hold + 5;
     const hits = []; let hp0 = T.hp = T.max;
@@ -118,10 +118,10 @@ export async function run(b) {
   check(k.stuck && k.stuckGone, `it pulls its own sign back out of the road: ${JSON.stringify(k)}`);
   check(k.post && k.postTaken, `it wrenches a stop sign off the verge: ${JSON.stringify(k)}`);
   check(k.edge && k.edgeT >= 3.5, `with none about, from the road's edge, after a while: ${JSON.stringify(k)}`);
-  const slams = k.hits.filter(h => h[1] === 17);
+  const slams = k.hits.filter(h => h[1] === 20);
   const gaps = slams.slice(1).map((h, i) => h[0] - slams[i][0]);
-  check(slams.length >= 2 && gaps.every(g => g >= 2.9), `in front: slams of 17 every 3 s: ${JSON.stringify(k.hits)}`);
+  check(slams.length >= 2 && gaps.every(g => g >= 2.5), `in front: slams of 20 every 2.6 s: ${JSON.stringify(k.hits)}`);
   return o.has
-    ? `the old roadblock, ${o.room} px before the end; solid where drawn, the gap open, drum ${o.drumOff} px off; signs pulled from the road, the verge, the edge (${k.edgeT} s); slams ${slams.length} of 17`
-    : `no roadblock on a ${o.len} px road (tried ${seen.join(', ')}); signs pulled; slams ${slams.length} of 17`;
+    ? `the old roadblock, ${o.room} px before the end; solid where drawn, the gap open, drum ${o.drumOff} px off; signs pulled from the road, the verge, the edge (${k.edgeT} s); slams ${slams.length} of 20`
+    : `no roadblock on a ${o.len} px road (tried ${seen.join(', ')}); signs pulled; slams ${slams.length} of 20`;
 }

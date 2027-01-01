@@ -22,6 +22,7 @@ import { STUCK, baitCar, caught, goHook, runDown } from '../actors/stuck.js';
 // open road between two of them; back: how far he backs up, and the speeds he does it all at (px/s, and /s)
 export const RUNOVER = { gap: 178, off: 82, front: 250, first: 540, last: 400, apart: 400, back: 74, backV: 100, goV: 300, acc: 430, after: 120 }; // prettier-ignore
 const TLH = 63; // (the truck's half length, and its ram's nose past that)
+const HEED = [0, 1.4, 2.8]; // how long an alarm screams before it turns on the car, by how often it's been run down
 
 // ---- where ----
 const at = (path, s) => {
@@ -223,7 +224,8 @@ export function tickStands(dt, T, r, e, say) {
   }
   if (c.alarm > 0 && !caught(e) && e.st !== 'hook') {
     c.alarm = Math.max(c.alarm, 3);
-    if (e.st === 'move' || e.st === 'act') goHook(e, c, c.x - K.nx * (STUCK.head + 50), c.y - K.ny * (STUCK.head + 50)); // prettier-ignore
+    K.rang = K.rang ?? C.t; // (the second time it's slower to fall for it, the third time slower still: it goes on at the cab)
+    if (C.t - K.rang >= HEED[Math.min(2, C.runs)] && (e.st === 'move' || e.st === 'act')) goHook(e, c, c.x - K.nx * (STUCK.head + 50), c.y - K.ny * (STUCK.head + 50)); // prettier-ignore
   }
   if (e.st === 'stuck' && e.hook.car === c && !C.ram) {
     if (!K.caught) {
@@ -297,7 +299,7 @@ export function ramDrive(dt, T, r, honk) {
   C.ram = null;
   C.runs = (C.runs || 0) + 1;
   C.signBack = GS.time + 4.5;
-  C.atkT = Math.max(C.atkT, 3.5);
+  C.atkT = Math.max(C.atkT, 2.5);
   T.flash = 0.18;
   r.v = G.after;
   if (dead) {
@@ -322,7 +324,7 @@ export const roadLine = k => {
     e = GS.boss;
   if (!K || !e || e.dead) return null;
   if (e.st === 'stuck') return `Truck ${k}% · it is stuck · he runs it down`;
-  if (K.car.alarm > 0) return `Truck ${k}% · it’s after the car alarm`;
+  if (K.car.alarm > 0) return e.st === 'hook' ? `Truck ${k}% · it’s after the car alarm` : `Truck ${k}% · the alarm is on · it will turn on the car`; // prettier-ignore
   if (GS.RUN.chase.hold || baitMark()) return `Truck ${k}% · shoot the parked car to set off its alarm`;
   return null;
 };
