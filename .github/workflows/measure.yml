@@ -8,10 +8,13 @@ jobs:
   win:
     runs-on: windows-latest
     timeout-minutes: 15
-    strategy: { matrix: { set: ['DEAD,DEADq,ODD,ODDq', 'LIVE,GEAR,CAR,THING,ground'] } }
+    strategy: { matrix: { how: [{ v: '2', t: '' }, { v: '1', t: '1' }] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: node diag/var.mjs ${{ matrix.set }}
+      - run: npm run build
+      - run: node tools/web/stage.mjs
+      - run: node diag/win.mjs 100
+        env: { VISITS: '${{ matrix.how.v }}', TRACE: '${{ matrix.how.t }}' }
