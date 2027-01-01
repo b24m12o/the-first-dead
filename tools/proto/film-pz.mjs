@@ -22,7 +22,10 @@ const OUT = process.argv[2],
   [W, H] = arg('--size', '960x720').split('x').map(Number);
 // secs; start: how it begins (e him, P you, M the scanner); step: done each sixtieth; cam: what the camera's on
 const box = 'P.x = SCAN.box[0]; P.y = SCAN.box[1]; P.vx = P.vy = 0;',
-  aim = 'P.aimA = Math.atan2(e.y - P.y, e.x - P.x);',
+  // (looking at him, and shooting while he's held: with --hud)
+  aim = HUD
+    ? 'mouse.seen = true; mouse.x = (e.x - cam.x) * ZOOM; mouse.y = (e.y - 14 - cam.y) * ZOOM; mouse.down = e.st === "held" || e.st === "nailed"; if (P.gun !== "rifle") { P.owned.push("rifle"); equip("rifle", true); } P.mag.rifle = 30;'
+    : 'P.aimA = Math.atan2(e.y - P.y, e.x - P.x);',
   change =
     'e.ph = 1; e.hp = e.maxHp * 0.32; for (let i = 0; i < 400 && !(e.mut && GS.state === "play"); i++) __sim(1); ',
   quiet = 'e.scrT = e.swT = e.spT = e.k2T = e.tailT = e.pnT = 9; e.swingCd = GS.time + 9;',

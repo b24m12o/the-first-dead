@@ -79,7 +79,9 @@ export function updateQueen(e, dt, ux, uy, dist) {
     G = e.giant;
   if (ph !== e.ph) {
     if (e.ph >= 0) {
-      banner(ph === 1 ? `${bossName()} is hurt` : `${bossName()} is frenzied`, '', true); // (no how-to in the fight)
+      if (!(bt === 'pz' && ph === 2 && GS.mag))
+        // (there what it does with its stand is the news: boss-flow.js pzChange)
+        banner(ph === 1 ? `${bossName()} is hurt` : `${bossName()} is frenzied`, '', true); // (no how-to in the fight)
       sfx.roar(e.x, e.y);
       shake(0.4);
       if (e.st !== 'pit' && e.st !== 'delve' && e.st !== 'buried' && !caught(e) && !plugged(e) && !onMag(e)) {
