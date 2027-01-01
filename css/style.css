@@ -2702,17 +2702,19 @@ input[type='range']:focus-visible {
 }
 #ldName {
   position: relative;
-  width: max-content; /* (the rail is narrower than the name: the light went along the rail's width and "Dead" never lit) */
   color: #1d2124;
   text-shadow: none;
 }
 #ldName > span {
   color: #2c1614;
 }
-/* (wider than the words by its padding, so that the light has a soft edge past either end of them) */
+/* (as wide as the words, not as the rail, which they run out of: "Dead" never lit. And wider by its padding, so that the
+   light has a soft edge past either end of them) */
 .ldlit {
   position: absolute;
-  inset: -40px;
+  top: -40px;
+  left: -40px;
+  width: max-content;
   padding: 40px;
   color: #f3ead8;
   mask-image: linear-gradient(

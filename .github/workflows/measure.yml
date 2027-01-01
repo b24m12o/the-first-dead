@@ -17,4 +17,4 @@ jobs:
       - run: npm run build
       - run: node tools/web/stage.mjs
       - run: node diag/win.mjs 100
-        env: { VISITS: '${{ matrix.how.v }}', TRACE: '' }
+        env: { VISITS: '${{ matrix.how.v }}', TRACE: '1' }
