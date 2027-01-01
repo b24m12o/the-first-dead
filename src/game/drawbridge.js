@@ -255,13 +255,20 @@ export function spanMark() {
     P = GS.P;
   if (B && P && askBridge() && !B.stay && B.st === 'down')
     return B.near
-      ? { x: B.x, y: B.y - 8, col: '#9fe0a8', low: true, label: 'STAND STILL', f: Math.max(0.01, B.work) }
+      ? {
+          x: B.x,
+          y: B.y - 8,
+          col: '#9fe0a8',
+          low: true,
+          label: B.work > 0.02 ? 'RAISING THE BRIDGE' : 'STAND STILL',
+          f: Math.max(0.01, B.work),
+        }
       : {
           x: B.x,
           y: B.y - 8,
           col: '#9fe0a8',
-          label: 'RAISE THE BRIDGE BEHIND YOU',
-          on: 'STAND HERE · RAISE IT BEHIND YOU',
+          label: 'RAISE THE BRIDGE?',
+          on: 'STAND HERE TO RAISE IT · OR WALK ON',
         };
   if (!B || !P || !live()) return null;
   const d = Math.hypot(P.x - B.x, P.y - B.y),
@@ -277,7 +284,7 @@ export function spanMark() {
       label: left > 0 ? `BRIDGE UP · ${Math.ceil(left)} S` : 'BRIDGE COMES DOWN',
     };
   }
-  if (B.rest > 0) return d < 200 ? { ...m, col: '#c8c2b4', label: `READY IN ${Math.ceil(B.rest)} S` } : null;
+  if (B.rest > 0) return d < 200 ? { ...m, col: '#c8c2b4', label: `BRIDGE READY IN ${Math.ceil(B.rest)} S` } : null;
   if (B.near) return { ...m, label: B.work > 0.02 ? 'RAISING THE BRIDGE' : 'STAND STILL', f: Math.max(0.01, B.work) };
   return d < 330 || (GS.horde && GS.horde.spawned && !GS.horde.done)
     ? { ...m, label: 'RAISE THE BRIDGE', on: 'STAND HERE · RAISE THE BRIDGE' }

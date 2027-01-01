@@ -221,6 +221,7 @@ export function tickWorld(dt) {
   keepIf(GS.hitDirs, h => h.life > 0);
   if (GS.streakT > 0) {
     GS.streakT -= dt;
+    if (GS.streakCur && GS.streakCur[2] && !GS.streakCur[2]()) GS.streakT = Math.min(GS.streakT, 0.05); // (no longer so)
     if (GS.streakT <= 0) {
       $('streak').classList.remove('show');
       GS.streakCur = null;

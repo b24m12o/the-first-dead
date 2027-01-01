@@ -22,6 +22,7 @@ import { STUCK, baitCar, caught, goHook, runDown } from '../actors/stuck.js';
 // open road between two of them; back: how far he backs up, and the speeds he does it all at (px/s, and /s)
 export const RUNOVER = { gap: 178, off: 82, front: 250, first: 540, last: 400, apart: 400, back: 74, backV: 100, goV: 300, acc: 430, after: 120 }; // prettier-ignore
 const TLH = 63; // (the truck's half length, and its ram's nose past that)
+export const DRUM_IN = 520; // from how far off the drum in a roadblock is pointed out
 const HEED = [0, 1.4, 2.8]; // how long an alarm screams before it turns on the car, by how often it's been run down
 
 // ---- where ----
@@ -219,7 +220,7 @@ export function tickStands(dt, T, r, e, say) {
   C.hold = C.front && r.s >= K.s - 14 && !C.ram;
   if (C.hold && !K.told) {
     K.told = true;
-    showStreak('It blocks the road', 'Shoot the car beside it · the alarm pulls it in', true);
+    showStreak('It blocks the road', 'Shoot the car beside it · the alarm pulls it in', true, () => !K.rang && !K.done);
     say(['block', 'again', 'last'][Math.min(2, C.runs)]);
   }
   if (c.alarm > 0 && !caught(e) && e.st !== 'hook') {
@@ -230,7 +231,7 @@ export function tickStands(dt, T, r, e, say) {
   if (e.st === 'stuck' && e.hook.car === c && !C.ram) {
     if (!K.caught) {
       K.caught = true;
-      showStreak('It is stuck in the car', 'Hold on · he runs it down', true);
+      showStreak('It is stuck in the car', 'Hold on · he runs it down', true, () => !K.done);
     }
     // standing there, he backs up for it; still coming, he just keeps going
     const room = K.s - r.s;
@@ -306,12 +307,24 @@ export function ramDrive(dt, T, r, honk) {
     C.body = e;
     killEnemy(e, 999, 'truck', c, s);
     C.say('flat');
-  } else showStreak('Run down', left > 2 ? 'It’s getting up · twice more' : 'It’s getting up · once more', true);
+  } else
+    showStreak('The truck hit it', `It is getting up · hit it ${left > 2 ? 'two more times' : 'one more time'}`, true);
   sfx.signClang(e.x, e.y);
   return true;
 }
+// wrecks across the road ahead, and the fuel drum among them that's to be shot: the next thing to do, unless there's a
+// car to be rid of it with before them (chase.js)
+export function drumMark() {
+  const T = GS.truck,
+    r = GS.RUN && GS.RUN.chase && GS.P.ride && T && T.ride,
+    B = r && r.block;
+  if (!B || !(B.hp > 0) || !B.drum || B.drum.dead || B.s - r.s > DRUM_IN) return null;
+  const K = stand();
+  return K && K.s < B.s && baitUp() ? null : B.drum;
+}
 // what the car's for, on the screen: only while it's wanted
-export function baitMark() {
+export const baitMark = () => (drumMark() ? null : baitUp());
+function baitUp() {
   const C = GS.RUN && GS.RUN.chase,
     K = stand(),
     e = GS.boss;
@@ -322,6 +335,7 @@ export function baitMark() {
 export const roadLine = k => {
   const K = stand(),
     e = GS.boss;
+  if (drumMark()) return `Truck ${k}% · shoot the fuel drum to clear the road`;
   if (!K || !e || e.dead) return null;
   if (e.st === 'stuck') return `Truck ${k}% · it is stuck · he runs it down`;
   if (K.car.alarm > 0) return e.st === 'hook' ? `Truck ${k}% · it’s after the car alarm` : `Truck ${k}% · the alarm is on · it will turn on the car`; // prettier-ignore

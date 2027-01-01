@@ -36,7 +36,7 @@ export async function run(b) {
       C.comeT = 1e9; // (no Roadkill for this part)
       const seen0 = new Set(GS.enemies.map(z => z.id));
       for (let i = 0; i < 60 * 80 && !B.on; i++) { T.hp = T.max; fr(); }
-      o.on = B.on;
+      o.on = B.on; o.drumSaid = [!!drumMark(), baitMark()];
       // stood at the wrecks: once the horn's rush is out, nobody new off the side streets
       let fresh = 0, ids = new Set(GS.enemies.map(z => z.id)), outT = 0;
       for (let i = 0; i < 60 * 30 && B.hp > 0; i++) { T.hp = T.max; fr(); outT = r.rush > 0 ? 0 : outT + 1 / 60; for (const z of GS.enemies) if (!ids.has(z.id)) { ids.add(z.id); if (outT > 1 && r.v < 8) fresh++; } } // (a second after the horn's rush is out)
@@ -71,6 +71,10 @@ export async function run(b) {
   if (o.has) {
     check(o.same, `the ride takes the roadblock that stood there all day: ${JSON.stringify(o)}`);
     check(o.room >= 450, `room after it before the end of the road: ${o.room} px`);
+    check(
+      o.drumSaid[0] && !o.drumSaid[1],
+      `stopped by it, it's the drum that's pointed at, not a car: ${JSON.stringify(o)}`
+    );
     check(o.on && o.push > 40, `the truck reaches it and rams it apart: ${JSON.stringify(o)}`);
     check(o.fresh <= 2, `nobody new off the side streets while it stands there: ${o.fresh}`);
     check(

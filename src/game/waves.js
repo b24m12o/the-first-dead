@@ -1,6 +1,6 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { farBank, riverBetween } from './drawbridge.js';
-import { requeueStreak, seatBig } from '../ui/callouts.js';
+import { dots, requeueStreak, seatBig } from '../ui/callouts.js';
 import { pitSpot } from './setpieces.js';
 import { flow, reachPt } from '../world/nav.js';
 import { GS } from '../core/gs.js';
@@ -236,7 +236,7 @@ export function banner(t, sub, red, dur = 2.2) {
     $('streak').classList.remove('show');
   }
   const b = $('banner');
-  b.innerHTML = `${t}<small>${sub}</small>`;
+  b.innerHTML = dots(`${t}<small>${sub}</small>`);
   b.classList.toggle('red', !!red);
   seatBig(b);
   b.classList.add('show');

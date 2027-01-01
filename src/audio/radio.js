@@ -340,19 +340,18 @@ export const STORY_J = {
   ],
   11: ['Hawk', 'Nothing from the convoy. I will look for their lights on the way in. You just hold.'],
   12: [
-    ...AMBULANCE,
-    [
-      'Hawk',
-      'The road climbs from the bridge to Hollow Hill. The hospital is over the top of it. Walk up before dark.',
-    ],
+    // (where to go first; then what to do about the bridge before you go, deeds.js; the story on the way up)
+    'Hawk',
+    'The road climbs from the bridge to Hollow Hill. The hospital is over the top of it. Walk up before dark.',
+    AMBULANCE,
   ],
   13: ['Reyes', () => (bridgeWas('up') ? RADIO.deed.dawn13 : STORY[13][1])],
   14: [
-    ...DANIEL,
-    [
-      'Reyes',
-      'There is a truck in a garage on the hill, but the engine is cold. Keep the dead off it until it starts, and drive up to the hospital, nine.',
-    ],
+    // (what to do first: it was said as you already held the garage)
+    'Reyes',
+    'There is a truck in a garage on the hill, but the engine is cold. Keep the dead off it until it starts, and drive up to the hospital, nine.',
+    DANIEL.slice(0, 2),
+    ...DANIEL.slice(2),
   ],
 };
 // the first dawn at each stop on the road, by its place in route.js
@@ -626,17 +625,18 @@ export function radioKey() {
   sr.stop(t + 0.2);
 } /* just the click and burst of a handset keying up */
 // opt: { story } a line of the run's story (held over to the next dawn, never said into a fight it isn't about);
-// { keep } about the coming night, so it's still worth saying once the night has begun
+// { keep } about the coming night, so it's still worth saying once the night has begun; { at } said as the so many-th from
+// now, ahead of what's waiting; { ok } for as long as it's so: not said any more once it isn't
 export function radio(line, who, pri = 1, opt = null) {
   if (!line) return;
   if (inFight() && pri < 2 && GS.time - (GS.nightT0 ?? -99) > 8) return; // once a night is under way the radio keeps quiet, but for the story and the bosses
-  GS.radioQ.push({
+  GS.radioQ.splice(opt?.at ?? GS.radioQ.length, 0, {
     t: line,
     who: who || (GS.RUN && GS.RUN.voice) || 'Reyes',
     pri,
-    at: GS.time,
     ph: GS.radioPh || 'dawn',
     ...opt,
+    at: GS.time,
   });
   while (GS.radioQ.length > 4) {
     let k = 0;
@@ -684,7 +684,7 @@ export function radioPhase(ph) {
   GS.radioQ = GS.radioQ.filter(q => {
     if (q.ph === ph || q.keep) return true;
     if (q.story && ph === 'night') {
-      held.push({ ...q, ph: 'dawn' });
+      if (!q.ok) held.push({ ...q, ph: 'dawn' }); // (what was asked of you there is behind you)
       return false;
     }
     return ph === 'dawn' && q.pri >= 2 && GS.time - q.at < 8;
@@ -739,6 +739,7 @@ export function radioTick(dt) {
   // (nor is a place's, with a boss come up while it waited, or half a minute on: you're told when you're next there)
   while (GS.radioQ.length && GS.radioQ[0].place && (bossOn() || fightOver() || GS.time - GS.radioQ[0].at > 30))
     delete (GS.RUN.told || {})[GS.radioQ.shift().place];
+  while (GS.radioQ.length && GS.radioQ[0].ok && !GS.radioQ[0].ok()) GS.radioQ.shift();
   if (!GS.radioQ.length) return; // a tip that waited too long is no longer about anything
   const q = (GS.radioCur = GS.radioQ.shift()),
     l = typeof q === 'string' ? q : q.t,

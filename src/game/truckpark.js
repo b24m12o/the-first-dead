@@ -654,7 +654,7 @@ export function parkMarks() {
   if (!GS.park || !live()) return [];
   return GS.park.cold
     .filter(c => c.st === 'dry')
-    .map(c => ({ x: c.x, y: c.y, col: '#ffb35c', label: 'TRAILER', far: true }));
+    .map(c => ({ x: c.x, y: c.y, col: '#ffb35c', label: 'TRAILER ABOUT TO OPEN', far: true }));
 }
 
 // ---- drawn ----

@@ -19,7 +19,8 @@ const FROM = +arg('from', 1),
   SAVES = arg('saves', ''), // dawns to start from
   SAVE = arg('save', ''), // only play, drawing nothing, and keep every dawn
   SEED = +arg('seed', 1),
-  MOST = +arg('most', 3);
+  MOST = +arg('most', 3),
+  EACH = +arg('each', 14); // (so many pictures of a night at the most)
 mkdirSync(OUT, { recursive: true });
 await testPage();
 const js = f => readFileSync(join(ROOT, 'tools/sim', f), 'utf8');
@@ -75,7 +76,7 @@ await ev(`(() => {
     if (m && m !== marks) { marks = m; due.push([T + 1, 'to do: ' + m]); }
     while (due.length && due[0][0] < T - 3) due.shift();
     const go = due.length && due[0][0] <= T ? due.shift()[1] : T - last > 22 ? 'nothing new' : '';
-    if (!go || T - last < 2.5 || n[w] >= 14) { if (go && n[w] < 14) due.unshift([T + 0.5, go]); return; }
+    if (!go || T - last < 2.5 || n[w] >= ${EACH}) { if (go && n[w] < ${EACH}) due.unshift([T + 0.5, go]); return; }
     last = T; n[w]++; document.body.dataset.st = GS.state; if (GS.state === 'play') updateHud(); render(); await __keep(GS.wave + (GS.nightDone ? 0.5 : 0), +T.toFixed(1), go);
   };
   return 1; })()`);

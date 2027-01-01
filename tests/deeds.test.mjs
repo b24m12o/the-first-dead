@@ -24,7 +24,7 @@ export async function run(b) {
       await go(`${setup('main', 2)} const E = GS.deed; o.has = !!E && E.k === 'shop'; if (!o.has) return JSON.stringify(o);
       at(P.x, P.y, 5); o.sealed = !!grid[Math.floor(E.door.y / TILE) * MW + Math.floor(E.door.x / TILE)];
       const tx = Math.floor(E.door.x / TILE), ty = Math.floor(E.door.y / TILE); deedShot(tx, ty, { dmg: 99 }); o.byNight = E.st;
-      dawn(); fr(5); o.asked = GS.RUN.deeds.insulin; o.said = said(RADIO.deed.insulin); o.mark = marks().includes('PHARMACY');
+      dawn(); fr(5); o.asked = GS.RUN.deeds.insulin; o.said = said(RADIO.deed.insulin); o.first = ((GS.radioT > 0 && GS.radioCur) || GS.radioQ[0] || {}).t === RADIO.deed.insulin; o.mark = marks().includes('PHARMACY');
       o.can = reachPt(E.door.x, E.door.y + TILE); const n0 = GS.enemies.length;
       for (let i = 0; i < 9 && E.st === 'shut'; i++) deedShot(tx, ty, { dmg: 16 }); at(E.door.x, E.door.y + 60, 3);
       o.st = E.st; o.open = !grid[ty * MW + tx]; o.inside = GS.enemies.filter(e => e.y < E.door.y && e.y > E.h.y * TILE).length; o.rung = !!E.rung;
@@ -33,7 +33,7 @@ export async function run(b) {
       GS.RUN.moveOut = 'foot'; deedsLeave(); o.after = GS.RUN.deeds.insulin;`);
     check(r.has && r.sealed && r.byNight === 'shut', `the pharmacy should be chained shut: ${JSON.stringify(r)}`);
     check(
-      r.asked === 'asked' && r.said && r.mark && r.can,
+      r.asked === 'asked' && r.said && r.first && r.mark && r.can,
       `the dawn asks for it, and says where: ${JSON.stringify(r)}`
     );
     check(r.st === 'open' && r.open && r.inside >= 3 && r.rung && r.way, `the chain, the alarm, the dead inside: ${JSON.stringify(r)}`); // prettier-ignore

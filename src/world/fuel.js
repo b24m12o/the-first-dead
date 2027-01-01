@@ -46,9 +46,24 @@ export function tickFuel(dt) {
         firePool(c.x + Math.cos(g) * 52, c.y + Math.sin(g) * 40, 26 + 14 * c.fuel, 6);
       }
   } // the pool catches with it
-  if (GS.nightLive && !GS.nightDone && !(GS.RUN && GS.RUN.tut) && d < 380 && hordeLive())
-    tellPlace('tanker', RADIO.place.tanker, GS.RUN.voice === 'Hawk' ? 'Hawk' : 'Reyes'); // (on a horde's night, when it's worth the most)
+  // (on a horde's night, when it's worth the most: as you come by it, or shortly before they come, while there's time to
+  // think of it)
+  if (
+    GS.nightLive &&
+    !GS.nightDone &&
+    !(GS.RUN && GS.RUN.tut) &&
+    hordeLive() &&
+    (d < 380 || (d < 1100 && GS.horde.startT < 14))
+  )
+    tellPlace('tanker', RADIO.place.tanker, GS.RUN.voice === 'Hawk' ? 'Hawk' : 'Reyes');
 }
+// a crowd of the dead about it, and you far enough off: now's the time (ui/markers.js)
+export const tankerCrowd = c => {
+  if (Math.hypot(GS.P.x - c.x, GS.P.y - c.y) < 230) return false;
+  let n = 0;
+  for (const e of GS.enemies) if (!e.dead && Math.hypot(e.x - c.x, e.y - c.y) < 150 && ++n >= 6) return true;
+  return false;
+};
 // under everything (render.js): the pool of it, dark and wet, with the colours fuel has on water
 export function fuelGround(vis) {
   const c = tanker();

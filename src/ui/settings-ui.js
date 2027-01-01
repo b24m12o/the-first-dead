@@ -22,6 +22,7 @@ import { fig3dWarm } from '../render/fig3d.js';
 import { initAudio, playS } from '../audio/audio.js';
 import { applyVol, setMusic, setMuted } from '../audio/music.js';
 import { aimPreview } from './aimprev.js';
+import { dots } from './callouts.js';
 import { PRACTICE_FROM, openPractice } from '../game/practice.js';
 import { tutHint } from '../game/tutorial.js';
 import { DIFF_DESC, renderDistricts } from './menu.js';
@@ -35,7 +36,7 @@ export function updateHint() {
         );
   if (typeof GS.RUN !== 'undefined' && GS.RUN && GS.RUN.tut && GS.RUN.tut.i >= 0) tutHint();
   else {
-    $('hint').textContent = ht;
+    $('hint').textContent = dots(ht);
     $('hint').classList.remove('tut');
   }
   $('pauseHint').textContent = ht + (pad ? ' · Start resume' : ' · Esc resume');

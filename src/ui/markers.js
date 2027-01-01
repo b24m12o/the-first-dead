@@ -30,6 +30,7 @@ import { drawRainUI } from '../world/weather.js';
 import { cars } from '../world/map.js';
 import { HOT, SEARCH } from '../game/evac.js';
 import { FINAL_NIGHT } from '../game/districts.js';
+import { tankerCrowd } from '../world/fuel.js';
 import { rigTarget } from '../game/traps.js';
 import { siegePrompt } from '../game/siege.js';
 import { genHot } from '../game/objective-update.js';
@@ -37,7 +38,7 @@ import { kn } from '../core/binds.js';
 import { mouse } from '../core/input.js';
 import { cabDoors } from '../game/cab.js';
 import { riding, truckCans, wayOut } from '../game/journey.js';
-import { baitMark } from '../game/rundown.js';
+import { baitMark, drumMark } from '../game/rundown.js';
 import { plugMark } from '../actors/plug.js';
 export function drawObjectiveGlow() {
   for (const c of truckCans()) quad(R.glow, c.x, c.y, 0, 0.6, 0.6, 0, 0, 0, 1, 0.6, 0.4, 0.1, 0);
@@ -155,6 +156,10 @@ export function markerList() {
     for (const g of GS.evac.ride.groups)
       if (g.on && !g.done) m.push({ x: g.x, y: g.y, col: '#bff4ff', label: 'SURVIVORS' }); // under attack below you
   {
+    const c = drumMark(); // the wrecks across the road, and the drum that blows them off it: shoot it
+    if (c) m.push({ x: c.x, y: c.y, col: '#ff9a4a', label: 'SHOOT THE FUEL DRUM', ring: 34 });
+  }
+  {
     const c = baitMark(); // the car to run Roadkill down by: shoot it
     if (c) m.push({ x: c.x, y: c.y, col: '#ffcf3a', label: 'SHOOT THE CAR', ring: 40 });
   }
@@ -193,7 +198,8 @@ export function markerList() {
         seg: W.label === 'POUR FUEL' ? GS.truck.cans.length : 1,
       });
   } // the way on to the next place: the fuel for the truck, the garage, the truck, or the road out
-  if (GS.RUN.lz && !GS.evac && !GS.RUN.hm && GS.wave >= FINAL_NIGHT - 1)
+  // (not with the last boss up: nothing lands till it's dead, and it's the scanner you need to find)
+  if (GS.RUN.lz && !GS.evac && !(GS.boss && !GS.boss.dead) && !GS.RUN.hm && GS.wave >= FINAL_NIGHT - 1)
     m.push({ x: GS.RUN.lz[0], y: GS.RUN.lz[1], col: '#8ef0a0', label: 'LANDING ZONE' }); // named at the last dawn
   if (GS.horde && !GS.horde.done)
     for (const c of cars)
@@ -203,7 +209,9 @@ export function markerList() {
           y: c.y,
           col: '#ff9a4a',
           label: 'FUEL TANKER',
-          far: true,
+          // (in view, only when it pays: with a crowd of them round it and you clear of it)
+          on: 'SHOOT THE FUEL TANKER',
+          far: !tankerCrowd(c),
         }); // tonight it's a weapon
   if (GS.horde && !GS.horde.done && GS.horde.startT <= 0 && !GS.horde.alert && GS.horde.spawned)
     for (const g of hordeMasses()) m.push({ x: g.sx, y: g.sy, col: '#ff5a48', label: 'HORDE' }); // where each mass is while it roams
@@ -646,7 +654,7 @@ export function drawMarkersUI(toS) {
       const lab = mk.on || mk.label, // (in view, some say what to do with them)
         [lx2, ly2] = safeLabel(lab, bx, by - (mk.low ? 30 : 80) * GK * ZOOM); // (a thing lying on the ground: just over it)
       if (mk.f > 0) {
-        jobBar(lx2, ly2, mk.f, { label: mk.label, col: mk.col, seg: mk.seg, w: 84 });
+        jobBar(lx2, ly2, mk.f, { label: mk.bar || mk.label, col: mk.col, seg: mk.seg, w: 84 });
         continue;
       } // being done: how far along
       ui.strokeText(lab, lx2, ly2);

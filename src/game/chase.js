@@ -18,7 +18,7 @@ import { freeAround, chaseEntrance } from './boss-flow.js';
 import { STOPS } from './route.js';
 import { along, jumpDown, stopNow } from './journey.js';
 import { banner } from './waves.js';
-import { byRoad, passSide, setStands, shoulder, stand, tickStands } from './rundown.js';
+import { DRUM_IN, byRoad, passSide, setStands, shoulder, stand, tickStands } from './rundown.js';
 import { cars } from '../world/map.js';
 import { tickTumble } from '../actors/stuck.js';
 import { MUS, noise } from '../audio/audio.js';
@@ -128,7 +128,7 @@ export function tickChase(dt, T, r) {
   }
   // the roadblock's fuel drum: shot, it blows the wrecks clear
   const B = r.block;
-  if (B && B.hp > 0 && B.drum && !B.drum.dead && !C.toldDrum && B.s - r.s < 520 && GS.P.ride) {
+  if (B && B.hp > 0 && B.drum && !B.drum.dead && !C.toldDrum && B.s - r.s < DRUM_IN && GS.P.ride) {
     C.toldDrum = true;
     showStreak('Wrecks block the road', 'Shoot the fuel drum to blow them away', true);
   } // (as the wrecks come into view: the camera looks ahead at them from here, camera.js. Nothing said it before)

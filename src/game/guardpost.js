@@ -425,6 +425,10 @@ export function guardMarks() {
     // (from anywhere, till you've been on it once)
     out.push({
       ...at,
+      // (never been on it: where you stand, as well)
+      ...(!need && K.rounds && !(GS.RUN.told && GS.RUN.told.gun50)
+        ? { x: K.x - Math.cos(K.a) * HMG.back, y: K.y - Math.sin(K.a) * HMG.back - 8, on: 'HEAVY GUN · STAND HERE' }
+        : null),
       label: need ? 'HEAVY GUN · NEEDS AN AMMO BELT' : K.rounds ? 'HEAVY GUN' : 'HEAVY GUN · STAND AT IT TO LOAD',
     });
   // the belts: one close by, or with the gun out of rounds the nearest, wherever it is

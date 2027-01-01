@@ -1808,7 +1808,9 @@ function tickRide(dt, onLeave) {
     if (!B.on) {
       B.on = true;
       honk(1);
-      showStreak('Roadblock', 'The truck has to push through · keep the dead off it', true);
+      // (with a drum left to shoot, that's still the quick way: drumMark, rundown.js)
+      const drum = GS.RUN.chase && B.drum && !B.drum.dead;
+      showStreak('Roadblock', drum ? 'Shoot the fuel drum, or wait while the truck pushes through' : 'The truck has to push through · keep the dead off it', true); // prettier-ignore
       r.rush = (26 + 3 * Math.min(6, GS.wave >> 1)) * (GS.RUN.chase ? 0.25 : 1); // they heard the horn (chased, a
       // few: the thing at the bumper is the fight; a full rush left 140 dead round the truck for when you jump down)
     }

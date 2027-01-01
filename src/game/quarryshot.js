@@ -28,6 +28,7 @@ export const FACE = {
   shots: 3,
   hold: 0.65, // at the box before the handle goes down, s: with them pulling at you, too
   near: 44,
+  crowd: 3, // so many of them on the ramp, or a boss, before the handle goes down: none of the three is spent on nothing
   fuse: 0.2, // the flash along the wire
   rest: 16, // before the next, s
   dmg: [110, 30], // to the dead under it: and so much more a night
@@ -95,6 +96,12 @@ function wires() {
 }
 const inIt = (o, m = 0) =>
   Math.abs(o.x - SHOT.x) < FACE.wide + m && o.y > SHOT.y + FACE.deep[0] - m && o.y < SHOT.y + FACE.deep[1] + m;
+const onRamp = () => {
+  let n = 0;
+  for (const e of GS.enemies)
+    if (!e.dead && !e.under && e.emerge >= 1 && inIt(e, 20)) n += e === GS.boss ? FACE.crowd : 1;
+  return n;
+};
 // over the rock, how much of your pace you keep
 export const rockSlow = o => (GS.face && GS.face.k > 0.05 && inIt(o) ? 1 - (1 - FACE.yours) * GS.face.k : 1);
 
@@ -225,9 +232,12 @@ export function tickFace(dt) {
   } else {
     const still =
       F.near && F.st === 'up' && live() && !(F.rest > 0) && Math.hypot(P.vx || 0, P.vy || 0) < 70 && !P.held;
-    if (still && !(F.work > 0)) sfx.plungerUp(SHOT.box[0], SHOT.box[1]);
-    F.work = clamp(F.work + (still ? dt / FACE.hold : -dt * 0.6), 0, 1);
-    if (still) workHand(SHOT.box[0], SHOT.box[1], 40 + 7 * F.work);
+    // (walking by it, or standing there for the generator, set one off on an empty ramp)
+    F.wait = F.near ? Math.max(0, FACE.crowd - onRamp()) : 0;
+    const go = still && (!F.wait || F.work > 0);
+    if (go && !(F.work > 0)) sfx.plungerUp(SHOT.box[0], SHOT.box[1]);
+    F.work = clamp(F.work + (go ? dt / FACE.hold : -dt * 0.6), 0, 1);
+    if (go) workHand(SHOT.box[0], SHOT.box[1], 40 + 7 * F.work);
     if (F.work >= 1) {
       F.work = 0;
       F.down = GS.time;
@@ -261,14 +271,15 @@ export function tickFace(dt) {
 export function faceMark() {
   const F = GS.face;
   if (!F || !live() || !left(F) || F.st !== 'up') return null;
-  if (!F.near)
-    // told of it, and not been: which way it is
-    return !F.used && GS.RUN.told && GS.RUN.told.shot
-      ? { x: SHOT.box[0], y: SHOT.box[1], col: '#ffb35c', label: 'BLASTING BOX', far: true }
-      : null;
-  const m = { x: SHOT.box[0], y: SHOT.box[1] - 14, low: true };
-  if (F.rest > 0) return { ...m, col: '#c8c2b4', label: `READY IN ${Math.ceil(F.rest)} S` };
-  return { ...m, col: '#ffb35c', label: 'HOLD STILL', f: Math.max(0.01, F.work) };
+  const m = { x: SHOT.box[0], y: SHOT.box[1] - 14, low: true },
+    d = Math.hypot(GS.P.x - m.x, GS.P.y - m.y),
+    told = !F.used && GS.RUN.told && GS.RUN.told.shot; // (told of it, and not been: which way it is)
+  if (!F.near && d > 330 && !told) return null;
+  if (F.rest > 0) return d < 200 ? { ...m, col: '#c8c2b4', label: `NEXT BLAST IN ${Math.ceil(F.rest)} S` } : null;
+  if (!F.near) return { ...m, col: '#ffb35c', label: 'BLASTING BOX', on: 'STAND HERE · BLOW UP THE RAMP' };
+  if (F.wait && !(F.work > 0))
+    return { ...m, col: '#c8c2b4', label: `WAIT FOR THE DEAD ON THE RAMP · ${FACE.crowd - F.wait} / ${FACE.crowd}` };
+  return { ...m, col: '#ffb35c', label: 'BLOWING UP THE RAMP', f: Math.max(0.01, F.work) };
 }
 
 // ---- drawn ----

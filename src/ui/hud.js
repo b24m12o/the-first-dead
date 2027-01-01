@@ -373,7 +373,7 @@ export function updateHud() {
           ? 'Flying home'
           : 'Go to the helicopter'
         : GS.P && GS.P.ride === 'truck'
-          ? 'You are on the gun · hold click to fire'
+          ? 'Hold click to fire the gun'
           : GS.RUN.moveOut && GS.nightDone
             ? GS.RUN.moveOut === 'foot'
               ? 'Walk east to the checkpoint'

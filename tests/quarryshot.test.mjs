@@ -25,6 +25,8 @@ export async function run(b) {
     // passing by does nothing; standing there does
     go(1.5, () => { GS.P.x = bx + 10; GS.P.y = by + 20; GS.P.vx = 90; GS.P.vy = 0; }); out.pass = F.st;
     out.said = !!GS.RUN.told.shot; out.mark = (faceMark() || {}).label;
+    // nor does standing there with nobody on the ramp: it says what it waits for
+    GS.enemies.length = 0; go(2, () => { GS.enemies.length = 0; box(); }); out.empty = [F.used, F.st, (faceMark() || {}).label];
     // a crowd on the ramp, one of them in the yard, a brute, and nobody moves
     GS.enemies.length = 0; const on = [], hold = []; for (let i = 0; i < 12; i++) on.push(mk(SHOT.x - 80 + (i % 6) * 32, SHOT.y - 30 + (i > 5 ? 60 : 0)));
     const off = mk(SHOT.x + 20, SHOT.y - 190), big = mk(SHOT.x, SHOT.y + 10, 'beetle'), hp0 = big.hp; for (const e of [...on, off, big]) hold.push([e, e.x, e.y]);
@@ -51,6 +53,10 @@ export async function run(b) {
   check(
     o.pass === 'up' && o.said && o.t < 1.6,
     `walking past it does nothing, standing at it does, and the radio says so: ${s}`
+  );
+  check(
+    !o.empty[0] && o.empty[1] === 'up' && /WAIT/.test(o.empty[2]),
+    `with nobody on the ramp it isn't spent, and says what it waits for: ${s}`
   );
   check(
     o.dead >= 10 && o.off && !o.big[0] && o.big[1] && o.you === 0,

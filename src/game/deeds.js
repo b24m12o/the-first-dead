@@ -91,17 +91,26 @@ export function deedsReset() {
 export function deedsDawn() {
   if (!on()) return;
   const w = GS.wave,
-    say = (line, who = 'Reyes') => radio(line, who, 2, { story: true }),
-    then = (t, a, b) => GS.later.push({ t, fn: () => leaving() && GS.state === 'play' && showStreak(a, b, true) });
+    // what's asked of you, ahead of the story, and only while it's still to be done (the pharmacy was explained with the
+    // medicine in your hand, the bridge with the bridge behind you)
+    ask = (line, still, a, b, who = 'Reyes', at = 0) => {
+      const ok = () => leaving() && still();
+      radio(line, who, 3, { story: true, at, ok });
+      GS.later.push({ t: 1.5, fn: () => ok() && GS.state === 'play' && showStreak(a, b, true, ok) });
+    };
   if (LAYOUT === 'main' && GS.deed && w === 2) {
     if (!did().insulin) D().insulin = 'asked';
-    say(RADIO.deed.insulin);
     GS.deed.ask = true;
     GS.deed.item = { x: 0, y: 0, t: 0, mdl: 'insulin' };
     [GS.deed.item.x, GS.deed.item.y] = inmost(GS.deed.h, GS.deed.door);
-    then(6.5, 'Medicine for the driver', 'It is in the pharmacy · shoot the chain off the door, or leave without it');
+    ask(
+      RADIO.deed.insulin,
+      () => GS.deed && GS.deed.k === 'shop' && GS.deed.st === 'shut',
+      'The convoy’s driver is sick',
+      'His medicine is in the pharmacy · shoot the chain off the door, or leave without it'
+    );
   }
-  if (LAYOUT === 'motel' && w === 8) knockDawn(say, then);
+  if (LAYOUT === 'motel' && w === 8) knockDawn(ask);
   if (LAYOUT === 'quarry' && w === 9) {
     if (did().insulin) driverScene(did().insulin === 'got'); // (shown, and said with it)
     if (did().charges === undefined) takeCharged();
@@ -112,14 +121,21 @@ export function deedsDawn() {
       return;
     }
     D().bridge = 'asked';
-    say(RADIO.deed.bridge, 'Hawk');
-    then(6.5, 'The bridge', 'Raise it behind you: fewer dead follow · leave it down: the convoy can cross');
+    ask(
+      RADIO.deed.bridge,
+      () => did().bridge === 'asked' && GS.P.x < SPAN.x1 * TILE,
+      'Raise the bridge or leave it?',
+      'Raised: fewer dead follow you · left down: the convoy can cross',
+      'Hawk',
+      1
+    );
   }
 }
 // you've come to a new place (night-flow.js arrive; resumeDawn, for what you hadn't picked up yet)
 export function deedsArrive(again = false) {
   if (!on()) return;
-  if (LAYOUT === 'gas' && !again) GS.later.push({ t: 1.5, fn: () => radio(RADIO.deed.fuel, 'Reyes', 2, { story: true }) }); // prettier-ignore
+  // (on a Continue as well, till there's a can filled: the truck was marked and nothing said why)
+  if (LAYOUT === 'gas' && (!again || !did().cans)) GS.later.push({ t: 1.5, fn: () => radio(RADIO.deed.fuel, 'Reyes', 2, { story: true }) }); // prettier-ignore
   if (LAYOUT === 'hospital' && did().bridge === 'down' && !did().gift) {
     if (!again) GS.later.push({ t: 1.5, fn: () => radio(RADIO.deed.gift, 'Reyes', 2, { story: true }) });
     GS.later.push({
@@ -270,7 +286,7 @@ function tickCans(E, dt) {
 
 // ---- the knocking ----
 const roomNo = i => `room ${i + 1}`;
-function knockDawn(say, then) {
+function knockDawn(ask) {
   const K = did().knock;
   if (K && K.st !== 'asked') return;
   if (!anyoneLeft()) return;
@@ -318,8 +334,12 @@ function knockDawn(say, then) {
   e.aw = 0;
   e.hp = e.maxHp *= 2.2;
   GS.deed.clerk = e;
-  say(RADIO.inMotel);
-  then(6.5, `Someone is alive in ${roomNo(R.i)}`, 'The night clerk has the key · kill him, and get to the door before they break it'); // prettier-ignore
+  ask(
+    RADIO.inMotel,
+    () => GS.deed && GS.deed.k === 'knock' && GS.deed.st === 'shut',
+    `Someone is alive in ${roomNo(R.i)}`,
+    'The night clerk has the key · kill him, and get to the door before the dead break it'
+  );
 }
 // where the dead that hear the knocking come from: out of sight, not far from that door
 function toDoor(E, n) {
@@ -491,7 +511,7 @@ export function deedMarks() {
   if (!E || !P) return m;
   if (E.k === 'shop' && E.ask && E.item && !E.item.got) {
     if (E.st === 'shut')
-      m.push({ x: E.door.x, y: E.door.y + 48, col: '#ffd08a', low: true, label: 'PHARMACY', on: 'SHOOT THE CHAIN', f: 1 - E.hp / DEED.lock }); // prettier-ignore
+      m.push({ x: E.door.x, y: E.door.y + 48, col: '#ffd08a', low: true, label: 'PHARMACY', on: 'SHOOT THE CHAIN', bar: 'SHOOT THE CHAIN', f: 1 - E.hp / DEED.lock }); // prettier-ignore
     else m.push({ x: E.item.x, y: E.item.y, col: '#ffd08a', label: 'INSULIN', low: true });
   }
   if (E.k === 'fuel') {
@@ -512,12 +532,14 @@ export function deedMarks() {
   if (E.k === 'knock' && E.st === 'shut') {
     if (!E.key) m.push({ x: E.clerk.x, y: E.clerk.y, col: '#ffd08a', label: 'NIGHT CLERK · HAS THE KEY' });
     else if (!E.key.got) m.push({ x: E.key.x, y: E.key.y, col: '#ffd08a', label: 'MASTER KEY', low: true });
+    const key = E.key && E.key.got,
+      weak = E.hp < DEED.knock.hp * 0.4;
     m.push({
       x: E.door.x,
       y: E.door.y + 30,
-      col: E.hp < DEED.knock.hp * 0.4 ? '#ff7a5a' : '#bff4ff',
-      label: E.hp < DEED.knock.hp * 0.4 ? 'THE DOOR IS BREAKING' : 'KNOCKING',
-      on: E.key && E.key.got ? 'WALK TO THE DOOR' : 'YOU NEED THE KEY',
+      col: weak ? '#ff7a5a' : '#bff4ff',
+      label: weak ? 'THE DOOR IS BREAKING' : 'KNOCKING',
+      bar: key ? 'WALK TO THE DOOR' : weak ? 'THE DOOR IS BREAKING · GET THE KEY' : 'YOU NEED THE KEY',
       f: clamp(E.hp / DEED.knock.hp, 0.01, 1),
     });
   }

@@ -284,15 +284,19 @@ export function magMark() {
   if (!M || !live()) return null;
   const [x, y] = SCAN.box,
     need = GS.enemies.some(e => !e.dead && pzHard(e)), // (Patient Zero can't be beaten without it: where it is, all through)
-    cools = M.st === 'rest' ? `READY IN ${Math.ceil(M.rest)} S` : '';
+    cools = M.st === 'rest' ? `SCANNER READY IN ${Math.ceil(M.rest)} S` : '';
   if (!M.near) {
-    if (need && M.st !== 'on' && M.st !== 'wind') return { x, y, col: cools ? '#c8c2b4' : '#9fd4ff', label: cools ? `SCANNER · ${cools}` : 'SCANNER SWITCH' }; // prettier-ignore
+    // (and in view, the moment he's where it would have him)
+    const now = need && !cools && !gate();
+    if (need && M.st !== 'on' && M.st !== 'wind') return { x, y, col: cools ? '#c8c2b4' : '#9fd4ff', label: cools || 'SCANNER SWITCH', on: now ? 'STAND HERE NOW · SWITCH IT ON' : undefined }; // prettier-ignore
     return !M.uses && GS.RUN.told && GS.RUN.told.mag ? { x, y, col: '#9fd4ff', label: 'SCANNER', far: true } : null;
   }
   const m = { x, y: y - 26, low: true };
   if (cools) return { ...m, col: '#c8c2b4', label: cools };
   if (M.st === 'up' && M.wait) return { ...m, col: '#c8c2b4', label: M.wait };
-  return M.st === 'up' ? { ...m, col: '#9fd4ff', label: 'HOLD STILL', f: Math.max(0.01, M.work) } : null;
+  return M.st === 'up'
+    ? { ...m, col: '#9fd4ff', label: M.work > 0.02 ? 'SWITCHING IT ON' : 'STAND STILL', f: Math.max(0.01, M.work) }
+    : null;
 }
 
 // ---- drawn ----

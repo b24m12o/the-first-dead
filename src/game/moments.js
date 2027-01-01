@@ -186,8 +186,9 @@ export function momentMarks() {
         f: 1 - D.chain / DINER.chain,
       });
   }
-  const B = GS.bell;
-  if (B && by(B.x, B.y, 330))
+  const B = GS.bell,
+    boss = GS.boss && !GS.boss.dead; // (nobody calls more of them in with a boss up)
+  if (B && by(B.x, B.y, 330) && (!boss || ringing(B)))
     m.push({
       x: B.x,
       y: B.y - 14,

@@ -276,12 +276,14 @@ export function ticker(t, sub, valid) {
     lineQ.splice(i < 0 ? 0 : i, 1);
   }
 }
+// a line that goes on to a second one breaks after its dot, not before it
+export const dots = s => s.replaceAll(' · ', '\u00a0· ');
 function lineShow(e) {
   const el = $('ticker');
   line = e;
   e.up = 0;
   lineAt = Date.now();
-  el.innerHTML = e.sub ? `<b>${e.t}</b> · ${e.sub}` : `<b>${e.t}</b>`;
+  el.innerHTML = dots(e.sub ? `<b>${e.t}</b> · ${e.sub}` : `<b>${e.t}</b>`);
   el.classList.remove('show');
   seat('ticker');
   void el.offsetWidth;
@@ -344,7 +346,7 @@ export function showStreak(t, sub, urgent = STREAK_URGENT[t], valid = null) {
   const el = $('streak');
   HUDR.t = -1;
   placeStreak();
-  el.innerHTML = `${t}<small>${sub}</small>`;
+  el.innerHTML = dots(`${t}<small>${sub}</small>`);
   el.classList.add('show');
   GS.streakT = GS.streakDur = clamp(1.3 + (String(t).length + String(sub || '').length) * 0.04, 1.6, 4.5);
 } // long lines stay up long enough to read

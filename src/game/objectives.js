@@ -82,6 +82,8 @@ export function nightSetup() {
   else if (!boss && !last && !sig && GS.wave >= 4 && Math.random() < 0.32)
     GS.ev = pick(['blood', 'fog', 'storm', 'blackout']);
   if (GS.RUN.district === 'cemetery' && !GS.ev && !sig && Math.random() < 0.25) GS.ev = 'fog';
+  // (a generator that keeps the street lamps on, with the lamps already out: nothing to hold it for)
+  if (GS.ev === 'blackout' && GS.RUN.job && GS.RUN.job.t === 'gen' && !sig) GS.ev = null;
   if (GS.ev && GS.ev === GS.RUN.lastEv && !last && !sig) GS.ev = null;
   GS.RUN.lastEv = GS.ev; // never the same weather two nights running
   GS.RUN.wet = GS.ev === 'storm' ? 1 : (GS.RUN.wet || 0) * 0.5; // after a storm the puddles linger a night or two

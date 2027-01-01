@@ -55,6 +55,8 @@ export function objText() {
   }
   if (!GS.obj) return GS.RUN.low && GS.nightLive && !GS.nightDone ? 'Staying hidden · fewer zombies tonight' : '';
   const pre = ''; // the weather has its own tag beside the night number now
+  // (through the morning it stood under the next night's job, and under the way out: the result was told as it came)
+  if (GS.obj.done && GS.nightDone) return '';
   if (GS.obj.done) return pre + (GS.obj.failed ? 'Job failed' : 'Job done');
   if (GS.obj.type === 'siege') return siegeText(GS.obj);
   if (GS.obj.type === 'gen')
