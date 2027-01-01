@@ -158,6 +158,7 @@
       const hot = GS.time - (o.hitT ?? -9) < 3;
       return busy && !hot ? null : to(o.x, o.y, hot ? 60 : 120);
     }
+    if (o.type === 'rescue' && o.s.down > 0) return p.hp < S.maxHp * 0.35 || near < 24 ? null : to(o.s.x, o.s.y, 16); // (helped up)
     if (o.type === 'rescue' && o.state === 'wait') return busy ? null : to(o.s.x, o.s.y, 30);
     if (o.type === 'siege') {
       const B = o.bars || [],
@@ -240,6 +241,21 @@
       let nd = 1e9;
       for (const e of GS.enemies) if (!e.dead && e.emerge >= 1) nd = Math.min(nd, Math.hypot(e.x - p.x, e.y - p.y));
       if (nd > K.panic) pad.lx = pad.ly = 0;
+    }
+    // the Fire Chief put out, or a boss down for a moment: that's the time to go in, not to keep off
+    if (q && !p.ride && (q.out || q.stunT > 0.5 || q.st === 'buried')) {
+      const dx = q.x - p.x,
+        dy = q.y - p.y,
+        l = Math.hypot(dx, dy) || 1;
+      if (l > 150 && !GS.warns.some(w => w.k !== 'friend' && Math.hypot(w.x - p.x, w.y - p.y) < (w.r || 40) + 40))
+        for (const r of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) {
+          const bx = (dx * Math.cos(r) - dy * Math.sin(r)) / l,
+            by = (dx * Math.sin(r) + dy * Math.cos(r)) / l;
+          if (solidPt(p.x + bx * 30, p.y + by * 30) || solidPt(p.x + bx * 16, p.y + by * 16)) continue;
+          pad.lx = bx;
+          pad.ly = by;
+          break;
+        }
     }
     if (now() < held.t - 5) held.t = 0;
     // (the last steps to a thing you mean to pick up are careful ones)

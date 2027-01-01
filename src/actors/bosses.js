@@ -1,5 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
-import { delveStart, openPits, sinkGrave } from './grave-pits.js';
+import { delveStart, openPits, pitNear, sinkGrave } from './grave-pits.js';
 import { graveHard, pitOf } from './bury.js';
 import { CHIEF, chiefChopWall, chiefLine, chiefTick, carBetween } from './chief-moves.js';
 import { GS } from '../core/gs.js';
@@ -1071,8 +1071,8 @@ export function bossRoadkill(dist, dt, e, lead, ph, spMul) {
 }
 export function bossGrave(dist, dt, e, lead, ph) {
   if (delveStart(e, dist, dt, ph)) return;
-  // (with no grave left to lose him in he rings wherever you are, and one falls in: bury.js)
-  const few = graveHard(e) && openPits() < GRAVE.graves;
+  // (with no grave left to lose him in, or none anywhere near you, he rings wherever you are, and one falls in: bury.js)
+  const few = graveHard(e) && (openPits() < GRAVE.graves || !pitNear());
   if ((e.knT = (e.knT ?? 4) - dt) <= 0 && (dist > GRAVE.knellR * GK || few)) {
     e.knT = GRAVE.knellEvery[ph] * rand(0.9, 1.1);
     // the knell: kept away from, he rings his spade on a headstone and the graves round you open. The ground cracks

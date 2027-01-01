@@ -25,12 +25,13 @@ import { freeAround, roofed } from '../game/boss-flow.js';
 import { R } from '../render/atlas.js';
 import { stoneAt } from '../render/decor.js';
 import { thr } from '../audio/audio.js';
-import { BURY, SINK, headOf } from './bury.js';
+import { BURY, SINK, graveHard, headOf } from './bury.js';
 
 // n: graves dug; near: how far from you they're dug (px, life size); hold: how long he's stuck in one (by phase);
 // out: how long he takes to haul himself out; sink: how far down he stands in it (his figure's units: waist-deep);
 // stand: where in it, toward its headstone; drop: how long he takes to go down into it from its edge (s);
 // reach: his spade's, from down there (px)
+// by: no further from you than this, or another falls in (px)
 // tall: the stones that are a match for him, the crosses and the obelisks; bad: the ones too low to bury anyone under, or
 // with something lying by them that would be left (tools/mesh/graves.mjs)
 export const GRAVE_PIT = {
@@ -43,6 +44,7 @@ export const GRAVE_PIT = {
   stand: -10,
   drop: 0.2,
   reach: 72,
+  by: 560,
   tall: [1, 4, 5],
   bad: [6, 7],
 };
@@ -153,6 +155,30 @@ export function digPits(cx = GS.P.x, cy = GS.P.y) {
 }
 // how many there are for him to go into
 export const openPits = () => (GS.pits || []).filter(p => !p.filled).length;
+// the one to use: the nearest to you that he can still go into (the marker points at it, and there's always one near)
+export function pitUse() {
+  let b = null,
+    bd = 1e9;
+  for (const p of GS.pits || []) {
+    const d = p.filled || p.sinks ? 1e9 : Math.hypot(p.x - GS.P.x, p.y - GS.P.y);
+    if (d < bd) {
+      bd = d;
+      b = p;
+    }
+  }
+  return b;
+}
+// one of them within reach of you: about a screen off
+export const pitNear = () => {
+  const p = pitUse();
+  return !!p && Math.hypot(p.x - GS.P.x, p.y - GS.P.y) < GRAVE_PIT.by;
+};
+// it's said where that is while he's up and can't be hurt: a grave open in the dark looked like any other ground
+export function pitMark() {
+  const e = GS.boss,
+    p = GS.state === 'play' && e && !e.dead && graveHard(e) && e.st !== 'pit' ? pitUse() : null;
+  return p && { x: p.x, y: p.y, low: true, col: '#d8c08a', label: 'OPEN GRAVE' };
+}
 // another falls in, near you (he rings for them: bosses.js bossGrave; how it goes: bury.js tickSinking)
 export function sinkGrave() {
   const P = GS.P,
