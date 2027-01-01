@@ -37,6 +37,7 @@ import { mouse } from '../core/input.js';
 import { cabDoors } from '../game/cab.js';
 import { riding, truckCans, wayOut } from '../game/journey.js';
 import { baitMark } from '../game/rundown.js';
+import { plugMark } from '../actors/plug.js';
 export function drawObjectiveGlow() {
   for (const c of truckCans()) quad(R.glow, c.x, c.y, 0, 0.6, 0.6, 0, 0, 0, 1, 0.6, 0.4, 0.1, 0);
   if (GS.evac)
@@ -155,6 +156,10 @@ export function markerList() {
   {
     const c = baitMark(); // the car to run Roadkill down by: shoot it
     if (c) m.push({ x: c.x, y: c.y, col: '#ffcf3a', label: 'SHOOT THE CAR', ring: 40 });
+  }
+  {
+    const c = plugMark(); // the power box the Abomination feeds from: shoot it
+    if (c) m.push(c);
   }
   for (const b of GS.buddies)
     if (
@@ -615,7 +620,7 @@ export function drawMarkersUI(toS) {
         ui.globalAlpha = 0.9;
         ui.setLineDash([9 * k, 6 * k]);
         ui.beginPath();
-        ui.arc(bx, by, R0, 0, Math.PI * 2);
+        ui.arc(bx, by, R0, -Math.PI / 2, Math.PI * (2 * (mk.f ?? 1) - 0.5)); // (f: how much longer it's wanted)
         ui.stroke();
         ui.setLineDash([]);
         ui.globalAlpha = 0.7 * u;

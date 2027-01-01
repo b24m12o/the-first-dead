@@ -55,6 +55,7 @@ import { chaseTarget } from '../game/chase.js';
 import { JETW, inJet } from '../game/hose.js';
 import { pitStep, tickDelve, tickPit } from './grave-pits.js';
 import { tickBuried } from './bury.js';
+import { OVER, PLUG, plugged, tickDrink, tickOver } from './plug.js';
 import { DOWNED, caught, tickDowned, tickHook, tickStuck } from './stuck.js';
 import { roundTruck } from '../game/rundown.js';
 const REAR_LOCK = 0.2; // a charge: its line is settled this long before it goes
@@ -72,20 +73,20 @@ export function updateQueen(e, dt, ux, uy, dist) {
   e.cueT = Math.max(0, (e.cueT || 0) - dt); // the tell: as a move begins its head snaps to you and its eyes catch the light
   crushCrystals(e.x, e.y, e.r * 0.8);
   const hpr = e.hp / e.maxHp,
-    ph = hpr > 0.66 ? 0 : hpr > 0.33 ? 1 : 2,
-    G = e.giant,
-    bt = e.btype;
+    bt = e.btype,
+    ph = Math.max(hpr > 0.66 ? 0 : hpr > 0.33 ? 1 : 2, bt === 'abom' ? (e.ph ?? 0) : 0), // (the Abomination has some of its strength back off a power box, but isn't the less frenzied)
+    G = e.giant;
   if (ph !== e.ph) {
     if (e.ph >= 0) {
       banner(ph === 1 ? `${bossName()} is hurt` : `${bossName()} is frenzied`, '', true); // (no how-to in the fight)
       sfx.roar(e.x, e.y);
       shake(0.4);
-      if (e.st !== 'pit' && e.st !== 'delve' && e.st !== 'buried' && !caught(e)) {
+      if (e.st !== 'pit' && e.st !== 'delve' && e.st !== 'buried' && !caught(e) && !plugged(e)) {
         interruptBoss(e);
         e.st = 'roar';
         e.stT = 1.5;
         e.busyT = 1.5;
-      } // (down in an open grave it stays there: grave-pits.js; or with its head in a car: stuck.js)
+      } // (down in an open grave it stays there: grave-pits.js; or with its head in a car: stuck.js; or at its power box, or on its back: plug.js)
       e.summonT = Math.max(e.summonT, 2);
       for (const b of GS.ebullets)
         if (!b.owner || b.owner === e) {
@@ -126,10 +127,12 @@ export function updateQueen(e, dt, ux, uy, dist) {
   }
   // the Abomination's tail, up over its back to hose and down again (here, every frame: asked only while it wasn't busy, it
   // never came up, and the acid came out of a tail lying on the street behind it)
-  if (bt === 'abom')
+  if (bt === 'abom') {
+    if (!plugged(e) && e.emerge >= 1 && GS.state !== 'cine') e.plugT = (e.plugT ?? PLUG.first) - dt; // (hungrier all the while: plug.js)
     e.hoseR =
       (e.hoseR || 0) +
       ((e.st === 'act' && (e.act === 'hosewind' || e.act === 'hose') ? 1 : 0) - (e.hoseR || 0)) * Math.min(1, dt * 7);
+  }
   if (e.st !== e.stWas) {
     e.stWas = e.st;
     e.stAge = 0;
@@ -216,6 +219,8 @@ export function updateQueen(e, dt, ux, uy, dist) {
   if (e.st === 'hook') return tickHook(e, dt, roundTruck); // off after a screaming car (stuck.js)
   if (e.st === 'stuck') return tickStuck(e, dt, ph);
   if (DOWNED[e.st]) return tickDowned(e, dt);
+  if (e.st === 'drink') return tickDrink(e, dt, ph, dist); // at a power box (plug.js)
+  if (OVER[e.st]) return tickOver(e, dt, ph); // thrown on its back by it
   if (e.spinT > 0) {
     e.spinT -= dt;
     e.stunT -= dt;
@@ -550,11 +555,37 @@ export function updateQueen(e, dt, ux, uy, dist) {
   e.tvx = (ux * k - uy * side) * e.sp * spMul * slow * hurry;
   e.tvy = (uy * k + ux * side) * e.sp * spMul * slow * hurry;
   if (e.emerge < 1) return;
-  // close-range swing: no circle on the ground; the arm (or spade, or sign) is drawn back first
-  const sweep = bt === 'grave' || bt === 'chief',
+  e.stuckT = Math.max(0, (e.stuckT || 0) - dt);
+  closeSwing(e, dist);
+  if (e.busyT > 0) return;
+  if (e.chase) return bossRoadkillChase(dt, e, ph); // on the road after the truck (chase.js)
+  // bosses only start a big move when nothing else big is going on; each one leaves an opening afterwards
+  e.leapT -= dt;
+  e.mortT -= dt;
+  e.summonT -= dt;
+  e.chargeT -= dt;
+  e.scrT = (e.scrT ?? 5) - dt;
+  e.swT = (e.swT ?? 3) - dt;
+  e.tailT -= dt;
+  e.k2T = (e.k2T ?? 7) - dt;
+  // ================= ABOMINATION: the acid hose, lamp-smashing leaps, egg pods =================
+  if (bt === 'abom') return bossAbom(dist, dt, e, aheadOf, ph);
+  // ================= ROADKILL: hunts whatever screams, rolls tyres, throws its sign =================
+  if (bt === 'roadkill') return bossRoadkill(dist, dt, e, aheadOf, ph, spMul);
+  // ================= GRAVEKEEPER: the lantern, the spade, the graves =================
+  if (bt === 'grave') return bossGrave(dist, dt, e, aheadOf, ph);
+  // ================= FIRE CHIEF: the rush, the axe, the flares and extinguishers, the crew on the radio =================
+  if (bt === 'chief') return bossChief(dist, dt, e, aheadOf, ph);
+  // ================= PATIENT ZERO: the scream you hide from, thrown bodies, the pole, the infection it leaves =================
+  if (bt === 'pz') return bossPz(dist, dt, e, aheadOf, ph);
+}
+
+// close-range swing: no circle on the ground; the arm (or spade, or sign) is drawn back first
+export function closeSwing(e, dist) {
+  const bt = e.btype,
+    sweep = bt === 'grave' || bt === 'chief',
     reach = (bt === 'grave' ? 165 : bt === 'roadkill' || bt === 'chief' ? 150 : bt === 'pz' && e.mut ? 175 : 130) * GK, // (changed, Patient Zero's arms reach to its knees)
     swingR = (bt === 'grave' ? 150 : bt === 'chief' ? 140 : 95) * GK;
-  e.stuckT = Math.max(0, (e.stuckT || 0) - dt);
   if (dist < reach + 30 * GK && e.clawT <= 0 && e.recT <= 0 && GS.time > (e.swingCd || 0)) {
     e.clawW = 0.85;
     e.clawT = 0.85;
@@ -582,39 +613,18 @@ export function updateQueen(e, dt, ux, uy, dist) {
       },
     });
   }
-  if (e.busyT > 0) return;
-  if (e.chase) return bossRoadkillChase(dt, e, ph); // on the road after the truck (chase.js)
-  // bosses only start a big move when nothing else big is going on; each one leaves an opening afterwards
-  e.leapT -= dt;
-  e.mortT -= dt;
-  e.summonT -= dt;
-  e.chargeT -= dt;
-  e.scrT = (e.scrT ?? 5) - dt;
-  e.swT = (e.swT ?? 3) - dt;
-  e.tailT -= dt;
-  e.k2T = (e.k2T ?? 7) - dt;
-  const lead = (t, spread = 0) => {
-    const a = rand(0, TAU),
-      d = spread ? rand(0, spread) : 0,
-      pv = Math.hypot(GS.P.vx, GS.P.vy),
-      vk = pv > 260 * GK ? (260 * GK) / pv : 1;
-    return [
-      clamp(GS.P.x + GS.P.vx * vk * t + Math.cos(a) * d, 3 * TILE + 20 * GK, WW - 3 * TILE - 20 * GK),
-      clamp(GS.P.y + GS.P.vy * vk * t + Math.sin(a) * d, 3 * TILE + 20 * GK, WH - 3 * TILE - 20 * GK),
-    ];
-  };
-  // ================= ABOMINATION: the acid hose, lamp-smashing leaps, egg pods =================
-  if (bt === 'abom') return bossAbom(dist, dt, e, lead, ph);
-  // ================= ROADKILL: hunts whatever screams, rolls tyres, throws its sign =================
-  if (bt === 'roadkill') return bossRoadkill(dist, dt, e, lead, ph, spMul);
-  // ================= GRAVEKEEPER: the lantern, the spade, the graves =================
-  if (bt === 'grave') return bossGrave(dist, dt, e, lead, ph);
-  // ================= FIRE CHIEF: the rush, the axe, the flares and extinguishers, the crew on the radio =================
-  if (bt === 'chief') return bossChief(dist, dt, e, lead, ph);
-  // ================= PATIENT ZERO: the scream you hide from, thrown bodies, the pole, the infection it leaves =================
-  if (bt === 'pz') return bossPz(dist, dt, e, lead, ph);
 }
-
+// where you'll be in t seconds, or up to spread off it
+export const aheadOf = (t, spread = 0) => {
+  const a = rand(0, TAU),
+    d = spread ? rand(0, spread) : 0,
+    pv = Math.hypot(GS.P.vx, GS.P.vy),
+    vk = pv > 260 * GK ? (260 * GK) / pv : 1;
+  return [
+    clamp(GS.P.x + GS.P.vx * vk * t + Math.cos(a) * d, 3 * TILE + 20 * GK, WW - 3 * TILE - 20 * GK),
+    clamp(GS.P.y + GS.P.vy * vk * t + Math.sin(a) * d, 3 * TILE + 20 * GK, WH - 3 * TILE - 20 * GK),
+  ];
+};
 // the long way round, out of sight: a building the length of the hospital takes half a minute to walk round, and the way
 // round it turns about each time you step in or out of a door, so it could walk to and fro behind it all night. After a
 // moment of that it comes on from nearer, still out of your sight and with some way to come

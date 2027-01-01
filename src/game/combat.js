@@ -85,6 +85,7 @@ import { dropCarried, sporeBurst } from '../actors/specials.js';
 import { turnedDown } from '../actors/turned.js';
 import { climbFall } from '../actors/climb.js';
 import { bark, heroSay, nearestUp } from '../audio/barks.js';
+import { OVER, PLUG, abomHard, abomTakes, boxKept, boxTold, boxWent } from '../actors/plug.js';
 import { STUCK, caught, rkHard, rkTakes } from '../actors/stuck.js';
 GS.HITB = null; // the player's bullet being resolved right now (gun family for boss armour)
 const CHOKE_W = { hunter: 4, lever: 3, pistol: 1.6 }; // so every gun can choke Patient Zero in a 1.3 s inhale
@@ -211,13 +212,24 @@ function bossDefense(e, dmg, src, hx, hy) {
     tag = pit ? ['Now knock the headstone over on him', '#ffcf3a'] : ['Bullets barely hurt him · bury him', '#9aa4ae'];
     if (gun && thr('gkearth', 60)) chips(hx, hy, 2, [0.3, 0.23, 0.16], 3, 120); // (it's the hill that's on him that comes off)
   }
+  if (bt === 'abom' && OVER[e.st]) {
+    dmg *= PLUG.soft;
+    crit = true;
+    armor = false;
+    tag = ['Soft belly', '#ffcf3a'];
+  } else if (abomHard(e)) {
+    dmg *= PLUG.hard;
+    armor = true;
+    crit = false;
+    tag = [e.plug && e.plug.on ? 'Shoot the power box, not its back' : 'Bullets bounce off its back', '#9aa4ae'];
+  } // (its belly, once it's been thrown over; its plates till then: plug.js)
   if (rkHard(e)) {
     dmg *= e.chase ? STUCK.road : STUCK.hard;
     armor = true;
     crit = false;
     tag = e.chase ? null : ['Bullets don’t stop it · use a car alarm', '#9aa4ae']; // (on the road you're told where it's wanted: rundown.js)
   }
-  if (tag && (b || src === 'fire') && thr('btag' + tag[0], armor ? 3200 : 1600)) {
+  if (tag && (b || src === 'fire') && thr('btag' + (abomHard(e) ? 'abom' : tag[0]), armor ? 3200 : 1600)) {
     floatText(e.x, e.y - (e.z || 0) - e.r - 34 * GK, tag[0], tag[1], 15);
     GS.texts[GS.texts.length - 1].nf = true;
     GS.texts[GS.texts.length - 1].life = 1.1;
@@ -225,6 +237,7 @@ function bossDefense(e, dmg, src, hx, hy) {
   if (bt === 'chief') dmg = Math.min(dmg, chiefTakes(e)); // (no more than a third of him each time he's out)
   if (bt === 'grave') dmg = Math.min(dmg, graveTakes(e)); // (nor of the Gravekeeper, each time he's under a stone)
   if (bt === 'roadkill') dmg = Math.min(dmg, rkTakes(e)); // (nor of Roadkill, each time it's stuck in a car)
+  if (bt === 'abom') dmg = Math.min(dmg, abomTakes(e)); // (nor of the Abomination, each time it's on its back)
   return { dmg, armor, crit };
 }
 export const SHIELD_TURN = 2.1; // how fast a riot cop can swing its shield round to you (rad/s): circle faster than that and you are behind it
@@ -1489,8 +1502,14 @@ export function explode(x, y, R0, dmg, hurtsPlayer = true, core = 0) {
 function crystalCol(c) {
   return [1, 0.8, 0.4];
 }
-export function hitCrystal(c, dmg, kx, ky) {
+export function hitCrystal(c, dmg, kx, ky, own = true) {
   if (!c.alive || c.grow < 1) return;
+  if (boxKept(c, own)) {
+    c.flash = 0.08;
+    sparks(c.x, c.y - 8, crystalCol(c), 4, 220, Math.atan2(-ky, -kx), 1);
+    sfx.ting();
+    return own && dmg < 900 ? boxTold(c) : undefined;
+  } // (the Abomination's: plug.js)
   if (c.pool) {
     c.flash = 0.08;
     sparks(c.x, c.y - 8, crystalCol(c), 4, 220, Math.atan2(-ky, -kx), 1);
@@ -1507,7 +1526,8 @@ export function hitCrystal(c, dmg, kx, ky) {
 }
 function shatterCrystal(c, kx = 0, ky = 0) {
   c.alive = false; // (what's left of it stands where it stood, as solid as it was: powerbox.js)
-  const kl = Math.hypot(kx, ky) || 1;
+  const kl = Math.hypot(kx, ky) || 1,
+    fried = boxWent(c); // (the Abomination's tail in it: plug.js)
   boxBlown(c, kx / kl, ky / kl);
   const col = crystalCol(c),
     R0 = 150;
@@ -1547,7 +1567,7 @@ function shatterCrystal(c, kx = 0, ky = 0) {
     if (Math.random() < 0.35 * ammoNeed()) dropAmmo(c.x, c.y, 1, 60);
     if (Math.random() < 0.3)
       GS.pickups.push({ k: 'hp', v: 20, x: c.x, y: c.y, vx: rand(-60, 60), vy: rand(-60, 60), t: 0 });
-    floatText(c.x, c.y - 30, c.hue === 2 ? 'The pump blows up' : 'Power box broken', '#ffe08a', 18);
+    if (!fried) floatText(c.x, c.y - 30, c.hue === 2 ? 'The pump blows up' : 'Power box broken', '#ffe08a', 18);
   }
 }
 export function dropCrate(gun, alt, kits, note, alt2, title) {
@@ -1880,7 +1900,8 @@ export function updateCrates(dt) {
   GS.chutesDown = GS.chutesDown.filter(h => h.life > 0);
 }
 export function crushCrystals(x, y, r) {
-  for (const c of crystals) if (c.alive && !c.pool && d2(x, y, c.x, c.y) < (r + 10) ** 2) shatterCrystal(c);
+  for (const c of crystals)
+    if (c.alive && !c.pool && !boxKept(c, false) && d2(x, y, c.x, c.y) < (r + 10) ** 2) shatterCrystal(c);
 }
 export function blowBarrel(b) {
   if (b.dead) return;

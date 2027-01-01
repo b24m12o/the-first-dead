@@ -129,6 +129,7 @@ const ALL = [
   'grave',
   'bury',
   'rundown',
+  'plug',
   'solid',
   'mend',
   'pz',

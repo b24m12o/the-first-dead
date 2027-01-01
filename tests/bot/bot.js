@@ -513,3 +513,58 @@ window.__bot2 = () => {
     __kmApply();
   };
 }
+
+// The Abomination (actors/plug.js): bullets do little to it till its belly's up. With its tail in a power box: round to where
+// the box can be seen past it, and the box; then it, from up close
+{
+  const b2 = window.__bot2;
+  window.__bot2 = () => {
+    b2();
+    const p = GS.P,
+      q = GS.boss;
+    if (!p || GS.state !== 'play' || !q || q.dead || q.btype !== 'abom' || !(q.st === 'belly' || (q.plug && q.plug.on && !window.__unlearnt)))
+      return;
+    const near = GS.warns.some(w => w.k !== 'friend' && Math.hypot(w.x - p.x, w.y - p.y) < w.r + 20),
+      go = (x, y) => {
+        const dx = x - p.x,
+          dy = y - p.y,
+          l = Math.hypot(dx, dy) || 1;
+        if (l < 12) return void (pad.lx = pad.ly = 0);
+        for (const r of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1]) {
+          const c = Math.cos(r),
+            s = Math.sin(r),
+            bx = (dx * c - dy * s) / l,
+            by = (dx * s + dy * c) / l;
+          if (!solidPt(p.x + bx * 30, p.y + by * 30) && !solidPt(p.x + bx * 16, p.y + by * 16)) return void ((pad.lx = bx), (pad.ly = by)); // prettier-ignore
+        }
+      },
+      aim = (x, y) => {
+        pad.rx = (x - p.x) / 220;
+        pad.ry = (y - p.y) / 220;
+        pad.fire = true;
+      };
+    if (q.st === 'belly') {
+      aim(q.x, q.y);
+      const D = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+      if (!near) go(q.x + ((p.x - q.x) / D) * 75, q.y + ((p.y - q.y) / D) * 75);
+      return __kmApply();
+    }
+    const c = q.plug.c,
+      th = Math.atan2(q.y - c.y, q.x - c.x),
+      ph = Math.atan2(p.y - c.y, p.x - c.x),
+      R = Math.hypot(p.x - c.x, p.y - c.y),
+      off = angDiff(th, ph);
+    if (!q.plug.way) q.plug.way = off < 0 ? -1 : 1;
+    if (Math.abs(off) > 0.75 && los(p.x, p.y, c.x, c.y)) aim(c.x, c.y - 8);
+    else pad.fire = false;
+    if (near) return __kmApply();
+    // (round it, a step at a time; up against something, the other way)
+    const at = ph + q.plug.way * 0.45,
+      r = Math.max(95, Math.min(R, 150)),
+      x = c.x + Math.cos(at) * r,
+      y = c.y + Math.sin(at) * r;
+    if (solidPt(x, y) && solidPt(c.x + Math.cos(at) * (r + 40), c.y + Math.sin(at) * (r + 40))) q.plug.way *= -1;
+    if (Math.abs(off) < 1.6 || R > 170) go(x, y);
+    __kmApply();
+  };
+}

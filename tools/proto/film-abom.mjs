@@ -73,6 +73,29 @@ const still =
     },
     reel: { secs: 2, d: 150, step: still, start: 'e.stunT = 2;' },
     limp: { secs: 2.5, d: 220, step: still + ' e.busyT = 0; e.tailLimp = 3;' },
+    // to a power box, its tail in it, feeding (plug.js)
+    feed: {
+      secs: 6,
+      d: 200,
+      step: still + ' P.x = __fx; P.y = __fy;',
+      start:
+        'for (const c of crystals) c.feeds = undefined; __feed(e, P); window.__fx = P.x; window.__fy = P.y; e.plugT = 0; e.busyT = 0;',
+    },
+    // the box shot with its tail in it: thrown over, on its back, and up again
+    fry: {
+      secs: 9,
+      d: 200,
+      step: still,
+      start:
+        '__feed(e, P); goPlug(e, 0); e.x = e.tx; e.y = e.ty; e.a = e.plug.th; sitDown(e); __sim(150); e.plug.c.hp = 1; hitCrystal(e.plug.c, 50, 1, 0);',
+    },
+    dieback: {
+      secs: 4,
+      d: 200,
+      step: still,
+      start:
+        "__feed(e, P); goPlug(e, 0); e.x = e.tx; e.y = e.ty; e.a = e.plug.th; sitDown(e); __sim(150); hitCrystal(e.plug.c, 50, 1, 0); __sim(160); e.ph = 2; e.hp = 1; hurtEnemy(e, 50, false, 1, 0.3, 1, 'bolt', e.x, e.y); window.__dead = [e.hp, e.dead, e.st];",
+    },
     die: { secs: 3, d: 150, start: "e.hp = 1; hurtEnemy(e, 50, false, 1, 0.3, 1, 'bolt', e.x, e.y);" },
   };
 const b = await browser();
@@ -89,6 +112,9 @@ try {
         update(1 / 60); tickWorld(1 / 60); if (GS.state === 'cine') updateCamera(1 / 60); }
       const e = GS.boss || CINE.boss || window.__e; if (e) { window.__e = e; const near = ${ZOOM ? 1 : 0}; if (near && ZK !== ${ZOOM || 1}) { ZK = ${ZOOM || 1}; resize(); } if (GS.state !== 'cine' || near) { const k = near ? 0 : 0.4;
         cam.x = e.x + (GS.P.x - e.x) * k - viewW / 2; cam.y = e.y + (GS.P.y - e.y) * k - 10 - (e.z || 0) * 0.3 - viewH / 2; } } };
+    // by a power box with room round it, you off to one side of it
+    window.__feed = (e, P) => { const L = crystals.filter(c => c.alive && c.hue !== 2), n = c => { let k = 0; for (let a = 0; a < 6.28; a += 0.26) if (!blockPt(c.x + Math.cos(a) * 90, c.y + Math.sin(a) * 90)) k++; return k; };
+      const c = L.sort((a, b) => n(b) - n(a))[0]; P.x = c.x + 130; P.y = c.y + 90; e.x = c.x + 260; e.y = c.y - 60; e.p3 = null; };
     for (let i = 0; i < 400 && GS.state !== 'cine'; i++) __sim(1);
     return 1; })()`);
   let first = true;

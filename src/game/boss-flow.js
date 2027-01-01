@@ -34,6 +34,7 @@ import { startEvac } from './evac.js';
 import { bark, heroSay, nearestUp } from '../audio/barks.js';
 import { BOSS_J } from './route.js';
 import { endHorde } from './horde.js';
+import { boxesFor } from '../actors/plug.js';
 GS.FOGB = 0;
 GS.FOGBT = 0;
 GS.bossDue = false;
@@ -46,7 +47,10 @@ export const BOSS_PRE = {
 };
 const BOSS_RADIO = {
   abom: {
-    pre: 'Nine, streetlights are dying on your block one by one. Something is down in the wiring.',
+    pre: [
+      'Nine, streetlights are dying on your block one by one. Something is down in the wiring.',
+      'Bullets bounce off it, nine. It feeds on the power boxes. When its tail is in one, get behind it and shoot the box.',
+    ],
     p1: 'Those sacs on the ground are moving. Shoot them before they open.',
     p2: 'Half the grid just flickered on our board. Whatever it is, it is angry now.',
     kill: 'Lights are coming back on our board. Did you just kill that thing, nine?',
@@ -462,6 +466,7 @@ const bossSub = bt => (storyBoss(bt) ? 'Daniel Hale · the first one bitten' : S
 export function bossEntrance(bt, quick) {
   // nothing just digs up any more: each boss announces itself its own way, and the camera leans toward it
   GS.bossDue = true;
+  if (bt === 'abom') boxesFor(); // (power boxes, for it to feed on: plug.js)
   const L = BOSS_RADIO[bt];
   if (L) radioCut(storyBoss(bt) ? [L.pre[0], PATIENT.pre()] : L.pre); // said now, over whatever was on, so the warning comes before the thing (and through its entrance)
   GS.later.push({ t: quick ? 0.6 : 2.2, fn: whenPlay(() => (ENTRANCE[bt] || ENTRANCE.walk)(bt)) });
@@ -537,7 +542,7 @@ export function bossArrive(x, y, walk) {
 // each boss's entrance, staged as a scene (cine.js): [time, fn] steps, the moment it comes out, when the camera goes
 // back. Its card: the name, and one line of what the radio knows.
 // how long a quick kill of each takes (from the fights' start): inside this, and the crate is richer
-const BOSS_PAR = { abom: 75, chief: 150, roadkill: 80, grave: 140, pz: 120 };
+const BOSS_PAR = { abom: 110, chief: 150, roadkill: 80, grave: 140, pz: 120 };
 const SUB = {
   abom: 'Dead Acre · it lives down in the wiring',
   chief: 'Engine 4 · went into the fire and never came back out',
