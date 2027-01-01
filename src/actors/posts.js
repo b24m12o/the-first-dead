@@ -11,6 +11,7 @@ import { S } from '../game/state.js';
 import { blockPt, collide, firstSolid, los, query, railAcross } from '../world/nav.js';
 import { budLook, buddyShoot } from './backups.js';
 import { giveHabits } from './habits.js';
+import { siegePosts } from '../game/siege-crew.js';
 import { boardCab, canHolder, handOver, takeCan, truckWork } from '../game/journey.js';
 
 export const HELP = 90 * GK; // how near you must be to someone down to help them up (backups.js buddyHurt)
@@ -98,6 +99,8 @@ function work(p, up) {
         spots: () => [{ k: 'help', ...bedside(d, med), who: med }],
       };
   }
+  const H = siegePosts(up); // (in the siege house: a window each)
+  if (H) return H;
   const W = truckWork();
   if (!W) return null;
   if (W.k !== 'cans') return W;

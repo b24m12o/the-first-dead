@@ -1,7 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { GS } from '../core/gs.js';
 import { GEN, GK } from '../core/scale.js';
-import { siegeTarget, tickSiege } from './siege.js';
+import { siegeTarget, tickAfter, tickSiege } from './siege.js';
 import { angDiff, d2, damp, lerp, randi } from '../core/util.js';
 import { viewH, viewW } from '../render/sprites.js';
 import { R } from '../render/atlas.js';
@@ -155,6 +155,7 @@ export function updateObjective(dt) {
     else if (s.walkT > 20) GS.obj.joined = true;
     return;
   } // a full team: they walk off toward the convoy instead of freezing in place
+  tickAfter(dt);
   if (!GS.obj || GS.obj.done) return;
   if (GS.obj.hold && GS.enemies.length && !GS.queue.length) GS.obj.grace -= dt; // the grace runs down while you fight the stragglers too
   if (GS.obj.type === 'siege') tickSiege(dt);

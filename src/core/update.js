@@ -62,7 +62,7 @@ import {
 } from '../game/state.js';
 import { lvCan, lvWait, openLevel } from '../game/upgrades.js';
 import { asRunner, makeElite, makeEnemy } from '../actors/enemies.js';
-import { siegeK } from '../game/siege.js';
+import { siegeK, siegeSpot } from '../game/siege.js';
 import { bossNight, crowdK, sinceBoss, spawnPoint, spawnRing } from '../game/waves.js';
 import { warnGrit } from '../render/warns.js';
 import { tickRoadFlares } from '../render/roadflares.js';
@@ -83,7 +83,7 @@ import { bossOf, explode, hurtPlayer, makeLurker, makeShield, updateCrates } fro
 import { mouse, moveInput } from './input.js';
 import { PK } from '../ui/hangar.js';
 import { rope, runLater } from './later.js';
-import { comeRound, pounding, sieging, updateEnemy } from '../actors/enemy-ai.js';
+import { comeRound, pounding, atHouse, updateEnemy } from '../actors/enemy-ai.js';
 import { AIMON, aimPoint, firePlayer, updateBang, updateMortar, updatePBullet } from '../actors/player-weapons.js';
 import { bossProj } from '../actors/projectiles.js';
 import { BILE } from '../render/draw-enemies.js';
@@ -727,7 +727,7 @@ export function update(dt) {
     budLook(s, p, dt, spd);
   });
   tickTurned(dt); // (those who bled out: actors/turned.js)
-  // a night never hangs, or peters out: none of its last few in sight for 6 s (3, for the last three), nothing more to come, and they all come round just out
+  // a night never hangs, or peters out: none of its last few in sight for 4 s (2, for the last three), nothing more to come, and they all come round just out
   // of sight of you and come for you (a horde's last ones milling where they gathered, one stuck in a yard); but one
   // breaking a door down is coming already, and whisked away it never got through
   if (GS.nightLive && !GS.nightDone && !GS.queue.length && !GS.evac && !GS.RUN.tut && !(GS.boss && !GS.boss.dead)) {
@@ -745,10 +745,10 @@ export function update(dt) {
         seen = true;
     }
     GS.blankT = n && n <= 12 && !seen ? (GS.blankT || 0) + dt : 0;
-    if (GS.blankT >= (n <= 3 ? 3 : 6)) {
+    if (GS.blankT >= (n <= 3 ? 2 : 4)) {
       GS.blankT = 0;
       for (const e of GS.enemies)
-        if (!e.dead && e.type !== 'flower' && !sieging(e) && !pounding(e)) comeRound(e, 420, 620);
+        if (!e.dead && e.type !== 'flower' && !atHouse(e) && !pounding(e)) comeRound(e, 420, 620);
       if (GS.horde && !GS.horde.done) GS.horde.alert = true;
     }
     // and however many are left: nothing has died for a while with nothing more to come (they are off wandering, or
@@ -765,7 +765,7 @@ export function update(dt) {
           e.type !== 'flower' &&
           e.type !== 'queen' &&
           !e.big &&
-          !sieging(e) &&
+          !atHouse(e) &&
           !(
             e.x > cam.x - 80 * GK &&
             e.x < cam.x + viewW + 80 * GK &&
@@ -810,7 +810,7 @@ export function update(dt) {
             ? hordeSpot(SG.horde)
             : t === 'queen' || edge
               ? spawnPoint(520, edge)
-              : pairSpot(SG, t0) || aheadSpot() || spawnRing(); // just out of sight, so they are on you in seconds (backing off with nothing near: where you're heading, director.js)
+              : siegeSpot() || pairSpot(SG, t0) || aheadSpot() || spawnRing(); // just out of sight, so they are on you in seconds (backing off with nothing near: where you're heading, director.js)
       if (SG) {
         SG.n++;
         if (SG.i < SG.cuts.length && (SG.m || 0) - GS.queue.length >= SG.cuts[SG.i] && GS.queue.length) {
@@ -1226,7 +1226,7 @@ export function update(dt) {
   keepIf(GS.darts, m => m.life > 0);
   keepIf(GS.ebullets, b => b.life > 0);
   GS.enemies = GS.enemies.filter(e => !e.dead);
-  GS.pickups = GS.pickups.filter(k => !k.got && k.t - (k.hold || 0) < 40);
+  GS.pickups = GS.pickups.filter(k => !k.got && (k.keep || k.t - (k.hold || 0) < 40));
   keepIf(GS.ghosts, g => g.life > 0);
   // a level-up is banked, never thrown over a fight: a ring and a chip by the level bar say it's there, Tab opens the
   // cards whenever you like, and on their own they only come up in a real lull: nothing awake within reach and no

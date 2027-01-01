@@ -518,7 +518,7 @@ export function drawCasters() {
   for (const s of rideCiv()) push(s.y, drawRanger, s);
   if (GS.obj && GS.obj.type === 'gen' && GS.obj.hp > 0) push(GS.obj.y, drawGen, null);
   if (GS.obj && GS.obj.type === 'siege') {
-    if (!GS.NOHERO || GS.SHMODE === 1) for (const s of GS.obj.civ) push(s.y, drawRanger, s);
+    if (!GS.NOHERO || GS.SHMODE === 1) for (const s of GS.obj.off || GS.obj.civ) push(s.y, drawRanger, s);
   }
   for (const b of GS.planks) {
     if (!vis(b.x, b.y, 90)) continue;

@@ -250,14 +250,14 @@ export function buddyShoot(s, dt, slow) {
   const mm = s.tr === 'marksman',
     cop = s.tr === 'cop' || s.tr === 'deputy',
     sl = s.tr === 'slinger',
-    rng = (mm ? 600 : cop ? 300 : 420) * GK;
+    rng = (s.far || (mm ? 600 : cop ? 300 : 420)) * GK; // (far: from a window of the siege house, game/siege.js)
   let tgt = null,
     bd = rng * rng * (mm ? 4 : 1);
   query(s.x, s.y, rng, e => {
     if (e.dead || e.emerge < 1) return;
     let dd = d2(s.x, s.y, e.x, e.y);
     if (dd > rng * rng) return;
-    if (e.was && dd > TURN.crew ** 2) return; // one of their own, turned: that's for you to do, unless it's on them (turned.js)
+    if (e.was && !e.was.stray && dd > TURN.crew ** 2) return; // one of their own, turned: that's for you to do, unless it's on them (turned.js)
     if (e.lure && e.lure.alarm > 0 && dd > (200 * GK) ** 2) return; // leave the ones pounding on a car alone: that bait is yours
     if (mm) dd /= (e.elite ? 4 : 1) * (e.maxHp > 150 ? 2 : 1); // the marksman picks the big ones
     if (GS.P.trouble && d2(GS.P.x, GS.P.y, e.x, e.y) < (130 * GK) ** 2) dd *= 0.08; // you're badly hurt: what's on you first
@@ -368,7 +368,7 @@ export function buddyShoot(s, dt, slow) {
         vx: Math.cos(s.aim) * 1000 * GK,
         vy: Math.sin(s.aim) * 1000 * GK,
         life: 0.6,
-        dmg: gd() * 0.6 * (sl ? 1.25 * (LV.sleight ? 1.2 : 1) : 1),
+        dmg: gd() * 0.6 * (s.dk || 1) * (sl ? 1.25 * (LV.sleight ? 1.2 : 1) : 1),
         pierce: sl ? 1 + (LV.sleight || 0) : 0, // (Through and Through)
         bounce: 0,
         hits: [],
@@ -604,6 +604,7 @@ export function buddyHurt(s, p, dt) {
     const far = !!s.taken; // (dragged off: specials.js)
     markFallen(s, far); // and they won't lie there long (turned.js)
     s.fellW = GS.wave;
+    s.fellT = -99; // (down long before)
     s.kneel = s.low = s.lean = s.bow = 0;
     s.down = 0;
     if (!far) (GS.fallen = GS.fallen || []).push(s);

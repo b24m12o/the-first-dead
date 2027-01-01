@@ -24,7 +24,7 @@ import { budTag } from '../actors/backups.js';
 import { HELP, tending } from '../actors/posts.js';
 import { jobBar } from './jobbar.js';
 import { hudDomRects } from './callouts.js';
-import { TURN, lying } from '../actors/turned.js';
+import { TURN, lying, nameOf } from '../actors/turned.js';
 import { drawRainUI } from '../world/weather.js';
 import { cars } from '../world/map.js';
 import { HOT, SEARCH } from '../game/evac.js';
@@ -168,7 +168,7 @@ export function markerList() {
         lying(b) &&
         (Math.abs(b.x - cam.x - viewW / 2) > viewW / 2 - 20 || Math.abs(b.y - cam.y - viewH / 2) > viewH / 2 - 20)
       )
-        m.push({ x: b.x, y: b.y, col: '#ff6a5a', label: b.nm.toUpperCase() }); // by day, where one of yours lies
+        m.push({ x: b.x, y: b.y, col: '#ff6a5a', label: nameOf(b).toUpperCase() }); // by day, where one of yours lies
   if (GS.RUN.sg && GS.RUN.sg.horde && GS.time < GS.RUN.sg.horde.t && GS.nightLive && !GS.nightDone)
     m.push({ x: GS.RUN.sg.horde.x, y: GS.RUN.sg.horde.y, col: '#ff8a6a', label: 'HORDE' });
   {
@@ -229,10 +229,19 @@ export function markerList() {
     }
     if (GS.obj.type === 'siege' && !GS.obj.sealed) {
       const d = GS.obj.bars.find(b => b.door);
-      if (d) m.push({ x: d.x + d.nx * 30, y: d.y + d.ny * 30, col: '#ffd08a', label: 'GET INSIDE' });
+      if (d) m.push({ x: d.x + d.nx * 30, y: d.y + d.ny * 30, col: '#ffd08a', label: 'GET INSIDE', far: true }); // (in view, its ring says it)
     } // the way in, until you're in
     if (GS.obj.type === 'siege' && GS.obj.sealed && !GS.obj.done) {
-      const pr = siegePrompt();
+      const pr = siegePrompt(),
+        side = GS.time < (GS.obj.warnT || 0) && !GS.obj.side.broken && GS.obj.side;
+      if (side && !(pr && pr.b === side))
+        m.push({
+          x: side.x - side.nx * 26,
+          y: side.y - side.ny * 26,
+          low: true,
+          col: '#ff9a6a',
+          label: 'THEY COME HERE',
+        });
       for (const b of GS.obj.bars)
         if (b.broken && !(pr && pr.b === b))
           m.push({
@@ -667,6 +676,7 @@ export function drawMarkersUI(toS) {
     drv = GS.truck && GS.truck.driver;
   if (riding() && GS.truck.bud) talk.push(...GS.truck.bud.filter(b => b.say)); // your people, in the cab
   if (drv && drv.say && (!drv.in || riding())) talk.push(drv); // the driver talks too, in the garage and out of his cab
+  if (GS.obj && GS.obj.type === 'siege') talk.push(...GS.obj.civ.filter(s => s.say)); // whoever has a name in the siege house
   for (const e of GS.enemies) if (e.say && !e.dead) talk.push(e); // and one of yours who has turned
   // what they just said, over their head for a moment (and what you did, over yours). Two people side by side talking
   // at once: the one who spoke first keeps its place, the later line sits above it rather than printed over it
@@ -702,7 +712,7 @@ export function drawMarkersUI(toS) {
     if (!lying(s)) continue;
     const [bx, by] = toS(s.x, s.y);
     if (bx < 0 || by < 0 || bx > VW || by > VH) continue;
-    const nm = s.nm.toUpperCase(),
+    const nm = nameOf(s).toUpperCase(),
       night = GS.nightLive && !GS.nightDone;
     jobBar(bx, by + 95 * GK * ZOOM + 8 * TS(), night ? s.turnT / TURN.lie : 0, {
       label: night ? `${nm} IS TURNING · SHOOT` : `${nm} · SHOOT, OR THEY WILL GET UP`,
@@ -715,7 +725,7 @@ export function drawMarkersUI(toS) {
   for (const e of GS.enemies)
     if (e.was && !e.dead && e.emerge >= 1) {
       const [bx, by] = toS(e.x, e.y);
-      if (bx > 0 && by > 0 && bx < VW && by < VH) budTag({ nm: e.was.nm, down: 1 }, bx, by + 26 * GK * ZOOM + 15);
+      if (bx > 0 && by > 0 && bx < VW && by < VH) budTag({ nm: nameOf(e.was), down: 1 }, bx, by + 26 * GK * ZOOM + 15);
     }
   for (const s of talk) {
     if (s === GS.P || s.driver || !GS.buddies.includes(s)) continue;

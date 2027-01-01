@@ -16,6 +16,7 @@ export async function run(b) {
     startWave();
     for (const e of GS.enemies) e.dead = true; GS.enemies.length = 0; GS.queue.length = 0;
     GS.dir = null; // no breathers: this is about the stragglers
+    if (GS.obj) GS.obj.finale = true; // (and the last attack on the house has been: no more to come)
     // the far corner from you, wedged where it can't move: it makes no way towards you
     const far = [P.x > WW / 2 ? 4 * TILE : WW - 4 * TILE, P.y > WH / 2 ? 4 * TILE : WH - 4 * TILE];
     const one = (sg) => { const e = makeEnemy('hopper', far[0], far[1]); e.emerge = 1; e.hp = e.maxHp = 1e6; e.dmg = 0; e.sg = sg; return e; };

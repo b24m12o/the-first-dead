@@ -69,8 +69,13 @@ export function tickBoards(
           v = dx * ax + dy * ay, // along it
           th = PLANK + e.r;
         if (Math.abs(v) > half + e.r * 0.5 || Math.abs(u) >= th + 4) continue; // not at it
-        if (Math.abs(u) < th) {
-          const k = (u >= 0 ? th : -th) - u;
+        // the side it was on a step ago, however hard it's shoved: a crowd never pushes one through the planks
+        const side = e.bdB === b && GS.time - e.bdT < 0.1 ? e.bdS : u >= 0 ? 1 : -1;
+        e.bdB = b;
+        e.bdS = side;
+        e.bdT = GS.time;
+        if (u * side < th) {
+          const k = side * th - u;
           e.x += b.nx * k;
           e.y += b.ny * k;
         } // a plank, not a post: held back on its own side all along the gap, never squeezed round an end
@@ -133,18 +138,22 @@ function nailBack(list, dt) {
     on = N && N.still && !N.jam ? N.b : null;
   for (const b of list) if (b !== on) b.fix = Math.max(0, (b.fix || 0) - dt);
   if (!on) return;
-  on.hp = Math.min(on.max, on.hp + on.max * NAIL.rate * dt);
   on.fix = 0.25;
-  const P = GS.P,
-    v = clamp((P.x - on.x) * -on.ny + (P.y - on.y) * on.nx, -14, 14), // (the plank before him)
+  fixBoard(on, GS.P, NAIL.rate, dt);
+}
+// P: whoever has the hammer; rate: how much of a board they put up in a second. True while there's some of it left to do
+export function fixBoard(on, P, rate, dt) {
+  on.hp = Math.min(on.max, on.hp + on.max * rate * dt);
+  const v = clamp((P.x - on.x) * -on.ny + (P.y - on.y) * on.nx, -14, 14), // (the plank before him)
     k = Math.floor(GS.time / KNOCK_S);
-  workHand(on.x - on.ny * v, on.y + on.nx * v, 30, KNOCK_S);
+  workHand(on.x - on.ny * v, on.y + on.nx * v, 30, KNOCK_S, P);
   if (k !== on.knock) {
     if (on.knock === k - 1) sfx.dig(on.x, on.y); // a nail knocked home, as his hand comes in on it
     on.knock = k;
   }
   if (on.broken && on.hp >= on.max * 0.35) {
     on.broken = false;
-    floatText(on.x, on.y - 30, 'Boarded', '#c8e6a0', 13);
+    if (P === GS.P) floatText(on.x, on.y - 30, 'Boarded', '#c8e6a0', 13);
   }
+  return on.hp < on.max;
 }

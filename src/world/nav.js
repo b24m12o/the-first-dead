@@ -23,6 +23,34 @@ export function texFromCanvas(c, mip, premul = true) {
 }
 
 /* ---------- Collision / pathing ---------- */
+// shoved into the face of a block by the crowd behind, not lost in it: back out of the face it went in by. (The middle of
+// the nearest open tile, unstick below, was the middle of the window in a boarded house: half of them came out indoors)
+function offFace(o, r, tx, ty) {
+  const fx = o.x - tx * TILE,
+    fy = o.y - ty * TILE;
+  let best = null,
+    bd = Math.min(r, TILE / 2) + 0.01;
+  for (const [nx, ny, d] of [
+    [-1, 0, fx],
+    [1, 0, TILE - fx],
+    [0, -1, fy],
+    [0, 1, TILE - fy],
+  ])
+    if (d < bd && !isWall(tx + nx, ty + ny)) {
+      bd = d;
+      best = [nx, ny];
+    }
+  if (!best) return false;
+  const [nx, ny] = best,
+    vn = o.vx * nx + o.vy * ny;
+  o.x += nx * (bd + r);
+  o.y += ny * (bd + r);
+  if (vn < 0) {
+    o.vx -= vn * nx;
+    o.vy -= vn * ny;
+  }
+  return true;
+}
 function unstick(o) {
   const tx = Math.floor(o.x / TILE),
     ty = Math.floor(o.y / TILE);
@@ -349,7 +377,7 @@ export function collide(o, r = o.cr || o.r, only = null) {
         block(cy * MW + cx) ||
         (ttype[cy * MW + cx] === 11 && (onDeck(cy) || !inBanks(cx, cy))))
     )
-      return unstick(o);
+      return offFace(o, r, cx, cy) || unstick(o);
   } // the centre is inside solid wall (or off the map): back to open ground, not on through the wall
   // the cars about it, by their boxes (only = a test of the tile kind: cars are kind 6)
   if (!only || only(6)) {
