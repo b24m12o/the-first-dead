@@ -39,8 +39,9 @@ async function worker() {
       }
       let best = 0,
         bl = -1;
-      for (let k = o[0][5] ? 30 : 0; k + WIN <= o.length; k++) {
-        // (a boss there from the start: not his entrance, which stops the fight, but the fight)
+      const came = o.slice(0, 24).findIndex(x => x[5]);
+      for (let k = came < 0 ? 0 : came + 30; k + WIN <= o.length; k++) {
+        // (a boss there from the start, or soon after: not his entrance, which stops the fight, but the fight)
         const l = o.slice(k, k + WIN).reduce((s, x) => s + x[0], 0) / WIN;
         if (l > bl) {
           bl = l;
