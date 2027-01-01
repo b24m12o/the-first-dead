@@ -2702,6 +2702,7 @@ input[type='range']:focus-visible {
 }
 #ldName {
   position: relative;
+  width: max-content; /* (the rail is narrower than the name: the light went along the rail's width and "Dead" never lit) */
   color: #1d2124;
   text-shadow: none;
 }

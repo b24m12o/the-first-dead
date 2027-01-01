@@ -225,10 +225,11 @@ function titleBytes() {
   }
   return [g, n];
 }
-// the loading screen's line and bar, going by what's down (up to 0.8 of it)
+// the loading screen's line, and the light along the name, going by what's down: the first half of it. The shaders are the
+// most of the rest
 export function titleStep(step) {
   const [g, n] = titleBytes();
-  if (n) step(`Loading the town · ${mb(g)} of ${mb(n)} MB`, 0.03 + 0.77 * (g / n));
+  if (n) step(`Loading the town · ${mb(g)} of ${mb(n)} MB`, 0.03 + 0.47 * (g / n));
 }
 export async function assetsPrep(step) {
   if (!ASSET_URL) return;
@@ -329,7 +330,12 @@ export async function figuresIn(step) {
     clearInterval(tick);
   }
   const t = performance.now();
-  await shadersIn(n => performance.now() - t > 600 && step('Setting up your graphics card. It takes longest the first time.', 0.8 + 0.08 / n));
+  let all = 0;
+  await shadersIn(n => {
+    all = Math.max(all, n);
+    if (performance.now() - t > 600)
+      step('Setting up your graphics card. It takes longest the first time.', 0.5 + 0.38 * (1 - n / all));
+  });
 }
 
 // runs once, in order with every other part's init, when the game starts (see src/index.js)

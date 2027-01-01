@@ -8,7 +8,7 @@ jobs:
   win:
     runs-on: windows-latest
     timeout-minutes: 15
-    strategy: { matrix: { set: ['base,wrapD,wrapE,base2', 'base,wrapM,wrapDM,base2', 'base,lin,lin2,base2', 'base,nom,nomd,nod,nohead,base2', 'car,carlin,carM,thing,thinglin'] } }
+    strategy: { matrix: { set: ['DEAD,ODD,LIVE', 'GEAR,CAR,THING', 'ground,nograve,onegrave,noriver,nowater', 'walls,wallsun,wallslin'] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
