@@ -3,7 +3,8 @@
 // (game/practice.js), on its own or with its night's crowd; lost, they try again, knowing what they know (--tries). How
 // long it took, what it cost, and how far the lost ones got.
 //   node tools/sim/boss.mjs pz --runs 6 --skill new,okay,good [--crowd] [--secs 300] [--tries 4] [--setup JS] [--par 4] [--seed 1] [--log]
-import { readFileSync } from 'node:fs';
+// --film DIR takes a picture of it every --every'th frame (3), and what the boss was doing in DIR/states.txt
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, browser, openGame, testPage } from '../../tests/lib/harness.mjs';
 import { SKILLS, bot } from './playtest.mjs';
@@ -19,6 +20,9 @@ const BT = process.argv[2],
   PAR = +arg('par', 4),
   TRIES = +arg('tries', 4),
   SETUP = arg('setup', ''), // (run once he's coming: "GS.mag = null")
+  FILM = arg('film', ''),
+  WHEN = arg('when', 'true'), // (and only while this is so)
+  EVERY = +arg('every', 3),
   LOG = process.argv.includes('--log'),
   CROWD = process.argv.includes('--crowd');
 const TRY = `(async () => {
@@ -26,21 +30,22 @@ const TRY = `(async () => {
   for (let i = 0; i < ${SECS + 60} * 60; i++) {
     if (i % 1800 === 1799) await new Promise(r => setTimeout(r, 0));
     if (GS.state === 'levelup') { GS.luOpenT = 0; choose(0); }
-    if (GS.state === 'cine' && i % 30 === 0) cineSkip();
+    if (GS.state === 'cine' && i % 30 === 0 && !${!!FILM}) cineSkip();
     if (GS.state === 'play') __bot2();
     update(1 / 60); tickWorld(1 / 60); updateCamera(1 / 60);
+    if (${!!FILM} && GS.boss && i % ${EVERY} === 0 && (${WHEN})) { if (GS.state === 'play') updateHud(); document.body.dataset.st = GS.state; render(); await window.__shot(GS.boss.st + ' ' + GS.state); }
     if (GS.boss && !q) { q = GS.boss; t0 = GS.time; }
     if (GS.P) { if (GS.P.hp < hp) { lost += hp - GS.P.hp; const k = String(GS.P.lastBy) + '/' + (q ? q.st : '-'); o.by[k] = Math.round((o.by[k] || 0) + ((hp - GS.P.hp) / S.maxHp) * 100); } hp = GS.P.hp; }
     if (q && q.st !== st) { st = q.st; if (${LOG}) o.log.push(Math.round(GS.time - t0) + ' ' + st + ' ' + (q.hp / q.maxHp).toFixed(2)); if (st === 'held' || st === 'nailed') o.uses++; }
     if (q && (st === 'held' || st === 'nailed')) o.open += 1 / 60;
-    if (q && (q.dead || GS.state === 'over' || GS.state === 'dying' || GS.P.hp <= 0 || GS.time - t0 > ${SECS})) break;
+    if (q && ((q.dead && (!${!!FILM} || (o.end = (o.end || 0) + 1) > 300)) || GS.state === 'over' || GS.state === 'dying' || GS.P.hp <= 0 || GS.time - t0 > ${SECS})) break;
   }
   if (!q) return { none: GS.state };
   return { ...o, open: Math.round(o.open), won: !!q.dead, t: Math.round(GS.time - t0), hp: +(q.hp / q.maxHp).toFixed(2), cost: Math.round((lost / S.maxHp) * 100), at: GS.state, slips: (window.__slips || []).slice(0, 2) };
 })()`;
 async function one(b, skill, seed) {
   b.seed = seed;
-  const { pg, errs, ev } = await openGame(b, { noFrames: true });
+  const { pg, errs, ev } = await openGame(b, { noFrames: true, draw: !!FILM });
   try {
     await pg.setViewportSize({ width: 1280, height: 720 });
     await ev(`(() => { initAudio(); GS.meta.tutDone = true; GS.meta.hero = ${JSON.stringify(['ranger', 'breacher', 'grenadier'][seed % 3])};
@@ -50,6 +55,14 @@ async function one(b, skill, seed) {
         ${SETUP}; }; __go(); return 1; })()`);
     await ev(bot() + ';window.__skills = true; window.__retry = () => 0; 0');
     await ev(readFileSync(join(ROOT, 'tools/sim/players.js'), 'utf8'));
+    if (FILM) {
+      mkdirSync(FILM, { recursive: true });
+      let n = 0;
+      await pg.exposeFunction('__shot', async st => {
+        await pg.screenshot({ path: join(FILM, `f${String(n).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 90 });
+        appendFileSync(join(FILM, 'states.txt'), `${n++} ${st}\n`);
+      });
+    }
     const L = [];
     for (let n = 0; n < TRIES && !L.at(-1)?.won; n++) {
       if (n) await ev('GS.state = "menu"; __go(); 1');
