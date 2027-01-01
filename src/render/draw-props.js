@@ -531,7 +531,8 @@ export function drawCasters() {
     if (b.steel || !b.broken) push(b.y + 18, b.steel ? drawShutter : drawDoor, b);
     else for (const d of b.fell || []) push(fellKey(d), drawFell, d);
   }
-  if (GS.obj && GS.obj.type === 'rescue' && GS.obj.s.hp > 0 && !GS.obj.joined) push(GS.obj.s.y, drawRanger, GS.obj.s);
+  if (GS.obj && GS.obj.type === 'rescue' && (GS.obj.s.hp > 0 || GS.obj.s.down > 0) && !GS.obj.joined)
+    push(GS.obj.s.y, drawRanger, GS.obj.s);
   for (const c of truckCans()) push(c.y, drawCan, c); // fuel for the truck in the garage
   for (const o of GS.lying || []) if (vis(o.x, o.y)) push(o.y, drawLying, o); // what a boss left lying (Patient Zero's IV pole)
   spanProps(push); // Mill River's gates, and the bridge itself as it goes up

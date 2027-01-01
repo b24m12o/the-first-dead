@@ -344,7 +344,8 @@ window.__bot2 = () => {
 // and hold off while he can see (kept off, he goes under and comes along the ground at you: across it); blind, gunfire
 // fetches him. In it, his headstone; under that, him
 {
-  const b2 = window.__bot2;
+  const b2 = window.__bot2,
+    at = { t: -99, x: 0, y: 0, k: 0, till: -99 };
   window.__bot2 = () => {
     b2();
     const p = GS.P,
@@ -391,8 +392,18 @@ window.__bot2 = () => {
     const L = GS.pits
         .filter(o => !o.filled && !o.sinks)
         .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)),
-      o = L[0];
+      // (walking at a wall on the way to one, and getting nowhere: to another for a while)
+      o = L[GS.time < at.till ? at.k % L.length : 0];
     if (!o) return;
+    if (GS.time - at.t > 4 || GS.time < at.t) {
+      if (GS.time - at.t < 5 && Math.hypot(p.x - at.x, p.y - at.y) < 40 && Math.hypot(o.x - p.x, o.y - p.y) > 200) {
+        at.k = GS.time < at.till ? at.k + 1 : 1;
+        at.till = GS.time + 12;
+      }
+      at.t = GS.time;
+      at.x = p.x;
+      at.y = p.y;
+    }
     const bx = o.x - q.x,
       by = o.y - q.y,
       bl = Math.hypot(bx, by) || 1;
@@ -522,7 +533,14 @@ window.__bot2 = () => {
     b2();
     const p = GS.P,
       q = GS.boss;
-    if (!p || GS.state !== 'play' || !q || q.dead || q.btype !== 'abom' || !(q.st === 'belly' || (q.plug && q.plug.on && !window.__unlearnt)))
+    if (
+      !p ||
+      GS.state !== 'play' ||
+      !q ||
+      q.dead ||
+      q.btype !== 'abom' ||
+      !(q.st === 'belly' || (q.plug && q.plug.on && !window.__unlearnt))
+    )
       return;
     const near = GS.warns.some(w => w.k !== 'friend' && Math.hypot(w.x - p.x, w.y - p.y) < w.r + 20),
       go = (x, y) => {

@@ -1077,7 +1077,7 @@ export function bossGrave(dist, dt, e, lead, ph) {
     e.knT = GRAVE.knellEvery[ph] * rand(0.9, 1.1);
     // the knell: kept away from, he rings his spade on a headstone and the graves round you open. The ground cracks
     // over them first (a moment to move), then the dead climb out: a gravekeeper raising his graves
-    const G = knellGraves(GRAVE.knellN[ph]);
+    const G = dist > GRAVE.knellR * GK ? knellGraves(GRAVE.knellN[ph]) : []; // (stood up to, he only opens the one)
     if (G.length || few) {
       bossAct(
         e,

@@ -101,7 +101,7 @@ export function objectiveLights() {
   for (const k of boonDrops()) addLight(k.x, k.y - 6, 120, 0.5, 0.42, 0.3); // a warm glow where it lies, so you see it at night
   if (GS.obj && GS.obj.type === 'gen' && GS.obj.hp > 0) addLight(GS.obj.x, GS.obj.y - 30, 200, 0.4, 0.36, 0.28);
   if (GS.obj && GS.obj.type === 'siege' && GS.obj.inside > 0) addLight(GS.obj.cx, GS.obj.cy, 190, 0.5, 0.36, 0.2); // a lantern on the floor in there
-  if (GS.obj && GS.obj.type === 'rescue' && GS.obj.s.hp > 0 && !GS.obj.joined)
+  if (GS.obj && GS.obj.type === 'rescue' && (GS.obj.s.hp > 0 || GS.obj.s.down > 0) && !GS.obj.joined)
     addLight(
       GS.obj.s.x + Math.cos(GS.obj.s.aimA) * 8,
       GS.obj.s.y + Math.sin(GS.obj.s.aimA) * 8,
@@ -263,12 +263,17 @@ export function markerList() {
       for (const c of GS.obj.civ)
         if (c.hitT > 0) m.push({ x: c.x, y: c.y, col: '#ff7a5a', label: 'SURVIVOR UNDER ATTACK' });
     } // and then what in there needs you
-    if (GS.obj.type === 'rescue' && !GS.obj.joined)
+    const w = GS.obj.s,
+      seen =
+        w && Math.abs(w.x - cam.x - viewW / 2) < viewW / 2 - 20 && Math.abs(w.y - cam.y - viewH / 2) < viewH / 2 - 20;
+    // (not over what they're saying, nor with their own bar under them saying it)
+    if (GS.obj.type === 'rescue' && !GS.obj.joined && !(seen && (w.down > 0 || w.say)))
       m.push({
         x: GS.obj.s.x,
         y: GS.obj.s.y,
         col: GS.obj.s.hp < GS.obj.s.max * 0.5 ? '#ff7a5a' : '#bff4ff', // (badly hurt)
-        label: (GS.obj.s.bud ? GS.obj.s.bud.nm : 'SURVIVOR').toUpperCase(), // whoever it is, by name
+        // whoever it is, by name
+        label: (GS.obj.s.bud ? GS.obj.s.bud.nm : 'SURVIVOR').toUpperCase() + (GS.obj.s.down > 0 ? ' IS DOWN' : ''),
       });
   }
   return m;
@@ -685,6 +690,8 @@ export function drawMarkersUI(toS) {
   if (riding() && GS.truck.bud) talk.push(...GS.truck.bud.filter(b => b.say)); // your people, in the cab
   if (drv && drv.say && (!drv.in || riding())) talk.push(drv); // the driver talks too, in the garage and out of his cab
   if (GS.obj && GS.obj.type === 'siege') talk.push(...GS.obj.civ.filter(s => s.say)); // whoever has a name in the siege house
+  const ward = GS.obj && GS.obj.type === 'rescue' && !GS.obj.done && GS.obj.s; // the one you're out there for
+  if (ward && (ward.say || ward.down > 0)) talk.push(ward);
   for (const e of GS.enemies) if (e.say && !e.dead) talk.push(e); // and one of yours who has turned
   // what they just said, over their head for a moment (and what you did, over yours). Two people side by side talking
   // at once: the one who spoke first keeps its place, the later line sits above it rather than printed over it
@@ -736,13 +743,13 @@ export function drawMarkersUI(toS) {
       if (bx > 0 && by > 0 && bx < VW && by < VH) budTag({ nm: nameOf(e.was), down: 1 }, bx, by + 26 * GK * ZOOM + 15);
     }
   for (const s of talk) {
-    if (s === GS.P || s.driver || !GS.buddies.includes(s)) continue;
+    if (s === GS.P || s.driver || (!GS.buddies.includes(s) && !(s === ward && s.down > 0))) continue;
     if (!(s.hp < s.max) && !(s.down > 0)) continue;
     const [bx, by] = toS(s.x, s.y);
     if (bx < 0 || by < 0 || bx > VW || by > VH) continue; // your people: a bar only once they are hurt
     if (s.down > 0) {
       const up = s.rev > 0 && (d2(s.x, s.y, GS.P.x, GS.P.y) < HELP * HELP || tending(s)),
-        nm = (s.nm || 'Backup').toUpperCase();
+        nm = (s.nm || (s === ward ? 'Survivor' : 'Backup')).toUpperCase();
       jobBar(bx, by + 50 * GK * ZOOM + 8 * TS(), up ? s.rev : s.down / (s.downMax || 12), {
         label: up ? `HELPING ${nm} UP` : `${nm} IS DOWN`,
         col: up ? '#8ef0b8' : Math.sin(GS.time * 8) > 0 ? '#ff5a4a' : '#c23a2e',

@@ -27,7 +27,7 @@ import { HELP, tending } from './posts.js';
 import { night } from './bonds.js';
 import { reach, stays, swipeAt } from './enemy-ai.js';
 import { PEOPLE8, personOf } from './people.js';
-import { TURN, fallenSub, markFallen } from './turned.js';
+import { TURN, fallenSub, markFallen, markStray } from './turned.js';
 GS.nightLive = false;
 GS.obj = null;
 GS.ev = null;
@@ -434,11 +434,14 @@ export const budCap = (s, med = false) => s.max * (s.wound ? (med ? 0.75 : 0.5) 
 // what a blow takes out of one of your people: thirteen and they're down on the first night, four by the fifth, with few of
 // the dead about; as the streets fill after that, each takes less. While another of yours is down, half: they go one at a
 // time, so there's one to run to
+// (and the one you're out there for: with nothing like your people's gear they'd be gone in a few seconds otherwise.
+// Less still till you've got to them, so there's time to)
+const WARD = { with: 0.5, alone: 0.25 };
 function hitOn(s, e) {
   const w = GS.wave,
     k = (w < 5 ? 0.03 + w * 0.045 : clamp(0.25 - (w - 6) * 0.028, 0.08, 0.25)) * (e.type === 'queen' ? 1.6 : 1),
     one = GS.buddies.some(b => b !== s && b.down > 0);
-  return s.max * k * (one ? 0.5 : 1);
+  return s.max * k * (s.ward ? (s.called ? WARD.with : WARD.alone) : one ? 0.5 : 1);
 }
 // standing still beside someone who's down, you're beside them, not on them: a step off, if you stopped on top of them
 function offBody(s, p, dt) {
@@ -597,6 +600,16 @@ export function buddyHurt(s, p, dt) {
   }
   if (s.down <= 0) {
     // bled out
+    if (s.ward) {
+      // (not one of yours yet: the job's lost with them, objective-update.js. They lie there, and get up, like anyone)
+      GS.fallen = GS.fallen || [];
+      markStray(s);
+      s.fellT = -99; // (down long before)
+      s.kneel = s.low = s.lean = s.bow = 0;
+      s.down = 0;
+      pool(s.x, s.y, 1.6, BLOOD);
+      return true;
+    }
     const i = GS.buddies.indexOf(s);
     if (i >= 0) GS.buddies.splice(i, 1);
     // they lie where they fell, as they fell (drawn in 3D, as the recorded fall leaves them); the last few kept
@@ -635,7 +648,7 @@ export function buddyHurt(s, p, dt) {
   s.recoil = Math.max(0, (s.recoil || 0) - dt * 40 * GK);
   s.aimA = s.aim;
   s.bodyA += angDiff(s.bodyA, s.aim) * damp(6, dt);
-  if (!(GS.time - (s.helpT ?? -9) < 0.15)) buddyShoot(s, dt, 2); // (not while they're being got up)
+  if (!s.ward && !(GS.time - (s.helpT ?? -9) < 0.15)) buddyShoot(s, dt, 2); // (not while they're being got up)
   return true;
 }
 // a buddy lost behind walls rejoins from just off screen behind you, on ground with a short walk in; failing that, close behind you

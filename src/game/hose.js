@@ -50,7 +50,7 @@ export const JETW = {
   // the Chief: this long in it, s, and he's out (by his phase: longer the more of him is burning); how quickly it's lost
   // with the water off him; for how long he's out (by his phase: near the end of him he can hardly get it lit); on his knees for; what it takes off him. In it, so much of his pace
   // (wade), and of a run he was in already (wall): he leans into it, one step at a time, and starts nothing but the axe
-  soak: [1.7, 2.1, 2.5],
+  soak: [1.5, 1.8, 2.1],
   dries: 0.25,
   out: [13, 13, 22],
   kneel: 2,

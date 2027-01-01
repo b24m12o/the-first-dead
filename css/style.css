@@ -3632,6 +3632,7 @@ body:has(#chal:not([hidden])) :is(#hud, #ui) {
   align-items: center;
   gap: 8px;
   min-height: 16px;
+  flex-wrap: wrap; /* (a full rack and a trap: the trap goes under it, not off the edge) */
 }
 #gunPlate.open {
   width: 260px;

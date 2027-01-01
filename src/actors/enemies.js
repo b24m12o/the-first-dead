@@ -211,7 +211,7 @@ export function makeEnemy(type, x, y) {
       e.sc = 1.12;
     } // the last boss is the longest fight
     if (e.btype === 'roadkill') {
-      e.hp *= 0.6; // (it's only hurt while it's stuck in a car, or under the truck: stuck.js)
+      e.hp *= GS.RUN.chase ? 0.8 : 0.6; // (it's only hurt while it's stuck in a car, or under the truck: stuck.js. Behind the truck with a good gunner it was over in half a minute)
       e.maxHp = e.hp;
       e.sp *= 1.15;
       e.chargeT = 3;

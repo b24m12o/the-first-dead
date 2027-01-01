@@ -194,6 +194,10 @@ export function nightCleared() {
     } // by dawn you have the worst of the night's blood off you, and what's left has dried dark
   if (GS.obj && !GS.obj.done) {
     const say = (t, sub) => nightNews.push(`${t}: ${sub}`);
+    if (GS.obj.type === 'rescue' && GS.obj.s.down > 0) {
+      getUp(GS.obj.s); // (down as the sun comes up: they're seen to, as your own are)
+      GS.obj.s.hp = GS.obj.s.max * 0.5;
+    }
     if (GS.obj.type === 'rescue')
       finishObjective(GS.obj.state === 'follow' && GS.obj.s.hp > 0, 'You did not get to them in time', say);
     else if (GS.obj.type === 'siege') finishObjective(GS.obj.inside > 0, 'The dead got in. Nobody is left', say);

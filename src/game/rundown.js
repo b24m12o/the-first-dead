@@ -144,17 +144,59 @@ export const stand = () => {
   const C = GS.RUN && GS.RUN.chase;
   return (C && C.stands.find(k => !k.done)) || null;
 };
+// caught on a wall or a fence beside the road on its way to (x, y) (running, and getting nowhere for a second): it gets
+// back onto the road and comes along that, and then past the truck on its other side. Without it it could stand behind
+// a hedge for good, with the truck waiting for it. Nothing when it isn't caught
+const roadAt = (path, x, y) => {
+  let s = 0,
+    bd = 1e18;
+  for (let q = 0; q < path.len; q += 12) {
+    const [px, py] = at(path, q),
+      d = d2(px, py, x, y);
+    if (d < bd) (bd = d), (s = q);
+  }
+  return s;
+};
+export function byRoad(e, x, y) {
+  const T = GS.truck,
+    r = T.ride,
+    t = GS.time,
+    G = e.snag || (e.snag = { t, x: e.x, y: e.y, road: 0, side: 0, sideT: 0 });
+  if (t - G.t > 1) {
+    if (t - G.t < 1.3 && d2(e.x, e.y, G.x, G.y) < 16 ** 2 && d2(x, y, e.x, e.y) > 60 ** 2) {
+      G.road = t + 4;
+      G.side = sideOf(e, T);
+      G.sideT = t + 9;
+    }
+    G.t = t;
+    G.x = e.x;
+    G.y = e.y;
+  }
+  if (t > G.road) return null;
+  const s = roadAt(r.path, e.x, e.y),
+    back = r.s - TLH - 50,
+    to = at(r.path, s < r.s + TLH ? Math.min(s + 80, Math.max(0, back)) : s + 80 * Math.sign(roadAt(r.path, x, y) - s));
+  if (d2(to[0], to[1], e.x, e.y) < 36 ** 2) return (G.road = 0), null;
+  return to;
+}
+// the side of the truck it goes by: the one it's on, or the other if that one was shut to it
+const sideNow = (e, T) => (-(e.x - T.x) * Math.sin(T.a) + (e.y - T.y) * Math.cos(T.a) < 0 ? -1 : 1);
+const sideOf = (e, T) => -passSide(e, T);
+export const passSide = (e, T) => (e.snag && e.snag.sideT > GS.time ? e.snag.side : sideNow(e, T));
 // round the truck, not through it: the next point on the way to (x, y)
 export function roundTruck(e, x, y) {
   const T = GS.truck;
   if (!T || !T.ride) return [x, y];
+  const by = byRoad(e, x, y);
+  if (by) return by;
   const c = Math.cos(T.a),
     s = Math.sin(T.a),
     u = (e.x - T.x) * c + (e.y - T.y) * s,
     v = -(e.x - T.x) * s + (e.y - T.y) * c,
     u1 = (x - T.x) * c + (y - T.y) * s;
   if (u > TLH + 34 || u1 < u) return [x, y];
-  const sd = (Math.abs(v) < 14 ? -(x - T.x) * s + (y - T.y) * c : v) < 0 ? -1 : 1,
+  const shut = e.snag.sideT > GS.time,
+    sd = (shut ? e.snag.side : Math.abs(v) < 14 ? -(x - T.x) * s + (y - T.y) * c : v) < 0 ? -1 : 1,
     w = sd * 72,
     k = Math.abs(v) < 58 && u > -TLH - 40 ? u + 20 : Math.min(u + 130, TLH + 60); // (out to the side first, then along it)
   return [T.x + c * k - s * w, T.y + s * k + c * w];

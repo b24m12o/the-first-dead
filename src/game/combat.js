@@ -1161,7 +1161,6 @@ export const BOSS_THE = {
 export function bossOf(e) {
   return BOSS_THE[e.btype] || bossName();
 }
-const aOr = w => (/^[aeiou]/.test(w) ? 'an ' : 'a ') + w; // an armored, a bloated
 // down to the pistol, and no luck with what the dead were carrying: after a while of it one of them does have a box on it.
 // (A boss at the end of a long night, two calibres empty: three minutes and a half of pistol, and nothing you could do)
 const DRY = 9; // seconds
@@ -1201,8 +1200,7 @@ function killerAt(sx, sy) {
       ? bossOf(best)
       : best.type === 'skitter' && best.run
         ? 'a runner'
-        : (best.trait && TRAIT[best.trait] ? aOr(TRAIT[best.trait].name.toLowerCase()) : FOE_NAME[best.type]) ||
-          'the dead';
+        : (best.trait === 'armored' ? 'an armored zombie' : FOE_NAME[best.type]) || 'the dead';
   return GS.boss && !GS.boss.dead ? bossOf(GS.boss) : 'the dead';
 }
 // a boss's attacks (the slam, the charge, the chop, the bile) hit this much harder than they used to; walking into it

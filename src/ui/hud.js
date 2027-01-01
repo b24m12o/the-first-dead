@@ -387,10 +387,10 @@ export function updateHud() {
                         ? 'Go back to the garage'
                         : `Engine ${Math.round(coldK(GS.truck) * 100)}% · hold the garage`
                   : GS.truck && GS.truck.dry && !GS.truck.gone
-                    ? !GS.truck.garage.open
-                      ? `Go to the garage · fuel ${GS.truck.fuel} / ${GS.truck.cans.length}`
-                      : GS.truck.fuel < GS.truck.cans.length
-                        ? `Find fuel for the truck · ${GS.truck.fuel} / ${GS.truck.cans.length}`
+                    ? GS.truck.fuel < GS.truck.cans.length
+                      ? `Find fuel for the truck · ${GS.truck.fuel} / ${GS.truck.cans.length}`
+                      : !GS.truck.garage.open
+                        ? 'Take the fuel to the garage'
                         : GS.truck.pourer
                           ? `${GS.truck.pourer.nm} is filling the tank · keep the dead away`
                           : GS.truck.pourBy
@@ -496,7 +496,7 @@ export function updateHud() {
       setT(
         'lvReady',
         lvWait()
-          ? `${bank > 1 ? bank + ' cards' : 'Cards'} at dawn · ${CARDS()} now`
+          ? `${bank > 1 ? bank + ' level-ups' : 'Level-up'} at dawn, or press ${CARDS()}`
           : bank > 1
             ? `${bank} level-ups · ${CARDS()}`
             : `Level up · ${CARDS()}`
