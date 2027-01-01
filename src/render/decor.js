@@ -13,7 +13,7 @@ import { stoneShake } from '../game/ways-up.js';
 import { stoneOver, stoneSlid } from '../game/headstones.js';
 import { drawStreet3D, figFlush, pick3dOn, streetTop } from './fig3d.js';
 import { GARAGE, LAYOUT, MH, MW, ROAD, RX, RY, TILE, cars, grid, houses, lamps, ttype } from '../world/map.js';
-import { OXY, PARK, PIT, inPool, onSpanT } from '../world/layouts.js';
+import { OXY, PARK, PIT, inPool, onSpanT, onHoseT } from '../world/layouts.js';
 import { throughRoof } from '../world/fire.js';
 import { ROOM } from '../world/furnish.js';
 import { chairShot, setChairs } from '../world/chairs.js';
@@ -340,6 +340,7 @@ export function genDecor() {
       if (
         grid[i] ||
         onSpanT(tx, ty, 1) ||
+        onHoseT(tx, ty) || // (the fire hose: nothing stands on it)
         inPool((tx + 0.5) * TILE, (ty + 0.5) * TILE, 40) ||
         (OXY.on && OXY.carts.some(([x, y]) => Math.hypot((tx + 0.5) * TILE - x, (ty + 0.5) * TILE - y) < 58)) ||
         !pred(tx, ty, i) ||

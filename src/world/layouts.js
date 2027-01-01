@@ -92,7 +92,11 @@ export const HOSE = {
   hyd: [29.4 * TILE, 34.75 * TILE],
   tap: [29.4 * TILE + 5, 34.75 * TILE],
   at: [1352, 1432],
+  lie: [28, 33, 35, 36], // the tiles it lies over, [x0, y0, x1, y1]: nothing else stands there
+  lamp: 25, // and the tile the street lamp there was moved to, clear of it and of what's written on the road (it stood at 29, on the hose)
 };
+export const onHoseT = (tx, ty) =>
+  HOSE.on && tx >= HOSE.lie[0] && ty >= HOSE.lie[1] && tx <= HOSE.lie[2] && ty <= HOSE.lie[3];
 // Route 9's truck stop (game/truckpark.js): the refrigerated trailers, by the tile of their nose and the six under them, their
 // doors to the south; the log trailers, likewise, dir the way their load goes (1 east); how far off, in tiles, the logs
 // come to rest, and the rows they lie across; and the yard between them, kept clear: [x0, y0, x1, y1]
@@ -548,12 +552,14 @@ function streetLamps(k, RX, RY) {
       k.lampAt(bx, by, bx, by - s * 54);
     }
 }
-function highwayLamps(k, skip = () => false) {
+// (at: where to have one instead, when something else is there)
+function highwayLamps(k, skip = () => false, at = (x, top) => x) {
   for (let x = 5, i = 0; x < MW - 4; x += 8, i++) {
     if (skip(x)) continue;
     const top = i % 2 === 0,
       by = top ? 26.5 * TILE - 14 : 34.5 * TILE + 14;
-    k.lampAt((x + 0.5) * TILE, by, (x + 0.5) * TILE, by + (top ? 60 : -60));
+    const bx = (at(x, top) + 0.5) * TILE;
+    k.lampAt(bx, by, bx, by + (top ? 60 : -60));
   }
 }
 // wrecks along a highway's lanes, and the odd concrete barrier
@@ -893,7 +899,7 @@ export const LAYOUTS = {
     }
     highwayWrecks(k, 18);
     dressing(k, { boxes: 0, trees: 12, keep: [[POOL.x0 - 3, POOL.y0 - 2, POOL.x1 + 2, POOL.y1 + 3]] });
-    highwayLamps(k);
+    highwayLamps(k, undefined, (x, top) => (!top && x >= HOSE.lie[0] && x <= HOSE.lie[2] ? HOSE.lamp : x));
     for (const x of [14, 26, 38]) k.lampAt(x * TILE, 19.5 * TILE, x * TILE, 19.5 * TILE + 40);
     for (const [x, y] of held) k.clear(x, y);
   },

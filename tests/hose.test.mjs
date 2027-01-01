@@ -14,7 +14,7 @@ export async function run(b) {
     initAudio(); GS.meta.tutDone = true; begin(false); GS.RUN.tut = null; __god();
     const q = STOPS.findIndex(s => s.id === 'motel'), out = { bad: 0 };
     const lay = () => { GS.RUN.stop = q - 1; GS.wave = STOPS[q - 1].to; leaveStop('foot'); travelStep(); GS.luOpenT = 0; };
-    for (let k = 0; k < 6; k++) { lay(); update(1 / 60); const H = GS.hose; if (blockPt(H.nx, H.ny) || !reachPt(H.nx, H.ny) || !H.pts.every((p, i) => !i || Math.hypot(p.x - H.pts[i - 1].x, p.y - H.pts[i - 1].y) <= 17.5)) out.bad++; }
+    for (let k = 0; k < 6; k++) { lay(); update(1 / 60); const H = GS.hose; if (blockPt(H.nx, H.ny) || !reachPt(H.nx, H.ny) || !H.pts.every((p, i) => !i || Math.hypot(p.x - H.pts[i - 1].x, p.y - H.pts[i - 1].y) <= 17.5)) out.bad++; const on = (x, y, r) => H.pts.some(p => Math.hypot(p.x - x, p.y - y) < r); out.over = (out.over || 0) + lamps.filter(l => on(l.bx, l.by, 40)).length + GS.decor.filter(d => d.kind !== 'hydrant' && on(d.x, d.y, 12)).length; }
     const P = GS.P; let to = null, fire = false;
     const go = (s, each) => { for (let i = 0; i < s * 60; i++) { if (GS.state === 'cine') cineSkip(); if (GS.state === 'levelup') { GS.luOpenT = 0; choose(0); } GS.state = 'play'; GS.nightLive = true; GS.nightDone = false; GS.bossDue = false; GS.queue = []; GS.spawnT = 999; GS.crates.length = 0; P.hp = S.maxHp;
       if (to) { mouse.x = (to[0] - cam.x) * ZOOM; mouse.y = (to[1] - cam.y) * ZOOM; } mouse.down = fire; if (each) each(i); update(1 / 60); tickWorld(1 / 60); updateCamera(1 / 60); } };
@@ -54,6 +54,7 @@ export async function run(b) {
   );
   console.log(JSON.stringify(o));
   check(!o.bad, 'the nozzle can be walked to, and the hose lies in one piece', o.bad);
+  check(!o.over, 'no lamp post on it, and nothing lying on it', o.over);
   check(o.said && o.offHand, 'shot at, it says to stand at it');
   check(!o.busy && o.taken, 'stand at it and you take it, but not in the middle of shooting', `${o.busy} ${o.taken}`);
   check(o.thrown, 'and after you’ve thrown something');
