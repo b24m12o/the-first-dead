@@ -101,6 +101,7 @@ const ALL = [
   'rideblock',
   'ground',
   'looks',
+  'meshparts',
   'moves',
   'opening',
   'companions',
