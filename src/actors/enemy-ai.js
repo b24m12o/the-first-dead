@@ -39,6 +39,7 @@ import {
 import { SHIELD_TURN, hurtPlayer, killEnemy, releaseGrab, shieldUp, tripOver } from '../game/combat.js';
 import { bigHit, toWorld } from './projectiles.js';
 import { updateQueen } from './queen.js';
+import { onMag } from './drip.js';
 import { BILE, BLOOD } from '../render/draw-enemies.js';
 import { downAt, downEl, lyMove, lyState, lyThud } from '../render/draw-bodies.js';
 import { sillTick } from './sill.js';
@@ -666,7 +667,7 @@ export function updateEnemy(e, dt, p) {
   if (e.hp < e.maxHp * 0.5 && Math.random() < dt * 2.5)
     bleed(e.x, e.y, 12, rand(-1, 1), rand(-1, 1), 1, bloodOf(e), 30, 0.8);
   if (e.type === 'queen' && em && !(e.z > 12) && !e.under) for (const o of [p, ...GS.buddies]) offBoss(e, o, dt);
-  if (em && e.type !== 'flower' && e.dmg > 0 && e.z < 12 && !(e.down > 0) && !e.under) {
+  if (em && e.type !== 'flower' && e.dmg > 0 && e.z < 12 && !(e.down > 0) && !e.under && !onMag(e)) {
     const rr2 = reach(e, p);
     // (body to body, not one inside the other: pushed in from behind, or come in too fast to stop, it's eased back out)
     if (stays(e) || lowDead(e) || (e.type === 'hound' && !(p.dashT > 0))) {

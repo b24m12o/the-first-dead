@@ -90,6 +90,7 @@ import { buildVisGPU, visH, visTex, visW } from './visgpu.js';
 import { drawRoof } from './masonry.js';
 import { LAMPV, POLE_H, decorLights, drawHouseRoofs, gaslamp3D, roofShadows, streetLampHead } from './decor.js';
 import { breathe, drawWarns } from './warns.js';
+import { magLine } from '../game/magnet.js';
 import { drawRiverRed } from '../world/river.js';
 import { drawRoadFlares, flareLights } from './roadflares.js';
 import { drumLit, fireBeds } from '../world/fire.js';
@@ -356,6 +357,7 @@ export function render() {
   drawMarks(GS.decals, true);
   drawRiverRed();
   drawWarns();
+  magLine(); // (from Patient Zero's stand to the scanner)
   drawRoadFlares();
   {
     // contact shadows: soft occlusion where bodies meet the ground

@@ -63,9 +63,11 @@ export function objText() {
   if (GS.obj.type === 'rescue')
     return (
       pre +
-      (GS.obj.state === 'wait'
-        ? `Rescue ${GS.obj.s.bud ? GS.obj.s.bud.nm : 'the survivor'} · ${Math.round(Math.hypot(GS.obj.s.x - GS.P.x, GS.obj.s.y - GS.P.y) / 10)} m`
-        : `Keep ${GS.obj.s.bud ? GS.obj.s.bud.nm : 'the survivor'} alive · ${Math.ceil((GS.obj.s.hp / GS.obj.s.max) * 100)}%`) +
+      (GS.obj.s.down > 0
+        ? `${GS.obj.s.nm || 'The survivor'} is down · help them up · ${Math.ceil(GS.obj.s.down)} s`
+        : GS.obj.state === 'wait'
+          ? `Rescue ${GS.obj.s.bud ? GS.obj.s.bud.nm : 'the survivor'} · ${Math.round(Math.hypot(GS.obj.s.x - GS.P.x, GS.obj.s.y - GS.P.y) / 10)} m`
+          : `Keep ${GS.obj.s.bud ? GS.obj.s.bud.nm : 'the survivor'} alive · ${Math.ceil((GS.obj.s.hp / GS.obj.s.max) * 100)}%`) +
       dawnIn
     );
   return pre + `${GS.obj.name || 'Fuel cans'} · ${GS.obj.got} / ${GS.obj.need}` + dawnIn;

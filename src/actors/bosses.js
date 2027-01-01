@@ -30,6 +30,7 @@ import { radarTile } from '../ui/radar.js';
 import { dropAll, signFalls } from '../world/dropped.js';
 import { abomHard, goPlug, plugHint, sitDown } from './plug.js';
 import { aheadOf } from './queen.js';
+import { dripHint, pzHard } from './drip.js';
 import { STUCK, baitCar, rkHard, stickIn } from './stuck.js';
 GS.curBoss = null;
 // a heavy body gets up to speed over a few strides: a charge starts at a third of its pace and is flat out in 0.4 s
@@ -201,7 +202,6 @@ const BOSS_HINT = {
     'Bullets barely hurt him · lead him into an open grave and knock the headstone over on him · smash his lantern and he walks at gunfire',
   chief:
     'Burning, its gear turns every bullet · the fire hose puts it out · shoot it while it’s out · blow Engine 4 beside it',
-  pz: 'Shoot it as it breathes in · break line of sight · roll late when it bolts',
 };
 export function bossHint(e) {
   // the hint follows the fight: once the sign, the lantern or the tank is gone, it says what to do next
@@ -209,8 +209,7 @@ export function bossHint(e) {
   if (e.st === 'stuck')
     return e.chase ? 'Stuck in the car · he runs it down' : 'Stuck in the car · pour it on before it gets out';
   if (e.chase) return 'Shoot down what it throws · when it blocks the road, shoot the parked car beside it';
-  if (e.btype === 'pz' && e.mut)
-    return 'Changed · no pole now · it throws itself at where you’re going · roll as it lands';
+  if (e.btype === 'pz') return dripHint(e);
   if (e.btype === 'roadkill' && !rkHard(e)) return 'No cars left to trap it in · nothing stops your rounds now';
   if (e.btype === 'grave' && e.st === 'buried') return 'Under the headstone · pour it on before he throws it off';
   if (e.btype === 'grave' && e.st === 'pit') return 'In the grave · shoot or shove the headstone over on him';
@@ -1022,7 +1021,7 @@ export function bossGrave(dist, dt, e, lead, ph) {
     e.knT = GRAVE.knellEvery[ph] * rand(0.9, 1.1);
     // the knell: kept away from, he rings his spade on a headstone and the graves round you open. The ground cracks
     // over them first (a moment to move), then the dead climb out: a gravekeeper raising his graves
-    const G = knellGraves(GRAVE.knellN[ph]);
+    const G = dist > GRAVE.knellR * GK ? knellGraves(GRAVE.knellN[ph]) : []; // (stood up to, he only opens the one)
     if (G.length || few) {
       bossAct(
         e,
@@ -1734,7 +1733,10 @@ export function bossSprint(dt, e, ph) {
     sfx.crunch(e.x, e.y);
     sfx.boom2(e.x, e.y);
     chips(e.x + Math.cos(e.sa) * 40, e.y + Math.sin(e.sa) * 40, 12, null, 4, 300);
-    showStreak(GS.time - (e.slamT ?? -9) < 1 ? 'It ran into a car' : 'It hit the wall', 'Shoot it in the back now');
+    showStreak(
+      GS.time - (e.slamT ?? -9) < 1 ? 'It ran into a car' : 'It hit the wall',
+      pzHard(e) ? 'Now get to the scanner' : 'Shoot it in the back now'
+    );
     return;
   } // run it into a wall or a car and it reels
   if (Math.abs(angDiff(e.sa, want)) > 1.6 && Math.hypot(GS.P.x - e.x, GS.P.y - e.y) < 300 * GK) {
@@ -1747,7 +1749,7 @@ export function bossSprint(dt, e, ph) {
     sfx.grunt(e.x, e.y, true);
     if (!e.overranOnce) {
       e.overranOnce = true;
-      showStreak('It ran past you', 'Shoot it in the back now');
+      showStreak('It ran past you', pzHard(e) ? 'Now get to the scanner' : 'Shoot it in the back now');
     } else floatText(e.x, e.y - 110, 'It ran past you', '#ffcf3a', 15);
     return;
   }

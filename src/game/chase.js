@@ -18,23 +18,23 @@ import { freeAround, chaseEntrance } from './boss-flow.js';
 import { STOPS } from './route.js';
 import { along, jumpDown, stopNow } from './journey.js';
 import { banner } from './waves.js';
-import { setStands, shoulder, stand, tickStands } from './rundown.js';
+import { byRoad, passSide, setStands, shoulder, stand, tickStands } from './rundown.js';
 import { cars } from '../world/map.js';
 import { tickTumble } from '../actors/stuck.js';
 import { MUS, noise } from '../audio/audio.js';
 
 export const CHASE = {
   hp: 100, // the truck's
-  sign: 13, // what a thrown sign does to it
-  tyre: 8, // a tyre that runs into it
-  slam: 18, // the sign brought down on it
+  sign: 20, // what a thrown sign does to it
+  tyre: 12, // a tyre that runs into it
+  slam: 27, // the sign brought down on it
   gap: [270, 240, 210], // how far behind it it runs, by its phase (far enough that what it throws is in the air a while)
   hold: 430, // from the end of the road: the truck stops here while it's still up (it comes round in front)
   signReach: 240, // a sign it threw, or one on the verge, this near: it goes and pulls it out (bosses.js)
   signEdge: 4, // with none near for this long past due, it tears one out of the road's edge where it is
   pull: 0.8, // seconds heaving it out (on foot, with you not running off, it takes its time: 1.5)
   afterBlock: 450, // open road at least, from the roadblock to there (about 12 s at its pace): journey.js blockOn
-  slamFront: 12, // in front of the stopped truck it works the cab over less hard, and less often (every s), than
+  slamFront: 17, // in front of the stopped truck it works the cab over less hard, and less often (every s), than
   frontEvery: 3, // the sign brought down on the box from behind: the stand is a race a gunner who stayed on it wins
 };
 const TLH = 63, // the box truck's half length and half width (its model, vehicles.mjs)
@@ -268,10 +268,9 @@ export function chaseTarget(e) {
   if (C.front) {
     const c = Math.cos(T.a),
       s = Math.sin(T.a),
-      u = (e.x - T.x) * c + (e.y - T.y) * s,
-      w = -(e.x - T.x) * s + (e.y - T.y) * c;
+      u = (e.x - T.x) * c + (e.y - T.y) * s;
     if (u < TLH + 20) {
-      const side = w < 0 ? -1 : 1,
+      const side = passSide(e, T),
         u2 = Math.min(u + 120, TLH + 70),
         w2 = side * (TWH + 80);
       tx = T.x + c * u2 - s * w2;
@@ -294,6 +293,8 @@ export function chaseTarget(e) {
     tx += -Math.sin(T.a) * w;
     ty += Math.cos(T.a) * w;
   } // weaving under the gun (bosses.js): side to side across the road
+  const by = byRoad(e, tx, ty);
+  if (by) [tx, ty] = by; // (caught on something by the road)
   return {
     T,
     r,

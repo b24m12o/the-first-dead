@@ -2,9 +2,8 @@
 import { GS } from '../core/gs.js';
 import { GEN, GK } from '../core/scale.js';
 import { siegeTarget, tickAfter, tickSiege } from './siege.js';
-import { angDiff, d2, damp, lerp, randi } from '../core/util.js';
+import { angDiff, d2, damp, lerp } from '../core/util.js';
 import { viewH, viewW } from '../render/sprites.js';
-import { R } from '../render/atlas.js';
 import { collide, downFlow, los, query, roundRail, solidPt } from '../world/nav.js';
 import { playS } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
@@ -12,14 +11,10 @@ import { cam } from './state.js';
 import { makeEnemy } from '../actors/enemies.js';
 import { spawnPoint } from './waves.js';
 import { smoke } from '../world/fire.js';
-import { bleed, floatText, pool, sparks } from '../render/effects.js';
-import { comesOff } from '../render/pieces.js';
+import { floatText, sparks } from '../render/effects.js';
 import { showStreak } from '../ui/callouts.js';
 import { explode } from './combat.js';
-import { BLOOD } from '../render/draw-enemies.js';
-import { blow } from '../render/draw-player.js';
-import { buddySlot } from '../actors/backups.js';
-import { reach, stays, swipeAt } from '../actors/enemy-ai.js';
+import { buddyHurt, buddySlot } from '../actors/backups.js';
 import { finishObjective } from './objective-flow.js';
 export function budTarget(e, pd2) {
   // a survivor standing nearer than you is the one they go for: your people draw some of the night off you, and need you
@@ -92,7 +87,8 @@ export function objHold(dt) {
 // told, and pointed back (markers.js, hud.js). It used to go from sound to gone in a quarter of a minute off screen
 // without a word
 const GEN_WARN = 14, // seconds between one telling and the next
-  GEN_LAST = 24; // however many are at it, it lasts this long from whole: on night 9 it went seven seconds after the alarm
+  GEN_LAST = 40, // however many are at it, it lasts this long from whole: on night 9 it went seven seconds after the alarm
+  GEN_HIT = 0.2; // what each of them at it takes out of it, of what it'd take out of you, a second
 export const genHot = () => !!GS.obj && GS.obj.type === 'gen' && !GS.obj.done && GS.time - (GS.obj.hitT ?? -9) < 0.8;
 const offView = (x, y) =>
   Math.abs(x - cam.x - viewW / 2) > viewW / 2 - 20 || Math.abs(y - cam.y - viewH / 2) > viewH / 2 - 20;
@@ -172,7 +168,7 @@ export function updateObjective(dt) {
           o.y += ((o.y - GS.obj.y) / d) * (rr2 - d);
         } // pushed off it; still at it, just behind, until it walks back in
         if (o !== GS.P && o.dmg > 0) {
-          GS.obj.hp -= o.dmg * dt * 1.1;
+          GS.obj.hp -= o.dmg * dt * GEN_HIT;
           GS.obj.hitT = GS.time;
           if (Math.random() < dt * 6) sparks(GS.obj.x, GS.obj.y - 10, [1, 0.8, 0.4], 2, 160);
         }
@@ -188,9 +184,15 @@ export function updateObjective(dt) {
     }
   } else if (GS.obj.type === 'rescue') {
     const s = GS.obj.s;
-    s.inv = Math.max(0, s.inv - dt);
     s.recoil = Math.max(0, s.recoil - dt * 40 * GK);
-    s.hurt = Math.max(0, s.hurt - dt);
+    s.aim = s.aimA;
+    s.called = GS.obj.state === 'follow';
+    // hurt, down, helped up: as it is with your own people (backups.js). Nothing else till they're on their feet
+    if (buddyHurt(s, GS.P, dt)) {
+      s.vx = s.vy = 0;
+      if (s.gone) finishObjective(false, `${s.bud ? s.bud.nm : 'The survivor'} is dead`);
+      return;
+    }
     if (
       GS.obj.state === 'wait' &&
       d2(s.x, s.y, GS.P.x, GS.P.y) < (RESCUE_REACH * GK) ** 2 &&
@@ -311,27 +313,6 @@ export function updateObjective(dt) {
       }
     } else if (spd > 30) s.aimA += angDiff(s.aimA, s.moveA) * damp(6, dt);
     s.bodyA += angDiff(s.bodyA, s.aimA) * damp(8, dt);
-    if (s.inv < 0.2)
-      for (const e of GS.enemies) {
-        if (e.dead || !(e.dmg > 0) || e.z >= 12 || d2(e.x, e.y, s.x, s.y) > (60 * GK) ** 2) continue;
-        if (stays(e)) swipeAt(e, s, s.inv > 0);
-        if (s.inv <= 0 && d2(e.x, e.y, s.x, s.y) < reach(e, s) ** 2) {
-          s.hp -= e.dmg * 0.8;
-          s.inv = 0.6;
-          s.hurt = 0.15;
-          blow(s, e.x, e.y, 12);
-          bleed(s.x, s.y, 16, s.x - e.x, s.y - e.y, 5, BLOOD, 200);
-          break;
-        }
-      }
-    if (s.hp <= 0) {
-      s.hp = 0;
-      bleed(s.x, s.y, 16, 0, 0, 30, BLOOD, 340, 1.3);
-      for (let i = 0; i < 6; i++) comesOff(s, 'lump', s.x, s.y, R['g_meat' + randi(0, 1)], [1, 1, 1], BLOOD, 200);
-      pool(s.x, s.y, 1.3, BLOOD);
-      sfx.gib(s.x, s.y);
-      finishObjective(false, `${s.bud ? s.bud.nm : 'The survivor'} is dead`);
-    }
   }
 }
 /* ---------- evac ---------- */

@@ -105,4 +105,5 @@ export const BOSS_HORDE_J = { 13: 0.45 };
 // Hollow Hill's own night, between two bosses and the last before the hospital: no rest after the Gravekeeper. The dead
 // get up out of the graves (ways-up.js), and it comes as fast as a night that builds to a boss (waves.js)
 export const HILL_J = 14;
+export const SIEGE_J = [6, 7]; // the gas station's two nights: one is Dr. Hale's (either), the other the house with people in it
 export const JOBS_J = [7, 12, 3, 9]; // the job nights; the first two are the convoy's favours, in order: Hale, the relay (objectives.js FAVOURS)

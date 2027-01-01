@@ -17,7 +17,7 @@ import { OBJ_NAME } from './objective-flow.js';
 import { planHorde, smallHorde } from './horde.js';
 import { giveTraps, trapKitShow } from './traps.js';
 import { planSiege, siegeHouse } from './siege.js';
-import { BOSS_HORDE_J, HILL_J, HORDE_J } from './route.js';
+import { BOSS_HORDE_J, HILL_J, HORDE_J, SIEGE_J } from './route.js';
 import { deedFewer } from './deeds.js';
 // every ordinary night from the second on has its own signature, known at dawn: weather, a horde, car alarms, a dog
 // pack, brutes. The first ones bring in one new threat each; later ones are dealt from a deck, never the same twice
@@ -47,6 +47,9 @@ export function planSig(w) {
     return pick(early.length ? early : ['pack', 'brute']);
   } // the first nights are never the same two: something that teaches, drawn at random
   if (w === 4) return 'horde';
+  // the house with people in it is at the gas station, and always there, on the night Dr. Hale isn't out: drawn with the
+  // rest it came up about one run in ten
+  if (J && SIEGE_J.includes(w)) return 'siege';
   const deck = Object.keys(SIG).filter(
     s =>
       !(J && s === 'horde' && (w < 6 || bossNight(w + 1) || HORDE_J[w - 1] || HORDE_J[w + 1])) && // later on the road a horde can come on any night, not only where the story puts one
@@ -130,6 +133,7 @@ export function nightSetup() {
         GS.obj.rw = J.rw;
         if (GS.obj.s && J.rw && J.rw.nm) {
           GS.obj.s.bud = J.rw;
+          GS.obj.s.nm = J.rw.nm;
           dressAs(GS.obj.s, J.rw); // the one you go out for is them, as they'll be at your side
         }
       }
@@ -150,6 +154,7 @@ function makeObj(type) {
   } else if (type === 'rescue') {
     const [x, y] = parkSpot('rescue') || oxySpot('rescue') || freeSpot(550, 900);
     GS.obj = { type, s: makeSurvivor(x, y), state: 'wait' };
+    GS.obj.s.ward = true; // (goes down and is helped up like your own: backups.js buddyHurt)
   }
 }
 export const objKey = () => GS.obj.job || GS.obj.type,

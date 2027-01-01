@@ -32,7 +32,7 @@ export const BOONS = {
     col: '#ffd25a',
   },
   drum: {
-    name: 'Auto shotgun',
+    name: 'Drum shotgun',
     sub: '24 shells, then you throw it away · it can’t be reloaded',
     t: 0,
     col: '#ff7a6a',
@@ -108,7 +108,7 @@ function dropTemp(P) {
   P.owned = P.owned.filter(o => o !== g);
   delete P.mag[g];
   if (P.gun === g) equip(P.owned.includes(P.lastGun) ? P.lastGun : P.owned[0] || 'pistol');
-  floatText(P.x, P.y - 40, 'Auto shotgun empty · thrown away', '#ffb08a', 15);
+  floatText(P.x, P.y - 40, 'Drum shotgun empty · thrown away', '#ffb08a', 15);
 }
 export function tickBoons(dt) {
   const P = GS.P;
