@@ -35,6 +35,7 @@ import { bark, heroSay, nearestUp } from '../audio/barks.js';
 import { BOSS_J } from './route.js';
 import { endHorde } from './horde.js';
 import { boxesFor } from '../actors/plug.js';
+import { letLoose, pzHard, throwAt, throwStand } from '../actors/drip.js';
 GS.FOGB = 0;
 GS.FOGBT = 0;
 GS.bossDue = false;
@@ -91,6 +92,10 @@ const BOSS_RADIO = {
     ],
     p1: 'It is bleeding infection into the street. Do not stand in it.',
     p2: 'The whole town heard that. Hold on, nine. The helicopter is starting up.',
+    // (where the scanner is: actors/drip.js)
+    magPre:
+      'Bullets do nothing, nine. That drip closes every wound. But the stand is steel. Get it close to the scanner and throw the switch.',
+    magP2: 'It threw the stand away, nine. Get it between the stand and the scanner. Then throw the switch.',
     kill: 'Patient Zero is down! The helicopter is in the air. Get to the landing zone.',
   },
 };
@@ -262,12 +267,22 @@ function pzPowerOut(e) {
 }
 const PZ_DARK = 1700; // (how far round you the power goes)
 // Patient Zero's last turn, a scene of its own as its coming on is (the fight holds still): it rears and the monitor
-// flatlines, it tears the IV out of itself and the pole goes down in the road, and what was in it comes out: it
-// bursts, and it isn't the same shape any more (fig3d.js pz2: hunched, long in the arm, no pole), and it roars. A
+// flatlines, it tears the IV out of itself and hurls the stand away (actors/drip.js), and what was in it comes out: it
+// bursts, and it isn't the same shape any more (fig3d.js pz2: hunched, long in the arm, no stand), and it roars. A
 // skipped scene still leaves it changed
 function pzChange(e) {
+  letLoose(e);
+  const to = throwAt(e),
+    way = Math.atan2(to[1] - e.y, to[0] - e.x),
+    away = () => {
+      if (e.stand) return;
+      throwStand(e, to);
+      sfx.poleWhoosh(e.x, e.y);
+      bleed(e.x, e.y, 8, Math.cos(way), Math.sin(way), 18, BLOOD, 240); // the line torn out of its arm
+    };
   const done = () => {
     if (e.mut) return;
+    away();
     e.mut = true;
     e.r *= 1.12;
     e.sp *= 1.12;
@@ -287,28 +302,16 @@ function pzChange(e) {
     [
       0,
       () => {
-        e.st = 'roar';
-        e.stT = e.busyT = 1.4;
+        e.st = 'hurl';
+        e.hurlT = 0;
+        e.hurlA = way;
         e.cine = null;
         sfx.flatline(e.x, e.y);
         return e;
       },
     ],
-    [0.5, () => shake(0.15)],
-    [
-      0.95,
-      () => {
-        const a = (e.a || 0) + 1.9;
-        (GS.lying = GS.lying || []).push({
-          m: 'ivpole',
-          x: e.x + Math.cos(a) * 46 * GK,
-          y: e.y + Math.sin(a) * 46 * GK,
-          a: a + 1.2,
-        });
-        sfx.signClang(e.x, e.y);
-        bleed(e.x, e.y, 8, Math.cos(a), Math.sin(a), 18, BLOOD, 240); // the line torn out of its arm
-      },
-    ],
+    [0.5, () => (shake(0.15), sfx.roar(e.x, e.y))],
+    [HURL, away],
     [1.45, done],
     [
       1.8,
@@ -329,9 +332,18 @@ function pzChange(e) {
     key: 'pzchange',
     name: bossName(),
     sub: 'It’s changing · nothing human left in it',
-    onEnd: done,
+    whole: true, // (where the stand goes, and how: seen every time)
+    onTick: t => {
+      if (e.st !== 'hurl') return;
+      e.hurlT = t;
+    },
+    onEnd: () => {
+      done();
+      if (GS.mag) showStreak('It threw its stand away', 'Get it between the stand and the scanner', true, () => !e.dead && pzHard(e) && !e.stand.in); // prettier-ignore
+    },
   });
 }
+const HURL = 0.95; // (when it leaves its hand: render/boss-moves.js)
 function lampsBack() {
   GS.emerg = [];
   for (const L of lamps) L.emerg = 0;
@@ -468,7 +480,7 @@ export function bossEntrance(bt, quick) {
   GS.bossDue = true;
   if (bt === 'abom') boxesFor(); // (power boxes, for it to feed on: plug.js)
   const L = BOSS_RADIO[bt];
-  if (L) radioCut(storyBoss(bt) ? [L.pre[0], PATIENT.pre()] : L.pre); // said now, over whatever was on, so the warning comes before the thing (and through its entrance)
+  if (L) radioCut(storyBoss(bt) ? [L.pre[0], PATIENT.pre()] : bt === 'pz' && GS.mag ? [L.pre[0], L.magPre] : L.pre); // said now, over whatever was on, so the warning comes before the thing (and through its entrance)
   GS.later.push({ t: quick ? 0.6 : 2.2, fn: whenPlay(() => (ENTRANCE[bt] || ENTRANCE.walk)(bt)) });
 }
 function gzSecond() {
@@ -1493,6 +1505,7 @@ export function arenaPhase(e, ph, skip) {
   } // its company comes when it turns, in one lot, rather than all through the fight // each boss changes the place it fights in when it gets hurt (a burst through two phases plays both)
   const bt = e.btype,
     L = BOSS_RADIO[bt];
+  if (L && !skip && ph === 2 && bt === 'pz' && GS.mag) radio(L.magP2, null, 2);
   if (L && !skip) radio(ph === 1 ? L.p1 : L.p2, null, 2);
   if (bt === 'abom') {
     if (ph === 1) lampsOff(lampsNear(e.x, e.y, 650, 6), 0.18, 0, e);

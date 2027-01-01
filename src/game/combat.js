@@ -87,6 +87,7 @@ import { climbFall } from '../actors/climb.js';
 import { bark, heroSay, nearestUp } from '../audio/barks.js';
 import { OVER, PLUG, abomHard, abomTakes, boxKept, boxTold, boxWent } from '../actors/plug.js';
 import { STUCK, caught, rkHard, rkTakes } from '../actors/stuck.js';
+import { DRIP, pzHard, pzTakes } from '../actors/drip.js';
 GS.HITB = null; // the player's bullet being resolved right now (gun family for boss armour)
 const CHOKE_W = { hunter: 4, lever: 3, pistol: 1.6 }; // so every gun can choke Patient Zero in a 1.3 s inhale
 const BOSS_DEF = {
@@ -229,6 +230,14 @@ function bossDefense(e, dmg, src, hx, hy) {
     crit = false;
     tag = e.chase ? null : ['Bullets don’t stop it · use a car alarm', '#9aa4ae']; // (on the road you're told where it's wanted: rundown.js)
   }
+  if (bt === 'pz' && GS.mag) {
+    const held = !pzHard(e);
+    dmg *= held ? DRIP.soft : DRIP.hard;
+    armor = !held;
+    crit = held && crit;
+    if (!held) tag = [e.mut ? 'Its own flesh closes up' : 'Its drip closes every wound', '#9aa4ae'];
+    else if (tag) tag = ['Its wounds stay open', '#ffcf3a'];
+  } // (the scanner's magnet: drip.js)
   if (tag && (b || src === 'fire') && thr('btag' + (abomHard(e) ? 'abom' : tag[0]), armor ? 3200 : 1600)) {
     floatText(e.x, e.y - (e.z || 0) - e.r - 34 * GK, tag[0], tag[1], 15);
     GS.texts[GS.texts.length - 1].nf = true;
@@ -238,6 +247,7 @@ function bossDefense(e, dmg, src, hx, hy) {
   if (bt === 'grave') dmg = Math.min(dmg, graveTakes(e)); // (nor of the Gravekeeper, each time he's under a stone)
   if (bt === 'roadkill') dmg = Math.min(dmg, rkTakes(e)); // (nor of Roadkill, each time it's stuck in a car)
   if (bt === 'abom') dmg = Math.min(dmg, abomTakes(e)); // (nor of the Abomination, each time it's on its back)
+  if (bt === 'pz') dmg = Math.min(dmg, pzTakes(e)); // (nor of Patient Zero, each time the magnet has hold of him)
   return { dmg, armor, crit };
 }
 export const SHIELD_TURN = 2.1; // how fast a riot cop can swing its shield round to you (rad/s): circle faster than that and you are behind it

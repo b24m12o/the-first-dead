@@ -8,6 +8,7 @@
 import { FK } from './motion.js';
 import { FKC } from './motion-cmu.js';
 import { FKS } from './motion-strokes.js';
+import { SCAN } from '../world/layouts.js';
 
 // ---- curves ----
 // smooth through keys [time, a, b, ...] with no overshoot (a monotone cubic): what goes from beat to beat speeds up and
@@ -112,6 +113,66 @@ export function giantMove(e, t, key, fkT) {
           ? { arm: { r: [0.36, 0.02, -0.12] } }
           : { haft: null, dip: 0.22, u: K0[2] }),
     };
+  // ---- Patient Zero and the scanner (actors/drip.js): both hands on the stand, arms out straight, the other end of it on its
+  // way to the magnet, or stuck there (pin: where). He hangs back off it
+  if (st === 'hauled' || st === 'held' || (st === 'wrench' && !e.mut)) {
+    const D = e.drip || { t: 0 },
+      dx = SCAN.x - e.x,
+      dy = SCAN.y - e.y,
+      l = Math.hypot(dx, dy) || 1,
+      free = st === 'wrench' && D.off,
+      q = st === 'held' ? 0.05 * Math.sin(t * 17) * (D.pull || 0) : 0;
+    if (free)
+      return {
+        ...go,
+        id: 'torn',
+        c: FKC.drunk,
+        t: t * 0.9,
+        still: null,
+        arms: null,
+        fade: 0.18,
+        lean: 1,
+        aw: 0.4,
+        arm: { r: [0.5, 0.35, 0.1] },
+        haft: [20, 62, 11, 4, 0.7],
+      };
+    return {
+      ...go,
+      id: 'hauled',
+      c: C.zidle,
+      t,
+      still: null,
+      arms: null,
+      fade: 0.16,
+      lean: 1,
+      tw: 1,
+      aw: 0.15,
+      arm: { r: [0.93, -0.16 + q, 0.02], l: [0.93, -0.2 - q, -0.04] },
+      haft: [0, 0, 11, 4, 1],
+      pin: [SCAN.x - (dx / l) * 16, SCAN.y - (dy / l) * 16, 40],
+    };
+  }
+  // ---- and thrown away: back over his shoulder in both hands, and the whole of him behind it (boss-flow.js pzChange)
+  if (st === 'hurl') {
+    const D = e.hurlT || 0;
+    return {
+      id: 'hurl',
+      c: FKS.maul,
+      t: at(D, [0, 0.42], [0.72, 0.7], [0.95, 0.85], [1.25, 0.95], [1.5, 1.0]),
+      fade: 0.3,
+      lean: at(D, [0, 0.4], [0.72, 0.3], [0.95, 0.9], [1.3, 0.8]),
+      tw: 0.2,
+      aw: 0.4,
+      haft: track(
+        D,
+        [0, ...K0.slice(0, 4), 1],
+        [0.45, -4, 150, 11, 4, 1],
+        [0.75, -2, 150, 11, 4, 1],
+        [0.95, 0, 52, 11, 4, 1],
+        [1.2, 0, -20, 11, 4, 0.5]
+      ),
+    };
+  }
   if (e.stunT > 0)
     return {
       ...go,

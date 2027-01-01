@@ -209,6 +209,7 @@ export function makeEnemy(type, x, y) {
       e.hp *= 2.2;
       e.maxHp = e.hp; // no armour, but it can be choked
       e.sc = 1.12;
+      if (GS.mag) e.dmg *= 0.55; // (at the scanner it's twice as long a fight: drip.js)
     } // the last boss is the longest fight
     if (e.btype === 'roadkill') {
       e.hp *= GS.RUN.chase ? 0.8 : 0.6; // (it's only hurt while it's stuck in a car, or under the truck: stuck.js. Behind the truck with a good gunner it was over in half a minute)

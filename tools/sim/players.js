@@ -207,7 +207,7 @@
         hid = { hose: GS.hose, pits: GS.pits };
         if (bt === 'chief') GS.hose = null;
         if (bt === 'grave') GS.pits = [];
-        window.__unlearnt = bt === 'abom'; // (the power box its tail is in: bot.js)
+        window.__unlearnt = bt === 'abom' || bt === 'pz'; // (the power box its tail is in; the scanner's switch: bot.js)
       }
     } else hist.length = 0;
     byBot = true;
@@ -243,7 +243,7 @@
       if (nd > K.panic) pad.lx = pad.ly = 0;
     }
     // the Fire Chief put out, or a boss down for a moment: that's the time to go in, not to keep off
-    if (q && !p.ride && (q.out || q.stunT > 0.5 || q.st === 'buried')) {
+    if (q && !p.ride && (q.out || q.stunT > 0.5 || q.st === 'buried' || q.st === 'held' || q.st === 'nailed')) {
       const dx = q.x - p.x,
         dy = q.y - p.y,
         l = Math.hypot(dx, dy) || 1;

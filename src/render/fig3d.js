@@ -7,6 +7,7 @@
 // flashlight's shadows. Settings: 3D models (opt.b3d) switches them; off, or until the meshes arrive, the pictures draw.
 import { frost } from '../game/truckpark.js';
 import { meshReader } from './meshpack.js';
+import { drawStandIn } from '../actors/drip.js';
 import { THROW_AT, lampHot, looseLamp } from './draw-player.js';
 import { RK_TY as RK_TIME } from '../actors/roadkill-moves.js';
 import { CLING } from '../game/truck-dims.js';
@@ -2837,6 +2838,40 @@ function manyTarget(e, t, sp) {
     };
   if (sp > 60) Object.assign(T, { z: -2, hy: 0, hp: -0.1, up: 0.25, fw: 0.3 });
   if (e.stunT > 0) return Object.assign(T, { z: -9, pit: 0.12, hp: 0.5, sp: 1.2, up: 0.1, k: 40 });
+  // its own stand (actors/drip.js): reared up at the sound of it; thrown back on the end of it; and fixed to the scanner by
+  // it, heaving and clawing; and off it
+  if (st === 'hears')
+    return Object.assign(T, { z: 5, pit: -0.6, hp: 0.15, hy: 0, sp: 0.95, lift: 0.75, up: 0.8, fw: 0.3, k: 110 });
+  if (st === 'run')
+    return Object.assign(T, {
+      z: 4,
+      pit: -0.35,
+      hp: 0.55,
+      hy: 0,
+      sp: 1.25,
+      lift: 1,
+      up: 0.9,
+      fw: 0.9,
+      tk: 0.35,
+      k: 300,
+    });
+  if (st === 'nailed') {
+    const p = (e.drip && e.drip.pull) || 0;
+    return Object.assign(T, {
+      z: 4 + 2 * p,
+      pit: -0.55 + 0.22 * p + 0.04 * Math.sin(t * 9),
+      hp: -0.1 + 0.3 * Math.sin(t * 2.7) - 0.3 * p,
+      hy: Math.sin(t * 5.3) * 0.35,
+      sp: 1.1,
+      lift: 0.72 + 0.28 * Math.sin(t * 6.1),
+      up: 0.6 + 0.4 * Math.sin(t * 3.7),
+      fw: 0.4 + 0.5 * Math.sin(t * 4.9),
+      bk: 7 * p,
+      k: 130,
+    });
+  }
+  if (st === 'wrench')
+    return Object.assign(T, { z: -2, pit: 0.1, hp: -0.3, up: 0.9, fw: 0.9, bk: 8, sp: 1.15, k: 200 });
   if (st === 'crouch')
     return Object.assign(T, { z: -8.5, pit: -0.14, hp: -0.25, sp: 1.12, up: 0.95, fw: -0.3, bk: -5, k: 120 });
   if (st === 'leap')
@@ -2957,6 +2992,7 @@ function poseMany(e, D, o) {
   D3(1, Rb, Jb);
   D3(2, Rc, Jc);
   D3(3, Rh, Jh);
+  e._mch = { t, R: Array.from(Rc), J: Array.from(Jc) }; // (its chest: actors/drip.js)
   {
     const hc = add(Jh, mv(Rh, sc3([9, 0, 1.5], k)));
     e.__hx = hc[0];
@@ -6495,7 +6531,7 @@ function fkLegs(e, D, o, MM) {
       ly = e._lgY ?? e.y,
       mx = dt > 0 ? (e.x - lx) / dt : 0,
       my = dt > 0 ? (e.y - ly) / dt : 0,
-      ok = Math.hypot(mx, my) < 600, // (not a jump across the map)
+      ok = Math.hypot(mx, my) < 600 && e.st !== 'hauled', // (not a jump across the map; nor dragged along on his heels: drip.js)
       g = Math.min(1, dt * 14);
     e._lgX = e.x;
     e._lgY = e.y;
@@ -6811,6 +6847,21 @@ function giantPose(e, t) {
       300,
     ];
   }
+  if (st === 'hauled') return [-0.5, 0.05 * Math.sin(t * 19), 0.05 * Math.sin(t * 13), 0.2, -0.2, 120]; // (heels in, and it drags him)
+  if (st === 'held' || (st === 'wrench' && !e.mut && !(e.drip && e.drip.off))) {
+    const p = st === 'held' ? (e.drip && e.drip.pull) || 0 : 1;
+    return [
+      -0.24 - 0.3 * p,
+      0.14 * Math.sin(t * 2.3),
+      0.07 * Math.sin(t * 9) * p,
+      0.13 + 0.08 * p,
+      -0.1 - 0.1 * p,
+      110,
+    ];
+  }
+  if (st === 'wrench') return [-0.3, 0.3 * Math.sin(t * 5), 0.1, 0.1, -0.16, 90];
+  if (st === 'hurl')
+    return e.hurlT < 0.78 ? [-0.42, 0.25, 0.05, 0.06, -0.14, 90] : [0.8, -0.2, 0, 0.2, 0.18, e.hurlT < 1.2 ? 460 : 90];
   if (st === 'tomb') return [lerp(1.16, 0.7, clamp((e.tombT || 0) / 0.9, 0, 1)), 0, 0.05 * Math.sin(t * 2), 0, 0, 60];
   if (e.stunT > 0) return [0.42, 0.12 * Math.sin(t * 2.6), 0.16 * Math.sin(t * 1.9), 0.16, 0, 45];
   if (st === 'chop' || st === 'gslam' || act === 'line')
@@ -7074,7 +7125,9 @@ function giantFK(e, D, o, MM) {
     const d = mul(sub(hr, hl), M.rec);
     X = nrm(d);
     V.g = clamp(len(d) / s, 6, 15);
-  } else if (M.haft) {
+  } else if (M.pin)
+    X = nrm(sub(M.pin, hr)); // (its far end held: the scanner's magnet)
+  else if (M.haft) {
     const a = yaw + (M.haft[0] * Math.PI) / 180,
       p = (M.haft[1] * Math.PI) / 180;
     X = [Math.cos(p) * Math.cos(a), Math.cos(p) * Math.sin(a), Math.sin(p)];
@@ -7395,6 +7448,8 @@ export function drawGiant3D(e) {
   if (G.beast) return drawBeast3D(e);
   if (e._f3 === frame) e._f3 = -1;
   if (!drawFig3D(e)) return false;
+  if (e.stand && e.stand.in)
+    drawStandIn(e, e.dying === undefined ? 1 : clamp(((e.keep || 0.55) - e.dying) / 1.5, 0, 1));
   if (FIG.models[G.prop] && A.X && e.dying === undefined && !e.bare) {
     const s = FIGK * G.k,
       X = A.X,
