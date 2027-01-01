@@ -9,8 +9,11 @@
 //    his knees, and till he's alight again he can be hurt and has no fire to throw. Then it's the hose again
 //    (actors/chief-moves.js). A hydrant shot open beside him does it too.
 //  - The pressure falls while it runs and comes back while it doesn't: a long blast, then short ones.
-//  - It's a hose: it reaches so far and no further, you're slow with it, and it lies where you drop it. A roll, or
-//    any gun's key, and it's out of your hands.
+//  - It's a hose: it reaches so far and no further, you're slow with it, and it lies where you drop it. The gun
+//    wheel's key puts it down (it says so under you the while), and so does any gun's, or a roll; and when the Chief's
+//    fire goes out you let go of it by yourself. Put down on purpose, you step off it before you can have it again.
+//  - Its hydrant shot open sprays the street and goes on feeding it. (It went dry for eight seconds, with nothing to do
+//    but wait.)
 // Where the hydrant is, is the layout's (world/layouts.js HOSE).
 import { GS } from '../core/gs.js';
 import { TAU, clamp, d2, lerp, rand, randi } from '../core/util.js';
@@ -24,6 +27,7 @@ import { drawStreet3D, figFlush } from '../render/fig3d.js';
 import { decal, floatText, part, shake, sparks } from '../render/effects.js';
 import { showStreak } from '../ui/callouts.js';
 import { sfx } from '../audio/sfx.js';
+import { kn } from '../core/binds.js';
 import { RADIO, tellPlace } from '../audio/radio.js';
 import { tripOver } from './combat.js';
 import { LOUD, makeNoise } from './noise.js';
@@ -117,6 +121,7 @@ export function hoseReset() {
     k: 0,
     still: 0,
     off: 0,
+    wait: false, // (put down on purpose: not yours again till you've stepped off it)
     press: 1,
     run: 0,
     acc: 0,
@@ -132,7 +137,6 @@ const chiefUp = () => !!GS.boss && !GS.boss.dead && GS.boss.btype === 'chief';
 const needed = () => chiefUp() && !chiefOut(GS.boss);
 // put out, he's to be shot: you put it down for that, and don't pick it up again between two magazines
 const notNow = P => (chiefUp() && chiefOut(GS.boss)) || (P.reload > 0 && !needed());
-const dry = H => !!(H.tap && H.tap.jet > 0); // (the hydrant itself shot open: it all goes there)
 
 // ---- the hose ----
 // each joint no further from the next than it can be; fixed at the hydrant, and at the nozzle
@@ -207,11 +211,11 @@ export function hoseFire(p, firing, cwx, cwy, dt) {
   p.lastShotT = GS.time;
   if ((H.snd = (H.snd || 0) - dt) <= 0) {
     H.snd = 0.42;
-    sfx.hoseJet(p.x, p.y, dry(H) ? 0.3 : 0.45 + 0.55 * H.press);
+    sfx.hoseJet(p.x, p.y, 0.45 + 0.55 * H.press);
     makeNoise(p.x, p.y, LOUD.pistol * 0.6);
   }
   H.press = Math.max(0, H.press - dt / JETW.drain);
-  const k = dry(H) ? 0.12 : lerp(JETW.weak, 1, Math.min(1, H.press * 3)), // (full till near the end of it)
+  const k = lerp(JETW.weak, 1, Math.min(1, H.press * 3)), // (full till near the end of it)
     a = p.aimA,
     c = Math.cos(a),
     s = Math.sin(a),
@@ -351,10 +355,11 @@ export function putOut(e, kneel) {
   sfx.pass(e.x, e.y, 6);
   steam(e.x, e.y - 40, 26);
   shake(0.4);
-  showStreak(
-    'His fire is out',
-    e.outN < 3 ? `Shoot him now${GS.hose && GS.hose.on ? ' · any gun key drops the hose' : ''}` : 'Shoot him now'
-  );
+  // (the hose has done its work: it's let go of by itself, and the gun's back in your hands)
+  const had = GS.hose && GS.hose.on;
+  if (had) letGo(GS.hose, GS.P);
+  if (GS.hose) GS.hose.wait = false;
+  showStreak('His fire is out', had && e.outN < 3 ? 'You drop the hose · shoot him now' : 'Shoot him now', true); // (cuts in on whatever's up: it's what to do now)
 }
 // where it comes down, and what it goes through on the way: fire goes out
 function wet(w) {
@@ -457,7 +462,6 @@ export function tickHose(dt) {
     P = GS.P;
   if (!H || !P) return;
   for (const f of fires) if (f.out > 0) f.out -= dt;
-  if (!H.tap) H.tap = GS.decor.find(d => d.kind === 'hydrant' && d2(d.x, d.y, H.x, H.y) < 400) || null;
   H.off -= dt;
   const near = Math.hypot(P.x - H.nx, P.y - H.ny),
     // (throwT is when he last threw something, not how long he has left to: read as that, one throw and the hose could
@@ -471,12 +475,17 @@ export function tickHose(dt) {
       P.kickPend > 0 ||
       GS.time - (P.throwT ?? -9) < 0.5 ||
       !!P.held;
+  if (near > 50) H.wait = false;
   if (H.on) {
-    if (busy || H.drop || P.swap > 0 || P.gun !== H.gun) letGo(H, P);
+    if (busy || H.drop || P.swap > 0 || P.gun !== H.gun) {
+      H.wait = !busy;
+      letGo(H, P);
+    }
   } else if (
     near < JETW.grab + (needed() ? 8 : 0) &&
     !busy &&
     H.off <= 0 &&
+    !H.wait &&
     !(P.swap > 0) &&
     !notNow(P) &&
     (needed() || Math.hypot(P.vx, P.vy) < 30) &&
@@ -494,7 +503,9 @@ export function tickHose(dt) {
         T.hoseIn = T.hose = 1; // (nothing left for the radio to tell you)
         showStreak(
           'Fire hose',
-          'Hold fire to spray · it puts out fire and pushes the dead back · any gun key drops it'
+          `Hold fire to spray · it puts out fire and pushes the dead back · ${kn('wheel')} drops it`,
+          false,
+          () => !!GS.hose && GS.hose.on // (said while you've got it)
         );
       }
     }
@@ -548,17 +559,34 @@ export function hoseMarks() {
     P = GS.P;
   if (!H || !live()) return [];
   if (H.on) {
-    const at = { x: P.x, y: P.y + 26, low: true, col: '#9fd0ff' };
-    if (dry(H)) return [{ ...at, col: '#ff9a4a', label: 'NO WATER · THE HYDRANT IS BROKEN' }];
+    const at = { x: P.x, y: P.y + 30, low: true, col: '#9fd0ff' },
+      put = { ...at, y: P.y + 52, label: `${kn('wheel')} · DROP THE HOSE` }; // (all the while: how you get rid of it)
     return H.press < 0.985
-      ? [{ ...at, label: H.press < 0.12 ? 'LET GO OF FIRE · WATER COMING BACK' : 'WATER', f: Math.max(0.01, H.press) }]
-      : [];
+      ? [
+          {
+            ...at,
+            label: H.press < 0.12 ? 'WATER LOW · STOP SPRAYING FOR A MOMENT' : 'WATER',
+            f: Math.max(0.01, H.press),
+          },
+          put,
+        ]
+      : [put];
   }
+  if (H.wait || notNow(P)) return []; // (not to be had just now: nothing's said of it)
   const d = Math.hypot(P.x - H.nx, P.y - H.ny),
     chief = GS.boss && !GS.boss.dead && GS.boss.btype === 'chief';
   // (with the Chief burning it's what you need: from anywhere, an arrow to it)
   return d < 300 || (chief && !chiefOut(GS.boss))
-    ? [{ x: H.nx, y: H.ny - 6, low: true, col: '#9fd0ff', label: 'FIRE HOSE' }]
+    ? [
+        {
+          x: H.nx,
+          y: H.ny - 6,
+          low: true,
+          col: '#9fd0ff',
+          label: 'FIRE HOSE',
+          on: d < 300 ? 'FIRE HOSE · STAND HERE TO TAKE IT' : undefined,
+        },
+      ]
     : [];
 }
 

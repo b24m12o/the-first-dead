@@ -36,9 +36,9 @@ export async function run(b) {
     const Q = GS.boss, L = GS.crew.slice(), was = new Map(L.map(e => [e, [e.x, e.y]])); let snap = 0, up = [];
     const step = n => { GS.enemies = GS.enemies.filter(e => e === Q || was.has(e)); out['call' + n] = crewCall(n); go(5, () => { P.x = 1430; P.y = 1300; Q.stunT = 9; for (const e of L) if (GS.enemies.includes(e) && !up.includes(e)) { up.push(e); snap = Math.max(snap, Math.hypot(e.x - was.get(e)[0], e.y - was.get(e)[1])); if (!(e.down > 0)) snap = 99; } }); };
     // put out, he's to be shot: the hose at your feet stays there; alight, you've got it as you go by
-    const at = s => { const P = GS.P; let n = 0; go(s, () => { Q.stunT = 9; Q.hp = Q.maxHp; if (!GS.hose.on) { P.x = GS.hose.nx; P.y = GS.hose.ny; } P.lastShotT = -9; if (GS.hose.on) n = 1; }); return n; };
+    const at = s => { const P = GS.P; let n = 0; go(s, () => { Q.stunT = Q.summonT = 9; Q.hp = Q.maxHp; if (!GS.hose.on) { P.x = GS.hose.nx; P.y = GS.hose.ny; } P.lastShotT = -9; if (GS.hose.on) n = 1; }); return n; };
     GS.enemies = [Q]; Q.x = GS.hose.nx + 60; Q.y = GS.hose.ny - 300; if (GS.hose.on) { P.hose.drop = true; go(0.1); }
-    putOut(Q, 1); out.left = at(3); Q.out = false; out.grab = at(1.5); if (GS.hose.on) { P.hose.drop = true; go(0.1); }
+    Q.out = false; out.had = at(1.5); putOut(Q, 1); out.let = !GS.hose.on; out.left = at(3); Q.out = false; out.grab = at(1.5); if (GS.hose.on) { P.hose.drop = true; go(0.1); }
     step(3); out.up3 = up.length; step(20); out.upAll = up.length === L.length && !GS.crew.length; out.none = crewCall(3); out.snap = +snap.toFixed(1); out.stood = up.filter(e => !(e.down > 0)).length;
     return JSON.stringify(out);
   })()`)
@@ -57,6 +57,7 @@ export async function run(b) {
     'the hose is left lying while he’s out, and yours again when he burns',
     `${o.left} ${o.grab}`
   );
+  check(o.had && o.let, 'his fire out, you let go of the hose by yourself', `${o.had} ${o.let}`);
   check(!o.said, 'nobody explains the hose once he’s dead', o.said);
   check(o.crew >= 6, 'his crew lie in the station', o.crew);
   check(o.up3 === 3 && o.upAll && !o.none, 'he calls and they get up, till there are none', JSON.stringify(o));
