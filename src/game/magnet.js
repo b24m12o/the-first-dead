@@ -5,8 +5,8 @@
 //    stone's throw goes to it: riot shields, body armour, and whoever is strapped into them.
 //  - What lies about the car park goes as well, stretchers, drip stands, carts, in a straight line and through whoever's
 //    in the way. You too, if you're standing there.
-//  - Patient Zero drags a steel drip stand about on the end of its arm, and won't let go: it's hauled in after it and held
-//    there. When it has changed and thrown the thing down, the thing still comes; stand it between the two.
+//  - Patient Zero carries a steel drip stand, and won't let go of it: it's hauled in after it and held there, and that's how
+//    it's beaten (actors/drip.js). While it's up, the switch waits till it would be caught.
 //  - It has hold of your gun, and you're on the other end of that: near it you're drawn in.
 // Then it has to cool. Where it stands, and where the loose steel is, is the layout's (world/layouts.js SCAN).
 import { GS } from '../core/gs.js';
@@ -24,13 +24,14 @@ import { sfx } from '../audio/sfx.js';
 import { breakShield, hurtEnemy, hurtPlayer, tripOver } from './combat.js';
 import { workHand } from './hands.js';
 import { LOUD, makeNoise } from './noise.js';
+import { DRIP, drawLine, gate, isPz, magHolds, magThrown, pzHard, standMarks } from '../actors/drip.js';
 
 export const MAG = {
   hold: 0.9, // at the panel before the switch goes over, s
   near: 40,
   wind: 0.7, // winding up, s; how long it pulls; and how long it has to cool
   on: 4.6,
-  rest: 26,
+  rest: 26, // (after Patient Zero, less: DRIP.rest)
   r: 350, // how far off it reaches, px
   pull: 330, // how fast it hauls one of the dead in, px/s, and a boss
   boss: 250,
@@ -38,7 +39,6 @@ export const MAG = {
   hugBoss: 74,
   dmg: [45, 12], // what a stretcher does on its way through one of the dead: and so much more a night
   you: 22,
-  thrown: 0.05, // the drip stand, back through the one who threw it down: this share of its health
   tug: [190, 95], // you: from how far off, and how hard right up against it, px/s
 };
 GS.mag = null;
@@ -60,9 +60,9 @@ export function magReset() {
       .map(([m, x, y], i) => ({ m, x, y, z: 0, a: (i * 2.4) % TAU, roll: 0, tilt: 0, v: 0, hit: [], i })),
   };
 }
-// has it steel on it?
+// has it steel on it? (Patient Zero's own, and what that does to it: actors/drip.js)
 export const steel = e =>
-  e.type === 'queen' ? (e.btype === 'pz' ? !e.mut : e.btype !== 'abom') : !!e.shield || e.trait === 'armored';
+  e.type === 'queen' ? e.btype !== 'abom' && e.btype !== 'pz' : !!e.shield || e.trait === 'armored';
 
 const toIt = (x, y) => Math.hypot(SCAN.x - x, SCAN.y - y);
 function start(M) {
@@ -72,30 +72,13 @@ function start(M) {
   M.down = GS.time;
   sfx.magnetOn(SCAN.x, SCAN.y, MAG.wind + MAG.on);
   makeNoise(SCAN.x, SCAN.y, LOUD.shotgun, true, false);
-  // the drip stand Patient Zero threw down, wherever it fell
-  const L = GS.lying || [];
-  for (let i = L.length - 1; i >= 0; i--)
-    if (L[i].m === 'ivpole' && toIt(L[i].x, L[i].y) < MAG.r * 1.6) {
-      const o = L.splice(i, 1)[0];
-      M.loose.push({
-        m: 'ivpole',
-        x: o.x,
-        y: o.y,
-        z: 0,
-        a: o.a,
-        roll: 0,
-        tilt: 0,
-        v: 0,
-        hit: [],
-        i: 20 + i,
-        its: true,
-      });
-    }
   for (const o of M.loose) o.hit = [];
+  magThrown();
 }
-function stop(M) {
+export function magStop(M) {
+  if (M.st !== 'on' && M.st !== 'wind') return;
   M.st = 'rest';
-  M.rest = MAG.rest;
+  M.rest = GS.enemies.some(e => isPz(e) && !e.dead) ? DRIP.rest : MAG.rest;
   sfx.magnetOff(SCAN.x, SCAN.y);
   for (const o of M.loose)
     if (o.v > 0 || o.stuck) {
@@ -178,7 +161,7 @@ function fly(M, o, dt) {
   let dx = SCAN.x + ((o.i % 5) - 2) * 9 - o.x,
     dy = SCAN.y + ((o.i * 3) % 5) * 4 - 8 - o.y;
   const d = Math.hypot(dx, dy) || 1;
-  if (!o.v && (d > MAG.r * (o.its ? 1.6 : 1) || M.k < 0.5 || M.t < (o.i % 7) * 0.12)) return;
+  if (!o.v && (d > MAG.r || M.k < 0.5 || M.t < (o.i % 7) * 0.12)) return;
   if (!o.v) sfx.signClang(o.x, o.y);
   o.v = Math.min(760, (o.v || 40) + (520 + 90000 / Math.max(60, d)) * dt);
   dx /= d;
@@ -203,15 +186,6 @@ function fly(M, o, dt) {
     const big = e.type === 'queen';
     if (Math.hypot(e.x - o.x, e.y - o.y) > 14 + (big ? e.r * 0.8 : e.r * 0.6)) continue;
     o.hit.push(e);
-    if (big && o.its && e.btype === 'pz') {
-      hurtEnemy(e, e.maxHp * MAG.thrown, true, dx, dy, 0, 'boom');
-      e.st = 'move';
-      e.atk = null;
-      e.stunT = Math.max(e.stunT || 0, 1.8);
-      sfx.crunch(e.x, e.y);
-      shake(0.5);
-      continue;
-    }
     hurtEnemy(e, (MAG.dmg[0] + MAG.dmg[1] * GS.wave) * (big ? 1.5 : 1), false, dx, dy, 1.4, 'boom');
     sfx.crunch(e.x, e.y);
     if (!e.dead && !big) tripOver(e, Math.atan2(dy, dx));
@@ -237,14 +211,19 @@ export function tickMag(dt) {
     if (!M.rest) M.st = 'up';
   }
   const T = (GS.RUN.told = GS.RUN.told || {});
-  if (!T.mag && live() && (toIt(P.x, P.y) < 420 || (M.wait = (M.wait || 0) + dt) > 12)) {
+  if (!T.mag && live() && (toIt(P.x, P.y) < 420 || (M.unseen = (M.unseen || 0) + dt) > 12)) {
     T.mag = 1;
-    showStreak('The hospital’s scanner', 'A magnet, still live · it pulls in anything steel', true);
+    const pz = GS.enemies.find(e => isPz(e) && !e.dead);
+    if (pz)
+      showStreak('The scanner is a magnet', 'Its steel stand will stick to it · get it close and throw the switch', true, () => pzHard(pz)); // prettier-ignore
+    else showStreak('The hospital’s scanner', 'A magnet, still live · it pulls in anything steel', true);
   }
   if (M.st === 'up') {
-    const still = M.near && live() && Math.hypot(P.vx || 0, P.vy || 0) < 70 && !P.held;
+    M.pz = GS.enemies.some(e => !e.dead && pzHard(e));
+    M.wait = M.near ? gate() : null; // (Patient Zero about, it's only thrown when it would have it)
+    const still = M.near && !M.wait && live() && Math.hypot(P.vx || 0, P.vy || 0) < 70 && !P.held;
     if (still && !(M.work > 0)) sfx.plungerUp(bx, by);
-    M.work = clamp(M.work + (still ? dt / MAG.hold : -dt * 0.6), 0, 1);
+    M.work = clamp(M.work + (still ? dt / (M.pz ? DRIP.work[0] : MAG.hold) : -dt * (M.pz ? DRIP.work[1] : 0.6)), 0, 1);
     if (still) workHand(bx, by - 4, 34);
     if (M.work >= 1) {
       M.work = 0;
@@ -259,7 +238,7 @@ export function tickMag(dt) {
       shake(0.25);
       distort(SCAN.x, SCAN.y, 0.014, 0.9, 0.5);
     }
-  } else if (M.st === 'on' && (M.t >= MAG.on || !live())) stop(M);
+  } else if (M.st === 'on' && ((M.t >= MAG.on && !magHolds()) || !live())) magStop(M);
   if (M.st !== 'wind' && M.st !== 'on') M.k = Math.max(0, M.k - dt * 2.5);
   if (M.k > 0.15 && (M.st === 'on' || M.st === 'wind') && GS.state === 'play') {
     pullDead(M, dt);
@@ -303,11 +282,16 @@ export function tickMag(dt) {
 export function magMark() {
   const M = GS.mag;
   if (!M || !live()) return null;
-  const [x, y] = SCAN.box;
-  if (!M.near)
+  const [x, y] = SCAN.box,
+    need = GS.enemies.some(e => !e.dead && pzHard(e)), // (Patient Zero can't be beaten without it: where it is, all through)
+    cools = M.st === 'rest' ? `READY IN ${Math.ceil(M.rest)} S` : '';
+  if (!M.near) {
+    if (need && M.st !== 'on' && M.st !== 'wind') return { x, y, col: cools ? '#c8c2b4' : '#9fd4ff', label: cools ? `SCANNER · ${cools}` : 'SCANNER SWITCH' }; // prettier-ignore
     return !M.uses && GS.RUN.told && GS.RUN.told.mag ? { x, y, col: '#9fd4ff', label: 'SCANNER', far: true } : null;
+  }
   const m = { x, y: y - 26, low: true };
-  if (M.st === 'rest') return { ...m, col: '#c8c2b4', label: `READY IN ${Math.ceil(M.rest)} S` };
+  if (cools) return { ...m, col: '#c8c2b4', label: cools };
+  if (M.st === 'up' && M.wait) return { ...m, col: '#c8c2b4', label: M.wait };
   return M.st === 'up' ? { ...m, col: '#9fd4ff', label: 'HOLD STILL', f: Math.max(0.01, M.work) } : null;
 }
 
@@ -338,6 +322,8 @@ function drawLoose(o) {
     drawPick3D(o.E || (o.E = {}), 'ivpole', [c, 0, s, s, 0, -c, 0, 1, 0], o.x, o.y, 5 + o.z, k, k, 1, 99);
   } else drawStreet3D(o.m, o.x, o.y, o.a, 1, fast ? 0.35 : 0, o.roll * 0.5, o.roll, o.z, 'ls' + o.i);
 }
+export const magMarks = () => [magMark(), ...standMarks()].filter(Boolean);
+export { drawLine as magLine };
 export function magProps(push, vis) {
   const M = GS.mag;
   if (!M) return;

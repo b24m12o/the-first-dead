@@ -56,6 +56,7 @@ import { JETW, inJet } from '../game/hose.js';
 import { pitStep, tickDelve, tickPit } from './grave-pits.js';
 import { tickBuried } from './bury.js';
 import { OVER, PLUG, plugged, tickDrink, tickOver } from './plug.js';
+import { onMag, tickOnMag } from './drip.js';
 import { DOWNED, caught, tickDowned, tickHook, tickStuck } from './stuck.js';
 import { roundTruck } from '../game/rundown.js';
 const REAR_LOCK = 0.2; // a charge: its line is settled this long before it goes
@@ -81,12 +82,12 @@ export function updateQueen(e, dt, ux, uy, dist) {
       banner(ph === 1 ? `${bossName()} is hurt` : `${bossName()} is frenzied`, '', true); // (no how-to in the fight)
       sfx.roar(e.x, e.y);
       shake(0.4);
-      if (e.st !== 'pit' && e.st !== 'delve' && e.st !== 'buried' && !caught(e) && !plugged(e)) {
+      if (e.st !== 'pit' && e.st !== 'delve' && e.st !== 'buried' && !caught(e) && !plugged(e) && !onMag(e)) {
         interruptBoss(e);
         e.st = 'roar';
         e.stT = 1.5;
         e.busyT = 1.5;
-      } // (down in an open grave it stays there: grave-pits.js; or with its head in a car: stuck.js; or at its power box, or on its back: plug.js)
+      } // (down in an open grave it stays there: grave-pits.js; or with its head in a car: stuck.js; or at its power box, or on its back: plug.js; or stuck to the scanner: drip.js)
       e.summonT = Math.max(e.summonT, 2);
       for (const b of GS.ebullets)
         if (!b.owner || b.owner === e) {
@@ -213,7 +214,7 @@ export function updateQueen(e, dt, ux, uy, dist) {
     } else if (e.st === 'roar') {
       e.stT -= dt;
       if (e.stT <= 0) e.st = 'move';
-    }
+    } else if (e.st === 'hurl') e.face = e.hurlA; // (boss-flow.js pzChange)
     return;
   }
   if (e.st === 'hook') return tickHook(e, dt, roundTruck); // off after a screaming car (stuck.js)
@@ -221,6 +222,7 @@ export function updateQueen(e, dt, ux, uy, dist) {
   if (DOWNED[e.st]) return tickDowned(e, dt);
   if (e.st === 'drink') return tickDrink(e, dt, ph, dist); // at a power box (plug.js)
   if (OVER[e.st]) return tickOver(e, dt, ph); // thrown on its back by it
+  if (onMag(e)) return tickOnMag(e, dt, ph); // stuck to the scanner by his stand (drip.js)
   if (e.spinT > 0) {
     e.spinT -= dt;
     e.stunT -= dt;

@@ -568,3 +568,94 @@ window.__bot2 = () => {
     __kmApply();
   };
 }
+
+// Patient Zero at County (actors/drip.js): on his feet bullets do nothing to him. To the scanner's switch, and stood there
+// till he's near enough for it; then him, from up close. Once he's thrown his stand away: round till he's between it and
+// the scanner, and the switch again
+{
+  const b2 = window.__bot2;
+  window.__bot2 = () => {
+    b2();
+    const p = GS.P,
+      M = GS.mag,
+      q = GS.boss;
+    if (!p || GS.state !== 'play' || !M || !q || q.dead || q.btype !== 'pz' || window.__unlearnt) return;
+    // (what's coming first)
+    const dq = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+    if (q.st === 'sprint' && dq < 200) return;
+    if (q.clawT > 0 && dq < 125) return;
+    if (GS.pools.some(o => Math.hypot(p.x - o.x, p.y - o.y) < o.r + 8)) return;
+    const near = GS.warns.some(w => {
+        if (w.k === 'friend') return false;
+        if (!w.lane) return Math.hypot(w.x - p.x, w.y - p.y) < w.r + 20;
+        const c = Math.cos(w.a),
+          s = Math.sin(w.a),
+          al = (p.x - w.x) * c + (p.y - w.y) * s;
+        return al > -20 && al < w.len + 30 && Math.abs((p.y - w.y) * c - (p.x - w.x) * s) < w.w / 2 + 20;
+      }),
+      go = (x, y, clear = 120) => {
+        let dx = x - p.x,
+          dy = y - p.y;
+        const l = Math.hypot(dx, dy) || 1;
+        if (l < 9) return void (pad.lx = pad.ly = 0);
+        ((dx /= l), (dy /= l));
+        if (dq < clear && l > 30) {
+          // (round him, not through)
+          const k = (clear - dq) / 60,
+            ux = (p.x - q.x) / dq,
+            uy = (p.y - q.y) / dq,
+            g = ux * dy - uy * dx > 0 ? 1 : -1;
+          dx += ux * k - uy * 0.8 * g;
+          dy += uy * k + ux * 0.8 * g;
+        }
+        const n = Math.hypot(dx, dy) || 1;
+        for (const r of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1]) {
+          const c = Math.cos(r),
+            s = Math.sin(r),
+            bx = (dx * c - dy * s) / n,
+            by = (dx * s + dy * c) / n;
+          if (!solidPt(p.x + bx * 30, p.y + by * 30) && !solidPt(p.x + bx * 16, p.y + by * 16)) return void ((pad.lx = bx), (pad.ly = by)); // prettier-ignore
+        }
+      };
+    // (the flatbed's in the way: round its near end)
+    const round = (x, y, clear) => {
+      const over = (p.y - SCAN.y) * (y - SCAN.y) < 0 && p.x > SCAN.box[0] - 90 && p.x < SCAN.x + 130;
+      if (!over) return go(x, y, clear);
+      const e = p.x + x < SCAN.x + SCAN.box[0] + 60 ? SCAN.box[0] - 110 : SCAN.x + 150;
+      go(e, p.y + (Math.abs(p.x - e) < 30 ? Math.sign(y - p.y) * 40 : 0), clear);
+    };
+    if (q.st === 'held' || q.st === 'nailed') {
+      const sees = los(p.x, p.y, q.x, q.y);
+      if (sees) {
+        pad.rx = (q.x - p.x) / 220;
+        pad.ry = (q.y - p.y) / 220;
+        pad.fire = true;
+      }
+      if (!near && (!sees || dq > 150)) round(q.x, q.y, 0);
+      return __kmApply();
+    }
+    if (M.st !== 'up' || near) return __kmApply();
+    const d = q.mut && q.stand && !q.stand.in ? q.stand.d : null,
+      [bx, by] = SCAN.box;
+    if (!d) {
+      // he's standing over it: off, and he comes after you; then back round him to it, with time to spare
+      const over = Math.hypot(q.x - bx, q.y - by);
+      if (over < 110 && M.work < 0.6) q.botLure = 1;
+      else if (over > 190) q.botLure = 0;
+      if (!q.botLure) round(bx, by);
+      return __kmApply();
+    }
+    // which side of the line from the stand to the magnet he's on, and the switch
+    const lx = SCAN.x - d.x,
+      ly = SCAN.y - d.y,
+      l = Math.hypot(lx, ly) || 1,
+      side = (x, y) => ((x - d.x) * ly - (y - d.y) * lx) / l,
+      s = side(q.x, q.y),
+      b = side(bx, by);
+    if (Math.abs(s) < 70 || s * b < 0) q.botRound = 0;
+    else if (Math.abs(s) > Math.abs(b) - 10 || Math.hypot(p.x - bx, p.y - by) < 30) q.botRound = 1;
+    if (q.botRound) go((d.x + SCAN.x) / 2 - (ly / l) * 190 * Math.sign(b), (d.y + SCAN.y) / 2 + (lx / l) * 190 * Math.sign(b)); // prettier-ignore
+    else round(bx, by);
+    __kmApply();
+  };
+}

@@ -22,7 +22,7 @@ export const PRACTICE_SET = [
   { bt: 'chief', name: 'Fire Chief', d: 'highway', at: 'motel' }, // (at his own station: the fight's about its fire hose)
   { bt: 'roadkill', name: 'Roadkill', d: 'highway' },
   { bt: 'grave', name: 'Gravekeeper', d: 'cemetery', at: 'hill' }, // (among the graves: the fight's about them)
-  { bt: 'pz', name: 'Patient Zero', d: 'town' },
+  { bt: 'pz', name: 'Patient Zero', d: 'cemetery', at: 'hospital' }, // (the scanner there is its fight)
 ]
   .map(o => ({ ...o, night: at(o.bt) }))
   .sort((a, b) => a.night - b.night)

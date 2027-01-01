@@ -5,7 +5,7 @@ import { clamp } from '../core/util.js';
 import { ZOOM } from '../render/sprites.js';
 GS.streakQ = [];
 GS.streakCur = null;
-const STREAK_URGENT = { "They didn't make it": 1, 'It is stuck': 1, 'Scream stopped': 1 };
+const STREAK_URGENT = { "They didn't make it": 1, 'It is stuck': 1, 'Scream stopped': 1, 'Stuck to the scanner': 1 }; // prettier-ignore
 const HUDR = { t: -1, boss: null };
 export function hudDomRects() {
   const n = performance.now();
@@ -184,6 +184,9 @@ export function dropStreak(re) {
 const FIGHT_BIG = new Set([
   "They didn't make it",
   'It is stuck',
+  'The scanner is a magnet',
+  'Stuck to the scanner',
+  'It threw its stand away', // (Patient Zero: actors/drip.js)
   'His fire is out',
   'He is burning again', // (the Fire Chief: when to shoot him, and when to go for the hose)
   'Scream stopped',

@@ -1,7 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // Patient Zero's own fight: at its first turn the power goes (the lights round you out, red emergency lights left);
-// at its last it changes in a scene of its own (the IV pole left lying in the road, a body of its own: no pole), and
-// changed it throws itself at you.
+// at its last it changes in a scene of its own (its steel stand hurled away, a body of its own: no stand), and changed it
+// throws itself at you. (How it's beaten, by the scanner: drip.test.mjs)
 import { openGame, check } from './lib/harness.mjs';
 
 export const name = 'pz: the power cut, the change, the pounce, and Daniel at rest';
@@ -21,7 +21,7 @@ export async function run(b) {
     q.hp = q.maxHp * 0.3; st(2);
     out.scene = GS.state === 'cine' && CINE.key === 'pzchange';
     for (let i = 0; i < 600 && GS.state === 'cine'; i++) st(1);
-    out.mut = !!q.mut; out.pole = (GS.lying || []).some(l => l.m === 'ivpole');
+    out.mut = !!q.mut; out.pole = !!q.stand && !q.stand.in && GS.dropped.includes(q.stand.d) && Math.round(Math.hypot(q.stand.d.x - q.x, q.stand.d.y - q.y));
     out.model = giantKey(q);
     out.pounce = false;
     for (let i = 0; i < 60 * 15 && !out.pounce; i++) { if (Math.hypot(q.x - GS.P.x, q.y - GS.P.y) < 160 * GK) { GS.P.x = q.x + 300 * GK; } st(1); if (q.st === 'crouch') out.pounce = true; }
@@ -47,8 +47,8 @@ export async function run(b) {
   );
   check(o.scene, 'its last turn should be a scene: it changes');
   check(
-    o.mut && o.pole && o.model === 'pz2',
-    `changed: ${o.mut}, the pole left lying: ${o.pole}, its body: ${o.model}`
+    o.mut && o.pole > 60 && o.model === 'pz2',
+    `changed: ${o.mut}, the stand thrown: ${o.pole} px, its body: ${o.model}`
   );
   check(o.pounce, 'changed, it should throw itself at you');
   check(
@@ -58,5 +58,5 @@ export async function run(b) {
   check(/You can rest now, Daniel/.test(o.bye), 'his sister should say goodbye: ' + o.bye);
   check(o.evac, 'and then the chopper comes');
   check(!errs.length, 'page errors: ' + errs.join(' | '));
-  return `the power out (${o.lit0} lamps), ${o.emerg} emergency lights; it changes in a scene, the pole left lying; it pounces; down, they stand and turn to him`;
+  return `the power out (${o.lit0} lamps), ${o.emerg} emergency lights; it changes in a scene, the stand thrown ${o.pole} px; it pounces; down, they stand and turn to him`;
 }

@@ -228,16 +228,27 @@ export const CLUE_LINES = {
 };
 // Patient Zero, once you know who he is: as he comes out, and as he falls. [who, line], a function of who is left to say it
 export const PATIENT = {
+  // (at County, with its scanner: actors/drip.js. Anywhere else, his lungs)
   pre: () =>
-    haleAlive()
-      ? [
-          'Hale',
-          'That is Daniel. His lungs went first, nine. When he draws a breath, shoot, and he cannot scream. Please, do not leave him like that.',
-        ]
-      : [
-          'Reyes',
-          'That is Daniel Hale. Her file says his lungs went first. When he draws a breath, shoot, and he cannot scream.',
-        ],
+    GS.mag
+      ? haleAlive()
+        ? [
+            'Hale',
+            'That is Daniel. That drip closes every wound you give him, nine. But the stand is steel. Get him close to the scanner and throw the switch. Please, do not leave him like that.',
+          ]
+        : [
+            'Reyes',
+            'That is Daniel Hale. That drip closes every wound you give him, nine. But the stand is steel. Get him close to the scanner and throw the switch.',
+          ]
+      : haleAlive()
+        ? [
+            'Hale',
+            'That is Daniel. His lungs went first, nine. When he draws a breath, shoot, and he cannot scream. Please, do not leave him like that.',
+          ]
+        : [
+            'Reyes',
+            'That is Daniel Hale. Her file says his lungs went first. When he draws a breath, shoot, and he cannot scream.',
+          ],
   kill: () => (haleAlive() ? ['Hale', 'Thank you, nine. You can rest now, Daniel.'] : null),
 };
 export const STORY = {

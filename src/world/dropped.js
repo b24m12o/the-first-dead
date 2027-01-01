@@ -66,7 +66,11 @@ export function letGo(n, R, o, s, v = [0, 0, 0], spin = [0, 0, 0]) {
   if (!T) return null;
   const d = hull(n, T, R, o, s, v, spin);
   GS.dropped.push(d);
-  if (GS.dropped.length > 110) GS.dropped.shift();
+  if (GS.dropped.length > 110)
+    GS.dropped.splice(
+      GS.dropped.findIndex(q => !q.keep),
+      1
+    ); // (keep: one that's still wanted: actors/drip.js)
   return d;
 }
 export function hull(n, T, R, o, s, v = [0, 0, 0], spin = [0, 0, 0]) {
@@ -224,6 +228,7 @@ export function droppedTick(dt) {
   }
 }
 export function drawDropped(d) {
+  if (d.in) return; // (through the one who threw it, and drawn with him: actors/drip.js)
   if (d.sac) return drawFig3D(d.sac);
   if (d.tyre) return drawTyre3D(d.tyre); // (bowled at you, and rattled flat: projectiles.js)
   drawPick3D(d.E, d.n, d.R, d.o[0], d.o[1], d.o[2], d.s, d.s, 1, 99);

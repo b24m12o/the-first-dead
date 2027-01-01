@@ -133,6 +133,7 @@ const ALL = [
   'solid',
   'mend',
   'pz',
+  'drip',
   'hang',
   'boss3d',
   'bodies',
