@@ -18,7 +18,7 @@ const met = night => ((GS.meta.stats && GS.meta.stats.maxNight) || 0) >= night -
 // the nights and the places the road has them (route.js), so moving a boss there moves it here
 const at = bt => +Object.keys(BOSS_J).find(n => BOSS_J[n] === bt);
 export const PRACTICE_SET = [
-  { bt: 'abom', name: 'Abomination', d: 'town' },
+  { bt: 'abom', name: 'Abomination', d: 'town', at: 'clinic' }, // (the power boxes there are its fight)
   { bt: 'chief', name: 'Fire Chief', d: 'highway', at: 'motel' }, // (at his own station: the fight's about its fire hose)
   { bt: 'roadkill', name: 'Roadkill', d: 'highway' },
   { bt: 'grave', name: 'Gravekeeper', d: 'cemetery', at: 'hill' }, // (among the graves: the fight's about them)

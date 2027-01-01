@@ -7,8 +7,9 @@
 // (clipAbom): it climbs out of the street.
 // Worked out in the model's own units (x forward, y to its right, z up), then set on the street at its size (abomK).
 import { GS } from '../core/gs.js';
-import { angDiff, clamp, lerp } from '../core/util.js';
+import { TAU, angDiff, clamp, lerp } from '../core/util.js';
 import { queenTail, tailUp } from '../actors/queen-tail.js';
+import { OVER, flipOf } from '../actors/plug.js';
 import { figK } from '../core/scale.js';
 
 // ---------- vectors; turns (three columns: forward, right, up); two-bone reach ----------
@@ -109,6 +110,7 @@ const MID = [0, 0, 26], // the middle of its body, and how high that is as it st
   STAND = 26,
   LOW = 15.5, // (lower than this its belly would be in the street)
   CHIN = 7.5, // the middle of its mouth, its chin on the street
+  BACK = 18, // (and on its back, its plates on the street)
   ANKLE = 4.6, // its wrists over its hands, flat on the street
   // the order its legs go in here: front left, front right, back left, back right; the first bone of each
   LEG_B = [8, 5, 14, 11],
@@ -129,6 +131,44 @@ const MID = [0, 0, 26], // the middle of its body, and how high that is as it st
 // each held where it comes down till it's put down again somewhere else: the pair furthest from where it ought to be
 // goes first, quicker as it goes faster
 const REACH = 21;
+const BOX_TOP = 25; // (how high a power box stands, off the street)
+// its tail from a to b, L long: up in a hoop as high as what there is of it makes, swaying, and down into b from above
+function tailInto(a, b, side, L, now) {
+  const N = 18,
+    at = (u, h) => {
+      const f = 1 - (1 - u) ** 2.5,
+        s = Math.sin(now * 3.3 - u * 5) * 2.4 * Math.sin(Math.PI * u);
+      return [
+        lerp(a[0], b[0], f) + side[0] * s,
+        lerp(a[1], b[1], f) + side[1] * s,
+        lerp(a[2], b[2], u) + h * Math.sin(Math.PI * u) ** 0.85,
+      ];
+    },
+    way = h => {
+      const p = [at(0, h)],
+        d = [0];
+      for (let i = 1; i <= N; i++) {
+        p.push(at(i / N, h));
+        d.push(d[i - 1] + len(sub(p[i], p[i - 1])));
+      }
+      return { p, d };
+    };
+  let lo = 0,
+    hi = 60,
+    W = way(30);
+  for (let n = 0; n < 7; n++) {
+    const h = (lo + hi) / 2;
+    W = way(h);
+    if (W.d[N] > L) hi = h;
+    else lo = h;
+  }
+  return [0, 1, 2, 3, 4, 5, 6].map(i => {
+    const to = (W.d[N] * i) / 6;
+    let n = 1;
+    while (n < N && W.d[n] < to) n++;
+    return mix3(W.p[n - 1], W.p[n], clamp((to - W.d[n - 1]) / (W.d[n] - W.d[n - 1] || 1), 0, 1));
+  });
+}
 function plantFeet(S, e, yaw, k, dt, vx, vy) {
   const c = Math.cos(yaw),
     s = Math.sin(yaw),
@@ -196,7 +236,10 @@ function poseLive(e) {
     dd = dying ? e.dying : 0,
     air = st === 'leap' && !dying,
     lt = air ? clamp(1 - Math.max(0, e.stT) / (e.ldur || 0.8), 0, 1) : 0,
-    act = st === 'act' ? e.act : null,
+    K0 = st === 'drink' ? e.plug : null, // (its tail in a power box: plug.js)
+    act = st === 'act' ? e.act : K0 && K0.gag > 0 ? 'volley' : null,
+    actT = K0 ? K0.gag : e.stT,
+    flip = OVER[st] || (dying && e.fry) ? flipOf(e) : null, // (thrown on its back: plug.js)
     wind = dying ? 0 : clamp(e.wind || 0, 0, 1),
     claw = dying ? 0 : clamp(e.claw || 0, 0, 1),
     first = (e.atk || 0) % 2 ? 1 : -1, // (which blade leads the strike: by turns)
@@ -209,7 +252,7 @@ function poseLive(e) {
     vx = e.vx || 0,
     vy = e.vy || 0,
     sp = Math.hypot(vx, vy),
-    going = !dying && free && st === 'move' && !(wind > 0) && !(claw > 0) && sp > 6;
+    going = !dying && free && (st === 'move' || K0) && !(wind > 0) && !(claw > 0) && sp > 6;
   // galloping (its charge): a bound's phase, by the ground it covers
   if (st === 'charge') S.g += (sp * dt) / (78 * k);
   const gal = spring(S, 'gal', st === 'charge' && !dying ? 1 : 0, 120, dt, 1),
@@ -282,7 +325,7 @@ function poseLive(e) {
     cock = 1;
   } else if (act === 'volley') {
     // it swells and draws its head back, and heaves
-    const u = sm(1 - e.stT / 0.4);
+    const u = sm(1 - actT / 0.4);
     z = STAND + 3 * u;
     pitch = 0.14 * u;
     bp = 0.2 * u;
@@ -355,6 +398,23 @@ function poseLive(e) {
     jaw = 0.4 + 0.12 * Math.sin(now * 6);
     swell = 1.01 + 0.035 * Math.sin(now * 6);
     K = 70;
+  } else if (K0) {
+    // feeding: braced low over its hands, its hindquarters up after its tail, and all of it heaving as it swallows
+    const up = (F[0] + F[1] + F[2] + F[3]) / 2,
+      w = F[0] - F[1],
+      b = Math.max(0, Math.sin(now * 5.2));
+    z = STAND - 3 - 3.5 * up + 1.2 * b;
+    pitch = -0.1 - 0.03 * b;
+    bp = 0.05 + 0.05 * b;
+    bw = -0.09 * w + 0.03 * Math.sin(now * 2.3);
+    roll = 0.05 * w;
+    fw = 2 + 2 * b;
+    hp = -0.02 - 0.05 * b;
+    hy = 0.22 * Math.sin(now * 1.1);
+    jaw = 0.3 + 0.22 * b;
+    swell = 1.01 + 0.045 * b;
+    cock = 1;
+    K = 110;
   } else if (going) {
     // walking, low and heavy: it sinks onto the pair that's down as the other lifts, its back winding from side to side
     // after its hands as a lizard's does, its head held steady against it
@@ -400,7 +460,23 @@ function poseLive(e) {
   pitch += (rx * c + ry * s) * -0.022;
   roll += (-rx * s + ry * c) * 0.022;
   const dir = e.dieDir || 1;
-  if (dying) {
+  if (flip) {
+    // the current through it: rigid on its hands, shaking; then over, and on its back, its belly working
+    const j = flip.jolt || 0,
+      end = dying ? Math.max(0, 1 - dd / 1.1) : 1,
+      cry = 0.5 + 0.5 * Math.sin(flip.t * 4.3);
+    z = STAND + 3 * j + 1.6 * j * Math.sin(now * 83);
+    pitch = 0.12 * j * Math.sin(now * 61) + 0.1 * j;
+    bp = 0.2 * j * Math.sin(now * 71 + 1) + (1 - j) * 0.13 * Math.sin(now * 4.1) * end;
+    bw = 0.12 * j * Math.sin(now * 67) + (1 - j) * 0.2 * Math.sin(now * 3.3) * end;
+    roll = fw = yo = 0;
+    hp = 0.25 * j + (1 - j) * (0.16 + 0.14 * Math.sin(now * 3.7) * end);
+    hy = 0.3 * Math.sin(now * (j > 0 ? 47 : 2.9)) * end;
+    hr = 0.3 * Math.sin(now * (j > 0 ? 53 : 2.1)) * end;
+    jaw = j > 0 ? 0.9 : 0.3 + 0.45 * cry * end;
+    swell = 1 + (1 - j) * 0.05 * cry * end;
+    K = j > 0 ? 900 : 90;
+  } else if (dying) {
     // shot out from under itself: up on its back legs with a shriek, over, down on its side with all its weight, and
     // still, but for a twitch
     const tw = dd > 0.9 && dd < 3 ? Math.max(0, Math.sin(dd * 23) * Math.sin(dd * 2.9)) * (3 - dd) * 0.5 : 0,
@@ -448,10 +524,20 @@ function poseLive(e) {
     ck = spring(S, 'cock', cock, 60, dt),
     zv = clamp(S.s.z.v, -150, 150);
   if (S.s.z.x < LOW - 2) S.s.z.x = LOW - 2; // (the street stops it)
-  const lift = air ? e.z || 0 : 0,
-    yaw = e.a + (e.tw || 0) * 0.5 + by,
-    R = rot(yaw, q.pitch, q.roll),
-    P = [e.x + rx * 0.7 * k + c * bf * k, e.y + ry * 0.7 * k + s * bf * k, Math.max(dying ? 13 : LOW, bz) * k + lift],
+  // on its back: how far over (two turns are one: it goes on round the way it went), and how high its middle is then
+  const over = flip ? -flip.roll * e.fry.sd : 0,
+    inv = flip ? (1 - Math.cos(flip.roll)) / 2 : 0,
+    fold = flip ? flip.fold : 0,
+    fl = spring(S, 'fl', flip ? 1 : 0, 260, dt, 1); // (its limbs go with its body, not with the street)
+  S.inv = inv;
+  const lift = air ? e.z || 0 : flip ? flip.hop * k : 0,
+    yaw = e.a + (e.tw || 0) * 0.5 * (1 - inv) + by,
+    R = rot(yaw, q.pitch, q.roll + over),
+    P = [
+      e.x + rx * 0.7 * k + c * bf * k,
+      e.y + ry * 0.7 * k + s * bf * k,
+      (lerp(Math.max(dying ? 13 : LOW, bz), BACK, inv) + 3 * (flip ? Math.abs(Math.sin(over)) : 0)) * k + lift,
+    ],
     Y = rot(yaw),
     // a place about it on the street: ahead, to its right, up (over the street, or in the air over where the street would be)
     at = (f, o, h) => add([P[0], P[1], h * k + lift], add(mul(Y[0], f * k), mul(Y[1], o * k)));
@@ -461,7 +547,10 @@ function poseLive(e) {
   // back pair; trailing in a leap, then reaching for the street; thrown out from under it as it dies
   const gz = air || dying ? null : plantFeet(S, e, e.a, k, dt, vx, vy);
   if (gz) S.lift = gz;
-  if (air) S.feet = null;
+  if (air && S.feet) {
+    S.off = S.at; // (off the street from where they were)
+    S.feet = null;
+  }
   const legs = REST.map((r0, i) => {
     const sd = SIDE[i],
       front = i < 2,
@@ -472,7 +561,10 @@ function poseLive(e) {
     if (air) {
       const back = xf(R, P, mul([r0[0] - 26, sd * 34, -17], k)),
         fore = xf(R, P, mul([r0[0] + (front ? 6 : 14), r0[1] * 0.92, -17], k));
-      p = mix3(mix3(rest, back, sm(lt / 0.22)), fore, sm((lt - 0.4) / 0.35));
+      const o = S.off?.[i],
+        go = sm(lt / 0.22);
+      if (o) a = o[3] + angDiff(o[3], a) * go;
+      p = mix3(mix3(o || rest, back, go), fore, sm((lt - 0.4) / 0.35));
       p = mix3(p, rest, sm((lt - 0.8) / 0.2));
       droop = lerp(0.9, -0.35, sm((lt - 0.4) / 0.35)) * sm(lt / 0.15);
     } else if (S.feet) {
@@ -488,14 +580,34 @@ function poseLive(e) {
         a = a + angDiff(a, yaw + TOE[i] * sd * 0.7) * gal;
         droop = lerp(droop, up * (Math.cos(u) < 0 ? 0.9 : 0), gal);
       }
-      if ((st === 'rear' || st === 'roar') && front) {
-        // (reared: its front hands come up off the street with it, and claw at the air)
-        const u = spring(S, 'pw' + i, 1, 60, dt, 0.8),
+      const up = (st === 'rear' || st === 'roar') && front;
+      if (up && !S.s['pw' + i]) S.s['pw' + i] = { x: 0, v: 0 };
+      if (up || S.s['pw' + i]?.x > 0.004) {
+        // (reared: its front hands come up off the street with it, and claw at the air; and are put down again)
+        const u = clamp(spring(S, 'pw' + i, +up, up ? 60 : 130, dt, up ? 0.8 : 1), 0, 1.1),
           w = now * (st === 'rear' ? 11 : 5) + i * Math.PI;
         p = mix3(p, xf(R, P, mul([31 + 5 * Math.cos(w), sd * 33, -9 + 6 * Math.sin(w)], k)), u);
         p[2] = Math.max(ANKLE * k, p[2]);
         droop = lerp(droop, 0.5, u);
-      } else if (S.s['pw' + i]) spring(S, 'pw' + i, 0, 160, dt, 1);
+      }
+    }
+    let F2 = null;
+    if (flip) {
+      // off the street and drawn up over its belly, kicking at nothing; dead, they close like a spider's
+      const end = dying ? sm(dd / 1.5) : 0,
+        w = now * (5.5 + i * 0.7) + i * 2.1,
+        kick = (1 - end) * fold * (0.55 + 0.45 * Math.sin(now * 1.3 + i * 1.9)),
+        l = [
+          r0[0] * lerp(0.95, 0.5, end) + 7 * Math.sin(w) * kick,
+          sd * (lerp(30, 9, end) + 7 * Math.sin(w * 0.8 + 1) * kick),
+          lerp(-33, -27, end) + 6 * Math.cos(w) * kick,
+        ];
+      p = mix3(p, xf(R, P, mul(l, k)), fold);
+      p[2] = Math.max(ANKLE * k, p[2]);
+      const base = e.fry.p === 'right' ? -TAU * e.fry.sd : 0;
+      F2 = within(rot(yaw, 0, base + (over - base) * fold), rot(angDiff(yaw, a)));
+      droop = lerp(droop, 0.5 + 0.4 * Math.sin(w) * (1 - end) + 0.5 * end, fold);
+      return { p, a, droop, up: 1 - 0.95 * fold, F: F2 };
     }
     if (dying) {
       const fold = (i + (dir > 0 ? 0 : 1)) % 2 === 0, // (the side it falls on folds under it, the other's thrown out)
@@ -510,6 +622,7 @@ function poseLive(e) {
     }
     return { p, a, droop, up: dying ? 0.55 : 1 };
   });
+  if (!air) S.at = legs.map(L => [...L.p, L.a]);
   // ---- its blades, folded before it as it goes, swinging a little against its hands; drawn up and back, and brought
   // down one after the other; leant on; clawing at the air; thrown wide as it roars; out before it in a leap. Each a
   // place for the wrist about its body and a way for the blade to point, on springs
@@ -518,7 +631,20 @@ function poseLive(e) {
     let h,
       b,
       Kh = 150;
-    if (dying) {
+    if (flip) {
+      // thrown wide as it's fried; on its back, lying out on the street to either side, dragging at it
+      const end = dying ? Math.max(0, 1 - dd / 0.9) : 1,
+        j = flip.jolt || 0,
+        w = now * 2.6 + i * 2.4,
+        go = e.fry.p === 'right' ? 1 - fold : 0;
+      h = [
+        lerp(lerp(36, 32, j) + 7 * Math.sin(w) * end, 45, go),
+        sd * lerp(lerp(43, 46, j), 24.5, go),
+        lerp(lerp(40 + 5 * Math.max(0, -Math.sin(w * 1.3)) * -end, 54 + 3 * Math.sin(now * 73 + i), j), 35, go),
+      ];
+      b = [lerp(0.55, 0.62, go), sd * lerp(0.75, -0.33, go), lerp(lerp(0.05, 0.7, j), -0.7, go)];
+      Kh = j > 0 ? 500 : 110;
+    } else if (dying) {
       const up = dd < 0.32,
         under = i === (dir > 0 ? 1 : 0);
       h = up ? [30, sd * 44, 54 + 7 * Math.sin(dd * 50 + i)] : under ? [48, sd * 30, 5] : [32, sd * 46, 5];
@@ -573,13 +699,27 @@ function poseLive(e) {
     const w = [0, 1, 2].map(j => spring(S, 'h' + i + j, h[j], Kh, dt, 0.72)),
       bd = nrm([0, 1, 2].map(j => spring(S, 'b' + i + j, b[j], Math.min(Kh, 800), dt, 0.8))),
       p = at(w[0], w[1], Math.max(4, w[2]));
-    return { p, d: turn(Y, bd) };
+    if (fl < 0.002) return { p, d: turn(Y, bd) };
+    const q2 = mix3(p, xf(R, P, mul([w[0], w[1], w[2] - MID[2]], k)), fl);
+    q2[2] = Math.max(4 * k, q2[2]);
+    return { p: q2, d: nrm(mix3(turn(Y, bd), turn(R, bd), fl)) };
   });
   // ---- its tail: along the curve you can shoot (queenTail), carried off the street, a wave running down it; whipping
   // up or down after the body, raised, or reared right over its back to hose; let go, it lies on the street
+  e.hoseBow = spring(S, 'bow', e.hoseDir || 1, 90, dt, 1);
   const pts = queenTail(e),
-    limp = spring(S, 'limp', dying ? (dd > 0.4 ? 1 : 0) : e.tailLimp > 0 ? 1 : 0, 40, dt, 0.8),
+    limp = spring(
+      S,
+      'limp',
+      dying ? (dd > 0.4 ? 1 : 0) : e.tailLimp > 0 || (flip && !flip.jolt && fold > 0.5) ? 1 : 0,
+      40,
+      dt,
+      0.8
+    ),
+    bite = spring(S, 'bite', K0 ? K0.u : 0, K0 ? 300 : 110, dt, 1), // (its tail into the top of a power box)
+    box = K0 ? (S.box = [K0.c.x, K0.c.y]) : S.box,
     base = xf(R, P, mul([-23, 0, 1], k)),
+    hoop = bite > 0.002 && box ? tailInto(base, [box[0], box[1], BOX_TOP], Y[1], 68.4 * k, now) : null,
     tail = pts.map((p, i) => {
       const u = i / (pts.length - 1),
         hr = e.hoseR || 0,
@@ -593,9 +733,17 @@ function poseLive(e) {
         5.6 * k, // (as thick as it is: none of it goes into the street)
         lerp(lerp(carry, lie, clamp(limp, 0, 1)), base[2] + tailUp(i) * 0.5 * k, hr)
       );
+      if (hoop) {
+        const v = mix3(w, hoop[i], sm(bite));
+        v[2] += Math.sin(Math.PI * sm(bite)) * 20 * (i / (pts.length - 1)) * k; // (it lashes up first)
+        return v;
+      }
       return w;
     });
-  const tw = clamp((dying ? 0 : angDiff(yaw, e.face || e.a) * 0.7) + bhy, -0.9, 0.9);
+  // what it swallows, going up its tail in lumps
+  const gulp =
+    K0 && K0.on ? [0, 1, 2, 3, 4, 5].map(i => 1 + 0.6 * Math.max(0, Math.sin(now * 5.2 + i * 1.05)) ** 3) : null;
+  const tw = clamp(spring(S, 'tw', dying ? 0 : angDiff(yaw, e.face || e.a) * 0.7, 420, dt, 1) + bhy, -0.9, 0.9);
   return {
     ...q,
     R,
@@ -607,7 +755,11 @@ function poseLive(e) {
     legs,
     arms,
     tail,
+    gulp,
+    back: inv > 0.3,
     hole: null,
+    bend: S.bend || (S.bend = {}), // (which way each elbow was bent, and the way its tail went, a frame ago)
+    dt,
   };
 }
 
@@ -839,6 +991,34 @@ export function abomPose(e) {
   }
   return e.pose3;
 }
+// a way (v) for something of it that swung round from the way it had last frame, as the body goes (R): no quicker than w
+// (rad/s), so an elbow goes over instead of jumping through
+function swung(S, key, v, R, w) {
+  const B = S.bend;
+  if (!B) return v;
+  const o = B[key];
+  if (o && o.S === S) return o.w; // (worked out already, this frame)
+  if (o) {
+    const was = turn(R, o.v),
+      a = Math.acos(clamp(dot(was, v), -1, 1)),
+      most = w * S.dt;
+    if (a > most) {
+      // (right round: over its back)
+      let ax = cross(was, v);
+      if (len(ax) < 0.02) ax = cross(was, R[2]);
+      if (len(ax) < 0.02) ax = R[1];
+      const s = cross(nrm(ax), was);
+      v = nrm(add(mul(was, Math.cos(most)), mul(s, Math.sin(most))));
+    }
+  }
+  B[key] = { S, w: v, v: R.map(c => dot(c, v)) };
+  return v;
+}
+// an elbow's way out (pole), off the line from a to b
+const off = (pole, a, b) => {
+  const d = nrm(sub(b, a));
+  return nrm(sub(pole, mul(d, dot(pole, d))));
+};
 // each bone's turn and joint, given to put(bone, R, J, swell) (R: three columns). rest, ends: the model's own joints.
 // Gives back where what matters of it ended up, on the street: its hands, its blades' points, its tail, its mouth
 export function abomBones(S, rest, ends, put) {
@@ -867,7 +1047,7 @@ export function abomBones(S, rest, ends, put) {
     J4 = from(Rd, J3, 3, 4);
     out.mouth = add(J4, mul(Rd[0], 16 * k));
     const under = CHIN * k - out.mouth[2];
-    if (S.hole || under <= 0) break;
+    if (S.hole || S.back || under <= 0) break;
     hp += (under / len(sub(out.mouth, J2))) * 1.3 + 0.01;
   }
   put(2, Rn, J2, 1);
@@ -881,7 +1061,8 @@ export function abomBones(S, rest, ends, put) {
       A = from(Rp, i < 2 ? J1 : J0, i < 2 ? 1 : 0, b),
       u1 = sub(rest[b + 1], rest[b]),
       u2 = sub(rest[b + 2], rest[b + 1]),
-      pole = nrm(add(mul(S.R[1], SIDE[i] * (0.55 + (1 - L.up))), add(mul(S.R[0], i < 2 ? 0.12 : -0.2), [0, 0, L.up]))),
+      out1 = nrm(add(mul(S.R[1], SIDE[i] * (0.55 + (1 - L.up))), add(mul(S.R[0], i < 2 ? 0.12 : -0.2), [0, 0, L.up]))),
+      pole = swung(S, 'l' + i, off(out1, A, L.p), S.R, 11),
       [M, E] = ik(A, L.p, len(u1) * k, len(u2) * k, pole),
       R1 = aim(Rp, turn(Rp, u1), sub(M, A)),
       R2 = aim(R1, turn(R1, u2), sub(E, M)),
@@ -891,7 +1072,7 @@ export function abomBones(S, rest, ends, put) {
     put(b + 1, R2, M, 1);
     // its hand: flat on the street, its fingers the way they were put down; hanging from the wrist when it's lifted
     const Rw = rot(L.a),
-      Rl = [turn(Rw, [1, 0, 0]), turn(Rw, [0, 1, 0]), [0, 0, 1]],
+      Rl = L.F || [turn(Rw, [1, 0, 0]), turn(Rw, [0, 1, 0]), [0, 0, 1]],
       Rt = rot(0, -L.droop),
       un = rot(-flat);
     // (turned to its own way, tipped about its wrist, set down along L.a)
@@ -911,7 +1092,13 @@ export function abomBones(S, rest, ends, put) {
       u1 = sub(rest[b + 1], rest[b]),
       u2 = sub(rest[b + 2], rest[b + 1]),
       u3 = nrm(sub(ends[b + 2], rest[b + 2])),
-      pole = nrm(add(mul(S.R[1], sd * 0.7), add(mul(S.R[0], -0.25), [0, 0, 1]))),
+      pole = swung(
+        S,
+        'a' + i,
+        off(nrm(add(mul(S.R[1], sd * 0.7), add(mul(S.R[0], -0.25), [0, 0, 1]))), A, L.p),
+        S.R,
+        11
+      ),
       [M, E] = ik(A, L.p, len(u1) * k, len(u2) * k, pole),
       R1 = aim(Rc, turn(Rc, u1), sub(M, A)),
       R2 = aim(R1, turn(R1, u2), sub(E, M)),
@@ -938,8 +1125,8 @@ export function abomBones(S, rest, ends, put) {
   for (let i = 0; i < 6; i++) {
     const b = TAIL_B + i,
       u = sub(ends[b], rest[b]);
-    Rt = aim(Rt, turn(Rt, u), sub(S.tail[i + 1], J));
-    put(b, Rt, J, 1);
+    Rt = aim(Rt, turn(Rt, u), swung(S, 't' + i, nrm(sub(S.tail[i + 1], J)), S.R, 20));
+    put(b, Rt, J, S.gulp ? S.gulp[i] : 1);
     out.tail.push(J);
     J = add(J, mul(turn(Rt, u), k));
   }

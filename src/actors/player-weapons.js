@@ -284,6 +284,7 @@ import { blowBarrel, bossOf, hitCrystal, hurtEnemy, hurtPlayer, impact, passSoli
 import { mouse } from '../core/input.js';
 import { fragBurst, hitSign, pumpDrop, shellBoom, tailHit, toWorld } from './projectiles.js';
 import { queenTail } from './queen-tail.js';
+import { plugged } from './plug.js';
 import { BILE, BLOOD } from '../render/draw-enemies.js';
 import { grassIgnite } from '../world/physics.js';
 import { DECOR, decorShot, stoneDown } from '../render/decor.js';
@@ -744,6 +745,7 @@ function flyOn(b, dt) {
     GS.boss &&
     GS.boss.btype === 'abom' &&
     !GS.boss.dead &&
+    !plugged(GS.boss) && // (its tail in a power box, or under it: plug.js)
     GS.boss.emerge >= 1 &&
     !b.hits.includes(GS.boss.id) &&
     !b.small
@@ -759,7 +761,7 @@ function flyOn(b, dt) {
   } // the tail trails behind the chitin: get round and it takes every round
   for (const cr of crystals)
     if (cr.alive && boxHit(cr, b.x, b.y)) {
-      hitCrystal(cr, b.dmg, b.vx, b.vy);
+      hitCrystal(cr, b.dmg, b.vx, b.vy, !b.small); // (small: one of your people's)
       b.life = 0;
       used = true;
       break;

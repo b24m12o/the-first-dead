@@ -11,6 +11,7 @@ import { solidPt } from './nav.js';
 import { sparks } from '../render/effects.js';
 import { drawStreet3D, pick3dOn } from '../render/fig3d.js';
 import { smoke } from './fire.js';
+import { boxCut } from './lights.js';
 import { thr } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
 
@@ -38,6 +39,21 @@ export function boxBlown(c, dx, dy) {
     fall: 9, // quarter turns: odd, up on edge, as it stood in its frame; even, flat, on its back or its face
     vf: rand(3.5, 6) * (Math.random() < 0.5 ? -1 : 1),
   };
+}
+// drunk dry (actors/plug.js): burnt out where it stands, its door hanging off it, no blast
+export function boxDrained(c) {
+  c.alive = false;
+  boxBlown(c, 0, 0);
+  sparks(c.x, c.y - 6, [0.9, 1, 1.4], 10, 180);
+  smoke(c.x, c.y - 6, 4, 30, true);
+  sfx.zap();
+  boxCut(c.x, c.y);
+}
+// and working again
+export function boxBack(c) {
+  c.alive = true;
+  c.hp = 45;
+  c.wreck = c.door = c.over = null;
 }
 // a giant walks into it: off its bolts and over, the way it was going
 export function boxFelled(c, ux, uy) {

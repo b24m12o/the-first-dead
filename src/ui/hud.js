@@ -13,6 +13,7 @@ import { ui } from '../render/gl.js';
 import { VH, VW, ZOOM } from '../render/sprites.js';
 import { S, WHEEL, hasAmmo, magSize, spare, standing, wheelGeom } from '../game/state.js';
 import { placeStreak, seatBig, seatLines } from './callouts.js';
+import { abomHard, plugged } from '../actors/plug.js';
 import { AB, abCd, shoveCd } from '../game/abilities.js';
 import { FINAL_NIGHT } from '../game/districts.js';
 import { hordeWaits, smallHorde } from '../game/horde.js';
@@ -549,6 +550,8 @@ export function updateHud() {
   if (GS.boss && !GS.boss.dead) {
     setB('bossFill', GS.boss.hp / GS.boss.maxHp);
     setB('bossStg', (GS.boss.stg || 0) / (GS.boss.maxHp * 0.05));
+    const ns = plugged(GS.boss) || abomHard(GS.boss); // (the Abomination isn't staggered while it has its plates, or is on its back)
+    if (hc.noStg !== ns) $('bossStg').closest('.stgrow').hidden = hc.noStg = ns;
     const ct = GS.boss.btype === 'chief' && !GS.boss.tankGone;
     if (hc.tankOn !== ct) {
       hc.tankOn = ct;

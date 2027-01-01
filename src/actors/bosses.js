@@ -41,6 +41,8 @@ import { chiefOut, inJet } from '../game/hose.js';
 import { crewCall } from '../game/engine4.js';
 import { radarTile } from '../ui/radar.js';
 import { dropAll, signFalls } from '../world/dropped.js';
+import { abomHard, goPlug, plugHint, sitDown } from './plug.js';
+import { aheadOf } from './queen.js';
 import { STUCK, baitCar, rkHard, stickIn } from './stuck.js';
 GS.curBoss = null;
 // a heavy body gets up to speed over a few strides: a charge starts at a third of its pace and is flat out in 0.4 s
@@ -207,7 +209,6 @@ export function hitsP(x, y, r) {
   return GS.state === 'play' && d2(x, y, GS.P.x, GS.P.y) < (r + GS.P.r * 0.3) ** 2;
 } // hit areas match what is drawn
 const BOSS_HINT = {
-  abom: 'Chitin in front · buckshot up close, or get round and shoot its tail',
   roadkill: 'Bullets don’t stop it · a car alarm does: it runs in head first and is stuck · shoot it then',
   grave:
     'Bullets barely hurt him · lead him into an open grave and knock the headstone over on him · smash his lantern and he walks at gunfire',
@@ -217,6 +218,7 @@ const BOSS_HINT = {
 };
 export function bossHint(e) {
   // the hint follows the fight: once the sign, the lantern or the tank is gone, it says what to do next
+  if (e.btype === 'abom') return plugHint(e);
   if (e.st === 'stuck')
     return e.chase ? 'Stuck in the car · he runs it down' : 'Stuck in the car · pour it on before it gets out';
   if (e.chase) return 'Shoot down what it throws · when it blocks the road, shoot the parked car beside it';
@@ -357,6 +359,7 @@ export function interruptBoss(e) {
   e.actFn = null;
   e.actTick = null;
   keepIf(GS.warns, w => w.owner !== e);
+  e.plug = null;
 }
 export function breakLantern(e) {
   // glass and burning oil: it stands in flames, blind, and hunts by sound from here on
@@ -508,8 +511,51 @@ function knellGraves(n) {
   return out.sort((a, b) => a.d - b.d).slice(0, n);
 }
 export const WIND_ST = new Set(['act', 'crouch', 'rear', 'brace', 'gslam', 'chop', 'inhale', 'pswing']);
+// sacs of bile heaved up over whatever's between you, to come down where you're going
+export function abomLob(e, ph) {
+  const n = ABOM.lobN[ph],
+    [hx, hy] = toWorld(e, 70, 0, e.sc || 1);
+  for (let i = 0; i < n; i++) {
+    const dur = 0.85 + Math.hypot(GS.P.x - hx, GS.P.y - hy) / 900 + i * 0.12,
+      [tx, ty] = aheadOf(dur * [1, 1.5, 0.5, 2][i], (i ? 40 : 0) * GK); // (where you'll be, and either side of it along your way)
+    GS.mortars.push({ x0: hx, y0: hy, tx, ty, t: 0, dur, x: hx, y: hy, z: 0, abom: true });
+    bossWarn({ x: tx, y: ty, r: 62, dur, k: 'bile' });
+  }
+  sfx.retch(e.x, e.y);
+  sfx.spit(e.x, e.y);
+}
+// and a fan of it, hacked up at where you're heading
+export function abomFan(e, ph) {
+  const n = 5 + ph,
+    [hx, hy] = toWorld(e, 70, 0, e.sc || 1),
+    v = 400 * GK,
+    [tx, ty] = aheadOf(Math.hypot(GS.P.x - hx, GS.P.y - hy) / v),
+    base = Math.atan2(ty - hy, tx - hx);
+  for (let i = 0; i < n; i++) {
+    const a = base + (i - (n - 1) / 2) * 0.13;
+    GS.ebullets.push({
+      k: 'acid',
+      x: hx,
+      y: hy,
+      vx: Math.cos(a) * v,
+      vy: Math.sin(a) * v,
+      r: GLOB,
+      dmg: 9 * (1 + 0.04 * GS.wave),
+      life: ABOM.volleyLife,
+      c: BILE,
+      ghost: 0.2,
+      owner: e,
+    });
+  }
+  sfx.spit(e.x, e.y);
+  sfx.retch(e.x, e.y);
+}
 export function bossAbom(dist, dt, e, lead, ph) {
   if (e.tailLimp > 0) e.tailLimp -= dt;
+  if (e.plugT <= 0) {
+    if (abomHard(e) && goPlug(e, ph)) return; // to a power box, to feed (plug.js)
+    e.plugT = 2;
+  }
   if (e.leapT <= 0 && dist > 130 * GK && dist < ABOM.leapR * GK) {
     e.leapT = [7.5, 5.8, 4.4][ph] + rand(-0.6, 0.6);
     e.st = 'crouch';
@@ -575,16 +621,7 @@ export function bossAbom(dist, dt, e, lead, ph) {
       'volley',
       0.55,
       () => {
-        const n = ABOM.lobN[ph],
-          [hx, hy] = toWorld(e, 70, 0, e.sc || 1);
-        for (let i = 0; i < n; i++) {
-          const dur = 0.85 + Math.hypot(GS.P.x - hx, GS.P.y - hy) / 900 + i * 0.12,
-            [tx, ty] = lead(dur * [1, 1.5, 0.5, 2][i], (i ? 40 : 0) * GK); // (where you'll be, and either side of it along your way)
-          GS.mortars.push({ x0: hx, y0: hy, tx, ty, t: 0, dur, x: hx, y: hy, z: 0, abom: true });
-          bossWarn({ x: tx, y: ty, r: 62, dur, k: 'bile' });
-        }
-        sfx.retch(e.x, e.y);
-        sfx.spit(e.x, e.y);
+        abomLob(e, ph);
       },
       { busy: 0.4 }
     );
@@ -598,29 +635,7 @@ export function bossAbom(dist, dt, e, lead, ph) {
       'volley',
       0.45,
       () => {
-        const n = 5 + ph,
-          [hx, hy] = toWorld(e, 70, 0, e.sc || 1),
-          v = 400 * GK,
-          [tx, ty] = lead(Math.hypot(GS.P.x - hx, GS.P.y - hy) / v),
-          base = Math.atan2(ty - hy, tx - hx);
-        for (let i = 0; i < n; i++) {
-          const a = base + (i - (n - 1) / 2) * 0.13;
-          GS.ebullets.push({
-            k: 'acid',
-            x: hx,
-            y: hy,
-            vx: Math.cos(a) * v,
-            vy: Math.sin(a) * v,
-            r: GLOB,
-            dmg: 9 * (1 + 0.04 * GS.wave),
-            life: ABOM.volleyLife,
-            c: BILE,
-            ghost: 0.2,
-            owner: e,
-          });
-        }
-        sfx.spit(e.x, e.y);
-        sfx.retch(e.x, e.y);
+        abomFan(e, ph);
       },
       { busy: 0.35 }
     );
@@ -1654,6 +1669,10 @@ export function bossLeap(dist, dt, e, ph) {
     e.st = 'move';
     e.vx = e.vy = e.tvx = e.tvy = 0;
     bossSlam(e);
+    if (e.plug) {
+      e.lc = 0;
+      return sitDown(e);
+    } // (down by the power box it was after: plug.js)
     e.recT = 1.2;
     {
       const n = 14 + ph * 3,

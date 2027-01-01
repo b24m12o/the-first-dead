@@ -811,11 +811,30 @@ export const LAYOUTS = {
     fence(k, 20, 55, 35, true, [[16, 18]]);
     paint(28, 49, 40, 53, 3); // the basketball court
     const oxyDone = oxygen(k); // the clinic's oxygen, and where the jobs are
+    // power boxes down both streets, never far from the next: the Abomination feeds from them (actors/plug.js)
+    for (const [x, y] of [
+      [14, 10],
+      [18, 18],
+      [14, 24],
+      [22, 28],
+      [34, 28],
+      [46, 28],
+      [28, 32],
+      [41, 32],
+      [18, 38],
+      [14, 46],
+      [18, 52],
+      [7, 32],
+    ]) {
+      // prettier-ignore
+      const L = [0, 1, -1, 2, -2].map(d => (x < 20 && y !== 32 ? [x, y + d] : [x + d, y]));
+      L.some(([X, Y]) => ROAD[at(X, Y)] === 2 && k.clearOK(X, Y, 5) && box(k, X, Y, Math.random() < 0.5 ? 0 : 1));
+    }
     k.bigRuin();
     homes(k, 4, 3, 3, 13, 56);
     homes(k, 2, 45, 3, 56, 20);
     roadWrecks(k, RX, RY, 9);
-    dressing(k, { trees: 14 });
+    dressing(k, { trees: 14, boxes: 0 });
     streetLamps(k, RX, RY);
     k.lampAt(34 * TILE, 24.5 * TILE, 34 * TILE, 24.5 * TILE + 40); // between the bays
     k.lampAt(48.5 * TILE, 47.5 * TILE, 48.5 * TILE, 47.5 * TILE + 40); // beside the school gate, not in it

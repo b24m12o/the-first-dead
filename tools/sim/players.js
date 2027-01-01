@@ -206,6 +206,7 @@
         hid = { hose: GS.hose, pits: GS.pits };
         if (bt === 'chief') GS.hose = null;
         if (bt === 'grave') GS.pits = [];
+        window.__unlearnt = bt === 'abom'; // (the power box its tail is in: bot.js)
       }
     } else hist.length = 0;
     byBot = true;
@@ -220,6 +221,7 @@
         if (fake[k].length > len[k]) GS[k].push(...fake[k].slice(len[k])); // (an ability of yours put something down)
       }
       if (mask) for (const k of ['st', 'act', 'clawT']) if (q[k] === mask.as[k]) q[k] = mask[k];
+      window.__unlearnt = false;
       if (hid) {
         if (GS.hose === null) GS.hose = hid.hose;
         if (GS.pits.length === 0) GS.pits = hid.pits;

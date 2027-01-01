@@ -31,7 +31,7 @@ export function queenTail(e) {
   }
   if (r > 0.001)
     for (let i = 0; i <= 6; i++) {
-      const ay = Math.sin((i / 6) * Math.PI) * 9 * (e.hoseDir || 1);
+      const ay = Math.sin((i / 6) * Math.PI) * 9 * (e.hoseBow ?? (e.hoseDir || 1));
       pts[i] = [lerp(pts[i][0], OVER[i][0], r), lerp(pts[i][1], ay, r)];
     } // rearing to hose: the tail arcs up over its back so the mouth hangs above its neck
   return pts;

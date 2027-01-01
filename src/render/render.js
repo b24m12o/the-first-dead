@@ -1205,6 +1205,17 @@ export function render() {
           const g = (e.clip3d ? 1.7 : 1) * (1 - kk);
           addLight(e.x, e.y, 250, 0.3 * g, 0.3 * g, 0.13 * g);
         }
+        // (the current: at the box its tail's in, going up it in beats; and all through it, once that's blown: plug.js)
+        const B = e.st === 'drink' && e.plug && e.plug.on ? e.plug.c : null;
+        if (B) {
+          const u = (GS.time * 0.83) % 1,
+            p = 0.7 + 0.3 * Math.sin(GS.time * 23);
+          addLight(B.x, B.y, 120, 0.4 * p, 0.62 * p, 1.1 * p);
+          addLight(B.x + (e.x - B.x) * u, B.y + (e.y - B.y) * u, 90, 0.4 * (1 - u), 0.65 * (1 - u), 1.1 * (1 - u));
+        } else if (e.st === 'fried' && e.fry) {
+          const p = (1 - Math.min(1, e.fry.t / 1.2)) * (0.8 + 0.2 * Math.sin(GS.time * 61));
+          addLight(e.x, e.y, 260, 0.6 * p, 0.85 * p, 1.5 * p);
+        }
         if (kk > 0) addLight(e.x, e.y, 190 + 70 * k, 0.24 * kk, 0.7 * kk, 0.09 * kk); // the Abomination's tell: its sacs light up bile-green from inside as a move winds up
       } else if (e.btype === 'grave' && e.dying === undefined && e.lant) {
         const fk = 0.85 + Math.sin(GS.time * 9 + e.id) * 0.1,
