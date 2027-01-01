@@ -12,7 +12,83 @@ const T = 0.2; // how long a jump takes to ease out (or as long as asked: e._eas
 const QUICK = 12, // the fastest a joint's own turn is carried on into an ease, radians a second
   HALF = Math.cos(0.5), // (a loading hand's beats are quick, but not that from rest in a frame)
   STILL = [0, 0, 0],
+  X1 = [1, 0, 0],
+  Z1 = [0, 0, 1],
   ONE = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+// a falling body's turns (ragdoll.js pose) are forty little arrays a bone, every frame, a street of bodies at a time:
+// eight megabytes a frame to sweep up after. So while one's being worked out (scratch(true)) they're handed out of these
+// pools, over and over, and whatever's to be kept is copied out. Otherwise each is its own
+const V3 = [],
+  M9 = [];
+let on = false,
+  nv = 0,
+  nm = 0;
+export const scratch = to => {
+  on = to;
+  nv = nm = 0;
+};
+export const vec = (x, y, z) => {
+  if (!on) return [x, y, z];
+  const v = V3[nv] || (V3[nv] = [0, 0, 0]);
+  nv++;
+  v[0] = x;
+  v[1] = y;
+  v[2] = z;
+  return v;
+};
+export const mat = (a, b, c, d, e, f, g, h, i) => {
+  if (!on) return [a, b, c, d, e, f, g, h, i];
+  const m = M9[nm] || (M9[nm] = [0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  nm++;
+  m[0] = a;
+  m[1] = b;
+  m[2] = c;
+  m[3] = d;
+  m[4] = e;
+  m[5] = f;
+  m[6] = g;
+  m[7] = h;
+  m[8] = i;
+  return m;
+};
+// M·v and A·B
+export const mv = (M, v) =>
+  vec(
+    M[0] * v[0] + M[1] * v[1] + M[2] * v[2],
+    M[3] * v[0] + M[4] * v[1] + M[5] * v[2],
+    M[6] * v[0] + M[7] * v[1] + M[8] * v[2]
+  );
+export const mm = (A, B) => {
+  const a0 = A[0],
+    a1 = A[1],
+    a2 = A[2],
+    a3 = A[3],
+    a4 = A[4],
+    a5 = A[5],
+    a6 = A[6],
+    a7 = A[7],
+    a8 = A[8],
+    b0 = B[0],
+    b1 = B[1],
+    b2 = B[2],
+    b3 = B[3],
+    b4 = B[4],
+    b5 = B[5],
+    b6 = B[6],
+    b7 = B[7],
+    b8 = B[8];
+  return mat(
+    a0 * b0 + a1 * b3 + a2 * b6,
+    a0 * b1 + a1 * b4 + a2 * b7,
+    a0 * b2 + a1 * b5 + a2 * b8,
+    a3 * b0 + a4 * b3 + a5 * b6,
+    a3 * b1 + a4 * b4 + a5 * b7,
+    a3 * b2 + a4 * b5 + a5 * b8,
+    a6 * b0 + a7 * b3 + a8 * b6,
+    a6 * b1 + a7 * b4 + a8 * b7,
+    a6 * b2 + a7 * b5 + a8 * b8
+  );
+};
 // rotation of a row (its 3×3 without the bone's scale), and the joint the row carries (where rest[b] lands)
 const mTm = (A, B) => {
     // Aᵀ·B
@@ -21,17 +97,6 @@ const mTm = (A, B) => {
       for (let j = 0; j < 3; j++) O[i * 3 + j] = A[i] * B[j] + A[3 + i] * B[3 + j] + A[6 + i] * B[6 + j];
     return O;
   },
-  mm = (A, B) => {
-    const O = new Array(9);
-    for (let i = 0; i < 3; i++)
-      for (let j = 0; j < 3; j++) O[i * 3 + j] = A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j];
-    return O;
-  },
-  mv = (M, v) => [
-    M[0] * v[0] + M[1] * v[1] + M[2] * v[2],
-    M[3] * v[0] + M[4] * v[1] + M[5] * v[2],
-    M[6] * v[0] + M[7] * v[1] + M[8] * v[2],
-  ],
   mTv = (M, v) => [
     M[0] * v[0] + M[3] * v[1] + M[6] * v[2],
     M[1] * v[0] + M[4] * v[1] + M[7] * v[2],
@@ -95,20 +160,20 @@ function localsInto(O, R, par, nb) {
     }
   }
 }
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
-  nrm = a => {
-    const l = Math.hypot(a[0], a[1], a[2]) || 1;
-    return [a[0] / l, a[1] / l, a[2] / l];
-  };
+export const cross = (a, b) => vec(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]);
+export const nrm = a => {
+  const l = Math.hypot(a[0], a[1], a[2]) || 1;
+  return vec(a[0] / l, a[1] / l, a[2] / l);
+};
 // the least turn taking a onto b
 export function rotTo(a, b) {
   a = nrm(a);
   b = nrm(b);
   const v = cross(a, b),
     c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  if (c < -0.9999) return [1, 0, 0, 0, -1, 0, 0, 0, -1];
+  if (c < -0.9999) return mat(1, 0, 0, 0, -1, 0, 0, 0, -1);
   const k = 1 / (1 + c);
-  return [
+  return mat(
     v[0] * v[0] * k + c,
     v[0] * v[1] * k - v[2],
     v[0] * v[2] * k + v[1],
@@ -117,8 +182,8 @@ export function rotTo(a, b) {
     v[1] * v[2] * k - v[0],
     v[2] * v[0] * k - v[1],
     v[2] * v[1] * k + v[0],
-    v[2] * v[2] * k + c,
-  ];
+    v[2] * v[2] * k + c
+  );
 }
 // a turn as an axis times its angle, and back (by way of its quaternion, from its longest part: sound at a half turn)
 function logR(R) {
@@ -141,14 +206,14 @@ function logR(R) {
 }
 function expR(v) {
   const a = Math.hypot(v[0], v[1], v[2]);
-  if (a < 1e-6) return [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  if (a < 1e-6) return mat(1, 0, 0, 0, 1, 0, 0, 0, 1);
   const x = v[0] / a,
     y = v[1] / a,
     z = v[2] / a,
     c = Math.cos(a),
     s = Math.sin(a),
     C = 1 - c;
-  return [
+  return mat(
     c + x * x * C,
     x * y * C - z * s,
     x * z * C + y * s,
@@ -157,8 +222,8 @@ function expR(v) {
     y * z * C - x * s,
     z * x * C - y * s,
     z * y * C + x * s,
-    c + z * z * C,
-  ];
+    c + z * z * C
+  );
 }
 
 // whether bone b is of an arm from bone own on (a throw's)
@@ -305,13 +370,13 @@ export function easeLegs(e, D, o, MM, how) {
 export function twistOn(was, is, d0, d, lim) {
   const C = mm(rotTo(mv(was, d0), d), was),
     ax = nrm(d),
-    a = Math.abs(d0[0]) > Math.abs(d0[2]) ? cross(d0, [0, 0, 1]) : cross(d0, [1, 0, 0]), // (a direction across it)
+    a = Math.abs(d0[0]) > Math.abs(d0[2]) ? cross(d0, Z1) : cross(d0, X1), // (a direction across it)
     u = mv(C, a),
     v = mv(is, a),
     x = cross(u, v),
     t = Math.atan2(x[0] * ax[0] + x[1] * ax[1] + x[2] * ax[2], u[0] * v[0] + u[1] * v[1] + u[2] * v[2]),
     w = Math.max(-lim, Math.min(lim, t));
-  return mm(expR([ax[0] * w, ax[1] * w, ax[2] * w]), C);
+  return mm(expR(vec(ax[0] * w, ax[1] * w, ax[2] * w)), C);
 }
 
 // figure e's rows in D (at o) eased out of a jump. MM: its model (rest joints, bones' parents); hero: watch only his

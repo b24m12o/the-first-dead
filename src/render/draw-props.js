@@ -544,9 +544,9 @@ export function drawCasters() {
   oxyProps(push, vis); // St. Mary's oxygen
   wardProps(push, vis); // the hospital's emergency lights
   hoseProps(push, vis); // the fire station's hose
-  DQ.sort((a, b) => a.y - b.y);
+  if (!GS.SHMODE) DQ.sort((a, b) => a.y - b.y); // (shadows: the order is no matter)
   const stones = graves3D();
-  if (GS.SHMODE) figHold(true); // (shadows: the order is no matter)
+  if (GS.SHMODE) figHold(true);
   for (const q of DQ) {
     // a run of 3D figures (and the graves among them) goes down before whatever comes next that isn't one
     if (q.f === drawEnemy || q.f === drawWeed || (stones && q.f === drawGrave)) q.f(q.a);

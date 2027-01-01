@@ -5,7 +5,8 @@
 // over. (Garland and Heckbert's quadrics, each corner kept where it was or gone: so what's left keeps its normal,
 // colour and shade.)
 // w: how much of each corner its first bone holds, and bend: how far that may shift; edge: the longest side a triangle
-// may be left with (0: any); plain: what's painted on it doesn't matter (light.mjs)
+// may be left with (0: any); plain: what's painted on it doesn't matter, and a corner may go over to other bones so long
+// as they hold it nearly as its own did (light.mjs)
 export function simplify(
   { pos, nrm, ao, reg, col, part, idx },
   err,
@@ -63,9 +64,19 @@ export function simplify(
       if (far) rim[a] = rim[b] = 1;
     }
   const E2 = err * err;
+  // how much of corner a's hold on its bones would be lost on corner b's (0: none of it, 1: all)
+  const shift = (a, b) => {
+    if (part[a] === part[b]) return Math.abs(w[a] - w[b]);
+    const a0 = part[a] >> 8,
+      b0 = part[b] >> 8,
+      a1 = w[a] < 1 ? part[a] & 255 : a0,
+      b1 = w[b] < 1 ? part[b] & 255 : b0,
+      of = k => (k === b0 ? w[b] : 0) + (k === b1 ? 1 - w[b] : 0);
+    return 1 - (Math.min(w[a], of(a0)) + Math.min(1 - w[a], of(a1)));
+  };
   // what it costs to draw corner a onto corner b
   const cost = (a, b) => {
-    if (rim[a] || reg[a] !== reg[b] || part[a] !== part[b]) return Infinity;
+    if (rim[a] || reg[a] !== reg[b] || (part[a] !== part[b] && !(plain && w))) return Infinity;
     const [x, y, z] = P(b),
       o = a * 10,
       q =
@@ -80,7 +91,7 @@ export function simplify(
         2 * Q[o + 8] * z +
         Q[o + 9];
     let c = Math.max(0, q);
-    if (w) c += ((w[a] - w[b]) / bend) ** 2 * E2;
+    if (w) c += (shift(a, b) / bend) ** 2 * E2;
     const dn = 1 - (nrm[a * 3] * nrm[b * 3] + nrm[a * 3 + 1] * nrm[b * 3 + 1] + nrm[a * 3 + 2] * nrm[b * 3 + 2]);
     c += (plain ? 0 : dn * E2 * 5) + ((ao[a] - ao[b]) * err * 3) ** 2;
     if (reg[a] >= 96 && !plain) {

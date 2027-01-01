@@ -3,6 +3,7 @@
 // every model has them whatever made it, and each is within a hair of the one it came from:
 //   name@m  you and your people in play: at the size a figure has on the screen its shape is off by less than half a
 //           pixel. The full one is for the title screen and the portraits, where it is seen close
+//   name+kit@m  what the dead wear, in play, by the same measure
 //   name@s  what throws its shadow: soft, at half the screen's sharpness, and of no colour, so only the outline counts
 // And the street's own things, only ever seen at that size, are no finer than that themselves.
 //   node tools/mesh/light.mjs   makes them again for the pack as it is (build.mjs does it after every build)
@@ -17,11 +18,16 @@ import { simplify } from './simplify.mjs';
 // on its bones may shift; edge: the longest side a triangle may get on a thing that bends; from: the fewest triangles
 // worth a copy
 const MID = { err: 0.16, bend: 0.2, edge: 3.2, from: 2400 },
+  WORN = { ...MID, from: 900 },
   PROP = { err: 0.16, bend: 1, edge: 0, from: 2400 },
-  SHADE = { err: 0.45, bend: 0.35, edge: 6, from: 900 };
+  SHADE = { err: 0.45, bend: 0.35, edge: 6, from: 900 },
+  // (one of the dead: two hundred of them at a time throw one, three times over, by the moon, a lamp and your torch. What
+  // err counts is every face's own miss added up, so the outline's still within half a unit, half a pixel of a shadow)
+  CROWD = { err: 1, bend: 0.5, edge: 9, from: 900 };
 const LIGHT = /@[ms]$/,
   CLOSE = /^(herof?|hand)(\+|$)/, // seen both in play and close
-  CAST = /^(st_|v_|hero|hand|pk_|heli|tyre)/, // (the dead have a light mesh already)
+  KIT = /\+/, // what the dead wear
+  CAST = /^(st_|v_|hero|hand|pk_|heli|tyre)|\+/,
   STREET = /^(st_|v_burnt)/; // (and the burnt-out cars)
 
 function open(m) {
@@ -79,8 +85,8 @@ export function withLight(models, had = {}) {
   for (const [n, m] of Object.entries(out)) {
     if (LIGHT.test(n) || n.includes('@')) continue;
     for (const [tag, from, K, plain, want] of [
-      ['@m', m, MID, false, CLOSE.test(n)],
-      ['@s', out[n + '@1'] || m, SHADE, true, CAST.test(n)],
+      ['@m', m, CLOSE.test(n) ? MID : WORN, false, CLOSE.test(n) || KIT.test(n)],
+      ['@s', out[n + '@1'] || m, CAST.test(n) ? SHADE : CROWD, true, CAST.test(n) || !!out[n + '@1']],
     ]) {
       if (!want || from.ix.length / 3 < K.from) continue;
       const L = had[n + tag] || lighter(from, K, plain);

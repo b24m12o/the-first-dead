@@ -10,7 +10,7 @@ import { GS } from '../core/gs.js';
 import { PER_M } from '../core/scale.js';
 import { blockPt } from '../world/nav.js';
 import { DOWN_T, downReal, supOK } from './draw-bodies.js';
-import { rotTo, twistOn } from './inertia.js';
+import { cross, mat, mm, mv, nrm, rotTo, scratch, twistOn, vec } from './inertia.js';
 import { FK } from './motion.js';
 
 // the weights: each bone's joint (the 22, fig3d.js's skeleton), then the ends of the head, the hands and the toes
@@ -81,41 +81,22 @@ const RAD = Array.from({ length: NP }, (_, i) =>
       : 0.04
 );
 
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+const sub = (a, b) => vec(a[0] - b[0], a[1] - b[1], a[2] - b[2]),
   dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
-  cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
-  nrm = a => {
-    const l = Math.hypot(a[0], a[1], a[2]) || 1;
-    return [a[0] / l, a[1] / l, a[2] / l];
-  },
-  mv = (M, v) => [
-    M[0] * v[0] + M[1] * v[1] + M[2] * v[2],
-    M[3] * v[0] + M[4] * v[1] + M[5] * v[2],
-    M[6] * v[0] + M[7] * v[1] + M[8] * v[2],
-  ],
-  mm = (A, B) => {
-    const O = new Array(9);
-    for (let i = 0; i < 3; i++)
-      for (let j = 0; j < 3; j++) O[i * 3 + j] = A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j];
-    return O;
-  };
+  len = a => Math.hypot(a[0], a[1], a[2]);
 // the turn whose columns are the frame (d, s): d first, s squared off against it
 function frame(d, s) {
   const e1 = nrm(d),
-    e2 = nrm(
-      sub(
-        s,
-        e1.map(x => x * dot(s, e1))
-      )
-    ),
+    k = dot(s, e1),
+    e2 = nrm(vec(s[0] - e1[0] * k, s[1] - e1[1] * k, s[2] - e1[2] * k)),
     e3 = cross(e1, e2);
-  return [e1[0], e2[0], e3[0], e1[1], e2[1], e3[1], e1[2], e2[2], e3[2]];
+  return mat(e1[0], e2[0], e3[0], e1[1], e2[1], e3[1], e1[2], e2[2], e3[2]);
 }
 // the turn taking the frame (d0, s0) to (d, s)
 const turnFrames = (d0, s0, d, s) => {
   const F = frame(d, s),
     F0 = frame(d0, s0);
-  return mm(F, [F0[0], F0[3], F0[6], F0[1], F0[4], F0[7], F0[2], F0[5], F0[8]]);
+  return mm(F, mat(F0[0], F0[3], F0[6], F0[1], F0[4], F0[7], F0[2], F0[5], F0[8]));
 };
 const row = (D, q) => [D[q], D[q + 1], D[q + 2], D[q + 4], D[q + 5], D[q + 6], D[q + 8], D[q + 9], D[q + 10]],
   rowT = (D, q) => [D[q + 3], D[q + 7], D[q + 11]];
@@ -451,34 +432,34 @@ function pose(R, D, o, MM, k) {
   const P = R.P,
     ease = Math.min(0.1, Math.max(0, GS.time - R.twT)) * 7,
     r = MM.rest,
-    at = i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]],
-    rs = v => [v[0] * k[0], v[1] * k[1], v[2] * k[2]],
-    restOf = i => (i < 22 ? r[i] : MM.ends[END.indexOf(i)]),
-    Rb = [];
+    at = i => vec(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]),
+    rs = v => vec(v[0] * k[0], v[1] * k[1], v[2] * k[2]),
+    restOf = i => (i < 22 ? r[i] : MM.ends[END.indexOf(i)]);
   for (let b = 0; b < 22; b++) {
+    scratch(true);
     const d = sub(at(END[b]), at(b)),
       d0 = rs(sub(restOf(END[b]), r[b]));
     let T,
       tell = 1;
     if (b <= 1) T = turnFrames(d0, rs(sub(r[18], r[14])), d, sub(at(18), at(14)));
     else if (b <= 6 || b === 10) {
-      const [i, j] = b === 6 || b === 10 ? [3, 4] : [7, 11],
+      const side = b === 6 || b === 10,
+        i = side ? 3 : 7,
+        j = side ? 4 : 11,
         s = sub(at(j), at(i));
       T = turnFrames(d0, rs(sub(r[j], r[i])), d, s);
       // (a neck bent over along the shoulders' line: that line no longer tells which way it faces)
-      if (b >= 4) tell = 2 * Math.max(0, Math.min(1, (Math.hypot(...cross(nrm(d), nrm(s))) - 0.25) / 0.4));
+      if (b >= 4) tell = 2 * Math.max(0, Math.min(1, (len(cross(nrm(d), nrm(s))) - 0.25) / 0.4));
     } else {
-      const Rp = Rb[PAR[b]],
+      const Rp = R.tw[PAR[b]],
         dp = mv(Rp, d0);
       T = mm(rotTo(dp, d), Rp);
       tell = Math.max(0, Math.min(1, (dot(nrm(dp), nrm(d)) + 0.8) / 0.8));
     }
-    if (b >= 4) {
-      T = twistOn(R.tw[b], T, d0, d, ease * tell);
-    }
-    R.tw[b] = T;
-    Rb[b] = T;
-    const M = [
+    if (b >= 4) T = twistOn(R.tw[b], T, d0, d, ease * tell);
+    const was = R.tw[b] || (R.tw[b] = new Array(9).fill(0));
+    for (let i = 0; i < 9; i++) was[i] = T[i];
+    const M = mat(
         T[0] * k[0],
         T[1] * k[1],
         T[2] * k[2],
@@ -487,8 +468,8 @@ function pose(R, D, o, MM, k) {
         T[5] * k[2],
         T[6] * k[0],
         T[7] * k[1],
-        T[8] * k[2],
-      ],
+        T[8] * k[2]
+      ),
       J = at(b),
       j0 = mv(M, r[b]),
       q = o + b * 12;
@@ -499,5 +480,6 @@ function pose(R, D, o, MM, k) {
       D[q + i * 4 + 3] = J[i] - j0[i];
     }
   }
+  scratch(false);
   R.twT = GS.time;
 }

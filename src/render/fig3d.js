@@ -930,6 +930,7 @@ function rowOf(e) {
   tex();
   e._f3 = frame;
   e._r3 = rowN++;
+  e._gm = modelOf(e) || 'zombie'; // (what it's drawn as, asked for once a frame: figFlush)
   POSE(e, DATA, e._r3 * TW * 4);
   // (a jump in its pose since last frame eased out: inertia.js; one of the dead's going down, getting up or dragging
   // itself, its hips' as well. A body falling dead is ragdoll.js's, from the pose shown last; one that dies some other
@@ -4316,7 +4317,7 @@ function elbowRound(p, side, w, over, Rc, sh, hand, dt) {
 function holdFore(p, D, o, MM) {
   const V = p._lhv,
     E = p._in,
-    H = p._lhs || (p._lhs = { at: V.w, off: null, t0: 0, w: 0 }),
+    H = p._lhs || (p._lhs = { at: V.w, off: null, t0: null, w: 0 }), // (t0: no jump yet. At 0, one in the very first frame of a run passed for one it had seen)
     G = p._grip,
     Rg = p._gunR;
   if (!E || !E.cur || !E.off) {
@@ -5846,7 +5847,18 @@ function posePick(k, D, o) {
   }
   D[q + 31] = Q.seed;
 }
-const pkName = n => (FIG.models[n] ? n : 'pk_' + n); // (a magazine is a model of its own: mag_rifle)
+// (hundreds of things a frame ask, each in every pass: a name put together once and kept)
+const kept = put => {
+    const M = new Map();
+    return n => {
+      let s = M.get(n);
+      if (s === undefined) M.set(n, (s = put(n)));
+      return s;
+    };
+  },
+  pkOf = kept(n => 'pk_' + n),
+  stOf = kept(n => 'st_' + n),
+  pkName = n => (FIG.models[n] ? n : pkOf(n)); // (a magazine is a model of its own: mag_rifle)
 export const pick3dOn = n => fig3dOn() && !!FIG.models[pkName(n)];
 // a thing to pick up in 3D, n its model (pk_ + n), drawn with the street's things (draw-props.js): turned by R (a
 // 3×3, row-major), at x, y and z up off the street, s its scale (sz up, for a landing's squash), al how solid, sw where
@@ -5928,24 +5940,33 @@ const TYRE_R = 6.6, // (a car tyre, the model drawn at 0.66: its radius and half
 // name: its model (st_ + name); a: which way it faces; s: its scale; fall: how far over it has gone (0 up, 1 lying), the
 // way fa, turned by roll about its own upright as it lies; z: what it's lying on (or how high it's fixed). False if it
 // can't: the picture draws
-const STREET_E = new Map();
+const STREET_E = new Map(); // name -> where it stands -> it
+let streetN = 0;
 // (e: its own record, where there are too many of them to look up; sz: its scale upward)
 // a thing standing at a turned over on its foot, by fall (0 up, 1 lying) toward fa
 export const tipped = (fall, fa, a = 0, roll = 0) =>
   fall > 0 ? mm(Rz(fa), mm(Ryb((fall * Math.PI) / 2), Rz(a - fa + roll * fall))) : Rz(a);
 export function drawStreet3D(name, x, y, a = 0, s = 1, fall = 0, fa = 0, roll = 0, z = 0, k = 0, e = null, sz = s) {
-  if (!pick3dOn('st_' + name)) return false;
-  const id = e ? '' : name + (k || Math.round(x) + ',' + Math.round(y));
-  e ??= STREET_E.get(id);
+  const st = stOf(name);
+  if (!pick3dOn(st)) return false;
   if (!e) {
-    if (STREET_E.size > 900) STREET_E.clear(); // (a new town)
-    STREET_E.set(id, (e = { id: 21000 + STREET_E.size, still: true })); // (still: always its full mesh, so it never changes as you walk up)
+    const id = k || Math.round(x) * 65536 + Math.round(y);
+    let M = STREET_E.get(name);
+    if (!M) STREET_E.set(name, (M = new Map()));
+    e = M.get(id);
+    if (!e) {
+      if (streetN > 900) {
+        for (const q of STREET_E.values()) q.clear(); // (a new town)
+        streetN = 0;
+      }
+      M.set(id, (e = { id: 21000 + streetN++, still: true })); // (still: always its full mesh, so it never changes as you walk up)
+    }
   }
   e.x = x;
   e.y = y;
   poolReset();
   const Rm = [...tipped(fall, fa, a, roll)];
-  return drawPick3D(e, 'st_' + name, Rm, x, y, z, s, sz, GS.gA ?? 1, 9999);
+  return drawPick3D(e, st, Rm, x, y, z, s, sz, GS.gA ?? 1, 9999);
 }
 // where a point of it is, up its own height h: (what stands on the top of a post, falling with it)
 export const streetTop = (h, fall, fa) => {
@@ -8083,7 +8104,8 @@ function lay(g, n) {
 export const LOD = { r: 230, n: 20 };
 // what draws together: one mesh (a figure's, its lighter one's, or a thing worn by one kind of figure) and what the shader
 // is told of it, worked out once, with the rows of the figures waiting to be drawn in it
-const GROUPS = new Map(),
+const GROUPS = new Map(), // mesh -> who wears it, or null -> its group
+  THINGS = new Map(), // (the same, for things and vehicles)
   runs = []; // the groups with something in them, in the order they were first asked for
 const NOKN = [1, 1, 0, 1, 0.5, 0, 51.2];
 // which program draws it. Thing: one of the things or the vehicles, by what its row says of it, posePick and poseCar. (A
@@ -8105,8 +8127,10 @@ const programOf = (nm, who, thing, M) =>
             : 'gear';
 function groupOf(name, who, row = -1) {
   const thing = row >= 0 && DATA[row * TW * 4 + NB * 12 + 27] < -0.5,
-    key = (who ? name + '|' + who : name) + (thing ? '~' : '');
-  let g = GROUPS.get(key);
+    by = thing ? THINGS : GROUPS;
+  let G = by.get(name);
+  if (!G) by.set(name, (G = new Map()));
+  let g = G.get(who);
   if (!g || g.M !== FIG.models[g.name]) {
     const nm = who || FIG.models[name] ? name : 'zombie',
       M = FIG.models[nm],
@@ -8123,7 +8147,7 @@ function groupOf(name, who, row = -1) {
       cut: 0,
       rows: [],
     };
-    GROUPS.set(key, g);
+    G.set(who, g);
   }
   return g;
 }
@@ -8220,7 +8244,7 @@ export function figFlush() {
           e.still ||
           (e.veh3d ? d < 460 : d < LOD.r && FIG.drawn + near < LOD.n) || // (a car's light mesh loses its stripes and trim: it keeps its full one on the screen)
           GS.buddies.includes(e)),
-      mn0 = modelOf(queue[i]) || 'zombie',
+      mn0 = queue[i]._gm,
       mn = mn0 === 'hero' && e._fem && e === queue[i] && FIG.models.herof ? 'herof' : mn0, // (posed as he is, on the one skeleton)
       K = meshesOf(mn);
     if (full && e === queue[i]) near++;
