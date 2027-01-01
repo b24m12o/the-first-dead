@@ -24,8 +24,18 @@ const seq = f => dr(f, d => d.replace(/else if\(v==/g, 'if(v=='));
 const swi = f => dr(f, d => { let n = 0; d = d.replace(/(else )?if\(v==(\d+)\)\{/g, (m, e, v) => (n++ ? '\nbreak; }' : 'switch(v){') + ' case ' + v + ':{'); return d.replace(/\}(\s*(\/\/[^\n]*)?\s*)\nbreak; \}/g, '$1\nbreak; }').replace(/\}(\s*(\/\/[^\n]*)?\s*return mix\(mix)/, 'break; } default: break; }$1'); });
 const lop = f => f.replace(/float fbm\(vec2 p\)\{.*\n/, 'uniform int uOct; float fbm(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<uOct;i++){ s+=a*vn(p); p=p*2.03+vec2(17.1,9.2); a*=0.5; } return s*1.15; }\n');
 const nob = f => dr(f, d => d.replace(/if\(v==(19|20|21|22)\)/g, 'if(false)'));
+// (a loop told its length from outside is never written out flat, nor worked out on both sides)
+const U = f => f.replace('vec3 dress(', 'uniform int uOne;\nvec3 dress(');
+const wrapD = f => must(U(f), 'c=dress(c,', 'for(int k=0;k<uOne;k++) c=dress(c,');
+const wrapE = f => dr(U(f), d => d.replace(/if\(v==(\d+)\)\{/g, 'if(v==$1) for(int k=0;k<uOne;k++){'));
+const wrapM = f => must(U(f), '  matter(int(vF.z)', '  for(int k=0;k<uOne;k++) matter(int(vF.z)');
+const lin = f => f.replace(/float v3\(vec3 q\)\{.*\n/, 'float v3(vec3 q){ vec3 i=floor(q), f=q-i; f=f*f*(3.0-2.0*f); return textureLod(uNz,(i+f+0.5)/64.0,0.0).x; }\n');
+const lin2 = f => lin(f).replace(/float vn\(vec2 p\)\{.*\n/, 'float vn(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.0-2.0*f); return textureLod(uNz,vec3((i+f+0.5)/64.0,0.1171875),0.0).x; }\n');
+const nom = f => must(f, '  matter(int(vF.z)', '  if(false) matter(int(vF.z)');
+const nohead = f => must(must(f, 'if(vS>0.01||(pat==5&&vM.x>0.5)){', 'if(false){'), 'if(sty>0&&uKit==0){', 'if(false){');
+const const1 = f => f.replace(/vn\(/g, 'vX(').replace(/float vX\(vec2 p\)/, 'float vX(vec2 p){ return fract(p.x*p.y); } float vn(vec2 p)'); // (next to no noise)
 const G = S.find(q => q[1].includes('sampler2DArray uM'));
-const A = { base: [FV, P], unret: [FV, N], nodress: [FV, nodress(N)], noskin: [FV, nodress(no(N, 'if(skin)'))], nocloth: [FV, nodress(no(N, 'if(cloth&&!skin)'))], noboth: [FV, nodress(no(no(N, 'if(cloth&&!skin)'), 'if(skin)'))], real: [V, N], car: [FV, C], carun: [FV, unret(C, 'matter')], thing: [FV, unret(Q, 'matter')], ground: G, seq: [FV, seq(P)], swi: [FV, swi(P)], lop: [FV, lop(P)], seqlop: [FV, lop(seq(P))], nob: [FV, nob(P)], nobseqlop: [FV, nob(lop(seq(P)))], carlop: [FV, lop(C)], thinglop: [FV, lop(Q)] };
+const A = { base: [FV, P], unret: [FV, N], nodress: [FV, nodress(N)], noskin: [FV, nodress(no(N, 'if(skin)'))], nocloth: [FV, nodress(no(N, 'if(cloth&&!skin)'))], noboth: [FV, nodress(no(no(N, 'if(cloth&&!skin)'), 'if(skin)'))], real: [V, N], car: [FV, C], carun: [FV, unret(C, 'matter')], thing: [FV, unret(Q, 'matter')], ground: G, base2: [FV, P], wrapD: [FV, wrapD(P)], wrapE: [FV, wrapE(P)], wrapM: [FV, wrapM(P)], wrapDM: [FV, wrapM(wrapD(P)).replace('uniform int uOne;\n','')], lin: [FV, lin(P)], lin2: [FV, lin2(P)], nom: [FV, nom(P)], nomd: [FV, nom(nodress(P))], nod: [FV, nodress(P)], nohead: [FV, nohead(P)], carlin: [FV, lin2(C)], thinglin: [FV, lin2(Q)], carM: [FV, must(C, '  matter(int(vF.z)', '  for(int k=0;k<uOne;k++) matter(int(vF.z)').replace('void main()', 'uniform int uOne;\nvoid main()')], seq: [FV, seq(P)], swi: [FV, swi(P)], lop: [FV, lop(P)], seqlop: [FV, lop(seq(P))], nob: [FV, nob(P)], nobseqlop: [FV, nob(lop(seq(P)))], carlop: [FV, lop(C)], thinglop: [FV, lop(Q)] };
 const want = (process.argv[2] || Object.keys(A).join()).split(',');
 const srv = createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html' }); r.end('<!doctype html><canvas id=c width=64 height=64>'); }); await new Promise(o => srv.listen(0, '127.0.0.1', o));
 const win = process.platform === 'win32';
