@@ -18,8 +18,14 @@ const P = pre(M), N = unret(P, 'matter');
 const nodress = f => must(f, 'if(pat>=10&&uKit==0) c=dress(', 'if(false) c=dress(');
 const no = (f, c) => must(f, c, 'if(false&&' + c.slice(3));
 const C = pre(by('CAR')[1]), Q = pre(by('THING')[1]);
+// dressed one 'if' after another, not each in the last one's else; or by a switch; or its soft noise by a loop; or with no boss's clothes
+const dr = (f, g) => { const a = f.indexOf('vec3 dress('), b = f.indexOf('\n}', a); return f.slice(0, a) + g(f.slice(a, b)) + f.slice(b); };
+const seq = f => dr(f, d => d.replace(/else if\(v==/g, 'if(v=='));
+const swi = f => dr(f, d => { let n = 0; d = d.replace(/(else )?if\(v==(\d+)\)\{/g, (m, e, v) => (n++ ? '\nbreak; }' : 'switch(v){') + ' case ' + v + ':{'); return d.replace(/\}(\s*(\/\/[^\n]*)?\s*)\nbreak; \}/g, '$1\nbreak; }').replace(/\}(\s*(\/\/[^\n]*)?\s*return mix\(mix)/, 'break; } default: break; }$1'); });
+const lop = f => f.replace(/float fbm\(vec2 p\)\{.*\n/, 'uniform int uOct; float fbm(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<uOct;i++){ s+=a*vn(p); p=p*2.03+vec2(17.1,9.2); a*=0.5; } return s*1.15; }\n');
+const nob = f => dr(f, d => d.replace(/if\(v==(19|20|21|22)\)/g, 'if(false)'));
 const G = S.find(q => q[1].includes('sampler2DArray uM'));
-const A = { base: [FV, P], unret: [FV, N], nodress: [FV, nodress(N)], noskin: [FV, nodress(no(N, 'if(skin)'))], nocloth: [FV, nodress(no(N, 'if(cloth&&!skin)'))], noboth: [FV, nodress(no(no(N, 'if(cloth&&!skin)'), 'if(skin)'))], real: [V, N], car: [FV, C], carun: [FV, unret(C, 'matter')], thing: [FV, unret(Q, 'matter')], ground: G };
+const A = { base: [FV, P], unret: [FV, N], nodress: [FV, nodress(N)], noskin: [FV, nodress(no(N, 'if(skin)'))], nocloth: [FV, nodress(no(N, 'if(cloth&&!skin)'))], noboth: [FV, nodress(no(no(N, 'if(cloth&&!skin)'), 'if(skin)'))], real: [V, N], car: [FV, C], carun: [FV, unret(C, 'matter')], thing: [FV, unret(Q, 'matter')], ground: G, seq: [FV, seq(P)], swi: [FV, swi(P)], lop: [FV, lop(P)], seqlop: [FV, lop(seq(P))], nob: [FV, nob(P)], nobseqlop: [FV, nob(lop(seq(P)))], carlop: [FV, lop(C)], thinglop: [FV, lop(Q)] };
 const want = (process.argv[2] || Object.keys(A).join()).split(',');
 const srv = createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html' }); r.end('<!doctype html><canvas id=c width=64 height=64>'); }); await new Promise(o => srv.listen(0, '127.0.0.1', o));
 const win = process.platform === 'win32';

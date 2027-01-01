@@ -8,7 +8,7 @@ jobs:
   win:
     runs-on: windows-latest
     timeout-minutes: 15
-    strategy: { matrix: { set: ['base,unret,nodress,real', 'noskin,nocloth,noboth', 'car,carun,thing,ground'] } }
+    strategy: { matrix: { set: ['base,seq,swi', 'lop,seqlop,nob', 'nobseqlop,carlop,thinglop'] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
