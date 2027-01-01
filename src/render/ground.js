@@ -231,7 +231,7 @@ void main(){
   if(wet>0.0){ // what stands in the road mirrors the night: clouds going over, darker where it's deep, and a breath of wind on it
     float dp=smoothstep(0.55,0.86,sp), cl=vn(w*0.021+uSk.w*vec2(0.10,0.05))*0.65+vn(w*0.05-uSk.w*vec2(0.07,0.12)+5.0)*0.35;
     em+=uSk.rgb*dp*(-0.06+0.55*smoothstep(0.30,0.80,cl)); n+=vec2(vn(w*vec2(0.10,0.23)+uSk.w*0.7)-0.5,vn(w*vec2(0.10,0.23)-uSk.w*0.6+9.0)-0.5)*0.10*dp; sp=mix(sp,1.0,dp); }
-  for(int i=0;i<uGn;i++) grave(w,uGrv[i],lod,n1,n2,n3,raw,p,n,sp);
+  { int gi=-1; float gd=1.0; for(int i=0;i<uGn;i++){ vec2 q=abs(w-uGrv[i].xy)/vec2(40.0,60.0); float d=max(q.x,q.y); if(d<gd){ gd=d; gi=i; } } if(gi>=0) grave(w,uGrv[gi],lod,n1,n2,n3,raw,p,n,sp); } // (the nearest: all of a grave within the loop was half this shader's time to build)
   { float l=length(n); if(l>0.95) n*=0.95/l; }
   o0=vec4(p,1.0); o1=vec4(em,1.0); o2=vec4(n*0.5+0.5,sp,1.0);
 }`;

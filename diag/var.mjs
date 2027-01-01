@@ -12,12 +12,10 @@ const OL = V.match(/^out vec3 vC;.*$/m)[0];
 const FV = '#version 300 es\nprecision highp float; precision highp int;\n' + OL + '\nvoid main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.0-1.0,0.0,1.0); ' + OL.match(/(flat )?out \w+ \w+/g).map(o => { const [t, n] = o.split(' ').slice(-2); return n + '=' + (t === 'float' ? 'p.x*0.5' : t + '(' + { vec2: 'p,', vec3: 'p*9.0,1.0', vec4: 'p,1.0,0.3' }[t] + ')'); }).join('; ') + '; }';
 const G = S.find(q => q[1].includes('sampler2DArray uM')), W = S.find(q => q[1].includes('uSg'));
 const A = {}; for (const k of ['DEAD', 'ODD', 'LIVE', 'GEAR', 'CAR', 'THING']) A[k] = by(k);
-A.ground = G; A.nograve = [G[0], must(G[1], 'for(int i=0;i<uGn;i++) grave(w,uGrv[i]', 'if(uGn>0) grave(w,uGrv[0]')];
-A.onegrave = [G[0], must(G[1], 'for(int i=0;i<uGn;i++) grave(w,uGrv[i]', 'int gi=-1; for(int i=0;i<uGn;i++){ vec2 q=abs(w-uGrv[i].xy); if(q.x<=40.0&&q.y<=60.0) gi=i; } if(gi>=0) grave(w,uGrv[gi]')];
-A.noriver = [G[0], must(A.onegrave[1], 'if(river(w,rc,rn))', 'if(false&&river(w,rc,rn))')];
-A.nowater = [G[0], must(A.noriver[1], 'if(pool(w,rc,rn,re))', 'if(false&&pool(w,rc,rn,re))')];
-A.walls = W; A.wallsun = [W[0], W[1].replace(/float fb\(vec2 p\)\{.*\n/, 'float fb(vec2 p){ return vn(p)*0.5+vn(p*2.03+7.1)*0.27+vn(p*4.1+3.3)*0.15+vn(p*8.3+1.7)*0.08; }\n')];
-A.wallslin = [W[0], W[1].replace(/float vn\(vec2 p\)\{.*\n/, 'float vn(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.0-2.0*f); return textureLod(uNz,(i+f+0.5)/256.0,0.0).x; }\n')];
+const color = f => dr(f.replace('float fbm(vec2 p){', 'float vq(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.0-2.0*f); return textureLod(uNz,vec3((i+f+0.5)/64.0,0.1171875),0.0).x; }\nfloat fbq(vec2 p){ return (0.5*vq(p)+0.25*vq(p*2.03+vec2(17.1,9.2))+0.125*vq(p*4.1209+vec2(51.813,27.876)))*1.15; }\nfloat fbm(vec2 p){'), d => d.replace(/\bvn\(/g, 'vq(').replace(/\bfbm\(/g, 'fbq('));
+const dr = (f, g) => { const a = f.indexOf('vec3 dress('), b = f.indexOf('\n}', a); return f.slice(0, a) + g(f.slice(a, b)) + f.slice(b); };
+A.DEADq = [A.DEAD[0], color(A.DEAD[1])]; A.ODDq = [A.ODD[0], color(A.ODD[1])];
+A.ground = G;
 const want = (process.argv[2] || Object.keys(A).join()).split(',');
 const srv = createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html' }); r.end('<!doctype html><canvas id=c width=64 height=64>'); }); await new Promise(o => srv.listen(0, '127.0.0.1', o));
 const win = process.platform === 'win32';
@@ -31,7 +29,7 @@ for (const k of want) {
     for (const [t, s] of [[g.VERTEX_SHADER, v], [g.FRAGMENT_SHADER, f]]) { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); g.attachShader(p, o); sh.push(o); }
     g.linkProgram(p); while (x && !g.getProgramParameter(p, x.COMPLETION_STATUS_KHR)) await new Promise(o => setTimeout(o, 5));
     const link = performance.now() - t0; if (!g.getProgramParameter(p, g.LINK_STATUS)) return { bad: (g.getShaderInfoLog(sh[0]) + g.getShaderInfoLog(sh[1]) + g.getProgramInfoLog(p)).slice(0, 400) };
-    const D = g.getExtension('WEBGL_debug_shaders'), hl = D ? D.getTranslatedShaderSource(sh[1]).length : 0; const n = f.includes('out vec4 oo[3]') || f.includes('out vec4 q2') ? 3 : 1; const fb = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, fb); const bufs = [];
+    const D = g.getExtension('WEBGL_debug_shaders'), hl = D ? D.getTranslatedShaderSource(sh[1]).length : 0; const n = f.includes('out vec4 o2') || f.includes('out vec4 q2') ? 3 : 1; const fb = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, fb); const bufs = [];
     for (let i = 0; i < n; i++) { const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA8, 16, 16); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0 + i, g.TEXTURE_2D, t, 0); bufs.push(g.COLOR_ATTACHMENT0 + i); }
     g.bindTexture(g.TEXTURE_2D, null); g.drawBuffers(bufs); for (let i = 0, m = g.getProgramParameter(p, g.ACTIVE_ATTRIBUTES); i < m; i++) { const a = g.getActiveAttrib(p, i); if ([g.UNSIGNED_INT, g.UNSIGNED_INT_VEC2, g.UNSIGNED_INT_VEC4].includes(a.type)) g.vertexAttribI4ui(g.getAttribLocation(p, a.name), 0, 0, 0, 0); else if (a.type !== 0 && !a.name.startsWith('gl_')) g.vertexAttrib4f(g.getAttribLocation(p, a.name), 0, 0, 0, 1); } g.viewport(0, 0, 16, 16); g.useProgram(p); const px = new Uint8Array(4); const draw = []; g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);
     // (each kind of sampler its own unit, or the draw's refused)
