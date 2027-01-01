@@ -6,15 +6,21 @@
 // the build reads (CI has no history to work it out from). Run before the build, after the last asset change is pushed:
 //   node tools/at.mjs
 import { execSync } from 'node:child_process';
-import { readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
 const sh = c =>
   execSync(c, { stdio: ['ignore', 'pipe', 'ignore'] })
     .toString()
     .trim();
+const was = existsSync('assets/at.json') ? JSON.parse(readFileSync('assets/at.json', 'utf8')) : {};
 const at = {}; // (-m: a file can first come in with a merge)
 for (const f of readdirSync('assets').sort()) {
   if (!/\.[0-9a-f]{8}\.(bin|avif)$/.test(f)) continue;
+  // one that has its address keeps it: a shallow clone's history starts late, and would move every file to a new one
+  if (was[f]) {
+    at[f] = was[f];
+    continue;
+  }
   const adds = sh(`git log -m --diff-filter=A --format=%H origin/main -- assets/${f}`).split('\n').filter(Boolean);
   const sha = adds[adds.length - 1]; // the first commit on GitHub to have it
   if (!sha) continue; // not pushed yet: it comes from the release's own commit
