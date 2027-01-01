@@ -60,7 +60,7 @@ export function startChase(T, path, block, far, say) {
   GS.bossDue = true; // (the night isn't over while it's up, and the band plays it)
   T.hp = T.max = CHASE.hp * deedSteel(); // (more, with steel on it: deeds.js)
   GS.RUN.chase = { boss: s.chase, t: 0, comeT: 3.2, atkT: 3.5, hold: false, smokeT: 0, warned: 0, say, runs: 0 };
-  GS.RUN.chase.stands = setStands(path, block, far); // (where it can be run down: rundown.js)
+  GS.RUN.chase.stands = path ? setStands(path, block, far) : []; // (where it can be run down: rundown.js)
   for (const c of cars) c.hasAlarm = false; // (and only the one that's wanted will scream)
   banner(`Night ${GS.wave}`, 'Ride to the bridge · something big heard the truck', true, 3);
   return true;
