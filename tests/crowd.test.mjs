@@ -12,7 +12,7 @@ export async function run(b) {
     await pg.waitForTimeout(250); // the recorded groans decode in their own time
   const o = await ev(`(() => {
     GS.meta.tutDone = true; begin(); GS.RUN.tut = null; GS.RUN.jobN = []; GS.state = 'play';
-    GS.wave = 6; startWave(); GS.queue = []; for (const e of GS.enemies) e.dead = true; GS.enemies.length = 0;
+    GS.wave = 6; startWave(); GS.obj = null; GS.queue = []; for (const e of GS.enemies) e.dead = true; GS.enemies.length = 0;
     const P = GS.P, out = {};
     const fr = s => { for (let i = 0; i < s * 60; i++) { update(1 / 60); tickWorld(1 / 60); P.hp = S.maxHp; P.held = null; if (GS.state === 'levelup') { GS.state = 'play'; $('levelup').hidden = true; } out.most = Math.max(out.most || 0, GS.crowd.n); } };
     const ring = (n, lo = 300, hi = 850, f = (x, y) => makeEnemy('skitter', x, y)) => {
