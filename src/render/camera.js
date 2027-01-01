@@ -6,6 +6,7 @@ import { VH, VW, ZOOM, viewH, viewW } from './sprites.js';
 import { WH, WW } from '../world/map.js';
 import { cam } from '../game/state.js';
 import { mouse } from '../core/input.js';
+import { stand } from '../game/rundown.js';
 /* =====================================================================
    Render
    ===================================================================== */
@@ -23,15 +24,20 @@ export function updateCamera(dt) {
       tly = Math.sin(GS.P.aimA) * 45;
     }
   }
-  if (GS.state === 'play' && GS.P.ride === 'truck' && GS.truck) {
+  const K = GS.state === 'play' && GS.P.ride === 'truck' && GS.truck && GS.RUN.chase && GS.RUN.chase.front && stand();
+  if (K) {
+    tlx = tlx * 0.35 + (K.x + (K.car.x - K.x) * 0.6 - GS.truck.x) * 0.72;
+    tly = tly * 0.35 + (K.y + (K.car.y - K.y) * 0.6 - GS.truck.y) * 0.72;
+  } // it's in the road ahead: that, and the car beside it (rundown.js)
+  else if (GS.state === 'play' && GS.P.ride === 'truck' && GS.truck) {
     const r = GS.truck.ride,
-      ahead = r && r.block && r.block.hp > 0 && r.block.s - r.s < 520, // (a roadblock coming: look at it)
+      ahead = !(GS.boss && GS.boss.tum) && r && r.block && r.block.hp > 0 && r.block.s - r.s < 520, // (a roadblock coming: look at it)
       B = GS.RUN.chase && GS.boss && !GS.boss.dead && !ahead ? GS.boss : null;
     if (B) {
       const dx = B.x - GS.truck.x,
         dy = B.y - GS.truck.y,
         d = Math.hypot(dx, dy) || 1,
-        k = Math.min(d * 0.45, 150) / d;
+        k = Math.min(d * (B.tum ? 0.6 : 0.45), B.tum ? 190 : 150) / d;
       tlx += dx * k;
       tly += dy * k;
     } // chased: the eye goes back to the thing after you (chase.js)

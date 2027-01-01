@@ -55,6 +55,8 @@ import { chaseTarget } from '../game/chase.js';
 import { JETW, inJet } from '../game/hose.js';
 import { pitStep, tickDelve, tickPit } from './grave-pits.js';
 import { tickBuried } from './bury.js';
+import { DOWNED, caught, tickDowned, tickHook, tickStuck } from './stuck.js';
+import { roundTruck } from '../game/rundown.js';
 const REAR_LOCK = 0.2; // a charge: its line is settled this long before it goes
 const FOOT_DUST = [0.42, 0.39, 0.35];
 export function updateQueen(e, dt, ux, uy, dist) {
@@ -78,12 +80,12 @@ export function updateQueen(e, dt, ux, uy, dist) {
       banner(ph === 1 ? `${bossName()} is hurt` : `${bossName()} is frenzied`, '', true); // (no how-to in the fight)
       sfx.roar(e.x, e.y);
       shake(0.4);
-      if (e.st !== 'pit' && e.st !== 'delve' && e.st !== 'buried') {
+      if (e.st !== 'pit' && e.st !== 'delve' && e.st !== 'buried' && !caught(e)) {
         interruptBoss(e);
         e.st = 'roar';
         e.stT = 1.5;
         e.busyT = 1.5;
-      } // (down in an open grave it stays there: grave-pits.js)
+      } // (down in an open grave it stays there: grave-pits.js; or with its head in a car: stuck.js)
       e.summonT = Math.max(e.summonT, 2);
       for (const b of GS.ebullets)
         if (!b.owner || b.owner === e) {
@@ -138,7 +140,7 @@ export function updateQueen(e, dt, ux, uy, dist) {
   if (e.recT > 0.25 && !e.recWas) sfx.grunt(e.x, e.y);
   e.recWas = e.recT > 0.25; // an opening: it sags and catches its breath
   e.tvx = e.tvy = 0;
-  if (e.chase && !(e.stunT > 0) && !(e.emerge < 1)) {
+  if (e.chase && !(e.stunT > 0) && !(e.emerge < 1) && !caught(e)) {
     const X = chaseTarget(e);
     if (X) chasePace(e, X, false);
   } // on the road it keeps running with the truck whatever else it's doing (chase.js); the turn below sets its own pace
@@ -211,6 +213,9 @@ export function updateQueen(e, dt, ux, uy, dist) {
     }
     return;
   }
+  if (e.st === 'hook') return tickHook(e, dt, roundTruck); // off after a screaming car (stuck.js)
+  if (e.st === 'stuck') return tickStuck(e, dt, ph);
+  if (DOWNED[e.st]) return tickDowned(e, dt);
   if (e.spinT > 0) {
     e.spinT -= dt;
     e.stunT -= dt;

@@ -36,11 +36,12 @@ import { queenTail, tailUp } from './queen-tail.js';
 import { BILE, BLOOD } from '../render/draw-enemies.js';
 import { hsh } from '../render/blocks.js';
 import { damageCar, ember, firePool, ignite, smoke } from '../world/fire.js';
-import { makeNoise, startAlarm } from '../game/noise.js';
+import { makeNoise } from '../game/noise.js';
 import { chiefOut, inJet } from '../game/hose.js';
 import { crewCall } from '../game/engine4.js';
 import { radarTile } from '../ui/radar.js';
 import { dropAll, signFalls } from '../world/dropped.js';
+import { STUCK, baitCar, rkHard, stickIn } from './stuck.js';
 GS.curBoss = null;
 // a heavy body gets up to speed over a few strides: a charge starts at a third of its pace and is flat out in 0.4 s
 export const runUp = e => Math.min(1, 0.35 + (e.stAge || 0) / 0.4);
@@ -207,7 +208,7 @@ export function hitsP(x, y, r) {
 } // hit areas match what is drawn
 const BOSS_HINT = {
   abom: 'Chitin in front · buckshot up close, or get round and shoot its tail',
-  roadkill: 'The sign stops bullets · rifles punch through · enough fire knocks it loose · alarms bait it',
+  roadkill: 'Bullets don’t stop it · a car alarm does: it runs in head first and is stuck · shoot it then',
   grave:
     'Bullets barely hurt him · lead him into an open grave and knock the headstone over on him · smash his lantern and he walks at gunfire',
   chief:
@@ -216,16 +217,12 @@ const BOSS_HINT = {
 };
 export function bossHint(e) {
   // the hint follows the fight: once the sign, the lantern or the tank is gone, it says what to do next
-  if (e.chase)
-    return e.sign
-      ? 'Shoot down what it throws · a screaming car pulls it off the truck · shoot one as you pass'
-      : 'No sign · it pulls another off the verge in a moment · pour it on now';
+  if (e.st === 'stuck')
+    return e.chase ? 'Stuck in the car · he runs it down' : 'Stuck in the car · pour it on before it gets out';
+  if (e.chase) return 'Shoot down what it throws · when it blocks the road, shoot the parked car beside it';
   if (e.btype === 'pz' && e.mut)
     return 'Changed · no pole now · it throws itself at where you’re going · roll as it lands';
-  if (e.btype === 'roadkill' && !e.sign)
-    return e.signAt
-      ? 'Sign stuck in the road · shoot it apart before it gets it back, or hit its back as it pulls'
-      : 'The sign is gone · nothing stops your rounds now · alarms still bait it';
+  if (e.btype === 'roadkill' && !rkHard(e)) return 'No cars left to trap it in · nothing stops your rounds now';
   if (e.btype === 'grave' && e.st === 'buried') return 'Under the headstone · pour it on before he throws it off';
   if (e.btype === 'grave' && e.st === 'pit') return 'In the grave · shoot or shove the headstone over on him';
   if (e.btype === 'grave' && (GS.pits && GS.pits.length ? e.blindT > 0 : !e.lant))
@@ -734,31 +731,6 @@ export function bossRoadkillChase(dt, e, ph) {
       e.fireAcc = 0;
     }
   }
-  // a screaming car near it: it can't leave one alone, even with the truck getting away. It rears, goes through
-  // the car, and stands there stunned while the truck pulls away: shoot a car as you pass and buy the truck a lead
-  if (!C.hold && !X.T.stall && (e.baitT = (e.baitT || 0) - dt) <= 0) {
-    const car = cars
-      .filter(c => c.alarm > 0 && !c.dead && d2(c.x, c.y, e.x, e.y) < 600 ** 2)
-      .sort((a, b) => d2(a.x, a.y, e.x, e.y) - d2(b.x, b.y, e.x, e.y))[0];
-    if (car) {
-      const a = Math.atan2(car.y - e.y, car.x - e.x);
-      e.bait = car;
-      e.baitT = 5;
-      e.st = 'rear';
-      e.stT = 0.6;
-      e.busyT = 0.6 + 2.2;
-      e.lx = Math.cos(a);
-      e.ly = Math.sin(a);
-      e.face = a;
-      sfx.roar(e.x, e.y);
-      sfx.signClang(e.x, e.y);
-      if (!C.toldBait) {
-        C.toldBait = true;
-        showStreak('It runs at the car alarm', 'Car alarms pull it away from the truck · shoot cars as you pass');
-      }
-      return;
-    }
-  }
   // a new sign, from somewhere you can see: the one it threw and missed, stuck in the road near it; a stop sign on the
   // verge; or, with neither about, one torn up out of the road's edge at its feet. It goes to it and heaves it out
   // (it used to be in its hands from nowhere)
@@ -978,7 +950,7 @@ export function bossRoadkill(dist, dt, e, lead, ph, spMul) {
   const bait =
     e.baitT <= 0
       ? cars
-          .filter(c => c.alarm > 0 && !c.dead && d2(c.x, c.y, e.x, e.y) < (950 * GK) ** 2)
+          .filter(c => c.alarm > 0 && baitCar(c) && d2(c.x, c.y, e.x, e.y) < (950 * GK) ** 2)
           .sort((a, b) => d2(a.x, a.y, e.x, e.y) - d2(b.x, b.y, e.x, e.y))[0]
       : null;
   if (bait) {
@@ -1559,9 +1531,10 @@ export function bossCharge(G, bt, dt, e, ph) {
     // Route 9's boss runs straight through parked cars: the car is wrecked and set alight, glass and metal fly forward, and it reels
     // (the whole breadth of its shoulders: a car it caught with one of them, it used to run on through)
     let fx, fy, car;
+    const nose = STUCK.head - STUCK.into; // (its antlers are into it before its shoulders are against it: stuck.js)
     for (const w of [0, 14, -14]) {
-      fx = e.x + e.lx * e.r * 0.9 - e.ly * w;
-      fy = e.y + e.ly * e.r * 0.9 + e.lx * w;
+      fx = e.x + e.lx * nose - e.ly * w;
+      fy = e.y + e.ly * nose + e.lx * w;
       car = carHere(fx, fy);
       if (car) break;
     }
@@ -1579,77 +1552,9 @@ export function bossCharge(G, bt, dt, e, ph) {
         }
       } // on its way to the screaming car it shoulders everything else aside
       else if (!car.dead) {
-        damageCar(car, car.max * 0.75);
-        car.jvx = (car.jvx || 0) + e.lx * 160;
-        car.jvy = (car.jvy || 0) + e.ly * 160;
-        car.jva = (car.jva || 0) + rand(-0.3, 0.3);
-        sparks(fx, fy, [1, 0.9, 0.6], 26, 420);
-        chips(fx, fy, 16, [0.75, 0.85, 0.9], 3, 380);
-        shake(0.55);
-        GS.hitstop = Math.max(GS.hitstop, 0.05);
-        sfx.crunch(fx, fy);
-        sfx.boom(fx, fy);
-        for (let i = 0; i < 14; i++)
-          part({
-            k: 3,
-            x: fx,
-            y: fy,
-            z: 14,
-            vz: rand(40, 160),
-            vx: e.lx * rand(80, 260) + rand(-90, 90),
-            vy: e.ly * rand(80, 260) + rand(-90, 90),
-            life: 1.6,
-            max: 1.6,
-            size: rand(0.25, 0.5),
-            rot: rand(0, TAU),
-            vr: rand(-14, 14),
-            drag: 2.5,
-            c: [0.75, 0.85, 0.9],
-          });
-        sfx.shatter();
-        const ph2 = e.ph || 0,
-          baited = e.bait === car;
-        e.bait = null;
-        if (ph2 >= 1)
-          for (const c2 of cars)
-            if (
-              c2 !== car &&
-              !c2.dead &&
-              c2.hasAlarm &&
-              !c2.alarmUsed &&
-              d2(c2.x, c2.y, car.x, car.y) < (320 * GK) ** 2
-            )
-              startAlarm(c2);
-        if (ph2 >= 2 && !car.dead) car.fire = 1; // the crash sets the neighbours screaming; in the last phase the wreck catches
-        if (ph2 >= 2 && (e.chain || 0) < 2) {
-          const nx = cars.filter(
-            c2 => c2 !== car && c2.alarm > 0 && !c2.dead && d2(c2.x, c2.y, e.x, e.y) < (700 * GK) ** 2
-          )[0];
-          if (nx) {
-            e.chain = (e.chain || 0) + 1;
-            const a = Math.atan2(nx.y - e.y, nx.x - e.x);
-            e.bait = nx;
-            e.st = 'rear';
-            e.stT = 0.6;
-            e.lx = Math.cos(a);
-            e.ly = Math.sin(a);
-            e.busyT = 2.5;
-            sfx.roar(e.x, e.y);
-            return;
-          }
-        }
-        e.chain = 0;
-        e.st = 'move';
-        e.stunT = (baited ? 2.6 : 1.6) + (e.signGone ? 1 : 0);
-        e.turnT = 1;
-        e.vx = e.vy = 0;
-        if (baited)
-          showStreak(
-            'It is stuck',
-            GS.P.ride
-              ? 'It ran into a wreck · the truck gets away from it'
-              : 'It ran into a wreck · get behind it and shoot'
-          ); // (on the truck there's no getting behind it)
+        const baited = e.bait === car;
+        stickIn(e, car, baited ? STUCK.hold[ph] : STUCK.less, baited);
+        showStreak('It is stuck in the car', 'Shoot it now, before it gets out', true);
         return;
       }
     }

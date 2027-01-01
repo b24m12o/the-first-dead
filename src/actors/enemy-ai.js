@@ -432,7 +432,7 @@ export function updateEnemy(e, dt, p) {
         e.st === 'pswing' ||
         e.st === 'inhale' ||
         e.st === 'brace',
-      fast = e.st === 'charge' || e.st === 'leap' || e.st === 'rush' || e.st === 'sprint',
+      fast = e.st === 'charge' || e.st === 'leap' || e.st === 'rush' || e.st === 'sprint' || e.st === 'hook',
       wMax = fast ? 4.5 : slow ? 0.6 : 1.9,
       want = clamp(angDiff(e.a, fa) * 3, -wMax, wMax);
     e.av = (e.av || 0) + (want - (e.av || 0)) * damp(fast ? 9 : 3.5, dt);

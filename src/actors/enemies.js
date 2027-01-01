@@ -211,7 +211,7 @@ export function makeEnemy(type, x, y) {
       e.sc = 1.12;
     } // the last boss is the longest fight
     if (e.btype === 'roadkill') {
-      e.hp *= 1.68;
+      e.hp *= 0.6; // (it's only hurt while it's stuck in a car, or under the truck: stuck.js)
       e.maxHp = e.hp;
       e.sp *= 1.15;
       e.chargeT = 3;
@@ -225,7 +225,7 @@ export function makeEnemy(type, x, y) {
       e.lant = 1;
       e.lantHits = 0;
     }
-    if (e.btype === 'roadkill')
+    if (e.btype === 'roadkill' && !GS.RUN.chase)
       for (const c of cars) if (!c.burnt && !c.police && !c.dead && !c.alarmUsed) c.hasAlarm = true; // Route 9 is full of cars with alarms: tonight that's a tool
     if (e.btype !== 'abom') {
       e.legs = null;

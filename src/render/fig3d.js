@@ -2455,6 +2455,29 @@ function beastTarget(e, t, sp) {
   T.hp += Math.sin(t * 1.7 + (e.id || 0)) * 0.05; // breathing
   T.hr = Math.sin(t * 0.9) * 0.05;
   if (sp > 90) T.hp = 0.02;
+  if (st === 'hook' || st === 'stuck' || e.tum) {
+    // at a screaming car, and in it by the antlers (actors/stuck.js); run over, and getting up from it
+    const H = e.hook || {},
+      g = H.tug || 0;
+    if (st === 'stuck')
+      Object.assign(T, {
+        pit: 0.12 - 0.2 * g,
+        hp: 0.62 - 0.1 * g,
+        hy: Math.sin(t * 7) * 0.07 * g,
+        hr: Math.sin(t * 5.3) * 0.12,
+        by: Math.sin(t * 3.1) * 0.06,
+        low: 3 + 2 * g,
+        bk: 2 - 7 * g,
+        k: 150,
+      });
+    else if (e.tum) Object.assign(T, { hp: st === 'rise' ? 0.7 : 0.35, hy: 0.15 * Math.sin(t * 2), low: 0, k: 50 });
+    else if (H.p === 'look') {
+      const w = t * 15;
+      Object.assign(T, { pit: 0.1, hp: 0.62, low: 3, bk: -5, k: 120, fr: Math.max(0, Math.sin(w)) * 0.45 });
+      T.rake = Math.cos(w) * 7;
+    } else if (H.p === 'in') Object.assign(T, { pit: 0.05, hp: 0.66, low: 3, bk: 3, k: 160 });
+    return T;
+  }
   if (e.stunT > 0) {
     // down on its knees, its head swinging
     Object.assign(T, { pit: 0.16, low: 7, hp: 0.62, hy: Math.sin(t * 3.1) * 0.3, hr: Math.sin(t * 2.3) * 0.25, k: 34 });
@@ -2567,7 +2590,8 @@ function poseBeast(e, D, o) {
         : (e._bst = { t, v: {}, d: {}, u: 0, x: e.x, y: e.y, yaw: e._ax ? e._ax.yaw : e.a || 0, g: 0 }),
     dt = clamp(t - B.t, 0, 0.05),
     yaw = e._ax ? e._ax.yaw : e.a || 0,
-    sp = dead ? 0 : Math.hypot(e.vx || 0, e.vy || 0),
+    K = e.tum, // (thrown by the truck: how far over it is, and how far down: actors/stuck.js)
+    sp = dead || K ? 0 : Math.hypot(e.vx || 0, e.vy || 0),
     T = dead
       ? { pit: 0, up: 0, hp: 0.5, hy: 0, hr: 0, fr: 0, fl: 0, ff: 0, low: 0, bk: 0, by: 0, br: 0, k: 60 }
       : beastTarget(e, t, sp),
@@ -2593,8 +2617,9 @@ function poseBeast(e, D, o) {
     L = lerp(BGAIT.len[0], BGAIT.len[1], g) * (0.6 + 0.4 * Math.min(1, sp / lerp(50, 230, g))) * s1,
     turn = Math.abs(angDiff(B.yaw, yaw)),
     going = Math.min(1, (sp + (turn / Math.max(dt, 1e-3)) * 9) / 14),
-    fall = dead ? Math.min(1, e.dying / 0.7) : 0,
-    fl = fall * fall * (3 - 2 * fall);
+    fall = K ? K.down : dead ? Math.min(1, e.dying / 0.7) : 0,
+    fl = fall * fall * (3 - 2 * fall),
+    limp = dead && !K ? 1 : fl; // (its legs)
   if (!dead) B.u += (sp * dt) / L + Math.min((turn * 16 * s1) / L, dt * 1.7); // (turning on the spot it steps round, no quicker than legs that size could)
   B.yaw = yaw;
   B.w = (B.w ?? 0) + (going - (B.w ?? 0)) * Math.min(1, dt * 9);
@@ -2602,21 +2627,22 @@ function poseBeast(e, D, o) {
     ph = B.u * Math.PI * 2,
     F = [Math.cos(yaw), Math.sin(yaw), 0],
     Rt = [-F[1], F[0], 0],
-    side = hsh(e.id || 0, 61) < 0.5 ? 1 : -1,
+    side = K ? K.s : hsh(e.id || 0, 61) < 0.5 ? 1 : -1,
+    over = side * (fl * Math.PI * 0.47 + (K ? K.roll : 0)),
     // the gallop rocks it: down on its fores, up off its hinds; a walk sways it
     gp = Math.sin(ph + 0.6) * 0.13 * g * w,
     gz = (Math.sin(ph * 1 - 0.4) * 3.2 * g + Math.sin(ph * 2) * 0.5 * (1 - g)) * w,
     roll = Math.sin(ph) * 0.035 * (1 - g) * w + clamp(angDiff(yaw, orNum(e.a, yaw)), -0.5, 0.5) * 0.25,
     pit = V.pit + gp,
-    Rroll = rotA(F, side * fl * Math.PI * 0.47 + (roll + V.br) * (1 - fl)),
+    Rroll = rotA(F, over + (roll + V.br) * (1 - fl)),
     Rp = mm(Rroll, mm(Rz(yaw + V.by * (1 - fl)), Ryb(pit * (1 - fl)))),
-    z = (e.z || 0) + (V.up - V.low + gz) * s1,
+    z = (K ? 0 : e.z || 0) + (V.up - V.low + gz) * s1,
     // about its hips when it rears: they stay over its hind feet
     back = -15 + V.bk + Math.max(0, -pit) * 9,
     Jp = [
       e.x + F[0] * back * s1 + Rt[0] * side * fl * -6,
       e.y + F[1] * back * s1 + Rt[1] * side * fl * -6,
-      (r[0][2] * s1 + z) * (1 - fl) + 9.5 * s1 * fl,
+      (r[0][2] * s1 + z) * (1 - fl) + (9.5 + (K ? 8 * Math.abs(Math.cos(over)) : 0)) * s1 * fl + (K ? e.z || 0 : 0),
     ],
     flex = Math.sin(ph + 1.5) * 0.12 * g * w,
     Rb = mm(Rp, Ryb(flex)),
@@ -2626,7 +2652,7 @@ function poseBeast(e, D, o) {
   D3(0, Rp, Jp);
   D3(1, Rb, Jb);
   D3(2, Rc, Jc);
-  const look = dead ? 0 : clamp(angDiff(yaw, orNum(e.hl, orNum(e.face, yaw))), -0.6, 0.6) * 0.5,
+  const look = dead || K ? 0 : clamp(angDiff(yaw, orNum(e.hl, orNum(e.face, yaw))), -0.6, 0.6) * 0.5,
     Rh = mm(
       Rc,
       mm(
@@ -2666,7 +2692,8 @@ function poseBeast(e, D, o) {
       top = add(front ? Jc : Jp, mv(RB, sc3(sub(r[b1], r[front ? 2 : 0]), k))),
       end = front ? r[b1 + 1] && MODEL_END[b1 + 1] : MODEL_END[b1 + 2];
     let foot;
-    if (dead) foot = add(top, mv(Rp, sc3(front ? [6, sd * 1.5, -24] : [-7, sd * 1.5, -23], k)));
+    const hang = limp > 0 ? add(top, mv(Rp, sc3(front ? [6, sd * 1.5, -24] : [-7, sd * 1.5, -23], k))) : null;
+    if (limp >= 1) foot = hang;
     else {
       const off = lerp(BGAIT.walk[i], BGAIT.run[i], g),
         u = (((B.u + off) % 1) + 1) % 1;
@@ -2699,6 +2726,7 @@ function poseBeast(e, D, o) {
           foot = [lerp(P[0], air[0], lk), lerp(P[1], air[1], lk), Math.max(0.6 * s1, lerp(P[2], air[2], lk))];
         }
       }
+      if (hang) foot = [0, 1, 2].map(j => lerp(foot[j], hang[j], limp));
     }
     const pole = front ? mv(Rp, [-1, 0, -0.15]) : mv(Rp, [1, 0, 0.1]);
     if (front) limb(D, o, b1, b1 + 1, Rc, top, softReach(top, foot, segL(b1, b1 + 1, MODEL_END[b1 + 1], k)), pole, k);
@@ -2712,7 +2740,11 @@ function poseBeast(e, D, o) {
           b1 + 1,
           Rp,
           top,
-          softReach(top, dead ? add(foot, mv(Rp, sc3([-3, 0, 8], k))) : hock, segL(b1, b1 + 1, r[b1 + 2], k)),
+          softReach(
+            top,
+            limp ? add(mul(hock, 1 - limp), mul(add(foot, mv(Rp, sc3([-3, 0, 8], k))), limp)) : hock,
+            segL(b1, b1 + 1, r[b1 + 2], k)
+          ),
           pole,
           k
         ),
@@ -2729,7 +2761,8 @@ function poseBeast(e, D, o) {
   D.set([hide[0], hide[1], hide[2], -1], q + 8);
   D.set([hide[0], hide[1], hide[2], 1.1], q + 12);
   D.set([0.17, 0.125, 0.095, 0], q + 16);
-  D.set([1 - fl * 0.25, 1 - fl * 0.25, 1 - fl * 0.25, -1], q + 20);
+  const gone = dead ? 1 - 0.25 * Math.min(1, e.dying / 0.7) : 1;
+  D.set([gone, gone, gone, -1], q + 20);
   D.set([0, 0, 0, 0.7], q + 24);
   D.set([0.55, 0.1, 0.02, beastLamp(e)], q + 28);
 }

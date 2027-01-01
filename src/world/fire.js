@@ -178,30 +178,30 @@ export function buildCarMap() {
       }
 }
 export function hitCar(tx, ty, dmg, x, y) {
-  const i = carAt[ty * MW + tx];
-  if (i >= 0) {
-    const c = cars[i];
-    if (x !== undefined && !c.dead && !c.burnt) {
-      c.holes = c.holes || [];
-      if (c.holes.length > 40) c.holes.shift(); // (they're small: a car shot up keeps more of them)
-      const dx = x - c.x,
-        dy = y - c.y,
-        ca = Math.cos(-c.a),
-        sa = Math.sin(-c.a);
-      const u = clamp(dx * ca - dy * sa, -30, 30),
-        v = clamp(dx * sa + dy * ca, -14, 14);
-      // a round through the glass (the cabin, on a car) cracks it in a star; anywhere else it's a small dark hole in
-      // the metal, a centimetre or two with its chipped paint
-      const cab = !c.truck && u > -22 && u < 14 && Math.abs(v) < 13,
-        roof = Math.abs(u + 4) < 11 && Math.abs(v) < 9.5; // the windscreen, the back window and the side glass round the roof
-      c.holes.push({ u, v, r: rand(0, TAU), g: cab && !roof });
-    }
-    damageCar(c, dmg);
+  const c = cars[carAt[ty * MW + tx]];
+  if (c) shootCar(c, dmg, x, y);
+}
+export function shootCar(c, dmg, x, y) {
+  if (x !== undefined && !c.dead && !c.burnt) {
+    c.holes = c.holes || [];
+    if (c.holes.length > 40) c.holes.shift(); // (they're small: a car shot up keeps more of them)
+    const dx = x - c.x,
+      dy = y - c.y,
+      ca = Math.cos(-c.a),
+      sa = Math.sin(-c.a);
+    const u = clamp(dx * ca - dy * sa, -30, 30),
+      v = clamp(dx * sa + dy * ca, -14, 14);
+    // a round through the glass (the cabin, on a car) cracks it in a star; anywhere else it's a small dark hole in
+    // the metal, a centimetre or two with its chipped paint
+    const cab = !c.truck && u > -22 && u < 14 && Math.abs(v) < 13,
+      roof = Math.abs(u + 4) < 11 && Math.abs(v) < 9.5; // the windscreen, the back window and the side glass round the roof
+    c.holes.push({ u, v, r: rand(0, TAU), g: cab && !roof });
   }
+  damageCar(c, dmg);
 }
 export function damageCar(c, dmg) {
   if (!c || c.dead || GS.state !== 'play') return;
-  c.hp -= dmg;
+  if (!c.held) c.hp -= dmg; // (held: Roadkill's, for now: it isn't to go up under a stray round, actors/stuck.js)
   if (c.hasAlarm && !c.alarmUsed && !c.burnt) startAlarm(c);
   if (c.hp < c.max * 0.3 && !c.fire) {
     c.fire = 1;

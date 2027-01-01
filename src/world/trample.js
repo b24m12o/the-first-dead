@@ -152,7 +152,30 @@ const fits = (c, x, y, a, but = null) => {
     }
   return true;
 };
+// thrown aside by the truck (actors/stuck.js): it goes, turning, on its locked wheels, till the road stops it
+export function knockCar(c, vx, vy, w) {
+  c.slide = { vx, vy, w };
+}
+function slideCar(c, dt) {
+  const K = c.slide,
+    k = Math.exp(-2.6 * dt),
+    x = c.x + K.vx * dt,
+    y = c.y + K.vy * dt,
+    a = c.a + K.w * dt;
+  if (fits(c, x, y, a)) (c.x = x), (c.y = y), (c.a = a);
+  else (K.vx *= 0.3), (K.vy *= 0.3), (K.w *= -0.2);
+  K.vx *= k;
+  K.vy *= k;
+  K.w *= k;
+  const [hl, hw] = carHalf(c);
+  drag(c, Math.cos(c.a), Math.sin(c.a), hl, hw);
+  if (thr('carDrag', 170)) noise(0.22, 0.1, 900, 300, 'bandpass', 0, spat(c.x, c.y));
+  if (Math.hypot(K.vx, K.vy) > 8) return;
+  c.slide = null;
+  reseat(c);
+}
 // the squares of the map under it, once it has moved
+export const seatCar = c => reseat(c);
 function reseat(c) {
   carMoved();
   occDirty();
@@ -348,9 +371,22 @@ const near = (e, x, y, r) => d2(e.x, e.y, x, y) < r * r;
 export function trampleTick(dt) {
   fallTick(dt);
   droppedTick(dt);
+  for (const c of cars) if (c.slide) slideCar(c, dt);
   if (GS.state !== 'play') return;
   for (const e of GS.enemies) {
-    if (!e.big || e.dead || e.fly || (e.z || 0) > 10 || !(e.emerge >= 1) || e.cine || e.dormant) continue;
+    if (
+      !e.big ||
+      e.dead ||
+      e.fly ||
+      e.st === 'stuck' ||
+      e.st === 'hit' ||
+      (e.hook && e.hook.p === 'in') ||
+      (e.z || 0) > 10 ||
+      !(e.emerge >= 1) ||
+      e.cine ||
+      e.dormant
+    )
+      continue;
     const sp = Math.hypot(e.vx || 0, e.vy || 0);
     if (sp < 12 * GK) {
       if (!e.chase && !e.unw) offCars(e, dt, false); // (stopped, or come down, against one)

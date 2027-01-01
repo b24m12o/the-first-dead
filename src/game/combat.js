@@ -19,7 +19,7 @@ import { GUNS, HERO_TRAIT } from './arsenal.js';
 import { DIFF } from '../core/profile.js';
 import { R } from '../render/atlas.js';
 import { MH, MW, TILE, WH, WW, cars, crystals, houses, isWall, ttype } from '../world/map.js';
-import { query, blockPt, firstSolid, inCarPt, reachPt } from '../world/nav.js';
+import { query, blockPt, carHere, firstSolid, inCarPt, reachPt } from '../world/nav.js';
 import { MUS, noise, playS, spat, thr, tone } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
 import { S, ammoNeed, dropAmmo, giveGun, hasAmmo } from './state.js';
@@ -73,7 +73,7 @@ import { chiefOut } from './hose.js';
 import { chiefHard, chiefTakes } from '../actors/chief-moves.js';
 import { BURY, graveHard, graveTakes, layToRest } from '../actors/bury.js';
 import { isBlock } from '../render/blocks.js';
-import { carAt, damageCar, firePool, fireball, flame, hitCar, ignite, smoke } from '../world/fire.js';
+import { carAt, damageCar, firePool, fireball, flame, hitCar, ignite, shootCar, smoke } from '../world/fire.js';
 import { makeNoise } from './noise.js';
 import { INF } from './districts.js';
 import { bump, checkChal, stat } from './challenges.js';
@@ -85,6 +85,7 @@ import { dropCarried, sporeBurst } from '../actors/specials.js';
 import { turnedDown } from '../actors/turned.js';
 import { climbFall } from '../actors/climb.js';
 import { bark, heroSay, nearestUp } from '../audio/barks.js';
+import { STUCK, caught, rkHard, rkTakes } from '../actors/stuck.js';
 GS.HITB = null; // the player's bullet being resolved right now (gun family for boss armour)
 const CHOKE_W = { hunter: 4, lever: 3, pistol: 1.6 }; // so every gun can choke Patient Zero in a 1.3 s inhale
 const BOSS_DEF = {
@@ -115,7 +116,7 @@ function bossDefense(e, dmg, src, hx, hy) {
   const df = Math.abs(angDiff(e.a, Math.atan2(hy - e.y, hx - e.x))),
     back = df > 1.75,
     front = df < 1.0,
-    open = e.recT > 0 || e.stunT > 0 || e.st === 'roar' || e.st === 'pit' || e.st === 'buried';
+    open = e.recT > 0 || e.stunT > 0 || e.st === 'roar' || e.st === 'pit' || e.st === 'buried' || caught(e);
   // the headstone roped to the Gravekeeper's back takes what's fired at it, until it breaks (bosses.js slabHit)
   const slab = bt === 'grave' && !e.slabGone && gun && back;
   let armor = false,
@@ -161,7 +162,7 @@ function bossDefense(e, dmg, src, hx, hy) {
       fr = Math.max(fr, D.rifle);
       if (front) tag = ['The rifle goes through', '#ffd08a'];
     }
-    if (front && fr < 1 && bt === 'roadkill' && e.sign) {
+    if (front && fr < 1 && bt === 'roadkill' && e.sign && !e.chase) {
       e.signWear = (e.signWear || 0) + dmg * (1 - fr);
       if (e.signWear > e.maxHp * 0.06) {
         e.signWear = 0;
@@ -210,6 +211,12 @@ function bossDefense(e, dmg, src, hx, hy) {
     tag = pit ? ['Now knock the headstone over on him', '#ffcf3a'] : ['Bullets barely hurt him · bury him', '#9aa4ae'];
     if (gun && thr('gkearth', 60)) chips(hx, hy, 2, [0.3, 0.23, 0.16], 3, 120); // (it's the hill that's on him that comes off)
   }
+  if (rkHard(e)) {
+    dmg *= e.chase ? STUCK.road : STUCK.hard;
+    armor = true;
+    crit = false;
+    tag = e.chase ? null : ['Bullets don’t stop it · use a car alarm', '#9aa4ae']; // (on the road you're told where it's wanted: rundown.js)
+  }
   if (tag && (b || src === 'fire') && thr('btag' + tag[0], armor ? 3200 : 1600)) {
     floatText(e.x, e.y - (e.z || 0) - e.r - 34 * GK, tag[0], tag[1], 15);
     GS.texts[GS.texts.length - 1].nf = true;
@@ -217,6 +224,7 @@ function bossDefense(e, dmg, src, hx, hy) {
   } // tells you what is working (above the boss, never faded by the cursor)
   if (bt === 'chief') dmg = Math.min(dmg, chiefTakes(e)); // (no more than a third of him each time he's out)
   if (bt === 'grave') dmg = Math.min(dmg, graveTakes(e)); // (nor of the Gravekeeper, each time he's under a stone)
+  if (bt === 'roadkill') dmg = Math.min(dmg, rkTakes(e)); // (nor of Roadkill, each time it's stuck in a car)
   return { dmg, armor, crit };
 }
 export const SHIELD_TURN = 2.1; // how fast a riot cop can swing its shield round to you (rad/s): circle faster than that and you are behind it
@@ -1344,7 +1352,11 @@ export function passSolid(b, dt) {
 export function impact(x, y, b) {
   const tx = Math.floor((x + b.vx * 0.02) / TILE),
     ty = Math.floor((y + b.vy * 0.02) / TILE),
-    t = tx >= 0 && ty >= 0 && tx < MW && ty < MH ? ttype[ty * MW + tx] : 1,
+    t0 = tx >= 0 && ty >= 0 && tx < MW && ty < MH ? ttype[ty * MW + tx] : 1,
+    // a car is struck where it stands, whatever the map has for that square of the road: one at an angle has its ends
+    // over the next ones, and one that has moved may be on another's (rounds into it were lost, and it never screamed)
+    end = isBlock(t0) ? null : carHere(x + b.vx * 0.012, y + b.vy * 0.012, 3),
+    t = end ? 6 : t0,
     back = Math.atan2(-b.vy, -b.vx);
   const wall = tx >= 0 && ty >= 0 && tx < MW && ty < MH && isBlock(t),
     rap = wall && (garageRap(ty * MW + tx) || spanRap(x, y)); // (the truck's garage, its steel door down; the bridge's box)
@@ -1361,7 +1373,8 @@ export function impact(x, y, b) {
     Y = y + b.vy * 0.01;
   if (t === 6) {
     sparks(X, Y, [1, 0.85, 0.5], 9, 320, back, 0.9, H * 0.7);
-    hitCar(tx, ty, b.dmg, x, y);
+    if (end) shootCar(end, b.dmg, x, y);
+    else hitCar(tx, ty, b.dmg, x, y);
   } else if (t === 9 || t === 4 || rap) sparks(X, Y, [1, 0.9, 0.6], 8, 300, back, 0.9, H * 0.7);
   else if (t === 3) {
     chips(X, Y, 3, [0.4, 0.3, 0.2], 3, 160, H * 0.7);

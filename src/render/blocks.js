@@ -27,7 +27,7 @@ const WINDY = { brick: 0, conc: 0 };
 const houseAt = (tx, ty) => houses.find(h => tx >= h.x && tx < h.x + h.w && ty >= h.y && ty < h.y + h.h) || {};
 export let windows,
   WINAT = new Map(); // a window by its wall tile
-function hexTint(h) {
+export function hexTint(h) {
   const n = parseInt(h.slice(1), 16);
   return [((n >> 16) & 255) / 208, ((n >> 8) & 255) / 208, (n & 255) / 208];
 }

@@ -1,10 +1,10 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // The run for the bridge when the truck is wrecked: you jump down on the side away from Roadkill and fight it on
 // foot (it stops running after a truck and fights you as on any street); with it dead the engine coughs back, the
-// truck waits, and you climb back on at the back and ride on. And on the road a screaming car pulls it off the truck.
+// truck waits, and you climb back on at the back and ride on. (Its car alarms: rundown.test.mjs)
 import { openGame, check } from './lib/harness.mjs';
 
-export const name = 'wreck: off the dead truck to fight on foot, back on after; an alarm pulls Roadkill off the road';
+export const name = 'wreck: off the dead truck to fight on foot, back on after';
 export async function run(b) {
   const { pg, errs, ev } = await openGame(b, { noFrames: true });
   const o = await ev(`(() => {
@@ -23,10 +23,7 @@ export async function run(b) {
     for (let i = 0; i < 60 * 15 && !(GS.boss && !GS.boss.dead && GS.boss.chase); i++) { GS.P.hp = S.maxHp; fr(); }
     const B = GS.boss; if (!B) return { err: 'it never came' };
     const o = {};
-    // an alarm beside it on the road: it goes for the car
-    { const car = cars.filter(c => !c.dead).sort((a, b) => Math.hypot(a.x - B.x, a.y - B.y) - Math.hypot(b.x - B.x, b.y - B.y))[0];
-      o.carD = car && Math.round(Math.hypot(car.x - B.x, car.y - B.y));
-      if (car && o.carD < 600) { startAlarm(car); B.baitT = 0; B.busyT = 0; B.st = 'move'; const s0 = T.ride.s; let st = new Set(); for (let i = 0; i < 60 * 4; i++) { fr(); st.add(B.st); if (car.dead || B.stunT > 0) break; } o.bait = [...st].join(','); o.went = st.has('charge') || st.has('rear'); o.carHit = car.dead || car.hp < car.max; o.lead = Math.round(T.ride.s - s0); } }
+    if (T.ride.block) T.ride.block.hp = 0; // (not held up at the roadblock for this)
     // the truck dies: off it, on foot
     truckHit(999, T.x, T.y);
     o.off = !GS.P.ride; o.stall = !!T.stall; o.bossOnFoot = !B.chase; o.pInv = GS.P.inv < 2;
@@ -41,13 +38,11 @@ export async function run(b) {
     const W = wayOut(); o.marker = W && W.label;
     if (W) { GS.P.x = W.x; GS.P.y = W.y; } for (let i = 0; i < 60 * 6 && !GS.P.ride; i++) fr();
     o.back = GS.P.ride === 'truck';
-    if (T.ride.block) T.ride.block.hp = 0; // (not held up at the roadblock for this)
     const s2 = T.ride.s; for (let i = 0; i < 60 * 3; i++) fr(); o.rolls = T.ride.s - s2 > 30;
     return o;
   })()`);
   await pg.close();
   check(!o.err, o.err);
-  check(o.went && o.carHit, `a screaming car pulls it off the truck: ${JSON.stringify(o)}`);
   check(
     o.off && o.stall && o.offTruck && o.bossOnFoot && o.pInv && o.walks && o.noMarker,
     `wrecked: down off it, on foot, it fights you: ${JSON.stringify(o)}`
@@ -57,5 +52,5 @@ export async function run(b) {
     `after: the engine back, it waits, back on and away: ${JSON.stringify(o)}`
   );
   check(!errs.length, errs.join('; '));
-  return `bait (${o.bait}), off the wreck on foot, back on and rolling`;
+  return `off the wreck on foot, back on and rolling`;
 }

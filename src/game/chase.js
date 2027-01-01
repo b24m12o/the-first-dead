@@ -18,6 +18,9 @@ import { freeAround, chaseEntrance } from './boss-flow.js';
 import { STOPS } from './route.js';
 import { along, jumpDown, stopNow } from './journey.js';
 import { banner } from './waves.js';
+import { setStands, shoulder, stand, tickStands } from './rundown.js';
+import { cars } from '../world/map.js';
+import { tickTumble } from '../actors/stuck.js';
 import { MUS, noise } from '../audio/audio.js';
 
 export const CHASE = {
@@ -26,7 +29,7 @@ export const CHASE = {
   tyre: 8, // a tyre that runs into it
   slam: 18, // the sign brought down on it
   gap: [270, 240, 210], // how far behind it it runs, by its phase (far enough that what it throws is in the air a while)
-  hold: 330, // from the end of the road: the truck stops here while it's still up (it comes round in front)
+  hold: 430, // from the end of the road: the truck stops here while it's still up (it comes round in front)
   signReach: 240, // a sign it threw, or one on the verge, this near: it goes and pulls it out (bosses.js)
   signEdge: 4, // with none near for this long past due, it tears one out of the road's edge where it is
   pull: 0.8, // seconds heaving it out (on foot, with you not running off, it takes its time: 1.5)
@@ -46,7 +49,7 @@ export const chaseStop = () => {
 export const chaseOn = () => !!(GS.RUN && GS.RUN.chase && GS.truck && GS.truck.ride && !GS.truck.gone);
 
 // boarding: the night begins on the road
-export function startChase(T) {
+export function startChase(T, path, block, far, say) {
   const s = chaseStop();
   if (!s) return false;
   GS.wave++;
@@ -56,7 +59,9 @@ export function startChase(T) {
   GS.queue = [];
   GS.bossDue = true; // (the night isn't over while it's up, and the band plays it)
   T.hp = T.max = CHASE.hp * deedSteel(); // (more, with steel on it: deeds.js)
-  GS.RUN.chase = { boss: s.chase, t: 0, comeT: 3.2, atkT: 3.5, hold: false, smokeT: 0, warned: 0 };
+  GS.RUN.chase = { boss: s.chase, t: 0, comeT: 3.2, atkT: 3.5, hold: false, smokeT: 0, warned: 0, say, runs: 0 };
+  GS.RUN.chase.stands = setStands(path, block, far); // (where it can be run down: rundown.js)
+  for (const c of cars) c.hasAlarm = false; // (and only the one that's wanted will scream)
   banner(`Night ${GS.wave}`, 'Ride to the bridge · something big heard the truck', true, 3);
   return true;
 }
@@ -65,7 +70,9 @@ export function chaseSpeedK(T) {
   const C = GS.RUN.chase;
   if (!C) return 1;
   if (T.stall || C.hold) return 0;
-  return 0.82 * (0.62 + 0.38 * clamp(T.hp / T.max, 0, 1)); // (loaded, and on a road it doesn't know: not flat out)
+  const K = stand(),
+    near = K && C.front && !C.ram ? clamp((K.s + 6 - T.ride.s) / 110, 0.12, 1) : 1; // (he brakes for it, stood in the road)
+  return near * 0.82 * (0.62 + 0.38 * clamp(T.hp / T.max, 0, 1)); // (loaded, and on a road it doesn't know: not flat out)
 }
 // one frame of the chase, from the ride (journey.js)
 export function tickChase(dt, T, r) {
@@ -105,9 +112,18 @@ export function tickChase(dt, T, r) {
     C.toldShoot = true;
     showStreak('Shoot what it throws', 'Hit it in the air, before it hits the truck', true);
   }
-  // at the end of the road it gets round in front of you: the truck can't get past it
-  if (e && !C.hold && r.s > r.path.len - CHASE.hold) {
-    C.hold = true;
+  if (C.body) C.down = C.body;
+  if (C.body && tickTumble(C.body, dt))
+    C.body = null; // (killed by the truck: it goes on over till it's done)
+  else if (C.body) (C.body.x += C.body.tum.vx * dt), (C.body.y += C.body.tum.vy * dt);
+  // it gets round in front and stands in the way, and there's a car there to be rid of it with (rundown.js). On a road
+  // with no room for any, it does it once, at the end: the truck can't get past it
+  const held = C.hold,
+    down = C.down || (e && e.tum ? e : null);
+  if (down) shoulder(down, T, dt);
+  tickStands(dt, T, r, e, C.say);
+  if (e && !stand() && r.s > r.path.len - CHASE.hold) C.hold = C.front = true;
+  if (C.hold && !held && !stand()) {
     showStreak('It blocks the road', 'The truck can’t pass · kill it', true);
   }
   // the roadblock's fuel drum: shot, it blows the wrecks clear
@@ -247,9 +263,9 @@ export function chaseTarget(e) {
     C = GS.RUN.chase;
   if (!r || !C) return null;
   const ph = e.ph || 0,
-    gap = C.hold ? 0 : r.v < 70 || T.stall ? 30 : CHASE.gap[Math.min(2, ph)];
+    gap = C.front ? 0 : r.v < 70 || T.stall ? 30 : CHASE.gap[Math.min(2, ph)];
   let tx, ty;
-  if (C.hold) {
+  if (C.front) {
     const c = Math.cos(T.a),
       s = Math.sin(T.a),
       u = (e.x - T.x) * c + (e.y - T.y) * s,
@@ -261,14 +277,19 @@ export function chaseTarget(e) {
       tx = T.x + c * u2 - s * w2;
       ty = T.y + s * u2 + c * w2;
     } // round the side of it, not through it
-    else [tx, ty] = along(r.path, Math.min(r.path.len, r.s + TLH + 40)); // up to the bumper: near enough to bring the
-    // sign down on the cab (bosses.js), not stood off it out of reach of everything it has
+    else {
+      const K = stand(),
+        o = K ? 22 : 0; // (to the far side of the road from the car: it isn't to stand in the way of the shot)
+      [tx, ty] = along(r.path, Math.min(r.path.len, r.s + TLH + 40)); // up to the bumper: near enough to bring the
+      // sign down on the cab (bosses.js), not stood off it out of reach of everything it has
+      if (K) (tx -= K.nx * o), (ty -= K.ny * o);
+    }
   } else if (r.s - TLH - gap > 0) [tx, ty] = along(r.path, r.s - TLH - gap);
   else {
     tx = T.x - Math.cos(T.a) * (TLH + gap);
     ty = T.y - Math.sin(T.a) * (TLH + gap);
   }
-  if (e.weaveT > GS.time && !C.hold && !T.stall) {
+  if (e.weaveT > GS.time && !C.front && !T.stall) {
     const w = Math.sin(GS.time * 2.6 + e.id) * 58;
     tx += -Math.sin(T.a) * w;
     ty += Math.cos(T.a) * w;
@@ -281,7 +302,7 @@ export function chaseTarget(e) {
     v: T.stall || C.hold ? 0 : r.v,
     near: d2(e.x, e.y, T.x, T.y) < (TLH + 55) ** 2,
     D: Math.hypot(T.x - e.x, T.y - e.y),
-    front: C.hold,
+    front: !!C.front,
   };
 }
 // the angle to throw at from (x, y), at speed v, to meet the truck: where it'll be on the road by then, bends and all
@@ -289,7 +310,7 @@ export function chaseLead(x, y, v) {
   const T = GS.truck,
     r = T && T.ride;
   if (!r) return 0;
-  const sp = T.stall || (GS.RUN.chase && GS.RUN.chase.hold) ? 0 : r.v;
+  const sp = T.stall || (GS.RUN.chase && GS.RUN.chase.hold) ? 0 : Math.max(0, r.v);
   let px = T.x,
     py = T.y;
   for (let i = 0; i < 3; i++) {

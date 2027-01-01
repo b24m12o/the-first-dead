@@ -40,6 +40,7 @@ import { blockPt, carHalf, flow, los, query, reachPt, solidPt, wreckPose } from 
 import { STOPS, stopAt } from './route.js';
 import { deedCans, deedSteel } from './deeds.js';
 import { spanStays } from './drawbridge.js';
+import { parkCars, ramDrive } from './rundown.js';
 import { CHASE, chaseSpeedK, chaseStop, endChase, startChase, tickChase } from './chase.js';
 import { muzzleOf } from '../actors/player-weapons.js';
 import { CAN_MID, carTop, pickTurn, pourU, slerpR } from '../render/fig3d.js';
@@ -277,6 +278,14 @@ function driverSay(T, kind) {
   D.said[kind] = true;
   npcSay(D, 'Pdriver', L[Math.floor(Math.random() * L.length)], 0.3);
 }
+// and on the road, out of the cab's window (chase.js, rundown.js): each thing once
+const driverShout = (T, kind) => {
+  const D = T.driver,
+    L = DRIVER.lines[kind];
+  if (!D || !L || D.said[kind]) return;
+  D.said[kind] = true;
+  npcSay(D, 'Pdriver', L[Math.floor(Math.random() * L.length)], 0.15);
+};
 function driverTick(T, P, dt) {
   const D = T.driver;
   if (!D || D.in || !T.garage || !T.garage.open) return;
@@ -985,7 +994,11 @@ export function jumpDown(T) {
   P.ant.y = P.y;
   dust(P.x, P.y, 6, 60, 1, 0.8);
   sfx.thump(P.x, P.y);
-  if (B) B.chase = false; // (no truck to run after: the street fight, sign, charges, alarms and all)
+  if (B) {
+    B.chase = false; // (no truck to run after: the street fight, sign, charges, alarms and all)
+    for (const c of cars) if (!c.spent) c.held = false;
+    for (const c of cars) if (!c.burnt && !c.police && !c.dead && !c.alarmUsed) c.hasAlarm = true;
+  }
 }
 // one frame of climbing aboard; true when he's at the gun and it can go
 function climbTick(T, P, dt) {
@@ -1499,7 +1512,6 @@ function startRide(T) {
   P.inv = 1e9;
   P.vx = P.vy = 0;
   honk(0.6);
-  const chase = startChase(T); // (the place's last night is the ride: chase.js)
   GS.streakQ = GS.streakQ.filter(q => !/^The truck|truck is running|truck is here/i.test(q[0]));
   if (GS.streakCur && /truck/i.test(GS.streakCur[0])) GS.streakT = 0; // "the truck is here" is done with; other news waits
   GS.meta.tips = GS.meta.tips || {};
@@ -1525,7 +1537,14 @@ function startRide(T) {
     // within a car's length of their middle, 36-43 px off on the quarry's road). Not another pair somewhere else
     // while these vanish and stay solid where they stood
   } else if (r.path.len > 1100 && !GS.blockade) r.block = blockOn(r.path); // no plan for this place: one now
-  if (chase && !r.block && r.path.len > 900) r.block = blockOn(r.path); // (chased, there's always one in the way)
+  const chase = startChase(
+    T,
+    r.path,
+    r.block,
+    (x, y) => offView(x, y, 120),
+    k => driverShout(T, k)
+  ); // (the place's last night is the ride: chase.js)
+  if (chase && !r.block && r.path.len > 900 && !GS.RUN.chase.stands.length) r.block = blockOn(r.path); // (chased, there's always one in the way)
   if (chase && r.block) {
     // a fuel drum in the gap between the wrecks, just beyond them: shot from the roof, it blows them clear (chase.js)
     const B = r.block,
@@ -1613,6 +1632,10 @@ export function planBlockade() {
   if (!GARAGE || !GS.RUN || !GS.RUN.journey) return void (GS.blockade = false);
   const G = GARAGE,
     path = ridePath({ x: G.tx, y: (G.y + G.h) * TILE + 24 + TL / 2, a: Math.PI / 2 });
+  layBlockade(path);
+  if (chaseStop()) parkCars(path, GS.blockade || null); // (and the cars it'll be run down by: rundown.js)
+}
+function layBlockade(path) {
   // solid where the wrecks stand, but never sealing anything off: where they'd cut a part of the place away (a road
   // between walls) they go somewhere else along the way out, where there's a way round them. Only if there's nowhere
   // does the solid part shrink toward the middle of the road
@@ -1772,12 +1795,15 @@ function tickRide(dt, onLeave) {
   r.v = r.v ?? 0;
   r.v += (vw - r.v) * damp(vw < r.v ? 3 : 0.9, dt);
   let v = r.v;
-  if (B && r.s > blockAt - 220) v = r.v = Math.min(v, 30 + (blockAt - r.s) * 0.6); // he brakes for it
-  if (B && B.on)
+  const ram = GS.RUN.chase && P.ride && ramDrive(dt, T, r, honk); // (backing up, and over it: rundown.js)
+  if (ram) v = r.v;
+  else if (B && r.s > blockAt - 220) v = r.v = Math.min(v, 30 + (blockAt - r.s) * 0.6); // he brakes for it
+  if (ram);
+  else if (B && B.on)
     r.s += clamp(blockAt - r.s, -40 * dt, 60 * dt); // against them, and on with them as they give
   else r.s = Math.min(r.s + Math.max(0, v) * dt, Math.max(r.s, blockAt));
   let back = 0;
-  if (B && (B.on || r.s >= blockAt - 0.5)) {
+  if (B && !ram && (B.on || r.s >= blockAt - 0.5)) {
     v = r.v = 0;
     if (!B.on) {
       B.on = true;
@@ -1853,7 +1879,8 @@ function tickRide(dt, onLeave) {
     T.x = lerp(p0[0], r.rear[0] + (dx / d) * AXR, k);
     T.y = lerp(p0[1], r.rear[1] + (dy / d) * AXR, k);
   } // the front wheels on the road, the back ones dragged after them along the line between
-  diesel(T, P, dt, 1.6);
+  diesel(T, P, dt, ram ? 2.4 : 1.6);
+  if (T.driver) [T.driver.x, T.driver.y] = [T.x + Math.cos(T.a) * CAB.u, T.y + Math.sin(T.a) * CAB.u]; // (in the cab: where he's heard from)
   // whatever stands in the road ahead goes under the bumper or is thrown aside
   if (v > 30) {
     const fx = T.x + Math.cos(T.a) * (TL / 2 - 6),

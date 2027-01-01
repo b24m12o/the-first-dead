@@ -456,3 +456,60 @@ window.__bot2 = () => {
       }
   };
 }
+
+// Roadkill on foot (actors/stuck.js): bullets hardly hurt him till he's stuck in a car. One with an alarm in it, shot; or a
+// car kept between him and you, for him to charge into. Then him, from up close
+{
+  const b2 = window.__bot2;
+  window.__bot2 = () => {
+    b2();
+    const p = GS.P,
+      q = GS.boss;
+    if (
+      !p ||
+      p.ride ||
+      GS.state !== 'play' ||
+      !q ||
+      q.dead ||
+      q.btype !== 'roadkill' ||
+      !(q.st === 'stuck' || rkHard(q))
+    )
+      return;
+    const near = GS.warns.some(w => w.k !== 'friend' && (w.lane || Math.hypot(w.x - p.x, w.y - p.y) < w.r + 40)),
+      D = Math.hypot(q.x - p.x, q.y - p.y) || 1,
+      go = (x, y) => {
+        const dx = x - p.x,
+          dy = y - p.y,
+          l = Math.hypot(dx, dy) || 1;
+        if (l < 14) return void (pad.lx = pad.ly = 0);
+        for (const r of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1]) {
+          const c = Math.cos(r),
+            s = Math.sin(r),
+            bx = (dx * c - dy * s) / l,
+            by = (dx * s + dy * c) / l;
+          if (!solidPt(p.x + bx * 30, p.y + by * 30) && !solidPt(p.x + bx * 16, p.y + by * 16)) return void ((pad.lx = bx), (pad.ly = by)); // prettier-ignore
+        }
+      },
+      aim = o => {
+        pad.rx = (o.x - p.x) / 220;
+        pad.ry = (o.y - p.y) / 220;
+        pad.fire = true;
+      };
+    if (q.st === 'stuck') {
+      aim(q);
+      if (!near) go(q.x + ((p.x - q.x) / D) * 120, q.y + ((p.y - q.y) / D) * 120);
+      return __kmApply();
+    }
+    if (near || q.st !== 'move') return;
+    const L = cars
+        .filter(c => baitCar(c) && Math.hypot(c.x - p.x, c.y - p.y) < 400)
+        .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)),
+      a = L.find(
+        c => c.hasAlarm && !c.alarmUsed && Math.hypot(c.x - p.x, c.y - p.y) > 90 && los(p.x, p.y, c.x, c.y, c)
+      ),
+      c = L[0];
+    if (a && !(q.baitT > 0) && !cars.some(c => c.alarm > 0 && !c.spent)) aim(a);
+    else if (c) go(c.x + ((c.x - q.x) / Math.hypot(c.x - q.x, c.y - q.y)) * 85, c.y + ((c.y - q.y) / Math.hypot(c.x - q.x, c.y - q.y)) * 85); // prettier-ignore
+    __kmApply();
+  };
+}

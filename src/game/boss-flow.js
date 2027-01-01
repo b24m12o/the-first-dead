@@ -1499,7 +1499,16 @@ export function arenaPhase(e, ph, skip) {
   } // it feeds on the grid: first the block goes dark, then the lights all over town start to stutter
   else if (bt === 'roadkill') {
     const dd = c => d2(c.x, c.y, GS.P.x, GS.P.y),
-      pool2 = cars.filter(c => !c.dead && !c.fire && !c.burnt && dd(c) > (260 * GK) ** 2 && dd(c) < (900 * GK) ** 2);
+      pool2 = cars.filter(
+        c =>
+          !c.dead &&
+          !c.fire &&
+          !c.burnt &&
+          !(c.hasAlarm && !c.alarmUsed) &&
+          !c.road &&
+          dd(c) > (260 * GK) ** 2 &&
+          dd(c) < (900 * GK) ** 2
+      );
     for (let i = 0; i < (ph === 1 ? 1 : 3) && pool2.length; i++) {
       const c = pool2.splice(randi(0, pool2.length - 1), 1)[0];
       GS.later.push({
@@ -1514,7 +1523,7 @@ export function arenaPhase(e, ph, skip) {
         },
       });
     }
-  } // Route 9 starts burning: the wrecks catch, one, then three more
+  } // Route 9 starts burning: the wrecks catch, one, then three more (not one with an alarm in it still: that's for it)
   else if (bt === 'grave') {
     if (ph === 1) {
       GS.FOGBT = 1;

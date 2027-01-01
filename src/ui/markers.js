@@ -36,6 +36,7 @@ import { kn } from '../core/binds.js';
 import { mouse } from '../core/input.js';
 import { cabDoors } from '../game/cab.js';
 import { riding, truckCans, wayOut } from '../game/journey.js';
+import { baitMark } from '../game/rundown.js';
 export function drawObjectiveGlow() {
   for (const c of truckCans()) quad(R.glow, c.x, c.y, 0, 0.6, 0.6, 0, 0, 0, 1, 0.6, 0.4, 0.1, 0);
   if (GS.evac)
@@ -151,6 +152,10 @@ export function markerList() {
   if (GS.evac && GS.evac.ride)
     for (const g of GS.evac.ride.groups)
       if (g.on && !g.done) m.push({ x: g.x, y: g.y, col: '#bff4ff', label: 'SURVIVORS' }); // under attack below you
+  {
+    const c = baitMark(); // the car to run Roadkill down by: shoot it
+    if (c) m.push({ x: c.x, y: c.y, col: '#ffcf3a', label: 'SHOOT THE CAR', ring: 40 });
+  }
   for (const b of GS.buddies)
     if (
       b.down > 0 &&
@@ -591,6 +596,33 @@ export function drawMarkersUI(toS) {
     if (bx > 0 && by > 0 && bx < VW && by < VH) {
       if (mk.far) continue; // (only which way it is: in view, it speaks for itself)
       // (over the head, not on it: a figure stands about 23 units tall, the label sat at 14 and hid the face)
+      if (mk.ring) {
+        // a ring round it, drawing in on it again and again, and its words bigger: it's wanted now
+        const k = TS(),
+          u = (GS.time * 1.4) % 1,
+          R0 = mk.ring * ZOOM;
+        ui.strokeStyle = mk.col;
+        ui.lineWidth = 2.5 * k;
+        ui.globalAlpha = 0.9;
+        ui.setLineDash([9 * k, 6 * k]);
+        ui.beginPath();
+        ui.arc(bx, by, R0, 0, Math.PI * 2);
+        ui.stroke();
+        ui.setLineDash([]);
+        ui.globalAlpha = 0.7 * u;
+        ui.beginPath();
+        ui.arc(bx, by, R0 * (1.6 - 0.6 * u), 0, Math.PI * 2);
+        ui.stroke();
+        ui.globalAlpha = 1;
+        ui.font = `700 ${15 * k}px "JetBrains Mono", monospace`;
+        ui.lineWidth = 4;
+        ui.strokeStyle = 'rgba(20,24,29,0.9)';
+        const [x, y] = safeLabel(mk.label, bx, by - R0 - 12 * k);
+        ui.strokeText(mk.label, x, y);
+        ui.fillStyle = mk.col;
+        ui.fillText(mk.label, x, y);
+        continue;
+      }
       const lab = mk.on || mk.label, // (in view, some say what to do with them)
         [lx2, ly2] = safeLabel(lab, bx, by - (mk.low ? 30 : 80) * GK * ZOOM); // (a thing lying on the ground: just over it)
       if (mk.f > 0) {
@@ -634,7 +666,7 @@ export function drawMarkersUI(toS) {
   const talk = GS.P && GS.P.say ? [GS.P, ...GS.buddies] : GS.buddies.slice(),
     drv = GS.truck && GS.truck.driver;
   if (riding() && GS.truck.bud) talk.push(...GS.truck.bud.filter(b => b.say)); // your people, in the cab
-  if (drv && drv.say && !drv.in) talk.push(drv); // the driver in the garage talks too
+  if (drv && drv.say && (!drv.in || riding())) talk.push(drv); // the driver talks too, in the garage and out of his cab
   for (const e of GS.enemies) if (e.say && !e.dead) talk.push(e); // and one of yours who has turned
   // what they just said, over their head for a moment (and what you did, over yours). Two people side by side talking
   // at once: the one who spoke first keeps its place, the later line sits above it rather than printed over it
@@ -652,7 +684,7 @@ export function drawMarkersUI(toS) {
     const t = s.say.txt,
       hw = ui.measureText(t).width / 2 + 8,
       x = clamp(qx, hw, VW - hw); // never cut off at the screen's edge
-    let y = qy - 88 * GK * ZOOM; // (above the head: it sat across it, and across you when they stood by you)
+    let y = Math.max(qy - 88 * GK * ZOOM, s === drv ? 150 : 0); // (above the head: it sat across it, and across you when they stood by you)
     for (let k = 0; k < 6 && placed.some(q => Math.abs(q.x - x) < q.hw + hw && Math.abs(q.y - y) < lh); k++)
       y = Math.min(...placed.filter(q => Math.abs(q.x - x) < q.hw + hw && Math.abs(q.y - y) < lh).map(q => q.y)) - lh;
     placed.push({ x, y, hw });

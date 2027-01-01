@@ -105,7 +105,8 @@ export async function run(b) {
       for (let i = 0; i < 60 * 8 && !B.sign; i++) { T.hp = T.max; fr(); if (B.st === 'act' && B.act === 'pull') pulled = true; }
       o.edge = pulled && B.sign; o.edgeT = +(GS.time - t0).toFixed(1); }
     // the end of the road: in front of it, slams every 3 s for 12
-    T.ride.s = Math.max(T.ride.s, T.ride.path.len - CHASE.hold + 5);
+    for (const k of C.stands.slice(0, -1)) k.done = true; // (the last place it blocks the road: rundown.js)
+    T.ride.s = C.stands.length ? C.stands.at(-1).s - 4 : T.ride.path.len - CHASE.hold + 5;
     const hits = []; let hp0 = T.hp = T.max;
     for (let i = 0; i < 60 * 14; i++) { fr(); if (T.hp < hp0) { hits.push([+GS.time.toFixed(2), +(hp0 - T.hp).toFixed(1)]); } hp0 = T.hp; if (T.stall) break; }
     o.hits = hits;

@@ -108,5 +108,11 @@ export const DRIVER = {
       "She's running! Get in the back. The gun up there is yours.",
       "That's her! Climb in the back and keep them off us.",
     ],
+    // on the road, with Roadkill after the truck (game/rundown.js)
+    block: ["It's in the road! Shoot that car, set the alarm off!"],
+    ram: ["It's stuck in there! Hold on, I'm running it over!"],
+    again: ['There it is again! Hit the next car!'],
+    last: ["That's twice. One more and it stays down!"],
+    flat: ["Ha! Now that's roadkill!"],
   },
 };
