@@ -9,7 +9,7 @@ const rules = {
   'no-constant-condition': ['warn', { checkLoops: false }],
 };
 export default [
-  { ignores: ['dist/', 'build/', 'assets/', 'node_modules/', 'tests/bot/', 'tests/lib/hooks.js'] },
+  { ignores: ['dist/', 'build/', 'assets/', 'node_modules/', 'tests/bot/', 'tests/lib/hooks.js', 'tools/sim/*.js'] },
   js.configs.recommended,
   {
     files: ['src/**/*.js', 'tools/fps/*.js'],

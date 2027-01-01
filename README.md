@@ -85,6 +85,21 @@ node tools/sim/sim.mjs --runs 40 --out /tmp/sim/base.jsonl
 node tools/sim/report.mjs /tmp/sim/base.jsonl
 ```
 
+## Test players
+
+`tools/sim/playtest.mjs` plays the fifteen nights as somebody new to it, somebody who's played a while and somebody
+good (`players.js`): they see only what's on the screen and that a little late, miss with the mouse, overlook warnings,
+do the night's job, and when a night is lost they try it again from its dawn. Where they died, waited, got stuck and lost
+the job is written down (`notes.js`), and `findings.mjs` puts it together; `--night 8` lists that night's deaths.
+`look.mjs` takes screenshots of a first time through, one whenever the game says something new. Nothing of it is in the
+build. A run takes four to seven minutes, three or four at once.
+
+```sh
+node tools/sim/playtest.mjs --runs 8 --skill new,okay,good --par 3 --out /tmp/sim/play.jsonl
+node tools/sim/findings.mjs /tmp/sim/play.jsonl
+node tools/sim/look.mjs --from 1 --to 3 --out /tmp/sim/look
+```
+
 ## Check
 
 ```sh
