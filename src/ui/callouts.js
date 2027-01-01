@@ -184,6 +184,8 @@ export function dropStreak(re) {
 const FIGHT_BIG = new Set([
   "They didn't make it",
   'It is stuck',
+  'His fire is out',
+  'He is burning again', // (the Fire Chief: when to shoot him, and when to go for the hose)
   'Scream stopped',
   'Grabbed',
   'They saw you',
@@ -233,9 +235,9 @@ let lineT = 0,
   line = null;
 // what was said about a boss's fight goes with the boss: "It is stunned · Shoot now" stood over its body
 const bossUp = () => !!GS.boss && !GS.boss.dead,
-  stale = q => q.boss && !q.keep && !bossUp();
+  stale = q => (q.boss && !q.keep && !bossUp()) || (!!q.valid && !q.valid()); // (valid: for as long as it's so)
 const lineUp = () => !!line && $('ticker').classList.contains('show');
-export function ticker(t, sub) {
+export function ticker(t, sub, valid) {
   if (!$('ticker')) return;
   const n = String(t).length + String(sub || '').length,
     low = LINE_LOW.test(t),
@@ -243,6 +245,7 @@ export function ticker(t, sub) {
     e = {
       t,
       sub,
+      valid,
       low,
       keep: !sub,
       at: GS.time,
@@ -320,7 +323,7 @@ export function showStreak(t, sub, urgent = STREAK_URGENT[t], valid = null) {
     if (FIGHT_QUIET.has(t) && t !== 'Here they come') return;
   }
   if ((inFight() || (GS.evac && !GS.P.ride)) && !FIGHT_BIG.has(t) && !YOURS.test(t)) {
-    if (!FIGHT_QUIET.has(t)) ticker(t, sub);
+    if (!FIGHT_QUIET.has(t)) ticker(t, sub, valid);
     return;
   }
   if (GS.state === 'play' && GS.nightDone && GS.wave > 0 && !urgent && !GS.evac && !GS.P.ride && !YOURS.test(t))

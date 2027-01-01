@@ -311,11 +311,17 @@ export function wheelRelease() {
   WHEEL.open = false;
   WHEEL.ax = WHEEL.ay = undefined;
   if (GS.state !== 'play' || !GS.P) return;
+  const id = was ? WHEEL_SLOTS[sel] : null,
+    H = GS.P.hose;
+  // (the fire hose in your hands: a tap, or the wheel with nothing else picked on it, puts it down: game/hose.js)
+  if (H && (!id || id === GS.P.gun)) {
+    H.drop = true;
+    return;
+  }
   if (!was) {
     quickSwap();
     return;
   }
-  const id = WHEEL_SLOTS[sel];
   if (!id) return;
   if (isTrap(id)) selectTrap(id);
   else if (GS.P.owned.includes(id) && id !== GS.P.gun && hasAmmo(id)) switchGun(id);

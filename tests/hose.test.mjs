@@ -36,8 +36,8 @@ export async function run(b) {
     take(); const dr = { x: P.x + 120, y: P.y, tx: 0, ty: 0, ph: 0 }; fires.push(dr); to = [dr.x, dr.y]; fire = true; go(1); out.drum = drumLit(dr); fire = false; go(27); out.drumBack = drumLit(dr); fires.pop();
     // its pressure
     take(); to = [P.x + 200, P.y]; fire = true; go(9.5); out.low = +GS.hose.press.toFixed(2); fire = false; go(7.5); out.back = +GS.hose.press.toFixed(2);
-    // the hydrant shot open: next to nothing comes out of the hose, and it says why
-    take(); burstHydrant(GS.hose.tap); fire = true; go(0.5); GS.state = 'play'; GS.nightLive = true; GS.nightDone = false; out.tap = [GS.hose.jet.length ? GS.hose.jet[0].k : 1, markerList().some(m => /NO WATER/.test(m.label || ''))]; fire = false; GS.hose.tap.jet = 0;
+    // the hydrant shot open: the hose runs as it did
+    take(); const tap = GS.decor.find(d => d.kind === 'hydrant' && Math.hypot(d.x - GS.hose.x, d.y - GS.hose.y) < 400); burstHydrant(tap); fire = true; go(0.5); GS.state = 'play'; GS.nightLive = true; GS.nightDone = false; out.tap = [tap.jet > 0, GS.hose.jet.length ? GS.hose.jet[0].k : 0]; fire = false; tap.jet = 0;
     // the Chief: out, and no fire of his while he is; then alight again
     take(); const E = makeEnemy('queen', P.x + 220, P.y - 10); E.btype = 'chief'; E.emerge = 1; E.hp = E.maxHp * 0.3; E.ph = 2; const hp0 = E.hp; let t = 0;
     fire = true; go(6, () => { to = [E.x, E.y - 6]; E.x += (P.x + 220 - E.x) * 0.2; E.y += (P.y - 10 - E.y) * 0.2; if (!chiefOut(E)) t += 1 / 60; else fire = false; }); out.soak = +t.toFixed(1); out.out = chiefOut(E); out.took = hp0 - E.hp > 0; out.knelt = E.stunT !== undefined;
@@ -46,6 +46,8 @@ export async function run(b) {
     take(); keys.add('d'); to = [P.x + 900, P.y]; let far = 0; go(7, () => { to = [P.x + 200, P.y]; far = Math.max(far, Math.hypot(P.x - GS.hose.x, P.y - GS.hose.y)); }); keys.clear(); out.far = Math.round(far); out.still = GS.hose.on; out.str = Math.max(...GS.hose.pts.map((p, i, a) => (i ? Math.hypot(p.x - a[i - 1].x, p.y - a[i - 1].y) : 0)));
     P.dashT = 0.2; go(0.1); out.rolled = GS.hose.on; const at = [GS.hose.nx, GS.hose.ny]; keys.add('a'); go(1); keys.clear(); out.lies = Math.hypot(GS.hose.nx - at[0], GS.hose.ny - at[1]);
     take(); P.owned = ['pistol', 'rifle']; P.ammo.rifle = 90; P.mag.rifle = 30; switchGun('rifle'); go(0.1); out.swapped = GS.hose.on;
+    // the wheel's key: how to is said under you, one tap and it's down, and it stays down till you've stepped off it
+    take(); GS.state = 'play'; GS.nightLive = true; GS.nightDone = false; out.how = markerList().some(m => /DROP THE HOSE/.test(m.label || '')); const gun0 = P.gun; WHEEL.held = 'kbm'; wheelRelease(); go(0.1); out.key = [GS.hose.on, P.gun === gun0]; go(2); out.stays = GS.hose.on; put(GS.hose.nx - 90, GS.hose.ny); go(0.2); put(GS.hose.nx, GS.hose.ny); go(1); out.retake = GS.hose.on;
     fresh(); put(GS.hose.nx - 80, GS.hose.ny); go(0.1); GS.state = 'play'; GS.nightLive = true; GS.nightDone = false; out.label = markerList().map(m => m.label).filter(l => /HOSE/.test(l));
     return JSON.stringify(out);
   })()`)
@@ -60,7 +62,7 @@ export async function run(b) {
   check(o.pool[0] > 0 && !o.pool[1] && o.body, 'fire goes out', `${o.pool} ${o.body}`);
   check(o.drum === 0 && o.drumBack === 1, 'a drum too, for a while', `${o.drum} ${o.drumBack}`);
   check(o.low < 0.05 && o.back > 0.95, 'its pressure runs down and comes back', `${o.low} ${o.back}`);
-  check(o.tap[0] < 0.2 && o.tap[1], 'nothing in it with its hydrant shot open', o.tap.join());
+  check(o.tap[0] && o.tap[1] > 0.9, 'its hydrant shot open, it still runs', o.tap.join());
   check(o.out && o.soak < 4 && o.took, 'it puts the Fire Chief out', `${o.soak} s`);
   check(!o.lit && o.again > 12 && o.again < 27, 'who has no fire till he’s alight again', `${o.lit} ${o.again} s`);
   check(o.far > 500 && o.far < 630 && o.still && o.str < 26, 'it reaches so far', `${o.far} ${o.str}`);
@@ -68,6 +70,11 @@ export async function run(b) {
     !o.rolled && !o.swapped && o.lies < 1,
     'a roll or another gun drops it, and it lies there',
     `${o.rolled} ${o.swapped}`
+  );
+  check(
+    o.how && !o.key[0] && o.key[1] && !o.stays && o.retake,
+    'the wheel’s key puts it down, as it says, and it stays down till you step off it',
+    JSON.stringify([o.how, o.key, o.stays, o.retake])
   );
   check(o.label.length === 1, 'near it, it says what to do', o.label.join());
   check(!errs.length, 'no errors', errs.join(' | ').slice(0, 300));
