@@ -6,7 +6,7 @@
 //   node tools/sim/findings.mjs /tmp/sim/play.jsonl
 // --seed N the first run's seed (a run plays out the same from the same seed), --par N how many at once, --until N stop
 // after that night, --verbose each night as it ends, --most N tries at a night before it's seen through without dying (6), --setup "GS.meta..."
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { browser, openGame, testPage, ROOT } from '../../tests/lib/harness.mjs';
 import { RUN } from '../../tests/campaign.test.mjs';
@@ -23,8 +23,14 @@ const RUNS = +arg('runs', 4),
   MOST = +arg('most', 6),
   OUT = arg('out', '/tmp/sim/play.jsonl'),
   SETUP = arg('setup', ''),
-  FROM = +arg('from', 1), // start at this night, from the dawns in --saves (look.mjs --save writes them)
-  SAVES = FROM > 1 ? JSON.parse(readFileSync(arg('saves', ''), 'utf8')) : null;
+  KEEP = arg('keep', ''), // and the dawns of each run, in this folder, a file for each
+  FROM = +arg('from', 1), // start at this night, from the dawns in --saves (look.mjs --save writes them; or a --keep folder: each skill from its own)
+  AT = FROM > 1 ? arg('saves', '') : '',
+  DIR = AT && statSync(AT).isDirectory() ? readdirSync(AT).sort() : null,
+  dawns = (skill, seed) => {
+    const L = DIR && DIR.filter(f => f.startsWith(skill + '-'));
+    return JSON.parse(readFileSync(L ? join(AT, L[seed % L.length]) : AT, 'utf8'));
+  };
 mkdirSync(dirname(OUT), { recursive: true });
 
 // distances in the game's units (20 to the metre), times in seconds
@@ -80,7 +86,8 @@ async function one(b, skill, seed) {
     await ev(bot() + ';0');
     await ev('window.__skills = true; 1');
     await ev(js('players.js'));
-    if (FROM > 1) await ev(`store.set('rr_run', ${JSON.stringify(SAVES[FROM - 1])}); GS.state = 'menu'; menuInit(); continueRun(); 1`); // prettier-ignore
+    if (FROM > 1) await ev(`store.set('rr_run', ${JSON.stringify(dawns(skill, seed)[FROM - 1])}); GS.state = 'menu'; menuInit(); continueRun(); 1`); // prettier-ignore
+    if (KEEP) await ev(`window.__saves = {}; { const s0 = saveRun; saveRun = function () { const r = s0.apply(this, arguments); if (GS.nightDone) __saves[GS.wave] = JSON.stringify(runData()); return r; }; } 1`); // prettier-ignore
     if (UNTIL < 99) await ev(`window.__hook = () => (GS.wave > ${UNTIL} ? 'stop' : 0); 1`);
     let r = {},
       broke = '';
@@ -94,6 +101,7 @@ async function one(b, skill, seed) {
       slips = JSON.parse(await ev('JSON.stringify(window.__slips || [])'));
     const line = { skill, seed, hero, end: r.end || 'broke', wave: r.wave ?? notes.tries.at(-1)?.w, T: r.T ?? 0, brk, slips, errs: errs.slice(0, 3), wall: Math.round((Date.now() - t0) / 1000), ...notes }; // prettier-ignore
     appendFileSync(OUT, JSON.stringify(line) + '\n');
+    if (KEEP) writeFileSync(join(KEEP, `${skill}-${seed}.json`), await ev('JSON.stringify(window.__saves)'));
     return line;
   } finally {
     await pg.close();
@@ -102,6 +110,7 @@ async function one(b, skill, seed) {
 
 if (process.argv[1].endsWith('playtest.mjs')) {
   await testPage();
+  if (KEEP) mkdirSync(KEEP, { recursive: true });
   const todo = [],
     t0 = Date.now();
   for (let i = 0; i < RUNS; i++) for (const s of SKILL) todo.push([s, SEED + i]);

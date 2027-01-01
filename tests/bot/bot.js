@@ -393,7 +393,7 @@ window.__bot2 = () => {
         .filter(o => !o.filled && !o.sinks)
         .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)),
       // (walking at a wall on the way to one, and getting nowhere: to another for a while)
-      o = L[GS.time < at.till ? at.k % L.length : 0];
+      o = GS.time < at.till ? L[at.k % L.length] : pitUse(); // (the one that's marked)
     if (!o) return;
     if (GS.time - at.t > 4 || GS.time < at.t) {
       if (GS.time - at.t < 5 && Math.hypot(p.x - at.x, p.y - at.y) < 40 && Math.hypot(o.x - p.x, o.y - p.y) > 200) {
@@ -617,7 +617,7 @@ window.__bot2 = () => {
           dy = y - p.y;
         const l = Math.hypot(dx, dy) || 1;
         if (l < 9) return void (pad.lx = pad.ly = 0);
-        ((dx /= l), (dy /= l));
+        (dx /= l), (dy /= l);
         if (dq < clear && l > 30) {
           // (round him, not through)
           const k = (clear - dq) / 60,
@@ -673,7 +673,8 @@ window.__bot2 = () => {
       b = side(bx, by);
     if (Math.abs(s) < 70 || s * b < 0) q.botRound = 0;
     else if (Math.abs(s) > Math.abs(b) - 10 || Math.hypot(p.x - bx, p.y - by) < 30) q.botRound = 1;
-    if (q.botRound) go((d.x + SCAN.x) / 2 - (ly / l) * 190 * Math.sign(b), (d.y + SCAN.y) / 2 + (lx / l) * 190 * Math.sign(b)); // prettier-ignore
+    if (q.botRound)
+      go((d.x + SCAN.x) / 2 - (ly / l) * 190 * Math.sign(b), (d.y + SCAN.y) / 2 + (lx / l) * 190 * Math.sign(b)); // prettier-ignore
     else round(bx, by);
     __kmApply();
   };

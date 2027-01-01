@@ -100,6 +100,9 @@ node tools/sim/findings.mjs /tmp/sim/play.jsonl
 node tools/sim/look.mjs --from 1 --to 3 --out /tmp/sim/look
 ```
 
+`--keep DIR` keeps every dawn of those runs; `--from 15 --saves DIR` then plays one night again and again, each time with
+what somebody that good had by then (`--until 13` stops after a night).
+
 ## Check
 
 ```sh
