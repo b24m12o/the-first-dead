@@ -52,12 +52,31 @@ export function markFallen(s, far) {
   out().push({ nm: s.nm, tr: s.tr, hv: s.hv || null, vo: s.vo, lk: wearOf(s), w: GS.wave, at: placeName() });
   if (!far) s.turnT = TURN.lie;
 }
+// one of the people in the siege house (game/siege.js): nobody you knew, so there's no name to it, and nobody left
+// behind for the last night; but they lie there and get up like any other. The one who'd have stayed with you has a name
+export function markStray(s) {
+  s.gone = true;
+  s.fellT = GS.time;
+  s.fellW = GS.wave;
+  s.hp = s.strideAmp = s.hitT = 0; // (the flare of the blow goes out with them: nothing ticks it on a body)
+  s.win = s.tgt = null;
+  if (s.nm && !GS.RUN.practice) {
+    (GS.RUN.lost = GS.RUN.lost || []).push(s.nm);
+    s.tr = s.bud.tr;
+    markFallen(s, false);
+  } else s.who = { nm: '', stray: true, hv: null, vo: s.vo, lk: wearOf(s) };
+  s.turnT = TURN.lie;
+  GS.fallen.push(s);
+  if (GS.fallen.length > 6) GS.fallen.shift();
+}
+export const nameOf = b => b.nm || 'SURVIVOR';
 // what the callout says of it: the first time, what there is to do about it
 export const fallenSub = far =>
   far ? 'They will get up out there as a zombie' : 'They will get up as a zombie · shoot the body first';
 
 // put down, one way or the other
 function atRest(nm, x, y) {
+  if (!nm) return;
   GS.RUN.turned = out().filter(q => q.nm !== nm);
   (GS.RUN.rest = GS.RUN.rest || []).push(nm);
   GS.restAt = { x, y, w: GS.wave };
@@ -99,8 +118,9 @@ function rise(who, x, y) {
   e.aw = 9;
   return e;
 }
+let strayT; // (said once for all of them)
 function getUp(b) {
-  const who = out().find(q => q.nm === b.nm);
+  const who = b.who || out().find(q => q.nm === b.nm);
   GS.fallen = GS.fallen.filter(q => q !== b);
   if (!who) return;
   const L = b._lay, // (how they lie: they get up from exactly that, if they've been seen lying)
@@ -119,7 +139,11 @@ function getUp(b) {
   e.down = e.dT * (1 - 0.5 / DOWN_T); // (still a moment longer, and then up)
   pool(b.x, b.y, 0.9, BLOOD);
   sfx.groan(b.x, b.y);
-  showStreak(`${who.nm} has turned`, 'Put them down', true);
+  if (who.nm) showStreak(`${who.nm} has turned`, 'Put them down', true);
+  else if (GS.time - (strayT ?? -99) > 60 || GS.time < strayT) {
+    strayT = GS.time;
+    showStreak('The people from the house have turned', 'Put them down', true);
+  }
   GS.later.push({ t: 2.2, fn: () => !e.dead && turnedSay(e) });
 }
 export function tickTurned(dt) {

@@ -87,6 +87,19 @@ export const SIGHT = { half: 1.92, behind: 60 * GK };
 // used to wander the map for good, and the last lurkers lay waiting on it, so the night never ended)
 // (nor one that's been stuck out there, getting no nearer the house: that one comes round too)
 export const sieging = e => !!e.sg && !!GS.obj && GS.obj.type === 'siege' && !GS.obj.done && !((e.sgT || 0) > 12);
+// and at the house already, or as good as: where it means to be (the rest of them, out of sight at the end of a night, can
+// be brought round: a spitter going to and fro between you and the house kept a night going for nine minutes)
+export const atHouse = e => sieging(e) && d2(e.x, e.y, GS.obj.cx, GS.obj.cy) < 260 ** 2;
+// the last of a night, out of sight: they come at a run, whatever they are, and are back at their own pace by the time
+// you see them. (A walker makes two metres a second: the last one of a night was half a minute getting to you)
+const TAIL = { n: 12, k: 2.6, top: 190 };
+function hurryK(e) {
+  if (GS.queue.length || GS.enemies.length > TAIL.n || !GS.nightLive || GS.nightDone || GS.evac) return 1;
+  if ((GS.boss && !GS.boss.dead) || GS.RUN.tut || e.lurk) return 1;
+  const m = 20,
+    off = Math.max(cam.x - m - e.x, e.x - cam.x - viewW - m, cam.y - m - e.y, e.y - cam.y - viewH - m);
+  return 1 + (TAIL.k - 1) * clamp(off / 40, 0, 1);
+}
 // one of them pounding on a door or a board: where it means to be
 export const pounding = e => GS.time - (e.boardT ?? -9) < 2;
 // one that can't or won't come (stuck behind something, lost in a corner, milling where its horde gathered): it climbs
@@ -110,7 +123,7 @@ const turnRate = e =>
 const crawlK = e => (!GS.queue.length && GS.enemies.length <= 3 && !e.lurk ? 0.72 : 0.36);
 export function comeRound(e, r0 = 420, r1 = 560) {
   if (riverBetween(e.x, GS.P.x)) return; // (cut off by the drawbridge: it waits at the water like the rest)
-  if (e.hunt && GS.time - (e.roundT ?? -99) < 15) return; // (brought round a moment ago and on its way: let it come)
+  if (e.hunt && GS.time - (e.roundT ?? -99) < (GS.enemies.length > 3 ? 15 : 8)) return; // (brought round a moment ago and on its way: let it come)
   e.roundT = GS.time;
   const [sx, sy] = spawnNear(r0, r1);
   e.hunt = true; // (and it keeps coming: it doesn't lose you and wander off again)
@@ -374,6 +387,12 @@ export function updateEnemy(e, dt, p) {
     tvx *= k;
     tvy *= k;
   } // the director's pace for the far crowd (director.js)
+  if ((tvx || tvy) && !e.big && e.type !== 'egg') {
+    const v = Math.hypot(tvx, tvy),
+      k = Math.max(1, Math.min(hurryK(e), TAIL.top / v));
+    tvx *= k;
+    tvy *= k;
+  }
   // a body on the move can't turn on the spot: its heading comes round at its own rate (a hound's quick, a brute's
   // slow), and it slows into a sharp turn rather than reversing in a stride. Standing, it can turn where it is
   if (

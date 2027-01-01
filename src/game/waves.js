@@ -103,8 +103,9 @@ export function buildWave(w) {
 // a spot just out of sight, minD to maxD from you, that can walk to you: where the night's dead come from, so they are
 // on you in seconds rather than wandering in from the far side of the map (and where a lost straggler comes back in)
 // the distances at the old size of things, brought to life size here (core/scale.js)
-export function spawnRing(minD = 560, maxD = 980, a0 = null, spread = 0) {
-  return ringAt(minD * GK, maxD * GK, a0, spread);
+// (C: round somewhere else than you)
+export function spawnRing(minD = 560, maxD = 980, a0 = null, spread = 0, C = GS.P) {
+  return ringAt(minD * GK, maxD * GK, a0, spread, C);
 } // (a0, spread: from that way round you, where the ground allows)
 // the same, for one brought round to come for you (enemy-ai.js comeRound): never the far side of a wall from you with
 // the long way round to walk (the cemetery's lanes, the quarry's pit: brought round there it took minutes to arrive,
@@ -159,7 +160,7 @@ function nearSpot(lo) {
 export function spawnPoint(minD = 480, edge = false) {
   return pointAt(minD * GK, edge);
 }
-function ringAt(minD, maxD, a0 = null, spread = 0) {
+function ringAt(minD, maxD, a0 = null, spread = 0, C = GS.P) {
   if (a0 === null) {
     const ps = pitSpot(minD);
     if (ps) return ps;
@@ -168,12 +169,11 @@ function ringAt(minD, maxD, a0 = null, spread = 0) {
     const fb = farBank();
     if (fb) return fb;
   } // Mill River with its bridge up: half of them come along the road on the far bank, and stand there
-  const P = GS.P;
   for (let k = 0; k < 48; k++) {
     const a = a0 !== null && k < 32 ? a0 + rand(-spread, spread) : rand(0, TAU),
       r = rand(minD, maxD),
-      x = P.x + Math.cos(a) * r,
-      y = P.y + Math.sin(a) * r;
+      x = C.x + Math.cos(a) * r,
+      y = C.y + Math.sin(a) * r;
     if (x < 4 * TILE || y < 4 * TILE || x > WW - 4 * TILE || y > WH - 4 * TILE) continue;
     if (x > cam.x - 40 * GK && x < cam.x + viewW + 40 * GK && y > cam.y - 40 * GK && y < cam.y + viewH + 40 * GK)
       continue; // never in sight
@@ -181,7 +181,7 @@ function ringAt(minD, maxD, a0 = null, spread = 0) {
       ty = Math.floor(y / TILE);
     let ok = true;
     for (let j = -1; j <= 1 && ok; j++) for (let i = -1; i <= 1 && ok; i++) if (isWall(tx + i, ty + j)) ok = false;
-    if (ok && (reachPt(x, y) || riverBetween(x, P.x))) return [x, y];
+    if (ok && (reachPt(x, y) || riverBetween(x, GS.P.x))) return [x, y];
   }
   return pointAt(minD, false);
 }

@@ -157,18 +157,17 @@ export function finishObjective(ok, why, say = showStreak) {
         UP.find(u => u.id === 'buddy').apply();
         const b = GS.buddies[GS.buddies.length - 1];
         if (s) {
-          b.x = s.x;
-          b.y = s.y;
-          if (!b.hv) {
-            b.look = s.look;
-            b.tint = s.tint;
-          }
+          // (the same body, from one to the other: not somebody new in their place)
+          const { x, y, bodyA, aim, aimA, moveA, look, tint, stride, id } = s;
+          Object.assign(s, b, { x, y, bodyA, aim, aimA, moveA, stride, id, win: null, far: 0, dk: undefined });
+          if (!b.hv) Object.assign(s, { look, tint });
+          GS.buddies[GS.buddies.length - 1] = s;
         }
         renderMods();
         dropStreak(/joins you$/);
         extra += ` · ${b.nm}, ${TRAITS[b.tr].name.toLowerCase()}, stays to fight`;
       } else extra += ' · they go to the convoy';
-      GS.obj.civ = []; // the rest go off to the convoy
+      // (the rest go off to the convoy: siege.js tickAfter)
     } // the ones you kept alive: scrap and thanks, and one who stays to fight
     radio(
       (!GS.obj.joined && RADIO.okFull[objKey()]) ||

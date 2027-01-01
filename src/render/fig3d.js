@@ -4830,7 +4830,7 @@ function poseHeroFK(p, D, o) {
   // in his hand). One of your people being helped sits up, and is pulled to their feet (sitUp)
   const downed = (p.hp <= 0 && GS.state === 'over' && p === GS.P) || (p.npc && (p.down > 0 || p.gone));
   if (downed && p._deadT === undefined) {
-    p._deadT = t;
+    p._deadT = p.gone && t - p.fellT > 0.25 ? p.fellT : t; // (fallen out of your sight: lying there, not falling as you come in)
     p._sit = { w: 0, g: SIT.from, k: 0, moved: false };
   }
   // (back up out of sight, or not one who gets up as recorded: nothing to see of it)

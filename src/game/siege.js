@@ -1,24 +1,36 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // Siege: a night signature. Survivors are holed up in one of the ruined houses, every gap in its walls boarded over,
 // and tonight the dead come for them. Your place is in there with them: one boarded gap is the door, and you (only you)
-// can climb in through it. Once you're inside they bar it behind you, and you hold the house from within till dawn:
-// shoot over the walls, and stand still beside a battered board to nail it back. Every zombie comes for the house; one
-// that breaks a board climbs through and goes for the survivors. Anyone left at dawn pays you, and one joins your backup.
+// can climb in through it. They have ammo and a medkit on the floor, and a gun at each window (siege-crew.js). Once
+// you're inside they bar it behind you, and you hold the house from within till dawn: shoot over the walls, and stand
+// still beside a battered board to nail it back. Every zombie comes for the house; one that breaks a board climbs
+// through and goes for the survivors. Anyone left at dawn pays you, and one joins your backup.
+// Stay out, and as many of the dead come: most of them for the house, which doesn't hold long without you. Anyone who
+// dies in there gets up, as your own do (actors/turned.js), and with the house gone they all come for you. (Going in used
+// to bring half as many again, and a night spent in the street was the easier one, often with the house still standing.)
 import { boardUp } from '../world/planks.js';
 import { GS } from '../core/gs.js';
 import { GK } from '../core/scale.js';
 import { d2, pick, rand } from '../core/util.js';
 import { MH, MW, TILE, grid, houses } from '../world/map.js';
-import { dijk, flow, los } from '../world/nav.js';
+import { dijk, flow } from '../world/nav.js';
 import { sfx } from '../audio/sfx.js';
-import { playR } from '../audio/audio.js';
-import { hurtEnemy } from './combat.js';
-import { chips, floatText, shake } from '../render/effects.js';
+import { budKey, playR } from '../audio/audio.js';
+import { bleed, floatText, pool, shake } from '../render/effects.js';
 import { showStreak } from '../ui/callouts.js';
+import { swipeAt } from '../actors/enemy-ai.js';
 import { dressAs, makeSurvivor, rollBud } from '../actors/backups.js';
 import { teamRoom } from './objectives.js';
 import { finishObjective } from './objective-flow.js';
 import { BAR_R, boardAt, tickBoards } from './boards.js';
+import { crewLeaves, tickCrew, tickLeaving } from './siege-crew.js';
+import { markStray } from '../actors/turned.js';
+import { spawnRing } from './waves.js';
+import { blow } from '../render/draw-player.js';
+import { BLOOD } from '../render/draw-enemies.js';
+import { viewH, viewW } from '../render/sprites.js';
+import { cam } from './state.js';
+import { bark } from '../audio/barks.js';
 
 const isWallT = (tx, ty) => tx < 0 || ty < 0 || tx >= MW || ty >= MH || !!grid[ty * MW + tx];
 // the gaps in a ruined house's walls, and the floor inside
@@ -99,12 +111,18 @@ export function planSiege() {
     const [tx, ty] = spots[i],
       s = makeSurvivor((tx + 0.5) * TILE + rand(-8, 8), (ty + 0.5) * TILE + rand(-8, 8));
     s.gun = 'pistol';
-    s.hp = s.max = 70 + 6 * GS.wave;
+    s.hp = s.max = 95 + 8 * GS.wave;
+    s.aim = s.aimA = s.bodyA;
+    s.ph = rand(0, 9);
+    s.dk = CIV.dmg;
+    s.far = CIV.sees;
     civ.push(s);
   }
   if (civ.length && GS.buddies.length < teamRoom()) {
     civ[0].bud = rollBud(); // who'll stay with you, if they live: themselves from the start
     dressAs(civ[0], civ[0].bud);
+    civ[0].nm = civ[0].bud.nm; // (with a voice of their own)
+    civ[0].tr = '';
   }
   const fl = new Uint16Array(MW * MH);
   dijk(
@@ -127,16 +145,42 @@ export function planSiege() {
     x1: (h.x + h.w - 1) * TILE,
     y1: (h.y + h.h - 1) * TILE,
   };
-  GS.queue = GS.queue.map(t => (t === 'spore' ? 'skitter' : t)); // no spores tonight: a cloud of them in a boarded room is a death trap
-  GS.queue.push(...Array(Math.round(GS.queue.length * 0.2)).fill('skitter')); // a few more of them tonight: they have a house to get into
+  // no spores tonight, and one in six of the spitters: a cloud, or a floor full of bile, in a boarded room is a death trap
+  let spit = 0;
+  GS.queue = GS.queue.map(t => (t === 'spore' || (t === 'hopper' && spit++ % 6) ? 'skitter' : t));
+  GS.queue.push(...Array(Math.round(GS.queue.length * 0.62) + 6).fill('skitter')); // more of them tonight: they have a house to get into
+  // what they've got in there, by the lantern: seen over the wall, and yours once you're in
+  for (const [k, v, x, y] of [
+    ['hp', 50, -16, 6],
+    ['ammo', 1.5, 12, -6],
+    ['ammo', 1.5, 18, 12],
+  ])
+    GS.pickups.push({ k, v, x: cx + x, y: cy + y, vx: 0, vy: 0, t: 0, keep: true, put: true });
   GS.later.push({
     t: 2.5,
     fn: () =>
       GS.obj &&
       GS.obj.type === 'siege' &&
-      showStreak('Siege', `${civ.length} survivors wait in a broken house · go in through the marked door`, true),
+      showStreak(
+        `${civ.length} people are trapped in a house`,
+        'They have ammo and a medkit · get in before the boards break',
+        true
+      ),
   });
   return true;
+}
+// the survivors' pistols: how hard, against one of yours, and how far they shoot from a window
+const CIV = { dmg: 0.4, sees: 560 },
+  // how hard the dead beat on the boards: while you're still on your way, a quarter as hard, so there's time to get there
+  POUND = { out: 0.17, in: 0.7 },
+  LAST = () => 14 + 2 * Math.min(8, GS.wave); // and how many come at the end, all at once
+// where the next of them comes up: in a rush, all from the one side of the house; with you still out in the street, two
+// in three round the house and not round you
+export function siegeSpot() {
+  const o = GS.obj;
+  if (!o || o.type !== 'siege' || o.done) return null;
+  if (!o.sealed) return Math.random() < 0.6 ? spawnRing(620, 980, null, 0, { x: o.cx, y: o.cy }) : null;
+  return o.rushT > 0 && o.side && !o.finale ? spawnRing(560, 860, Math.atan2(o.side.ny, o.side.nx), 0.45) : null;
 }
 const inHouse = (o, x, y) => x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1;
 // who goes for the house: most of the night's dead, unless you are right in front of them
@@ -145,7 +189,8 @@ export function siegeTarget(e) {
   if (e.fly || e.horde) return null;
   if (o.sealed)
     e.sg = true; // you are in there with them: the whole night comes for the house
-  else if (e.sg === undefined) e.sg = Math.random() < 0.5;
+  else if (e.sg === undefined)
+    e.sg = GS.P && d2(e.x, e.y, o.cx, o.cy) < d2(e.x, e.y, GS.P.x, GS.P.y) ? true : Math.random() < 0.4; // (the nearer of you)
   if (!e.sg) return null;
   const P = GS.P;
   if (P && e.los && d2(e.x, e.y, P.x, P.y) < (150 * GK) ** 2) return null; // you, close and in sight, come first
@@ -156,7 +201,7 @@ export function siegeTarget(e) {
       e.sp *= 1.6;
     }
   } // the last of the night: they come running
-  if (!o.finale && d2(e.x, e.y, o.cx, o.cy) > (1400 * GK) ** 2) return null; // (at the end, from wherever they are)
+  if (!o.finale && d2(e.x, e.y, o.cx, o.cy) > (2400 * GK) ** 2) return null; // (at the end, from wherever they are)
   if (e.sgIn && inHouse(o, e.x, e.y) && o.civ.length) {
     let best = o.civ[0],
       bd = 1e12;
@@ -174,6 +219,7 @@ export function siegeTarget(e) {
 // how fast the night's dead arrive while you hold the house: a rush (a crowd at once), else a steady quick stream
 export const siegeK = () => {
   const o = GS.obj;
+  if (o && o.type === 'siege' && o.lost && !GS.nightDone) return 0.5; // (nothing left to hold them up)
   if (!o || o.type !== 'siege' || o.done || !o.sealed) return 1;
   return o.rushT > 0 ? 0.12 : 0.5;
 };
@@ -186,15 +232,16 @@ export function tickSiege(dt) {
   } // the flash of a hit fades, night or day
   if (o.done) return;
   const P = GS.P;
+  if (!o.sealed) callOut(o, dt);
   if (!o.sealed && P && inHouse(o, P.x, P.y)) {
     o.sealed = true;
     o.rushT = 6;
-    o.nextRush = 20;
-    GS.queue.push(...Array(Math.round(GS.queue.length * 0.35) + 6).fill('skitter')); // the hammering carries: more of them come
+    o.nextRush = 16;
+    o.side = pick(o.bars);
     sfx.dig(P.x, P.y);
     showStreak(
       'The door is shut',
-      'Keep them out till dawn · you can shoot over the walls · stand still by a broken board to fix it',
+      'They hold the windows with you · shoot over the walls · stand still by a broken board to fix it',
       true
     );
   } // you're in: they bar the door behind you, and nobody leaves till dawn
@@ -202,24 +249,28 @@ export function tickSiege(dt) {
     o.rushT = Math.max(0, (o.rushT || 0) - dt);
     o.nextRush -= dt;
     if (o.nextRush <= 0 && GS.queue.length) {
-      o.nextRush = 20;
+      o.nextRush = 18;
       o.rushT = 4;
-      floatText(o.cx, o.cy - 60, 'More are coming', '#ff9a6a', 14);
-      sfx.groan(o.cx + rand(-300, 300), o.cy + rand(-300, 300));
-    } // every so often they come in a rush, not one at a time
-    // the end of the night: when it's down to its last few, everything left out there comes at the house at once, a
-    // horde from every side, running (not a long wait at a window for the last stragglers to wander in)
-    if (!o.finale && GS.nightLive && !GS.nightDone && !GS.queue.length) {
-      let alive = 0;
-      for (const e of GS.enemies) if (!e.dead && !e.fly) alive++;
-      if (alive <= 6) {
-        o.finale = true;
-        GS.queue.push(...Array(14 + 2 * Math.min(8, GS.wave)).fill('skitter'));
-        o.rushT = 8;
-        showStreak('The last attack', 'All that are left come at once · keep them out', true);
-        for (let k = 0; k < 3; k++) sfx.groan(o.cx + rand(-360, 360), o.cy + rand(-360, 360));
-        shake(0.15);
-      }
+      // the next side round: whoever has that window sees them first
+      const L = o.bars.filter(b => !o.side || b.side !== o.side.side),
+        b = (o.side = pick(L.length ? L : o.bars)),
+        s = o.civ.find(q => q.win === b);
+      o.warnT = GS.time + 4; // (markers.js: over that window, or which way it is)
+      if (!s || !s.nm || !bark(s, 'contact')) sfx.groan(b.x + b.nx * 260, b.y + b.ny * 260);
+    } // every so often they come in a rush, and all at one side: that's the window to be at
+  }
+  // the end of the night: when it's down to its last few, everything left out there comes at the house at once, a horde
+  // from every side, running (not a long wait at a window for the last stragglers to wander in); in there with them or not
+  if (!o.finale && GS.nightLive && !GS.nightDone && !GS.queue.length) {
+    let alive = 0;
+    for (const e of GS.enemies) if (!e.dead && !e.fly) alive++;
+    if (alive <= 10) {
+      o.finale = true;
+      GS.queue.push(...Array(LAST()).fill('skitter'));
+      o.rushT = 8;
+      showStreak('The last attack', 'All that are left come at once · keep them out', true);
+      for (let k = 0; k < 3; k++) sfx.groan(o.cx + rand(-360, 360), o.cy + rand(-360, 360));
+      shake(0.15);
     }
   }
   // the boards: the dead pound on them, and you nail them back
@@ -254,6 +305,8 @@ export function tickSiege(dt) {
   }
   tickBoards(o.bars, dt, {
     nail: true,
+    heavy: true, // (a brute goes through one in no time)
+    rate: o.sealed ? POUND.in : POUND.out,
     pound: e => e.sg,
     onBreak: b => {
       if (!o.brokeSaid) {
@@ -280,12 +333,14 @@ export function tickSiege(dt) {
     }
     for (const s of o.civ) {
       if (d2(e.x, e.y, s.x, s.y) > (e.r + s.r + 8) ** 2 || !(e.dmg > 0)) continue;
-      s.hp -= e.dmg * dt * 1.1;
+      s.hp -= e.dmg * dt * 0.6;
+      swipeAt(e, s, false);
       if (!(s.hitT > 0)) {
         s.hitT = 0.45;
         s.hurt = 0.1;
-      } // a flash for each blow, not a steady glare
-      if (Math.random() < dt * 4) chips(s.x, s.y, 2, [0.5, 0.05, 0.04], 3, 120);
+        blow(s, e.x, e.y, 12);
+        bleed(s.x, s.y, 16, s.x - e.x, s.y - e.y, 4, BLOOD, 180);
+      } // a flash and a knock for each blow, not a steady glare
       break;
     }
   }
@@ -293,70 +348,53 @@ export function tickSiege(dt) {
     if (s.hp <= 0) {
       o.civ.splice(o.civ.indexOf(s), 1);
       o.inside = o.civ.length;
-      chips(s.x, s.y, 14, [0.5, 0.05, 0.04], 4, 200);
-      sfx.growl(s.x, s.y);
+      markStray(s); // (they fall where they stood; and they'll get up)
+      bleed(s.x, s.y, 16, 0, 0, 16, BLOOD, 260, 1.1);
+      pool(s.x, s.y, 1.1, BLOOD);
+      sfx.fallen(s.x, s.y, !!(s.wear && s.wear.fem));
       shake(0.08);
-      floatText(
-        s.x,
-        s.y - 34,
-        o.inside ? `They got one · ${o.inside} left inside` : 'They got the last one',
-        '#ff6a5a',
-        16
-      );
+      floatText(s.x, s.y - 34, o.inside ? `One is dead · ${o.inside} left` : 'The last one is dead', '#ff6a5a', 16);
       if (!o.inside) {
         o.lost = true;
-        finishObjective(false, 'They got inside. Nobody left');
+        if (!o.finale) for (let i = 0; i < LAST(); i++) GS.queue.push(i % 3 ? 'skitter' : 'runpack'); // (what was still to come for them comes for you, a good part of it running)
+        GS.RUN.sg = null; // (and no more breathers tonight: surges.js)
+        finishObjective(false, 'Everyone in the house is dead');
         return;
       }
     }
-  // the ones inside: a pistol each, and they use it on anything they can see coming for them; otherwise they watch
-  // the nearest board under attack
-  if (!GS.fxTr) GS.fxTr = [];
-  for (const s of o.civ) {
-    s.recoil = Math.max(0, (s.recoil || 0) - dt * 40 * GK);
-    s.cd = (s.cd ?? rand(0, 0.6)) - dt;
-    if (s.cd <= 0) {
-      s.cd = rand(0.55, 0.8);
-      let tg = null,
-        td = (240 * GK) ** 2;
-      for (const z of GS.enemies) {
-        if (z.dead || !(z.emerge >= 1) || z.fly) continue;
-        const dd = d2(z.x, z.y, s.x, s.y);
-        if (dd < td && los(s.x, s.y, z.x, z.y)) {
-          td = dd;
-          tg = z;
-        }
-      }
-      if (tg) {
-        s.bodyA = s.aimA = s.moveA = Math.atan2(tg.y - s.y, tg.x - s.x);
-        s.recoil = 4;
-        GS.fxTr.push({
-          x0: s.x + Math.cos(s.aimA) * 16 * GK,
-          y0: s.y + Math.sin(s.aimA) * 16 * GK,
-          x1: tg.x,
-          y1: tg.y,
-          t: 0.07,
-        });
-        playR('pistol', 0.2, s.x, s.y, 1);
-        hurtEnemy(tg, 10 + GS.wave, false, tg.x - s.x, tg.y - s.y, 0.6, 'buddy');
-        continue;
-      }
-    }
-    if (s.cd < 0.4 && s.cd > 0) continue; // just fired: still on target
-    let best = null,
-      bd = 1e12;
-    for (const b of o.bars)
-      if (b.hitT > 0 || b.broken) {
-        const dd = d2(s.x, s.y, b.x, b.y);
-        if (dd < bd) {
-          bd = dd;
-          best = b;
-        }
-      }
-    const ta = best ? Math.atan2(best.y - s.y, best.x - s.x) : s.bodyA;
-    s.bodyA += Math.atan2(Math.sin(ta - s.bodyA), Math.cos(ta - s.bodyA)) * Math.min(1, dt * 3);
-    s.aimA = s.moveA = s.bodyA;
+  tickCrew(o, dt); // the ones inside, each at a window, and yours with them
+}
+// with you still out there: somebody shouts for help now and then, louder the worse it gets, from where they are
+function callOut(o, dt) {
+  o.callT = (o.callT ?? 5) - dt;
+  if (o.callT > 0 || !o.civ.length) return;
+  const bad = o.bars.some(b => b.broken);
+  o.callT = bad ? rand(3, 4.5) : rand(6, 9);
+  const s = pick(o.civ);
+  playR(budKey(s, 'Help'), bad ? 0.34 : 0.26, s.x, s.y, 1);
+}
+// over (objective-update.js, every frame till the next place): whoever came through it goes off to the convoy
+export function tickAfter(dt) {
+  const o = GS.obj;
+  if (!o || o.type !== 'siege' || !o.done) return;
+  if (!o.freed) {
+    o.freed = true;
+    for (const k of GS.pickups)
+      if (k.keep) {
+        k.keep = false;
+        k.t = 0;
+      } // (what they had, left on the floor: as anything else lying there)
+    o.off = [];
+    if (o.civ.length) crewLeaves(o);
+    o.civ = [];
   }
+  if (!houses.includes(o.h)) o.off = []; // (the place left behind)
+  if (o.off.length)
+    tickLeaving(
+      o,
+      dt,
+      (x, y) => Math.abs(x - cam.x - viewW / 2) < viewW / 2 + 30 && Math.abs(y - cam.y - viewH / 2) < viewH / 2 + 50
+    );
 }
 // the prompt, by a board that needs you
 export function siegePrompt() {
@@ -374,4 +412,4 @@ export function siegePrompt() {
 export const siegeText = o =>
   o.sealed
     ? `Hold the house · ${o.inside} inside · ${o.bars.filter(b => !b.broken).length} / ${o.bars.length} boards hold`
-    : `Get inside the house · ${o.inside} survivors wait for you`;
+    : `Get inside the house · ${o.inside} alive · ${o.bars.filter(b => !b.broken).length} / ${o.bars.length} boards hold`;
