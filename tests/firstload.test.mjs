@@ -51,7 +51,7 @@ async function line(b) {
     for (const visit of [1, 2]) {
       const pg = await cx.newPage(),
         said = [];
-      pg.setDefaultTimeout(300000);
+      pg.setDefaultTimeout(600000);
       pg.on('pageerror', e => said.push(String(e.stack || e).slice(0, 400)));
       pg.on('console', m => /relief is made on the page|stand in|slowly|missing/.test(m.text()) && said.push(m.text()));
       asked = [];

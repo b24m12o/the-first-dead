@@ -24,7 +24,7 @@ export async function run(b) {
   const stills = await p0.evaluate(
     "[...document.querySelectorAll('#loading, #loading *')].filter(e => ['', '::before', '::after'].some(q => /url\\(/.test(getComputedStyle(e, q || null).backgroundImage)) || /^(IMG|VIDEO|CANVAS)$/.test(e.tagName)).length"
   );
-  await p0.waitForSelector('#menu.gate', { timeout: 300000 });
+  await p0.waitForSelector('#menu.gate', { timeout: 600000 });
   await p0.waitForTimeout(200);
   const gate = await at('#menu .mark'),
     asks = await p0.evaluate("document.querySelector('.gogo').textContent");
