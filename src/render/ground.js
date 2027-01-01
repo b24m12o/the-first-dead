@@ -254,7 +254,8 @@ export const groundWarm = () =>
       P = q;
       GROUND.on = !!texId;
     },
-    e => console.warn('The First Dead: no ground surfaces this time, the painted ground stands in', e)
+    e => console.warn('The First Dead: no ground surfaces this time, the painted ground stands in', e),
+    3
   );
 // the pictures in and onto the card, while the loading screen is up
 export async function groundPrep() {

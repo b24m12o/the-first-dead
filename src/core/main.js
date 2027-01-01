@@ -11,7 +11,7 @@ import { GS } from './gs.js';
 import { $, fatalStopped } from './errors.js';
 import { opt, saveMeta } from './settings.js';
 import { setTilt } from './scale.js';
-import { gl, glc } from '../render/gl.js';
+import { cardIn, gl, glc } from '../render/gl.js';
 import { BAKE, bakePrep } from '../render/bake.js';
 import { assetsPrep, figuresIn } from './assets.js';
 import { blazePrep } from '../render/blaze3d.js';
@@ -305,15 +305,18 @@ async function boot() {
   if (!navigator.webdriver) {
     // the guns' pictures, each a wait for the graphics card, and the title's first frames, which have it build what it
     // draws with: while the loading screen is still up, not in jerks after it
+    // (the card let through what it was given for the street first: asked for a picture before, the page stands and waits)
+    await cardIn();
     for (let n = 0; fig3dOn() && picAhead(); n++) if (n % 3 === 2) await breathe();
     loadStep('Setting the scene…', 0.95);
     await breathe();
     const n0 = GS.frameN || 0;
     roll();
     for (const t = performance.now(); (GS.frameN || 0) < n0 + 4 && performance.now() - t < 4000; ) await breathe(); // (a hidden tab draws none)
+    await cardIn();
   }
   loadStep('Ready', 1);
-  await breathe(); // the bar reaches the end before the menu takes over
+  await breathe(); // the name is lit to its end before the menu takes over
   $('menu').hidden = !!$('glLost'); // a reset during loading keeps its message up alone
   watchGear();
   GS.booted = true;

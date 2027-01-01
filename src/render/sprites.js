@@ -564,7 +564,7 @@ export function addLight(x, y, r, cr, cg, cb, dir = 0, cw = 0) {
 
 // runs once, in order with every other part's init, when the game starts (see src/index.js)
 export function init() {
-  soon(SPRITE_VS, SPRITE_FS, q => (P_SPRITE = q));
+  soon(SPRITE_VS, SPRITE_FS, q => (P_SPRITE = q), null, 3);
   soon(SPRITE_VS, SHADOW_FS, q => (P_SHADOW = q));
   soon(LIGHT_VS, LIGHT_FS, q => (P_LIGHT = q));
   soon(FS_VS, COMP_FS, q => (P_COMP = q));

@@ -309,7 +309,8 @@ export const clothPrep = () =>
     err => {
       bad = true;
       console.warn('The First Dead: the parachute could not be built here', err);
-    }
+    },
+    3
   );
 function ready() {
   if (VAO) return true;

@@ -47,7 +47,7 @@ let flashP = null,
   flashVAO = null,
   flashWarm = false;
 export function muzzlePrep() {
-  soon(MUZZLE_VS, MUZZLE_FS, q => (flashP = q));
+  soon(MUZZLE_VS, MUZZLE_FS, q => (flashP = q), null, 3);
   flashVAO = gl.createVertexArray();
   gl.bindVertexArray(flashVAO);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());

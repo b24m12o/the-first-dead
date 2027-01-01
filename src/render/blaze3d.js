@@ -54,7 +54,7 @@ void main(){
 let blazeP = null,
   blazeVAO = null;
 export function blazePrep() {
-  soon(BLAZE_VS, BLAZE_FS, q => (blazeP = q));
+  soon(BLAZE_VS, BLAZE_FS, q => (blazeP = q), null, 3);
   blazeVAO = gl.createVertexArray();
   gl.bindVertexArray(blazeVAO);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());

@@ -14,7 +14,7 @@ import { WRIST, handAlong, handBones, handOn } from './hands.js';
 import { GS } from '../core/gs.js';
 import { opt } from '../core/settings.js';
 import { angDiff, orNum, clamp, lerp } from '../core/util.js';
-import { OUT3, gl, shadersLeft, soon } from './gl.js';
+import { OUT3, gl, soon } from './gl.js';
 import { RW, SUNV, figsFirst, flush, inking, lampNow, viewH, viewW } from './sprites.js';
 import { DOWN_T, downEl, downReal, lyState, pantsOf, supOK } from './draw-bodies.js';
 import { CAN_K, GK, HEROIC, PER_M, TILT, gaitOfSpeed, strideLen } from '../core/scale.js';
@@ -73,7 +73,7 @@ function onCard(name, m, { vb: corners, ix }) {
   gl.bindBuffer(gl.ARRAY_BUFFER, vb);
   gl.bufferData(gl.ARRAY_BUFFER, corners, gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 3, gl.SHORT, false, 16, 0); // where it is (/256)
+  gl.vertexAttribPointer(0, 4, gl.SHORT, true, 16, 0); // where it is (/256, and its normal after it, left out). As a part of one: whole numbers Windows builds the shader over again for
   gl.enableVertexAttribArray(1);
   gl.vertexAttribPointer(1, 2, gl.BYTE, true, 16, 6); // its normal, folded flat
   gl.enableVertexAttribArray(2);
@@ -206,7 +206,7 @@ const rowBuf = () => {
 // ---------- the shaders: the body (three targets) and its shadow (one) ----------
 const VS = shadow => `#version 300 es
 precision highp float; precision highp int;
-layout(location=0) in vec3 aP; layout(location=1) in vec2 aN; layout(location=2) in uvec2 aB; layout(location=3) in vec4 aW; layout(location=4) in float aRow; layout(location=5) in uint aC;
+layout(location=0) in vec4 aP; layout(location=1) in vec2 aN; layout(location=2) in uvec2 aB; layout(location=3) in vec4 aW; layout(location=4) in float aRow; layout(location=5) in uint aC;
 uniform highp sampler2D uBones; uniform uint uHB; uniform float uTilt; uniform vec4 uCam; uniform int uMode; uniform vec2 uSun; uniform vec4 uLight; uniform vec4 uKt; uniform vec3 uKp; uniform int uLive; uniform vec2 uSide;
 out vec3 vC; out vec3 vN; out vec3 vO; out vec3 vW; out float vAO; out float vS; out vec4 vM; flat out vec4 vK; flat out vec4 vF; flat out vec3 vE; flat out vec3 vH; flat out vec3 vSk;
 vec4 T(int x, int r){ return texelFetch(uBones,ivec2(x,r),0); }
@@ -229,7 +229,7 @@ vec3 burnt(vec3 p, vec3 n){
 vec3 way(vec3 a, vec3 b, vec3 c, vec3 n){ vec3 u=cross(b,c); float d=dot(a,u); return vec3(dot(u,n),dot(cross(c,a),n),dot(cross(a,b),n))*(d<0.0?-1.0:1.0)*inversesqrt(max(dot(u,u),1e-20)); }
 void main(){
   int r=int(aRow+0.5);
-  vec3 p=uKp+(aP/256.0-uKp)*uKt.w+uKt.xyz, n=oct(aN);
+  vec3 p=uKp+(aP.xyz*127.99609375-uKp)*uKt.w+uKt.xyz, n=oct(aN);
   int b0=int(aB.x)*3, b1=int(aB.y)*3;
   vec4 a0=T(b0,r), a1=T(b0+1,r), a2=T(b0+2,r), c0=T(b1,r), c1=T(b1+1,r), c2=T(b1+2,r);
   vec3 w0=vec3(dot(a0.xyz,p)+a0.w,dot(a1.xyz,p)+a1.w,dot(a2.xyz,p)+a2.w), w1=vec3(dot(c0.xyz,p)+c0.w,dot(c1.xyz,p)+c1.w,dot(c2.xyz,p)+c2.w);
@@ -806,14 +806,14 @@ function warm() {
       err => {
         bad = true;
         console.warn('The First Dead: the 3D figures could not be built here, so the pictures stand in', err);
-      }
+      },
+      kind === 'SHADOW' ? 1 : 3
     );
 }
 function ready() {
   if (P) return true;
   if (bad) return false;
-  warm();
-  shadersLeft(); // (switched on in the settings, after the rest are in)
+  warm(); // (switched on in the settings, after the rest are in)
   return !!P;
 }
 export const fig3dWarm = warm;

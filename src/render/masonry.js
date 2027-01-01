@@ -9,7 +9,7 @@
 import { GS } from '../core/gs.js';
 import { MH, MW, TILE, houses, ttype } from '../world/map.js';
 import { WINAT } from './blocks.js';
-import { OUT2, gl, soon } from './gl.js';
+import { gl, soon } from './gl.js';
 import { R } from './atlas.js';
 import { noiseTexture } from './ground.js';
 import { bset, flush, hole, makeTex, quad, setH, shadeLast, slabShadow } from './sprites.js';
@@ -69,7 +69,7 @@ const FS = `#version 300 es
 precision highp float;
 in vec3 W; in vec3 L; flat in vec3 Nn; flat in vec4 Mt; flat in vec4 Sd;
 uniform sampler2D uSg;
-${OUT2}uniform sampler2D uNz; uniform int uOct;
+uniform sampler2D uNz; uniform int uOct; uniform int uLie; out vec4 o;
 float h1(float n){ return fract(sin(n*91.345)*47453.5453); }
 float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 // (soft noise, a cell's four corners in one look: ground.js noiseTexture. Worked out from sines here, some three hundred times over in
@@ -156,7 +156,7 @@ void main(){
   vec2 n2=N.xy*vec2(0.85,0.40); if(face) n2+=vec2(ln.x,-ln.y*0.45)*0.6; else n2+=ln*0.5; float l=length(n2); if(l>0.95) n2*=0.95/l;
   if(m==15||m==24||m==26) c*=1.0+0.30*N.y+0.22*N.x;
   if(m==15||m==24||m==26) n2=N.xy*0.55+ln*vec2(0.5,0.4);
-  o0=vec4(c*al,al); o1=vec4((n2*0.5+0.5)*al,sp*al,al); }`;
+  o=uLie==0?vec4(c*al,al):vec4((n2*0.5+0.5)*al,sp*al,al); }`;
 
 // ---- setting it out ----
 let seed = 1;
@@ -620,18 +620,17 @@ function renderAll(pieces, sheet, S, room, done) {
     out = gl.createFramebuffer(),
     mid = gl.createFramebuffer(),
     strip = makeTex(AW, SH, false),
-    rb = [0, 1, 2].map(k => {
+    rb = [0, 1].map(k => {
       const r = gl.createRenderbuffer();
       gl.bindRenderbuffer(gl.RENDERBUFFER, r);
-      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, k < 2 ? gl.RGBA8 : gl.DEPTH_COMPONENT24, AW, SH);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, k < 1 ? gl.RGBA8 : gl.DEPTH_COMPONENT24, AW, SH);
       return r;
     }),
     vao = gl.createVertexArray(),
     vbo = gl.createBuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, ms);
   gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb[0]);
-  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.RENDERBUFFER, rb[1]);
-  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb[2]);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb[1]);
   gl.useProgram(P.p);
   gl.uniform2f(P.u.uR, AW, SH);
   gl.activeTexture(gl.TEXTURE0);
@@ -694,20 +693,22 @@ function renderAll(pieces, sheet, S, room, done) {
         for (const a of f.sd) v[k++] = a;
       }
     gl.bindFramebuffer(gl.FRAMEBUFFER, ms);
-    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
     gl.viewport(0, 0, AW, SH);
     gl.uniform1f(P.u.uB, top);
     gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.bufferData(gl.ARRAY_BUFFER, v, gl.STREAM_DRAW);
-    gl.drawArrays(gl.TRIANGLES, 0, nv);
     const hh = Math.min(SH, tall - top);
+    // its colours, then the lie of it: one after the other, not both at once, which Windows would build the shader all over
+    // again for, seconds of it, with everything standing still (gl.js soon)
     for (const [j, t] of [sheet.a, sheet.n].entries()) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, ms);
+      gl.uniform1i(P.u.uLie, j);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLES, 0, nv);
       // many samples to one (which only works in place), then into its place in the sheet
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, mid);
       gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, strip, 0);
-      gl.readBuffer(gl.COLOR_ATTACHMENT0 + j);
       gl.blitFramebuffer(0, 0, AW, SH, 0, 0, AW, SH, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, mid);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, out);

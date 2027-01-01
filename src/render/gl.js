@@ -3,15 +3,9 @@ import { $ } from '../core/errors.js';
 /* =====================================================================
    WebGL
    ===================================================================== */
-// what a shader that paints into several pictures at once gives (the colours, the light they give off, the lie of the
-// surface), told as one list and not one by one. Told one by one, Chrome on Windows (ANGLE, over Direct3D) builds it
-// for the first of them alone, off to the side, and finds out only when it's first drawn with that it wasn't the one:
-// it then builds it over again with the page, and the whole browser, standing still. For the figures that was half a
-// minute, the first time the game was ever opened. As a list it is built once, off to the side, and right
-const outs = n =>
-  `layout(location=0) out vec4 oo[${n}];\n` + [0, 1, 2].slice(0, n).map(i => `#define o${i} oo[${i}]\n`).join('');
-export const OUT2 = outs(2),
-  OUT3 = outs(3);
+// what a shader gives that paints into the street's three pictures at once: its colours, the light they give off, and
+// the lie of the surface
+export const OUT3 = [0, 1, 2].map(i => `layout(location=${i}) out vec4 o${i};\n`).join('');
 export let glc, uic, ui;
 export let gl;
 export let hasCBF;
@@ -30,45 +24,135 @@ export function program(vs, fs) {
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   return progFinish(p);
 }
-// The shaders are all set going at once, as the page opens, for the card's driver to build at its own pace behind it
-// (soon), and none is asked after till it says it's done: to ask is to wait, and the page stands still meanwhile. then:
-// told of the program; bad: of what went wrong, if the game can do without it
-let going = [];
-export function soon(vs, fs, then, bad) {
-  const p = gl.createProgram(),
-    sh = [
-      [gl.VERTEX_SHADER, vs],
-      [gl.FRAGMENT_SHADER, fs],
-    ].map(([type, src]) => {
-      const s = gl.createShader(type);
-      gl.shaderSource(s, src);
-      gl.compileShader(s);
-      gl.attachShader(p, s);
-      return s;
-    });
-  gl.linkProgram(p);
-  going.push({ p, sh, then, bad });
+// The shaders, built in the background from the moment the page opens (soon), a few at a time, and none asked after till
+// it says it's done: to ask is to wait. Windows' compiler takes seconds over the big ones the first time the game is
+// ever opened, and the browser has only so many hands, its own pages and buttons to draw as well: given all of them at
+// once it had none left, and the whole of it stood still. So: no more than leave it some over.
+// n: how many pictures it paints into at once. Chrome on Windows (ANGLE, over Direct3D) builds a shader for one, and
+// finds out only when it's first drawn with that it's three: it builds it over again there and then, and everything
+// waits. That's got over with here, one shader at a time behind the loading screen (firstDraw), not on the street.
+// then: told of the program; bad: of what went wrong, if the game can do without it
+const AT_ONCE = Math.min(4, Math.max(1, ((navigator.hardwareConcurrency || 4) >> 1) - 1));
+const toBuild = [],
+  building = [];
+let drawingOne = null, // (the card's word that the last first draw is done)
+  shTimer = 0,
+  shFault = null;
+export function soon(vs, fs, then, bad, n = 1) {
+  toBuild.push({ vs, fs, then, bad, n });
+  if (!shTimer) shTimer = setTimeout(shTurn, 0);
 }
-// hands over those that are ready, one a turn; how many are still to come
-export function shadersLeft() {
+function buildOne(q) {
+  q.p = gl.createProgram();
+  q.sh = [
+    [gl.VERTEX_SHADER, q.vs],
+    [gl.FRAGMENT_SHADER, q.fs],
+  ].map(([type, src]) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    gl.attachShader(q.p, s);
+    return s;
+  });
+  gl.linkProgram(q.p);
+  building.push(q);
+}
+const buildMore = () => {
+  while (toBuild.length && building.length < AT_ONCE) buildOne(toBuild.shift());
+};
+function shTurn() {
+  shTimer = 0;
+  try {
+    shStep();
+  } catch (e) {
+    shFault = shFault || e;
+  }
+  if (toBuild.length || building.length || drawingOne) shTimer = setTimeout(shTurn, 12);
+}
+function shStep() {
+  buildMore();
+  if (drawingOne && !cardDone(drawingOne)) return;
+  drawingOne = null;
   const ext = gl.getExtension('KHR_parallel_shader_compile'),
-    i = going.findIndex(q => !ext || gl.isContextLost() || gl.getProgramParameter(q.p, ext.COMPLETION_STATUS_KHR));
-  if (i < 0) return going.length;
-  const { p, sh, then, bad } = going.splice(i, 1)[0];
-  if (gl.getProgramParameter(p, gl.LINK_STATUS)) then(progFinish(p));
-  else {
+    i = building.findIndex(q => !ext || gl.isContextLost() || gl.getProgramParameter(q.p, ext.COMPLETION_STATUS_KHR));
+  if (i < 0) return;
+  const { p, sh, then, bad, n } = building.splice(i, 1)[0];
+  if (gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    then(progFinish(p));
+    buildMore(); // (the next is built while this one's drawn with)
+    if (n > 1) {
+      firstDraw(p, n);
+      drawingOne = cardAsk();
+    }
+  } else {
     const err = new Error(sh.map(s => gl.getShaderInfoLog(s)).join('') || gl.getProgramInfoLog(p) || 'no word why');
     if (!bad) throw err;
     bad(err);
   }
-  return going.length;
 }
-// ...all of them, however long it takes (left: told how many there are to go). There's no limit to it: the title used to
-// come up without the figures' after half a minute, in the old painted ones
+// drawn with once, out of sight, into as many pictures as it's made for
+function firstDraw(p, n) {
+  const fb = gl.createFramebuffer(),
+    old = gl.getParameter(gl.FRAMEBUFFER_BINDING),
+    on = gl.getParameter(gl.CURRENT_PROGRAM),
+    rbs = [],
+    ints = [],
+    units = [];
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  for (let i = 0; i < n; i++) {
+    const r = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, r);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, 4, 4);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.RENDERBUFFER, r);
+    rbs.push(r);
+  }
+  gl.drawBuffers(rbs.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
+  gl.bindVertexArray(null);
+  gl.useProgram(p);
+  // (each kind of texture from a place of its own, and whole numbers where it wants them: or the draw is refused)
+  for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--; ) {
+    const { name, type } = gl.getActiveUniform(p, i),
+      k = [gl.SAMPLER_3D, gl.SAMPLER_2D_ARRAY].indexOf(type);
+    if (k >= 0) units.push(gl.getUniformLocation(p, name)) && gl.uniform1i(units[units.length - 1], 14 + k);
+  }
+  for (let i = gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i--; ) {
+    const { name, type } = gl.getActiveAttrib(p, i);
+    if (type === gl.UNSIGNED_INT || type === gl.UNSIGNED_INT_VEC2) ints.push(gl.getAttribLocation(p, name));
+  }
+  ints.forEach(a => gl.vertexAttribI4ui(a, 0, 0, 0, 0));
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  ints.forEach(a => gl.vertexAttrib4f(a, 0, 0, 0, 1));
+  units.forEach(u => gl.uniform1i(u, 0));
+  gl.useProgram(on);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, old);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+  rbs.forEach(r => gl.deleteRenderbuffer(r));
+  gl.deleteFramebuffer(fb);
+}
+// whether the card has got as far as this yet, without the page standing and waiting for it
+const cardAsk = () => {
+    const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    return s;
+  },
+  cardDone = s => {
+    if (s && !gl.isContextLost() && gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+    gl.deleteSync(s);
+    return true;
+  };
+const cardNap = () => new Promise(r => setTimeout(r, 12));
+export async function cardIn() {
+  for (const s = cardAsk(); !cardDone(s); ) await cardNap();
+}
+// every shader in, however long it takes (left: told how many there are to go). There's no limit to it: the title used
+// to come up without the figures' after half a minute, in the old painted ones
 export async function shadersIn(left = () => {}) {
-  for (let n = shadersLeft(); n; n = shadersLeft()) {
+  for (;;) {
+    if (shFault) throw shFault;
+    const n = toBuild.length + building.length + (drawingOne ? 1 : 0);
+    if (!n) return;
     left(n);
-    await new Promise(r => setTimeout(r, 12));
+    await cardNap();
   }
 }
 export function progFinish(p) {

@@ -133,7 +133,7 @@ function billows() {
 }
 // made while the loading screen is up, not at the first grenade
 export function fireballPrep() {
-  soon(BALL_VS, BALL_FS, q => (ballP = q));
+  soon(BALL_VS, BALL_FS, q => (ballP = q), null, 3);
   billowT = billows();
   ballVAO = gl.createVertexArray();
   gl.bindVertexArray(ballVAO);
