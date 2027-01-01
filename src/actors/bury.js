@@ -80,6 +80,7 @@ export function stoneComes(e) {
 }
 // how far it slides in, going over (u: 0 to 1, how far along that is)
 export const slideOf = (g, u) => Math.max(0, BURY.high - HIGH[g.k] * g.s) * u ** 1.6;
+export const tallOf = g => HIGH[g.k] * g.s;
 const HIGH = [38, 64, 36, 37, 80, 65, 17, 19]; // (how tall each of them is: tools/mesh/graves.mjs)
 // and it's on him
 export function stoneOn(e, p, s) {
@@ -90,6 +91,7 @@ export function stoneOn(e, p, s) {
   e.busyT = 9;
   e.stunT = e.recT = 0;
   e.push = 0;
+  e.lant = e.lampK = 0; // (and his lantern: lantern.js)
   e.burn = e.burnV = 0; // (borne down into the earth: it puts him out)
   p.stone = { k: s.g.k, s: s.g.s, a: s.g.a, x: s.g.x, y: s.g.y + slideOf(s.g, 1), over: BURY.rest, E: { still: true } };
   const x = p.x,

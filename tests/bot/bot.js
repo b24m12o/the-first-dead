@@ -341,7 +341,7 @@ window.__bot2 = () => {
 }
 
 // The Gravekeeper (actors/bury.js): bullets do nothing to him on his feet. Round to the far side of an open grave from him,
-// and hold off while he can see (kept off, he goes under and comes along the ground at you: across it); blind, gunfire
+// and shoot out his lantern (kept off, he goes under and comes along the ground at you: across it); blind, gunfire
 // fetches him. In it, his headstone; under that, him
 {
   const b2 = window.__bot2;
@@ -398,6 +398,7 @@ window.__bot2 = () => {
       bl = Math.hypot(bx, by) || 1;
     const far = q.blindT > 0 ? 95 : 150; // (while he can see: far enough off that he goes under)
     go(o.x + (bx / bl) * far, o.y + (by / bl) * far);
+    if (q.lant && D < 260) aim(...lanternAt(q)); // (and his lantern's what he sees by: lantern.js)
     __kmApply();
   };
 }
@@ -522,7 +523,14 @@ window.__bot2 = () => {
     b2();
     const p = GS.P,
       q = GS.boss;
-    if (!p || GS.state !== 'play' || !q || q.dead || q.btype !== 'abom' || !(q.st === 'belly' || (q.plug && q.plug.on && !window.__unlearnt)))
+    if (
+      !p ||
+      GS.state !== 'play' ||
+      !q ||
+      q.dead ||
+      q.btype !== 'abom' ||
+      !(q.st === 'belly' || (q.plug && q.plug.on && !window.__unlearnt))
+    )
       return;
     const near = GS.warns.some(w => w.k !== 'friend' && Math.hypot(w.x - p.x, w.y - p.y) < w.r + 20),
       go = (x, y) => {

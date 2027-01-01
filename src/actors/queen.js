@@ -19,7 +19,6 @@ import { flowBig, gblk } from '../world/nav.js';
 import { roofBreak } from '../world/roofs.js';
 import { MUS, noise, spat, thr, tone } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
-import { showStreak } from '../ui/callouts.js';
 import { makeEnemy } from './enemies.js';
 import { banner } from '../game/waves.js';
 import { bleed, chips, dust, part, ring, shake } from '../render/effects.js';
@@ -53,8 +52,9 @@ import { NOISE, makeNoise, screamAt } from '../game/noise.js';
 import { arenaPhase, bossName } from '../game/boss-flow.js';
 import { chaseTarget } from '../game/chase.js';
 import { JETW, inJet } from '../game/hose.js';
-import { pitStep, tickDelve, tickPit } from './grave-pits.js';
+import { pitOnWay, pitStep, tickDelve, tickPit } from './grave-pits.js';
 import { tickBuried } from './bury.js';
+import { tickLantern } from './lantern.js';
 import { OVER, PLUG, plugged, tickDrink, tickOver } from './plug.js';
 import { DOWNED, caught, tickDowned, tickHook, tickStuck } from './stuck.js';
 import { roundTruck } from '../game/rundown.js';
@@ -472,6 +472,10 @@ export function updateQueen(e, dt, ux, uy, dist) {
     }
     return;
   }
+  if (bt === 'grave') {
+    tickLantern(e, dt);
+    if (e.st === 'act') return;
+  }
   if (bt === 'grave' && pitStep(e, ph)) return; // round an open grave, or blind, into it
   // the Gravekeeper with its lantern smashed: blind, it goes for the last gunshot it heard
   if (bt === 'grave' && e.blindT > 0) {
@@ -481,10 +485,8 @@ export function updateQueen(e, dt, ux, uy, dist) {
       e.hx2 = NOISE.x;
       e.hy2 = NOISE.y;
     }
-    if (e.blindT <= 0) showStreak('He found you', 'He can’t be fooled by gunfire now');
-    else if (dist > 130 * GK) {
-      const tx = e.hx2 ?? e.x,
-        ty = e.hy2 ?? e.y,
+    if (e.blindT > 0 && dist > 130 * GK) {
+      const [tx, ty] = pitOnWay(e, e.hx2 ?? e.x, e.hy2 ?? e.y),
         a = Math.atan2(ty - e.y, tx - e.x),
         d = Math.hypot(tx - e.x, ty - e.y);
       if (d > 40 * GK) {

@@ -224,6 +224,7 @@ export function makeEnemy(type, x, y) {
       if (GS.pits.length) e.dmg *= 0.5; // (twice as long a fight)
       e.lant = 1;
       e.lantHits = 0;
+      e.lampK = 1;
     }
     if (e.btype === 'roadkill' && !GS.RUN.chase)
       for (const c of cars) if (!c.burnt && !c.police && !c.dead && !c.alarmUsed) c.hasAlarm = true; // Route 9 is full of cars with alarms: tonight that's a tool

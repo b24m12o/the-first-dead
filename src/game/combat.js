@@ -49,7 +49,8 @@ import {
 } from '../render/effects.js';
 import { gameOver } from '../ui/screens.js';
 import { hitSign, signKnocked, toWorld } from '../actors/projectiles.js';
-import { STAGGERABLE, breakLantern, interruptBoss, slabHit, tankHit } from '../actors/bosses.js';
+import { STAGGERABLE, interruptBoss, slabHit, tankHit } from '../actors/bosses.js';
+import { lanternShot } from '../actors/lantern.js';
 import { BLOOD, ZSKIN } from '../render/draw-enemies.js';
 import { blow } from '../render/draw-player.js';
 import { fig3dOn } from '../render/fig3d.js';
@@ -68,7 +69,7 @@ import { spanRap } from './drawbridge.js';
 import { COLD, brittle, parkBlast, shatter } from './truckpark.js';
 import { guardBlast, guardKeep } from './guardpost.js';
 import { oxyBlast } from './oxygen.js';
-import { stoneBlast } from './headstones.js';
+import { stoneBlast, stoneMeant } from './headstones.js';
 import { chiefOut } from './hose.js';
 import { chiefHard, chiefTakes } from '../actors/chief-moves.js';
 import { BURY, graveHard, graveTakes, layToRest } from '../actors/bury.js';
@@ -97,7 +98,7 @@ const BOSS_DEF = {
   chief: { front: 0.45, back: 1.6, rifle: 0.8, buck: 0.35, torn: 0.75, burn: 0.08, wet: 0.8 }, // turnout gear in front; rifles cut through better; the air tank behind. Burning, it turns nearly everything (burn); hosed down, it's cracked (wet)
   pz: { front: 1, back: 1.3, inhale: 1.5 }, // nothing to stop a bullet: hit it hardest while it breathes in
 };
-function bossDefense(e, dmg, src, hx, hy) {
+function bossDefense(e, dmg, src, hx, hy, lamp) {
   // returns { dmg, armor, crit }
   const D = BOSS_DEF[e.btype] || BOSS_DEF.abom,
     bt = e.btype,
@@ -209,7 +210,7 @@ function bossDefense(e, dmg, src, hx, hy) {
     dmg *= pit ? BURY.pit : BURY.hard;
     armor = true;
     crit = false;
-    tag = pit ? ['Now knock the headstone over on him', '#ffcf3a'] : ['Bullets barely hurt him · bury him', '#9aa4ae'];
+    tag = pit || lamp ? null : ['Bullets barely hurt him', '#9aa4ae']; // (what does is marked: grave-pits.js pitMarks)
     if (gun && thr('gkearth', 60)) chips(hx, hy, 2, [0.3, 0.23, 0.16], 3, 120); // (it's the hill that's on him that comes off)
   }
   if (bt === 'abom' && OVER[e.st]) {
@@ -396,8 +397,10 @@ export function hurtEnemy(e, dmg, crit, kx, ky, kb = 1, src = 'bolt', hx, hy) {
     }
   }
   let armor = false;
+  // (the lantern takes the round whole: it was let off as lightly as he is, and could hardly be put out)
+  const lamp = e.type === 'queen' && e.btype === 'grave' && src === 'bolt' && lanternShot(e, dmg, kx, ky);
   if (e.type === 'queen') {
-    const r = bossDefense(e, dmg, src, hx, hy);
+    const r = bossDefense(e, dmg, src, hx, hy, lamp);
     dmg = r.dmg;
     armor = r.armor;
     if (r.crit) crit = true;
@@ -426,17 +429,6 @@ export function hurtEnemy(e, dmg, crit, kx, ky, kb = 1, src = 'bolt', hx, hy) {
       showStreak('Scream stopped', 'You shot it while it took a breath');
     }
   } // shoot it while it breathes in and it chokes
-  if (e.type === 'queen' && e.btype === 'grave' && e.lant && !e.pit && (src === 'bolt' || src === 'buddy')) {
-    const [lx, ly] = toWorld(e, -4, -39, e.sc || 1),
-      la = Math.atan2(ly - e.y, lx - e.x),
-      ha = Math.atan2(hy - e.y, hx - e.x);
-    if (Math.abs(angDiff(la, ha)) < 0.5) {
-      e.lantHits = (e.lantHits || 0) + dmg / 28; // damage-based: a heavy round smashes it, buckshot chips at it
-      sparks(lx, ly, [1, 0.8, 0.4], 4, 160);
-      if (thr('lanttink', 70)) tone(rand(2600, 3200), 0.06, 'sine', 0.02, 0.98);
-      if (e.lantHits >= 6) breakLantern(e);
-    }
-  } // the lantern at its hip
   if (e.type === 'queen') {
     const kl = Math.hypot(kx, ky) || 1;
     const hk = clamp(dmg / (e.maxHp * 0.012), 0.25, 2.2); // how hard: buckshot nudges it, a rifle round or a blast rocks it
@@ -1292,6 +1284,11 @@ export function passSolid(b, dt) {
     t = ttype[ti],
     key = t === 6 ? 'c' + carAt[ti] : ti;
   if (b.passK === key) return true;
+  // (at the headstone over the Gravekeeper: past a bare tree by it, or over another stone: headstones.js)
+  if ((t === 3 || t === 8) && b.ax !== undefined && stoneMeant(b.ax, b.ay)) {
+    b.passK = key;
+    return true;
+  }
   // a window, of a house with its roof: the glass goes, and the round goes on through where it was
   if (t === 5 && !b.small && WINAT.has(ti) && Math.abs(b.vy) > Math.abs(b.vx) * 0.3) {
     const w = WINAT.get(ti),

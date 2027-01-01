@@ -1,5 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
-import { pitMark } from '../actors/grave-pits.js';
+import { pitMarks } from '../actors/grave-pits.js';
 import { spanMark } from '../game/drawbridge.js';
 import { poolMark } from '../game/pool.js';
 import { parkMarks } from '../game/truckpark.js';
@@ -214,8 +214,7 @@ export function markerList() {
     if (pm) m.push(pm); // the Starlite's pool
     const fm = faceMark();
     if (fm) m.push(fm); // the quarry's blasting box
-    const pt = pitMark();
-    if (pt) m.push(pt); // the open grave to get the Gravekeeper into
+    m.push(...pitMarks()); // the Gravekeeper: what to do next, and which grave
     const gm = magMark();
     if (gm) m.push(gm); // the hospital's scanner
     m.push(...parkMarks()); // the truck stop

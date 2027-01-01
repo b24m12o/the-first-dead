@@ -1660,7 +1660,8 @@ function drawGiant(e, fl, em, ta) {
     }
   }
   if (pzFlat) pzFlat();
-  if (bt === 'grave' && e.lant) {
+  if (bt === 'grave') {
+    const lk = dying ? 0.3 : 0.3 + 0.7 * (e.lampK ?? 1); // (burning, or out)
     const [lx0, ly0] = W(-4, -G.sh * 0.92),
       sg = e.swg || { x: 0, y: 0 },
       lx = lx0 + sg.x * E,
@@ -1677,9 +1678,9 @@ function drawGiant(e, fl, em, ta) {
       1,
       1,
       1,
-      dying ? 0.3 : 1.1,
-      dying ? 0.3 : 1.0,
-      dying ? 0.3 : 0.9,
+      1.1 * lk,
+      lk,
+      0.9 * lk,
       fl
     );
   }

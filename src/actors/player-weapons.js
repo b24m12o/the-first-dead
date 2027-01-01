@@ -23,7 +23,7 @@ import { truckCans } from '../game/journey.js';
 import { momentAims } from '../game/moments.js';
 import { deedAims } from '../game/deeds.js';
 import { doorMet, shootDoor } from '../game/doors.js';
-import { stoneAims, stoneShot } from '../game/headstones.js';
+import { stoneAims, stoneMeant, stoneShot } from '../game/headstones.js';
 import { MW, TILE, crystals, isWall } from '../world/map.js';
 import { tanker } from '../world/fuel.js';
 import { WHT, windows } from '../render/blocks.js';
@@ -177,6 +177,11 @@ const TRK = { e: null, x: 0, y: 0, t: 0, vx: 0, vy: 0 };
 // which one the crosshair is on, and the height on it (above the street) the crosshair marks
 export const AIMON = { e: null, h: 0 };
 export function aimPoint(p, gx, gy) {
+  const st = stoneMeant(gx, gy);
+  if (st) {
+    TRK.e = AIMON.e = null;
+    return [st.x, st.y];
+  }
   const e = aimedAt(gx, gy);
   if (e) {
     if (TRK.e !== e) Object.assign(TRK, { e, x: e.x, y: e.y, t: GS.time, vx: 0, vy: 0 });
@@ -767,7 +772,7 @@ function flyOn(b, dt) {
       break;
     }
   if (used) return;
-  if (parkShot(b) || guardShot(b) || oxyShot(b) || hoseShot(b) || faceShot(b) || stoneShot(b)) {
+  if (parkShot(b) || guardShot(b) || oxyShot(b) || hoseShot(b) || faceShot(b) || stoneShot(b, dt)) {
     b.life = 0;
     return;
   } // a chain at the truck stop, a mine at Mill River
@@ -788,6 +793,7 @@ function flyOn(b, dt) {
   const pic = !!b.pl;
   query(b.x, b.y, GS.boss && GS.boss.btype === 'roadkill' ? 90 : 140 * GK, e => {
     if (e.dead || e.emerge < 0.6 || b.hits.includes(e.id)) return;
+    if (e.st === 'pit' && !b.small && b.ax !== undefined && stoneMeant(b.ax, b.ay)) return; // (meant for the headstone over him)
     // where the round actually struck: anywhere on its picture, feet to head (the camera's tilt shows it standing up),
     // anywhere along the way it came this frame (a rifle round goes further in one than a body is wide)
     let fy = e.y - liftOf(e),

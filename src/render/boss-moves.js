@@ -190,6 +190,19 @@ export function giantMove(e, t, key, fkT) {
         };
     }
   }
+  if (act === 'relight')
+    // the spade stood in his right, his left gone down to the lantern at his hip, and his head bent to it
+    return {
+      ...go,
+      id: 'relight',
+      arms: null,
+      fade: 0.25,
+      lean: 0.4,
+      tw: 0.2,
+      aw: 0.5,
+      haft: [-16, -72, 0, 13, 0],
+      arm: { r: [0.5, 0.05, -0.3], l: [-0.02, 0.3, -0.72 + 0.03 * Math.sin(t * 9)] },
+    };
   if (act === 'restock')
     return {
       ...go,

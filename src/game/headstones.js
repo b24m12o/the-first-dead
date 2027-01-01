@@ -17,7 +17,7 @@ import { stoneAt } from '../render/decor.js';
 import { bleed, chips, dust, shake, sparks } from '../render/effects.js';
 import { BLOOD } from '../render/draw-enemies.js';
 import { hurtEnemy } from './combat.js';
-import { BURY, heldIn, pitOf, slideOf, stoneComes, stoneOn, stoneUp } from '../actors/bury.js';
+import { BURY, headOf, heldIn, pitOf, slideOf, stoneComes, stoneOn, stoneUp, tallOf } from '../actors/bury.js';
 
 // hits: how many rounds it takes, a pistol's, and the fewest of anything's (per: what a pistol's does); fall: how long it
 // takes to go over (s); slack: how far over it stands once it's loose, and lean: how far the rounds alone get it (0 up,
@@ -83,15 +83,32 @@ export function stoneAims(look) {
         look(g.x, g.y, 11, 38);
       }
 }
+// the crosshair on the one over the Gravekeeper, down in its grave: it's that you mean, though he's drawn up over the foot
+// of it, and a round for it goes by him from wherever you stand (it went into him instead, and the stone never fell)
+export function stoneMeant(ax, ay) {
+  const e = GS.boss;
+  if (!GS.shook || !e || e.st !== 'pit' || !e.pit || !live()) return null;
+  const i = headOf(e.pit);
+  if (!loose(i) || (at(i) && at(i).going)) return null;
+  const g = stoneAt(i);
+  return Math.abs(ax - g.x) <= 15 && ay <= g.y + 8 && ay >= g.y - Math.max(38, tallOf(g)) * TILT - 6 ? g : null;
+}
 // a round (actors/player-weapons.js): only one that was aimed at it
-export function stoneShot(b) {
+export function stoneShot(b, dt = 0) {
   if (!GS.shook || b.small || b.ax === undefined || !live()) return false;
   const tx = Math.floor(b.ax / TILE);
   for (const i of GS.shook.keys()) {
     if (!loose(i)) continue;
     const g = stoneAt(i);
-    if (Math.abs(b.ax - g.x) > 14 || b.ay > g.y + 8 || b.ay < g.y - 38 * TILT - 6) continue;
-    if (Math.hypot(b.x - g.x, b.y - g.y) > 20 || tx < 0) continue;
+    if (stoneMeant(b.ax, b.ay) !== g && (Math.abs(b.ax - g.x) > 14 || b.ay > g.y + 8 || b.ay < g.y - 38 * TILT - 6))
+      continue;
+    // (anywhere along its way this frame: a hunting rifle's goes 30 px in one, past this, and it was spent on the stone
+    // as on a wall: one rifle in two could fire at it all night)
+    const n = Math.max(1, Math.ceil((Math.hypot(b.vx, b.vy) * dt) / 8));
+    let near = false;
+    for (let k = 0; k <= n && !near; k++)
+      near = Math.hypot(b.x - (b.vx * dt * k) / n - g.x, b.y - (b.vy * dt * k) / n - g.y) <= 20;
+    if (!near || tx < 0) continue;
     const s = start(i);
     if (s.going) return false;
     s.k += clamp((b.dmg || 0) / STONE.per, 1, STONE.hits[0] / STONE.hits[1]) * (b.pellet ? 0.3 : 1) / STONE.hits[0]; // prettier-ignore

@@ -7420,13 +7420,15 @@ export function drawGiant3D(e) {
   if (G.back && e._bm && !e.slabGone && (e.dying === undefined || G.back.live) && FIG.models[G.back.model])
     giantBack(e, G);
   if (G.tow && e._bm && FIG.models[G.tow.link]) giantTow(e, G.tow);
-  if (G.lantern && e._bm && e.lant && e.dying === undefined && FIG.models.lantern) giantLantern(e, G);
+  if (G.lantern && e._bm && e.dying === undefined && FIG.models.lantern) giantLantern(e, G);
   return true;
 }
 // the Gravekeeper's lantern, hung from his belt
 function giantLantern(e, G) {
   const M = e._bm,
-    p = G.lantern;
+    p = G.lantern,
+    E = e._lpE || (e._lpE = { id: e.id + 7 });
+  E.dark = 0.72 * (1 - (e.lampK ?? 1)); // (burning, or out)
   hung(e, '_lp', 'lantern', FIGK * G.k * 0.92, 7, [
     M[0] * p[0] + M[1] * p[1] + M[2] * p[2] + M[3],
     M[4] * p[0] + M[5] * p[1] + M[6] * p[2] + M[7],

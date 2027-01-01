@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { lanternGlow } from '../actors/lantern.js';
 import { solidPt } from '../world/nav.js';
 import { drawBile } from './bile3d.js';
 import { spread } from './canopy.js';
@@ -811,6 +812,7 @@ export function render() {
   // additive glow pass
   bset(GS.texAtlA, GS.texAtlE, GS.texAtlN, true);
   drawObjectiveGlow();
+  lanternGlow(); // (the Gravekeeper's)
   shaftGlow();
   drawAshGlow();
   for (const L of lamps) {
@@ -1217,10 +1219,10 @@ export function render() {
           addLight(e.x, e.y, 260, 0.6 * p, 0.85 * p, 1.5 * p);
         }
         if (kk > 0) addLight(e.x, e.y, 190 + 70 * k, 0.24 * kk, 0.7 * kk, 0.09 * kk); // the Abomination's tell: its sacs light up bile-green from inside as a move winds up
-      } else if (e.btype === 'grave' && e.dying === undefined && e.lant) {
-        const fk = 0.85 + Math.sin(GS.time * 9 + e.id) * 0.1,
+      } else if (e.btype === 'grave' && e.dying === undefined && e.lampK > 0) {
+        const fk = (0.85 + Math.sin(GS.time * 9 + e.id) * 0.1) * e.lampK,
           a = e.a;
-        addLight(e.x + Math.sin(a) * 39, e.y - Math.cos(a) * 39, 210, 0.62 * fk, 0.34 * fk, 0.1 * fk);
+        addLight(e.x + Math.sin(a) * 20, e.y - Math.cos(a) * 20, 260, 1.15 * fk, 0.62 * fk, 0.18 * fk); // (what he sees by, and you see that he does: lantern.js)
       } else if (e.btype === 'roadkill') {
         // the headlamp in its shoulder: a beam down the road before it, and you see that first
         const k = beastLamp(e),

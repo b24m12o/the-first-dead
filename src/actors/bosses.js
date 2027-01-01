@@ -16,26 +16,13 @@ import { sfx } from '../audio/sfx.js';
 import { showStreak } from '../ui/callouts.js';
 import { makeEnemy } from './enemies.js';
 import { spawnPoint } from '../game/waves.js';
-import {
-  bleed,
-  chips,
-  decal,
-  dent,
-  distort,
-  dust,
-  flashLight,
-  floatText,
-  part,
-  ring,
-  shake,
-  sparks,
-} from '../render/effects.js';
+import { bleed, chips, decal, dent, distort, dust, floatText, part, ring, shake, sparks } from '../render/effects.js';
 import { crushCrystals, hurtPlayer } from '../game/combat.js';
 import { bossSlam, toWorld } from './projectiles.js';
 import { queenTail, tailUp } from './queen-tail.js';
 import { BILE, BLOOD } from '../render/draw-enemies.js';
 import { hsh } from '../render/blocks.js';
-import { damageCar, ember, firePool, ignite, smoke } from '../world/fire.js';
+import { damageCar, ember, firePool, smoke } from '../world/fire.js';
 import { makeNoise } from '../game/noise.js';
 import { chiefOut, inJet } from '../game/hose.js';
 import { crewCall } from '../game/engine4.js';
@@ -360,48 +347,6 @@ export function interruptBoss(e) {
   e.actTick = null;
   keepIf(GS.warns, w => w.owner !== e);
   e.plug = null;
-}
-export function breakLantern(e) {
-  // glass and burning oil: it stands in flames, blind, and hunts by sound from here on
-  e.lant = 0;
-  const [lx, ly] = toWorld(e, -4, -39, e.sc || 1);
-  firePool(lx, ly, 56, 3.2);
-  ignite(e, 3);
-  if (e.st !== 'pit' && e.st !== 'buried') {
-    interruptBoss(e);
-    e.st = 'move';
-    e.stunT = Math.max(e.stunT || 0, 1.2);
-  }
-  e.blindT = 8;
-  e.hx2 = GS.P.x;
-  e.hy2 = GS.P.y;
-  for (let i = 0; i < 10; i++)
-    part({
-      k: 3,
-      x: lx,
-      y: ly,
-      z: 30,
-      vz: rand(40, 140),
-      vx: rand(-80, 80),
-      vy: rand(-80, 80),
-      life: 1.4,
-      max: 1.4,
-      size: rand(0.25, 0.45),
-      rot: rand(0, TAU),
-      vr: rand(-12, 12),
-      drag: 2,
-      c: [0.9, 0.8, 0.5],
-    });
-  flashLight(lx, ly, 260, [1.6, 0.8, 0.3], 0.3);
-  sfx.shatter();
-  sfx.roar(e.x, e.y);
-  shake(0.3);
-  showStreak(
-    'Lantern smashed',
-    openPits()
-      ? 'He is blind and walks at gunfire · fire from across an open grave'
-      : 'He is blind · he hunts by sound now'
-  ); // (the open graves: grave-pits.js)
 }
 // the headstone on the Gravekeeper's back: rounds chip it, and enough of them break it in two. He staggers as the weight
 // goes, and from then on his back is his weak side

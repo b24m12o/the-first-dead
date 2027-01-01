@@ -66,7 +66,7 @@ const BOSS_RADIO = {
   grave: {
     pre: [
       'There was a gravekeeper on Hollow Hill. He put this whole town in the ground, and nobody was left to bury him.',
-      'Bullets barely hurt him, nine. Get him into an open grave and knock the headstone over on him. Then shoot.',
+      'Bullets barely hurt him, nine. Shoot out his lantern and he is blind. Then fire from behind an open grave, and he will walk into it.',
     ],
     p1: 'It is pulling up headstones. Do not stand where it can reach.',
     p2: 'Fog has swallowed the hill. The lantern on its hip is the only light left.',

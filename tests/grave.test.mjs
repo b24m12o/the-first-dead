@@ -33,13 +33,21 @@ export async function run(b) {
     let was = 0;
     for (let i = 0; i < 60 * 6; i++) { st(1); quiet(); P.x = p.x; P.y = p.y + 3 * TILE; if (inside()) was++; if (q.st === 'pit') break; }
     out.seeing = q.st; out.wasIn = was;
+    // his lantern: rounds by it put it out, rounds past his other side don't; he's blind, then has it lit again. What to do
+    // next is marked all along: the lantern, which grave and when to fire, its headstone, him
+    const says = () => pitMarks().map(m => m.label).join(' | ');
+    { q.x = p.x + 4; q.y = p.y - 5 * TILE; q.st = 'move'; q.recT = q.stunT = 0; quiet(); q.a = q.face = Math.PI / 2; P.x = q.x + 90; P.y = q.y; st(2); quiet(); updateCamera(9); render(); out.mark1 = says(); P.x = p.x; P.y = p.y + 3 * TILE;
+      const hit = sd => { const [lx, ly] = lanternAt(q); q.hitP = [sd > 0 ? lx : 2 * q.x - lx, q.y, (q.y - ly) / GK]; hurtEnemy(q, 40, false, 0, -900, 0, 'bolt', q.hitP[0], q.y + 10); q.hitP = null; };
+      for (let i = 0; i < 20; i++) hit(-1); out.past = q.lant; let n = 0; while (q.lant && n < 60) { hit(1); n++; } out.lantN = n; out.blindT = q.blindT;
+      st(3); out.mark2 = says(); P.x = p.x + 6 * TILE; P.y = q.y; out.mark3 = says(); P.x = p.x; P.y = p.y + 3 * TILE;
+      for (let i = 0; i < 60 * 20 && !q.lant; i++) { q.x = p.x + 4; q.y = p.y - 5 * TILE; st(1); quiet(); } out.relit = q.lant && !(q.blindT > 0); }
     // blind: it walks at your gunfire, into the grave
     q.x = p.x + 4; q.y = p.y - 4 * TILE; q.st = 'move'; quiet();
     breakLantern(q); q.stunT = 0; q.burn = 0; q.blindT = 30;
     let t = 0;
     for (; t < 60 * 8 && q.st !== 'pit'; t++) { st(1); quiet(); q.burn = 0; P.x = p.x; P.y = p.y + 3 * TILE; makeNoise(P.x, P.y, 900, true); }
     out.fell = q.st === 'pit'; out.fellT = +(t / 60).toFixed(1);
-    st(30);
+    st(30); out.mark4 = says();
     out.sunk = q.z < -10;
     // hit harder down there
     { const hp = q.hp; hurtEnemy(q, 40, false, 0, 0, 0, 'bolt', q.x, q.y + 30); out.pitHit = hp - q.hp; }
@@ -93,6 +101,14 @@ export async function run(b) {
   check(
     o.led.went && o.led.end === 'pit',
     'under the hill, led across an open grave, he should break out into it: ' + JSON.stringify(o.led)
+  );
+  check(
+    o.past === 1 && o.lantN >= 4 && o.lantN <= 15 && o.blindT > 8 && o.relit,
+    `a few rounds by his lantern should put it out, and he should light it again: ${o.past}, ${o.lantN} rounds, blind ${o.blindT} s, lit ${o.relit}`
+  );
+  check(
+    /LANTERN/.test(o.mark1) && /FIRE/.test(o.mark2) && /BETWEEN/.test(o.mark3) && o.mark4 === 'SHOOT THE HEADSTONE',
+    'the next thing to do should be marked: ' + JSON.stringify([o.mark1, o.mark2, o.mark3, o.mark4])
   );
   check(
     o.pits === 3 && o.solid,

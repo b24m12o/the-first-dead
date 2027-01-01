@@ -7,7 +7,7 @@ import { openGame, check } from './lib/harness.mjs';
 
 export const name = 'bury: hard on his feet, hurt under a headstone, and buried by one';
 export async function run(b) {
-  const { pg, errs, ev } = await openGame(b, { noFrames: true });
+  const { pg, errs, ev } = await openGame(b, { noFrames: true, draw: true });
   for (let i = 0; i < 200 && !(await ev('fig3dOn() && !!FIG.models')); i++) await pg.waitForTimeout(250);
   const o = await ev(`(() => {
     initAudio(); GS.meta.tutDone = true; GS.meta.bossSeen = { grave: 1 }; startPractice('grave'); __god();
@@ -20,7 +20,8 @@ export async function run(b) {
     const hit = d => { const hp = q.hp; hurtEnemy(q, d, false, 0, 0, 0, 'bolt', q.x, q.y + 20); return hp - q.hp; };
     const open = () => GS.pits.filter(p => !p.filled).length;
     const into = p => { P.x = p.x + TILE * 1.6; P.y = p.y + TILE * 2.4; q.st = 'move'; q.busyT = q.recT = q.stunT = 0; q.x = p.x + 3; q.y = p.y - 20; q.blindT = 9; makeNoise(p.x, p.y + 200, 900, true); for (let i = 0; i < 240 && q.st !== 'pit'; i++) { st(1); quiet(); } q.blindT = 0; st(20); return q.st; };
-    const topple = p => { const g = stoneAt(headOf(p)); for (let k = 0; k < 8 && q.st === 'pit'; k++) { stoneShot({ x: g.x, y: g.y - 6, ax: g.x, ay: g.y - 6, vx: 0, vy: 1, dmg: 40 }); } for (let i = 0; i < 150 && q.st === 'pit'; i++) { st(1); quiet(); } return q.st; };
+    // (your own rounds, the crosshair on the stone, from across the grave with him in the way, from the fastest gun: they went into him, or past it in a frame, and it never fell)
+    const topple = p => { const g = stoneAt(headOf(p)); let t = 0; P.gun = 'hunter'; for (; t < 300 && q.st === 'pit' && !q.ducks; t++) { P.x = p.x + 10; P.y = p.y + TILE * 2.4; P.mag.hunter = 6; updateCamera(9); mouse.x = (g.x - cam.x) * ZOOM; mouse.y = (g.y - 10 - cam.y) * ZOOM; mouse.down = t > 20; q.swingCd = GS.time + 9; st(1); quiet(); } mouse.down = false; out.felled = Math.max(out.felled || 0, t); for (let i = 0; i < 150 && q.st === 'pit'; i++) { st(1); quiet(); } return q.st; };
     // on his feet: a tenth of it gets through, and it never kills
     quiet(); q.hkT = q.mortT = 99; q.face = q.a = Math.atan2(P.y - q.y, P.x - q.x);
     out.foot = hit(1000) / 1000;
@@ -51,6 +52,10 @@ export async function run(b) {
     return out; })()`);
   await pg.close();
   const s = JSON.stringify(o);
+  check(
+    o.felled < 150,
+    `aimed at from across the grave, the headstone should fall in a few rounds: ${o.felled} frames`
+  );
   check(o.foot > 0 && o.foot < 0.2, `on his feet bullets should do next to nothing: ${o.foot} of each`);
   check(!o.footDead && o.footLeft > 0.02, `he should never be killed on his feet: ${o.footLeft} left`);
   check(o.in === 'pit' && o.loose, 'blind, he should fall in, and its headstone come loose: ' + s);

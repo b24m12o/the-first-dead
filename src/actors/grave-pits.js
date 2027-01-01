@@ -26,12 +26,14 @@ import { R } from '../render/atlas.js';
 import { stoneAt } from '../render/decor.js';
 import { thr } from '../audio/audio.js';
 import { BURY, SINK, graveHard, headOf } from './bury.js';
+import { lanternAt } from './lantern.js';
 
 // n: graves dug; near: how far from you they're dug (px, life size); hold: how long he's stuck in one (by phase);
 // out: how long he takes to haul himself out; sink: how far down he stands in it (his figure's units: waist-deep);
 // stand: where in it, toward its headstone; drop: how long he takes to go down into it from its edge (s);
 // reach: his spade's, from down there (px)
 // by: no further from you than this, or another falls in (px)
+// wide: blind, he walks into one whose middle is this near his way (px)
 // tall: the stones that are a match for him, the crosses and the obelisks; bad: the ones too low to bury anyone under, or
 // with something lying by them that would be left (tools/mesh/graves.mjs)
 export const GRAVE_PIT = {
@@ -45,6 +47,7 @@ export const GRAVE_PIT = {
   drop: 0.2,
   reach: 72,
   by: 560,
+  wide: 46,
   tall: [1, 4, 5],
   bad: [6, 7],
 };
@@ -155,29 +158,82 @@ export function digPits(cx = GS.P.x, cy = GS.P.y) {
 }
 // how many there are for him to go into
 export const openPits = () => (GS.pits || []).filter(p => !p.filled).length;
-// the one to use: the nearest to you that he can still go into (the marker points at it, and there's always one near)
+const pitsOpen = () => (GS.pits || []).filter(p => !p.filled && !p.sinks);
+// the one to use: the nearest to you that he can still go into; and with him after you blind, or under the ground, the one
+// you can soonest have between you (kept to, unless another's a good deal better)
 export function pitUse() {
+  const e = GS.boss,
+    P = GS.P,
+    hunts = e && !e.dead && (e.blindT > 0 || e.st === 'delve'),
+    cost = p => {
+      if (!hunts) return Math.hypot(p.x - P.x, p.y - P.y);
+      const dx = p.x - e.x,
+        dy = p.y - e.y,
+        l = Math.hypot(dx, dy) || 1;
+      return Math.hypot(p.x + (dx / l) * 80 - P.x, p.y + (dy / l) * 80 - P.y) + l * 0.3 - (GS.pitPick === p ? 90 : 0);
+    };
   let b = null,
     bd = 1e9;
-  for (const p of GS.pits || []) {
-    const d = p.filled || p.sinks ? 1e9 : Math.hypot(p.x - GS.P.x, p.y - GS.P.y);
+  for (const p of pitsOpen()) {
+    const d = cost(p);
     if (d < bd) {
       bd = d;
       b = p;
     }
   }
-  return b;
+  return (GS.pitPick = b);
 }
 // one of them within reach of you: about a screen off
-export const pitNear = () => {
-  const p = pitUse();
-  return !!p && Math.hypot(p.x - GS.P.x, p.y - GS.P.y) < GRAVE_PIT.by;
-};
-// it's said where that is while he's up and can't be hurt: a grave open in the dark looked like any other ground
-export function pitMark() {
+export const pitNear = () => pitsOpen().some(p => Math.hypot(p.x - GS.P.x, p.y - GS.P.y) < GRAVE_PIT.by);
+// is it across his way to (tx, ty), or near enough?
+function onLine(p, e, tx, ty) {
+  const dx = tx - e.x,
+    dy = ty - e.y,
+    l = Math.hypot(dx, dy) || 1,
+    along = ((p.x - e.x) * dx + (p.y - e.y) * dy) / l,
+    off = Math.abs((p.x - e.x) * dy - (p.y - e.y) * dx) / l;
+  return along > 0 && along < l && off < GRAVE_PIT.wide;
+}
+// blind, on his way to a shot he heard: a grave that's all but across it, and it's that he walks into
+export function pitOnWay(e, tx, ty) {
+  const p = pitsOpen()
+    .filter(q => onLine(q, e, tx, ty))
+    .sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y))[0];
+  return p ? [p.x, p.y] : [tx, ty];
+}
+// what to do next, on the thing itself: his lantern; then the grave to put between you, and when to fire; then its
+// headstone; then him. How to get him down there was said once and was gone, and nobody could tell which grave, or when
+export function pitMarks() {
   const e = GS.boss,
-    p = GS.state === 'play' && e && !e.dead && graveHard(e) && e.st !== 'pit' ? pitUse() : null;
-  return p && { x: p.x, y: p.y, low: true, col: '#d8c08a', label: 'OPEN GRAVE' };
+    HOT = '#ffcf3a';
+  if (GS.state !== 'play' || !e || e.dead || e.btype !== 'grave' || e.emerge < 1 || !GS.pits.length) return [];
+  if (e.st === 'buried') return e.offT ? [] : [{ x: e.x, y: e.y - 18, col: HOT, label: 'NOW SHOOT HIM', ring: 34 }];
+  if (e.st === 'pit') {
+    const g = stoneAt(headOf(e.pit));
+    return e.ducks ? [] : [{ x: g.x, y: g.y - 12, col: HOT, label: 'SHOOT THE HEADSTONE', ring: 24 }];
+  }
+  if (!graveHard(e)) return [];
+  const p = pitUse(),
+    plain = p && { x: p.x, y: p.y, low: true, col: '#d8c08a', label: 'OPEN GRAVE' };
+  if (e.st === 'delve') return p ? [{ ...plain, col: HOT, label: 'LEAD HIM ACROSS THIS GRAVE', ring: 42 }] : [];
+  if (e.blindT > 0)
+    return p
+      ? [
+          {
+            ...plain,
+            col: HOT,
+            ring: 42,
+            label: onLine(p, e, GS.P.x, GS.P.y) ? 'NOW FIRE · HE WALKS INTO IT' : 'GET THIS GRAVE BETWEEN YOU AND HIM',
+          },
+        ]
+      : [];
+  const m = plain ? [plain] : [];
+  if (e.lant) {
+    const [x, y] = lanternAt(e);
+    if (Math.abs(x - GS.camX - viewW / 2) < viewW / 2 && Math.abs(y - GS.camY - viewH / 2) < viewH / 2)
+      m.push({ x, y, col: HOT, label: 'SHOOT HIS LANTERN', ring: 13 });
+  }
+  return m;
 }
 // another falls in, near you (he rings for them: bosses.js bossGrave; how it goes: bury.js tickSinking)
 export function sinkGrave() {
@@ -248,7 +304,7 @@ function fallIn(e, p, ph) {
   sfx.roar(p.x, p.y);
   shake(0.4);
   GS.hitstop = Math.max(GS.hitstop || 0, 0.05);
-  showStreak('He is in the grave', 'Shoot or shove the loose headstone, and it falls on him', true);
+  showStreak('He is in the grave', 'Shoot its headstone down on him', true);
 }
 const behind = p => GS.P.y < p.y - TILE - 10 && Math.abs(GS.P.x - p.x) < TILE;
 export function shutGrave(p) {
@@ -303,7 +359,7 @@ export function tickPit(e, dt) {
       e.blindT = Math.max(e.blindT || 0, BURY.blind);
       e.hx2 = GS.P.x;
       e.hy2 = GS.P.y;
-      showStreak('Earth in his eyes', 'He is blind and walks at gunfire · fire from across an open grave');
+      showStreak('His light is out', 'He is blind, and walks at the sound of your gun');
     } else floatText(p.x, p.y - 50, 'The grave closes', '#c8b898', 14);
   }
 }
@@ -373,7 +429,7 @@ export function delveStart(e, dist, dt, ph) {
   sfx.grunt(e.x, e.y, true);
   if (GS.RUN && !GS.RUN.delveTold) {
     GS.RUN.delveTold = true;
-    showStreak('He is under the ground', 'Get off the ground that cracks · or lead him into an open grave', true);
+    showStreak('He is under the ground', 'Get off the ground that cracks · or lead him across an open grave', true);
   }
   return true;
 }
