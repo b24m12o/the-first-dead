@@ -130,6 +130,8 @@ function getUp(b) {
   e.lay = L;
   if (L) (GS.leftGuns = GS.leftGuns || []).push(b);
   e.emerge = e.sv = 1;
+  e._mk = 0;
+  e._lieT = GS.time; // (and no lighter than they lay: into the moonlight bit by bit, fig3d.js)
   // from where they lie, on their back, as they fell
   e.a = e.hl = a;
   e.fallA = a + Math.PI;
