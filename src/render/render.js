@@ -189,7 +189,7 @@ export function youRing(p, f = 1) {
   quad(
     R.you_ring,
     p.x,
-    p.y - Y.up,
+    p.y - Y.up - (p.span ? p.span.z * TILT : 0),
     p.aimA,
     s,
     s,

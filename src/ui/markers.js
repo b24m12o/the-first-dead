@@ -147,7 +147,7 @@ export function markerList() {
   {
     const W = wayOut();
     for (const c of truckCans()) m.push({ x: c.x, y: c.y, col: '#ffb070', label: 'FUEL CAN', low: true }); // every can still out there
-    const by = GS.truck && GS.truck.dry && GS.truck.pourer; // (one of yours at it)
+    const by = GS.truck && GS.truck.dry && !(GS.truck.wait && GS.truck.wait.you) && GS.truck.pourer; // (one of yours at it)
     if (W && !W.can && !W.hide && !(GS.truck && GS.truck.climb))
       m.push({
         x: W.x,
@@ -189,7 +189,7 @@ export function markerList() {
     m.push(...parkMarks()); // the truck stop
     m.push(...guardMarks()); // the Guard's post at Mill River
     m.push(...hoseMarks()); // the fire station's hose
-    m.push(...momentMarks()); // the diner, the school bell, the gas station's lights
+    m.push(...momentMarks()); // the diner, the gas station's lights
     m.push(...deedMarks()); // what there is to do on the way (deeds.js)
   } // (what's worked by hand: nothing to you from up on a gun)
   if (GS.obj && !GS.obj.done) {

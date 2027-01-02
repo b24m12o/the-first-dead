@@ -287,10 +287,26 @@ export function railAcross(x0, y0, x1, y1, m = 2) {
   }
   return hit;
 }
+// the helicopter, standing there (nose to the east: game/evac.js): round its nose or its tail, whichever's the shorter way
+const heliDown = () => !!GS.evac && GS.evac.z < 20;
+const HELI = { nose: 124, tail: 212, clear: 14 };
+function roundHeli(x, y, tx, ty) {
+  const { hx, hy } = GS.evac;
+  if (y < hy === ty < hy) return null;
+  const at = x + ((tx - x) * (hy - y)) / (ty - y);
+  if (at > hx + HELI.nose - HELI.clear || at < hx - HELI.tail + HELI.clear) return null;
+  const via = X => Math.hypot(X - x, hy - y) + Math.hypot(tx - X, ty - hy),
+    a = hx + HELI.nose,
+    b = hx - HELI.tail,
+    X = blockPt(b, hy) || via(a) <= via(b) ? a : b;
+  return [X, hy, true];
+}
 // where to walk to first, if one's in the way: [x, y, open], just past whichever end is the shorter way round, and once
 // there a step on to the other side. Not open: something stands there (the Guard's sandbags), and it's the flow field's way they
 // want. null: nothing in the way
 export function roundRail(x, y, tx, ty) {
+  const h = heliDown() && roundHeli(x, y, tx, ty);
+  if (h) return h;
   let q = railAcross(x, y, tx, ty, 12), // (a body's width clear of the end: any nearer and they stood rubbing at it)
     X = 0;
   if (q) {
@@ -384,6 +400,7 @@ export function collide(o, r = o.cr || o.r, only = null) {
       cy = Math.floor(o.y / TILE);
     if (
       isWall(cx, cy) &&
+      !(o.span && onDeck(cy)) && // (on the bridge as it goes up: drawbridge.js)
       (cx < 0 ||
         cy < 0 ||
         cx >= MW ||
@@ -407,6 +424,7 @@ export function collide(o, r = o.cr || o.r, only = null) {
       const inside = tx >= 0 && ty >= 0 && tx < MW && ty < MH,
         t = inside ? ttype[ty * MW + tx] : 1;
       if (only && !only(t)) continue;
+      if (t === 11 && o.span) continue;
       if (t === 11 && !onDeck(Math.floor(o.y / TILE)) && inBanks(tx, ty)) continue; // (the bank, below)
       if (t === 9 && fenceRun(tx, ty)) {
         // a run of fence is a line along the tile, edge to edge: the posts used to be round blocks with gaps between
@@ -493,7 +511,7 @@ export function collide(o, r = o.cr || o.r, only = null) {
         hit = true;
       }
     }
-  if (SPAN.on && (!only || only(11)) && bankOut(o, r)) hit = true;
+  if (SPAN.on && !o.span && (!only || only(11)) && bankOut(o, r)) hit = true;
   if (SPAN.on && !only && railOut(o, r)) hit = true;
   return hit;
 }
@@ -755,7 +773,7 @@ export function steer(e, tx, ty, fld, inView) {
   const dx = tx - e.x,
     dy = ty - e.y,
     d = Math.hypot(dx, dy) || 1;
-  const rail = SPAN.on && !e.fly && !e.big ? roundRail(e.x, e.y, tx, ty) : null; // (one of the bridge's railings between)
+  const rail = (SPAN.on || heliDown()) && !e.fly && !e.big ? roundRail(e.x, e.y, tx, ty) : null; // (one of the bridge's railings between, or the helicopter)
   if (rail && rail[2]) {
     const gx = rail[0] - e.x,
       gy = rail[1] - e.y,

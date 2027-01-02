@@ -82,6 +82,11 @@ export async function run(b) {
     check(r.drawn >= 6 && r.hp < 100 && r.hp > 25 && r.noKey === 'shut', `and the dead go to it: ${JSON.stringify(r)}`);
     check(r.key && r.got && r.st === 'open' && r.joined === 1 && r.with && r.hp15 === 15 && r.open, `let out, they join you: ${JSON.stringify(r)}`); // prettier-ignore
   }
+  // with the team full, whoever's in the room comes out of it and walks off, and only then does the radio have them
+  const full = await go(`${setup('motel', 8)} while (GS.buddies.length < 3) { const s = Object.assign(makeSurvivor(GS.P.x, GS.P.y), { a: 0, cd: 0, aim: 0, look: 1, tint: [1, 1, 1] }); budSetup(s, { nm: 'B' + GS.buddies.length, tr: 'cop' }); GS.buddies.push(s); }
+    dawn(); fr(30); const E = GS.deed, p = knocker(); o.room = !!p && Math.hypot(p.x - E.door.x, p.y - E.door.y) < 90 && p.y < E.door.y; kill(); E.clerk.dead = true; fr(3); at(E.key.x, E.key.y, 3); cam.x = E.door.x - viewW / 2; cam.y = E.door.y - viewH / 2; at(E.door.x, E.door.y + 40, 3); o.st = E.st; o.same = knocker() === p; o.n = GS.buddies.length;
+    let w = [p.x, p.y], t = 0; o.step = 0; while (knocker() && t++ < 60 * 40) { kill(); at(E.door.x - 60, E.door.y + 60, 1); cam.x = E.door.x - viewW / 2; cam.y = E.door.y - viewH / 2; o.step = Math.max(o.step, Math.hypot(p.x - w[0], p.y - w[1])); w = [p.x, p.y]; } o.gone = !knocker(); o.far = Math.round(Math.hypot(p.x - E.door.x, p.y - E.door.y)); o.t = Math.round(t / 60);`); // prettier-ignore
+  check(full.room && full.st === 'open' && full.same && full.n === 3 && full.step < 8 && full.gone && full.far > 150, `a full team: they walk off by themselves: ${JSON.stringify(full)}`); // prettier-ignore
   const no = await go(`${setup('motel', 8)} dawn(); fr(5); const E = GS.deed, nm = E.who.nm; let t = 0; while (E.st === 'shut' && t++ < 60 * 150) at(40 * TILE, 27 * TILE, 1); o.t = Math.round(t / 60); o.st = E.st; o.lost = (GS.RUN.lost || []).includes(nm); o.turned = (GS.RUN.turned || []).filter(q => q.nm === nm).map(q => q.at); deedsLeave(); o.once = GS.RUN.lost.filter(n => n === nm).length; o.road = roadSoFar().map(q => q[1]);`); // prettier-ignore
   check(no.st === 'broken' && no.t >= 25 && no.lost && no.turned[0] === 'The Starlite Motel' && no.once === 1, `nobody came, and they turn: ${JSON.stringify(no)}`); // prettier-ignore
   const go2 = await go(

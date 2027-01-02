@@ -24,6 +24,7 @@ class Dead {
     this.x = 0;
     this.y = 0;
     this.z = 0;
+    this.span = undefined;
     this.vx = 0;
     this.vy = 0;
     this.kx = 0;

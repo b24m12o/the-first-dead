@@ -33,7 +33,7 @@ import {
   ttype,
 } from '../world/map.js';
 import { PIT, POOL, SPAN, onSpanT, riverPh } from '../world/layouts.js';
-import { spanOpen } from '../game/drawbridge.js';
+import { spanLeaf, spanOpen } from '../game/drawbridge.js';
 import { poolState } from '../game/pool.js';
 import { texFromCanvas } from '../world/nav.js';
 import { hollowAt } from '../world/stains.js';
@@ -59,7 +59,7 @@ let RUB = [];
 const FS = () => `#version 300 es
 precision highp float; precision highp sampler2DArray;
 uniform sampler2D uAlb; uniform sampler2D uEmi; uniform sampler2D uNrm; uniform sampler2DArray uM; uniform sampler2D uId;
-uniform vec4 uCam; uniform vec2 uW; uniform vec3 uGr; uniform vec2 uDry; uniform float uK[5]; uniform float uHi; uniform float uRW; uniform vec4 uRiv; uniform vec4 uSpn; uniform vec4 uPol; uniform vec4 uPoS; uniform vec2 uPoW; uniform vec4 uSk; uniform sampler2D uDip; uniform sampler2D uNz; uniform vec2 uPud; uniform vec4 uGrv[12]; uniform int uGn;
+uniform vec4 uCam; uniform vec2 uW; uniform vec3 uGr; uniform vec2 uDry; uniform float uK[5]; uniform float uHi; uniform float uRW; uniform vec4 uRiv; uniform vec4 uSpn; uniform vec4 uLf; uniform vec4 uPol; uniform vec4 uPoS; uniform vec2 uPoW; uniform vec4 uSk; uniform sampler2D uDip; uniform sampler2D uNz; uniform vec2 uPud; uniform vec4 uGrv[12]; uniform int uGn;
 in vec2 vUv;
 ${OUT3}float hs(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 // (soft noise: the four corners of a cell in one look at a small picture of them, worked out once. Six to thirty of these to a pixel)
@@ -156,9 +156,15 @@ void grave(vec2 w, vec4 g, float lod, float n1, float n2, float n3, float raw, i
   p*=mix(smoothstep(0.0,1.6,min(side,-d)+0.35),1.0,g.z<1.5?g.z:0.0); sp=0.06; }
 void main(){
   vec2 w=uCam.xy+vec2(vUv.x,1.0-vUv.y)*uCam.zw, uv=w/uW; float pw=uCam.z/uRW, lod=max(0.0,log2(pw*4.0)-0.25); // (seen square on, at one size: one level of detail for all of it)
+  // the bridge going up: each half is this same road, turned up at its hinge with all that lies on it. A spot u along it
+  // has come in by its cosine and stands its sine high, so here is shown the spot of the road that's there by now.
+  // uLf: the cosine, how far up the screen a step along it has gone, the sine, how long a half is
+  float leaf=0.0;
+  if(uLf.w>0.0){ float d=w.x<(uSpn.x+uSpn.z)*0.5?1.0:-1.0, u=(d>0.0?w.x-uSpn.x:uSpn.z-w.x)/uLf.x, y=w.y+u*uLf.y;
+    if(u>0.0&&u<uLf.w&&y>uSpn.y-7.0&&y<uSpn.w+7.0){ leaf=d; w=vec2(d>0.0?uSpn.x+u:uSpn.z-u,y); uv=w/uW; pw/=uLf.x; lod=max(0.0,log2(pw*4.0)-0.25); } }
   vec4 p4=texture(uAlb,uv); vec3 p=p4.rgb; float raw=p4.a; // (alpha: how much of the bare ground still shows; a body baked in covers it)
   vec4 nb=texture(uNrm,uv); vec2 n=nb.rg*2.0-1.0; float sp=nb.b;
-  { vec3 rc; vec2 rn; if(river(w,rc,rn)){ float l=length(rn); if(l>0.8) rn*=0.8/l; o0=vec4(rc,1.0); o1=vec4(0.0,0.0,0.0,1.0); o2=vec4(rn*0.5+0.5,0.72,1.0); return; } }
+  if(leaf==0.0){ vec3 rc; vec2 rn; if(river(w,rc,rn)){ float l=length(rn); if(l>0.8) rn*=0.8/l; o0=vec4(rc,1.0); o1=vec4(0.0,0.0,0.0,1.0); o2=vec4(rn*0.5+0.5,0.72,1.0); return; } }
   { vec3 rc, re; vec2 rn; if(pool(w,rc,rn,re)){ float l=length(rn); if(l>0.8) rn*=0.8/l; o0=vec4(rc,1.0); o1=vec4(re,1.0); o2=vec4(rn*0.5+0.5,0.78,1.0); return; } }
   vec2 gx=dFdx(uv), gy=dFdy(uv); // (for what's read beside where it's shown: at the seam between the two it was a pale line)
   int k=id(w); bool hard=(k>=1&&k<=3)||k==7; // (7: the bridge that lifts. Left out, it was the river bank to what comes below, and lay under its mud and stones)
@@ -232,6 +238,7 @@ void main(){
     float dp=smoothstep(0.55,0.86,sp), cl=vn(w*0.021+uSk.w*vec2(0.10,0.05))*0.65+vn(w*0.05-uSk.w*vec2(0.07,0.12)+5.0)*0.35;
     em+=uSk.rgb*dp*(-0.06+0.55*smoothstep(0.30,0.80,cl)); n+=vec2(vn(w*vec2(0.10,0.23)+uSk.w*0.7)-0.5,vn(w*vec2(0.10,0.23)-uSk.w*0.6+9.0)-0.5)*0.10*dp; sp=mix(sp,1.0,dp); }
   { int gi=-1; float gd=1.0; for(int i=0;i<uGn;i++){ vec2 q=abs(w-uGrv[i].xy)/vec2(40.0,60.0); float d=max(q.x,q.y); if(d<gd){ gd=d; gi=i; } } if(gi>=0) grave(w,uGrv[gi],lod,n1,n2,n3,raw,p,n,sp); } // (the nearest: all of a grave within the loop was half this shader's time to build)
+  n.x-=leaf*uLf.z; // (it faces back over its hinge)
   { float l=length(n); if(l>0.95) n*=0.95/l; }
   o0=vec4(p,1.0); o1=vec4(em,1.0); o2=vec4(n*0.5+0.5,sp,1.0);
 }`;
@@ -495,6 +502,7 @@ export function drawGround() {
   gl.uniform1fv(U.uK || U['uK[0]'], [K.grass, K.asphalt, K.concrete, K.gravel, K.dirt]);
   gl.uniform1f(U.uRW, RW);
   gl.uniform4f(U.uRiv, SPAN.on ? 1 : 0, riverPh(), GS.time % 4096, spanOpen() ? 1 : 0);
+  gl.uniform4f(U.uLf, ...spanLeaf());
   gl.uniform4f(U.uSpn, SPAN.x0 * TILE, SPAN.y0 * TILE, SPAN.x1 * TILE, SPAN.y1 * TILE);
   gl.uniform4f(U.uPol, POOL.x0 * TILE, POOL.y0 * TILE, POOL.x1 * TILE, POOL.y1 * TILE);
   gl.uniform4f(U.uPoS, POOL.on ? 1 : 0, GS.time % 4096, ...poolState());

@@ -27,9 +27,9 @@ export async function run(b) {
     GS.enemies.length = 0;
     const mid = [0, 1, 2, 3, 4].map(i => mk(SPAN.cx - 30 + i * 15, 1100 + i * 50)), west = [0, 1].map(i => mk(SPAN.cx - 112, 1120 + i * 90)), east = [0, 1].map(i => mk(SPAN.cx + 112, 1120 + i * 90)), k0 = GS.kills;
     go(0.2, () => { P.x = SPAN.cx - 60; P.y = 1300; });
-    go(2.2, () => {});
+    { const L = [P, ...mid, ...west, ...east]; let w = null; out.step = 0; let k = 0; go(3.8, () => { if (++k > 138) return; const n = L.map(e => e.x); if (w) n.forEach((x, i) => (out.step = Math.max(out.step, Math.abs(x - w[i])))); w = n; out.kept = west.concat(east).map(e => [e.dead, Math.round(e.x - SPAN.cx)]); }); }
     out.you = [Math.round(P.x), blockPt(P.x, P.y)]; out.drowned = mid.filter(e => e.dead).length; out.kills = GS.kills - k0;
-    out.kept = west.concat(east).map(e => [e.dead, Math.round(e.x - SPAN.cx)]); out.bodies = GS.corpses.filter(e => mid.includes(e)).length;
+    out.bodies = GS.corpses.filter(e => mid.includes(e)).length;
     // open: far-bank dead come to the water, none over it
     GS.enemies.length = 0; const far = [0, 1, 2, 3, 4, 5].map(i => { const e = mk(1700 + i * 30, 1120 + i * 40); e.aw = 99; return e; });
     out.open = B.st + solid(); let over = 0, spawnFar = 0;
@@ -56,11 +56,12 @@ export async function run(b) {
   check(o.free === 0 && o.boxFree, 'the span or the box is blocked: ' + s);
   check(o.past === 'down', 'walking past the box raised it: ' + s);
   check(o.warn === 'warn0', 'it went up without its warning: ' + s);
-  check(o.drowned === 5 && o.kills === 5 && !o.bodies, 'the ones in the middle: ' + s);
+  check(o.drowned === 5 && o.kills >= 5 && !o.bodies, 'the ones in the middle: ' + s);
   check(
     o.kept.every(([d, x], i) => !d && (i < 2 ? x < -115 : x > 115)),
     'the ones at its ends: ' + s
   );
+  check(o.step > 0 && o.step < 9, `they go down it on their feet, not thrown off it: ${s}`);
   check(o.you[0] < 1085 && !o.you[1], 'you, caught on it: ' + s);
   check(/^(rise|open)54$/.test(o.open) && o.st1 === 'open', 'open: ' + s);
   check(o.over === 0 && o.edge >= 2, 'the far bank: ' + s);

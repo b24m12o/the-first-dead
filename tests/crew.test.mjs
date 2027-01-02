@@ -62,7 +62,15 @@ export async function run(b) {
     const door2 = GS.buddies.filter(s => s.task && s.task.k === 'post'); out.posts = door2.map(at);
     out.facing = door2.every(s => Math.sin(s.task.face) >= -0.01);
     out.you2 = P.cans || 0;
-    let k = 0; out.set = 0; while (T.dry && k++ < 900) { fr(); if (T.row && !out.set) { out.set = T.row.cans.length; out.after = [P, ...GS.buddies].reduce((n, s) => n + (s.cans || 0), 0); const S = T.row.cans.map(q => q.at); out.apartC = Math.min(...S.flatMap((a, i) => S.slice(i + 1).map(b => Math.hypot(a[0] - b[0], a[1] - b[1])))); } } out.fuelled = !T.dry; out.took = k + 150 + w0; out.n = T.cans.length;
+    let k = 0; out.set = 0;
+    // every can, wherever it is (on a back, by the truck, in the pourer's hands): none goes further in a frame than a hand moves it, nor is left in the air by nobody
+    const cans = () => { const L = [P, ...GS.buddies], all = []; for (const o of L) { for (let i = 0; i < (o.cans || 0); i++) all.push(o._back.can(i).c); if (o.pour && o._can) all.push(o._can.c); } for (const q of fuelRow()) all.push([q.x, q.y, q.z]); return all; };
+    let was = null; out.leap = 0; out.alone = 0;
+    while (T.dry && k++ < 900) { fr(); render(); const now = T.dry ? cans() : null;
+      if (now && was && now.length === was.length) { const w = was.slice(); for (const c of now) { let m = 1e9, at = 0; w.forEach((q, i) => { const d = Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]); if (d < m) { m = d; at = i; } }); w.splice(at, 1); out.leap = Math.max(out.leap, m); if (c[2] > 8) out.alone = Math.max(out.alone, Math.min(...[P, ...GS.buddies].map(o => Math.hypot(o.x - c[0], o.y - c[1])))); } }
+      was = now;
+      if (T.row && T.row.cans.length > out.set) { out.set = T.row.cans.length; const S = T.row.cans.map(q => q.at); if (out.set > 1) out.apartC = Math.min(...S.flatMap((a, i) => S.slice(i + 1).map(b => Math.hypot(a[0] - b[0], a[1] - b[1])))); } }
+    out.after = [P, ...GS.buddies].reduce((n, s) => n + (s.cans || 0), 0); out.fuelled = !T.dry; out.took = k + 150 + w0; out.n = T.cans.length;
     // the height he stands at on the ride: the roof's, all along it, not what's under it
     { const c = { veh3d: 'v_rig' }; out.roof = 1e9; for (let u = -56; u <= 0; u += 4) for (let v = -16; v <= 16; v += 4) out.roof = Math.min(out.roof, carTop(c, u, v)); }
     // and it comes out past you, not with you on its nose
@@ -93,7 +101,11 @@ export async function run(b) {
   check(o.fuelled && o.took < 700, `the tank is full in ${(o.took / 60).toFixed(1)} s`);
   check(
     o.you2 === 0 && o.set === o.n && o.after === 0,
-    `the pourer takes the cans from you and the others, and sets all ${o.n} down (${o.set})`
+    `yours go to the one who pours, and all ${o.n} are set down by the truck (${o.set})`
+  );
+  check(
+    o.leap > 0 && o.leap < 14 && o.alone < 36,
+    `no can flies: ${o.leap.toFixed(1)} at most in a frame, never further than ${o.alone.toFixed(0)} from someone's hands`
   );
   check(o.apartC > 11, `the cans stand clear of each other (${o.apartC.toFixed(1)} apart, 10 long)`);
   check(/^h*~*a+$/.test(o.away), `his own gun is put away once on the climb, and stays there (${o.away})`);
@@ -114,7 +126,7 @@ export async function run(b) {
   );
   check(o.ring === 2 && o.apart > 1.4, `the rest ring you while you help someone up (${o.ring}, ${o.apart} rad apart)`);
   check(
-    !o.full.includes('rescue') && o.full.includes('gen') && !o.cardFull,
+    !o.full.includes('rescue') && /gen|ramp/.test(o.full) && !o.cardFull,
     `a full team: no rescue, no Backup card (${o.full})`
   );
   check(o.short.includes('rescue') && !o.cardComing, `one short: a rescue again (${o.short})`);

@@ -16,7 +16,8 @@ import { showStreak } from '../ui/callouts.js';
 import { explode } from './combat.js';
 import { buddyHurt, buddySlot } from '../actors/backups.js';
 import { finishObjective } from './objective-flow.js';
-import { CALL, callHold, callOk, callTarget, callWhy, tickCallNight } from './signal.js';
+import { tickRamp } from './rampjob.js';
+import { CALL, callBroke, callGens, callHold, callTarget, tickCallNight } from './signal.js';
 export function budTarget(e, pd2) {
   // a survivor standing nearer than you is the one they go for: your people draw some of the night off you, and need you
   // for it. (One of yours that has turned comes for you)
@@ -74,6 +75,7 @@ export function objHold(dt) {
     !GS.nightLive ||
     GS.obj.type === 'gen' ||
     GS.obj.type === 'siege' ||
+    GS.obj.type === 'ramp' ||
     (GS.obj.type === 'rescue' && GS.obj.state === 'follow')
   )
     return false;
@@ -158,12 +160,20 @@ export function updateObjective(dt) {
   if (!GS.obj || GS.obj.done) return;
   if (GS.obj.hold && GS.enemies.length && !GS.queue.length) GS.obj.grace -= dt; // the grace runs down while you fight the stragglers too
   if (GS.obj.type === 'siege') tickSiege(dt);
+  else if (GS.obj.type === 'ramp') tickRamp(dt);
   else if (GS.obj.type === 'gen') {
-    const hp0 = GS.obj.hp;
+    const hp0 = GS.obj.hp,
+      others = callGens();
     for (const o of [GS.P, ...GS.enemies]) {
       if (o.dead) continue;
-      const rr2 = 24 * GEN + (o.cr || o.r), // the generator's footprint, at life size (core/scale.js)
-        dd = d2(o.x, o.y, GS.obj.x, GS.obj.y);
+      const rr2 = 24 * GEN + (o.cr || o.r); // the generator's footprint, at life size (core/scale.js)
+      for (const g of others) {
+        const d = Math.hypot(o.x - g.x, o.y - g.y);
+        if (d >= rr2 || d < 0.1) continue;
+        o.x += ((o.x - g.x) / d) * (rr2 - d);
+        o.y += ((o.y - g.y) / d) * (rr2 - d);
+      }
+      const dd = d2(o.x, o.y, GS.obj.x, GS.obj.y);
       if (dd < (rr2 + 4) * (rr2 + 4) && dd > 0.01) {
         if (dd < rr2 * rr2) {
           const d = Math.sqrt(dd);
@@ -183,10 +193,9 @@ export function updateObjective(dt) {
     if (GS.obj.hp <= 0) {
       explode(GS.obj.x, GS.obj.y, 90, 0, false);
       GS.obj.hp = 0;
+      if (GS.obj.call) return callBroke();
       GS.ev = 'blackout';
-      if (GS.obj.call)
-        finishObjective(callOk(), `The generator broke · ${callWhy()}`); // (what he has, he has)
-      else finishObjective(false, 'The generator broke. The street lamps went out');
+      finishObjective(false, 'The generator broke. The street lamps went out');
     }
   } else if (GS.obj.type === 'rescue') {
     const s = GS.obj.s;

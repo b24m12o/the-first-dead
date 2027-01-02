@@ -168,12 +168,15 @@ export function crewLeaves(o) {
   o.off = o.civ;
   const d = o.bars.find(b => b.door) || o.bars[0],
     far = (x, y) => Math.hypot(x - o.cx, y - o.cy);
-  let best = null;
+  // (where they can walk to: the siege house keeps that itself)
+  let from = o.core && o.core.flow,
+    best = null;
+  if (!from) dijk((from = new Uint16Array(MW * MH)), [Math.floor(d.y / TILE) * MW + Math.floor(d.x / TILE)], false);
   for (let ty = 4; ty < MH - 4; ty += 2)
     for (let tx = 4; tx < MW - 4; tx += 2) {
       const x = (tx + 0.5) * TILE,
         y = (ty + 0.5) * TILE,
-        v = o.core.flow[ty * MW + tx];
+        v = from[ty * MW + tx];
       if (v >= 65535 || blockPt(x, y)) continue;
       const q = Math.abs(far(x, y) - 900) - ((x - d.x) * d.nx + (y - d.y) * d.ny) * 0.4;
       if (!best || q < best.q) best = { q, i: ty * MW + tx };

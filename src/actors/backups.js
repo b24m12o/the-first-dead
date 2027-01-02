@@ -6,8 +6,8 @@ import { TAU, angDiff, clamp, d2, damp, lerp, pick, rand } from '../core/util.js
 import { TS } from '../core/settings.js';
 import { ui } from '../render/gl.js';
 import { viewH, viewW } from '../render/sprites.js';
-import { MH, MW, TILE, WH, WW, isWall } from '../world/map.js';
-import { N8, collide, flow, los, query, blockPt, railAcross } from '../world/nav.js';
+import { GARAGE, MH, MW, TILE, WH, WW, isWall } from '../world/map.js';
+import { N8, collide, flow, los, query, blockPt, railAcross, roundRail } from '../world/nav.js';
 import { budKey, playR, playS, thr, tone } from '../audio/audio.js';
 import { muzzleOf } from './player-weapons.js';
 import { sfx } from '../audio/sfx.js';
@@ -734,7 +734,12 @@ export function budBoard(s, dt) {
   }
   let ux = dx / dd,
     uy = dy / dd;
-  if (!los(s.x, s.y, gx, gy)) {
+  const way = roundRail(s.x, s.y, gx, gy); // (on the far side of it: round its nose or its tail)
+  if (way) {
+    const g = Math.hypot(way[0] - s.x, way[1] - s.y) || 1;
+    ux = (way[0] - s.x) / g;
+    uy = (way[1] - s.y) / g;
+  } else if (!los(s.x, s.y, gx, gy)) {
     const cx = Math.floor(s.x / TILE),
       cy = Math.floor(s.y / TILE);
     let best = flow[cy * MW + cx],
@@ -839,12 +844,16 @@ export function regroupSpot(p, i) {
 // an open, reachable spot minD to maxD from you. away: also out of sight when it is chosen, so it never pops up
 // on screen. A spot that would fall off the map is tried again elsewhere rather than pushed back in (which could
 // land it right next to you); if no throw lands, the best open tile in range is taken from a full scan
+// Never in the truck's garage: its door up, the floor behind the truck was often the nearest place out of sight, and the
+// dead you were holding the door against came at you from inside
 // (minD and maxD at the old size of things: core/scale.js)
 export function freeSpot(minD, maxD, away = false) {
   minD *= GK;
   maxD *= GK;
   const open = (tx, ty) => {
       for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (isWall(tx + i, ty + j)) return false;
+      const G = GARAGE;
+      if (G && tx >= G.x && tx < G.x + G.w && ty >= G.y && ty < G.y + G.h) return false;
       return flow[ty * MW + tx] < 65535 && !guardKeep((tx + 0.5) * TILE, (ty + 0.5) * TILE);
     },
     seen = (x, y) =>

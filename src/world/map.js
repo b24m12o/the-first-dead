@@ -24,7 +24,6 @@ import { carHits } from '../render/cars.js';
 import { genDecor } from '../render/decor.js';
 import { buildCarMap } from './fire.js';
 import {
-  BELL_AT,
   HOSE,
   SCAN,
   SHOT,
@@ -197,7 +196,6 @@ export function generateMap() {
   fires = [];
   roofs = [];
   const D = (GS.RUN && GS.RUN.district) || 'town';
-  BELL_AT.on = false;
   SPAN.on = false;
   POOL.on = false;
   PARK.on = false;

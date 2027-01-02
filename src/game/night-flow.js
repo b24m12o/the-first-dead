@@ -18,6 +18,7 @@ import { budMax, getUp } from '../actors/backups.js';
 import { jobNight, openJobs, planSig } from './objectives.js';
 import { RADIO, STORY, radio, radioPhase, storyArrive, storyDawn } from '../audio/radio.js';
 import { finishObjective } from './objective-flow.js';
+import { rampWhy } from './rampjob.js';
 import { callOk, callWhy } from './signal.js';
 import { practiceReport } from './practice.js';
 import { callHorde, endHorde, smallHorde } from './horde.js';
@@ -203,6 +204,7 @@ export function nightCleared() {
       finishObjective(GS.obj.state === 'follow' && GS.obj.s.hp > 0, 'You did not get to them in time', say);
     else if (GS.obj.type === 'siege') finishObjective(GS.obj.inside > 0, 'The dead got in. Nobody is left', say);
     else if (GS.obj.call) finishObjective(callOk(), callWhy(), say);
+    else if (GS.obj.type === 'ramp') finishObjective(false, rampWhy(), say);
     else finishObjective(GS.obj.hp > 0, '', say);
   }
   if (GS.RUN.low && GS.wave > 0) {

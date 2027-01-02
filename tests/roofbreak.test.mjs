@@ -25,7 +25,7 @@ export async function run(b) {
     const leap = (x, y) => { e.stunT = 0; e.st = 'crouch'; e.stT = 0.3; e.ldur = 0.8; e.busyT = 3; e.tx = x; e.ty = y; e.lc = 9; let n = 0, shed = 0;
       while ((e.st === 'crouch' || e.st === 'leap') && n++ < 200) { const k = GS.parts.length; step(); if (e.st === 'leap' && GS.parts.length > k) shed++; } return shed; };
     // a line about the place, waiting to be said as it comes up
-    GS.radioQ = [{ t: RADIO.place.bell || RADIO.place.oxy, who: 'Reyes', pri: 2, at: GS.time, ph: 'night', place: 'oxy' }]; GS.radioT = -1; GS.radioCur = null; $('hint').classList.remove('show'); GS.RUN.told = { oxy: 1 };
+    GS.radioQ = [{ t: RADIO.place.oxy, who: 'Reyes', pri: 2, at: GS.time, ph: 'night', place: 'oxy' }]; GS.radioT = -1; GS.radioCur = null; $('hint').classList.remove('show'); GS.RUN.told = { oxy: 1 };
     radioTick(0.1); out.said = !!GS.radioCur; out.owed = !GS.RUN.told.oxy; out.now = tellPlace('oxy', RADIO.place.oxy);
     out.shed = leap(...spot); out.holes = (shop.holes || []).length; out.boards = GS.dropped.filter(d => d.n === 'st_joist').length;
     out.under = shop.holes && Math.hypot(shop.holes[0].x - spot[0], shop.holes[0].y - spot[1]);

@@ -80,7 +80,7 @@ const EVAC_ORB = 340,
 // a hot landing zone: the pilot won't set down into a crowd. Coming down, with HOT.n of the dead in the ring, the
 // chopper pulls up and goes round again (a lap: HOT.lap s more), climbing back out over HOT.up s; twice at most, then
 // it lands on whatever is in it. The searchlight (SEARCH) is the pilot's: it sweeps the ground round the landing zone
-export const HOT = { r: 190, n: 12, max: 2, lap: 13, up: 4 };
+export const HOT = { r: 190, n: 20, max: 2, lap: 13, up: 4 };
 export const SEARCH = { r: 150, slew: 2.2, aim: 5 };
 export const lzCrowd = e => {
   let n = 0;
