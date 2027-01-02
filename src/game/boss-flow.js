@@ -1,6 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { CHIEF, chiefFire, engineOf } from '../actors/chief-moves.js';
 import { CINE, cinePlay } from './cine.js';
+import { gateAt, runIn } from './chase-scene.js';
 import { GK } from '../core/scale.js';
 import { clawOut } from '../actors/legs.js';
 import { CLIP_END, abom3dOn, clipAbom } from '../render/abom.js';
@@ -411,64 +412,20 @@ function whenPlay(fn) {
 // truck; then the ride (held still for it) goes on with it on your tail. got(boss) when it's on the road; false if the
 // road behind has no room for it
 export function chaseEntrance(T, got) {
+  if (gateAt() !== null) return runIn(T, null, got); // through the car that's parked there for it (chase-scene.js)
   const F = [Math.cos(T.a), Math.sin(T.a)],
     back = Math.atan2(-F[1], -F[0]);
-  let S = null,
-    w = null;
-  for (const d of [300, 260, 340, 220, 380])
+  for (const d of [220, 190, 260, 300, 340, 380])
     for (const o of [0, 40, -40, 80, -80]) {
-      if (w) break;
       const x = T.x - F[0] * d - F[1] * o,
         y = T.y - F[1] * d + F[0] * o;
       if (!freeAround(x, y, 30)) continue;
-      const cx = (T.x + x) / 2,
-        cy = (T.y + y) / 2,
-        ww = wayIn(cx, cy, x, y, back, SHOULDERS) || wayIn(cx, cy, x, y, back, TIGHT);
-      if (ww) {
-        S = [x, y, cx, cy];
-        w = ww;
-      }
+      const w =
+        wayIn((T.x + x) / 2, (T.y + y) / 2, x, y, back, SHOULDERS) ||
+        wayIn((T.x + x) / 2, (T.y + y) / 2, x, y, back, TIGHT);
+      if (w) return runIn(T, { ...w, sx: x, sy: y }, got);
     }
-  if (!w) return false;
-  const SP = 320 * GK,
-    tS = CAM_IN, // (once the camera's there: set off before, it was on the screen as it panned)
-    tA = tS + w.len / SP;
-  const steps = [[0.15, () => sfx.thump(w.x, w.y)]];
-  for (let t = tS + 0.2; t < tA - 0.1; t += 0.36) steps.push([t, () => (sfx.thump(S[0], S[1]), shake(0.06))]);
-  steps.push([
-    tS,
-    () => {
-      const e = bossArrive(w.x, w.y, true);
-      if (!e) return e;
-      const late = Math.min(tA - tS - 0.05, Math.max(0, CINE.t - tS)); // (seen before: the scene starts late)
-      e.x = w.x + Math.cos(w.a) * SP * late;
-      e.y = w.y + Math.sin(w.a) * SP * late;
-      e.st = 'move';
-      e.stT = e.busyT = 0;
-      walkOut(e, w.a, tA - tS - late, SP, 1.2, null, 0.35, 0.9, true);
-      got(e);
-      return e;
-    },
-  ]);
-  cinePlay({
-    x: S[2],
-    y: S[3],
-    steps,
-    reveal: tA - 0.3,
-    end: tA + 1.9,
-    key: 'chase',
-    name: bossName(),
-    sub: 'It heard the engine · keep it off the truck',
-    onEnd: () => {
-      const e = CINE.boss;
-      if (e && !e.dead) {
-        e.x = S[0];
-        e.y = S[1];
-        e.face = e.a = Math.atan2(T.y - e.y, T.x - e.x);
-      }
-    },
-  });
-  return true;
+  return false;
 }
 // Patient Zero in a run that tells the story: by its last night you know who he is (radio.js)
 const storyBoss = bt => bt === 'pz' && !GS.RUN.practice && !GS.RUN.endless && GS.wave === FINAL_NIGHT;
@@ -500,7 +457,8 @@ function bossArrive_tip() {
     },
   });
 }
-export function bossArrive(x, y, walk) {
+// (quiet: not heard yet, nor anyone to say it's there)
+export function bossArrive(x, y, walk, quiet = false) {
   GS.bossDue = false;
   if (GS.state !== 'play' && GS.state !== 'cine') return null;
   const cine = GS.state === 'cine';
@@ -527,8 +485,8 @@ export function bossArrive(x, y, walk) {
     if (bb) bb.textContent = bossName();
   }
   if (!cine) banner(bossName(), GS.RUN.practice ? 'Boss practice' : '', true); // the name (in its entrance, on its card); how to fight it is in the boss bar
-  sfx.roar(x, y, e.btype);
-  shake(0.3);
+  if (!quiet) sfx.roar(x, y, e.btype);
+  if (!quiet) shake(0.3);
   {
     const b = nearestUp(x, y);
     if (!b || Math.random() < 0.5) heroSay('boss', 1.2); // you, or one of your people: whoever speaks first, the other holds their tongue

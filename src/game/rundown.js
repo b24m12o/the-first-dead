@@ -15,6 +15,7 @@ import { seatCar } from '../world/trample.js';
 import { sfx } from '../audio/sfx.js';
 import { showStreak } from '../ui/callouts.js';
 import { killEnemy } from './combat.js';
+import { parkGate } from './chase-scene.js';
 import { STUCK, baitCar, caught, goHook, runDown } from '../actors/stuck.js';
 
 // gap: how far on from where the truck stops the car is, off: how far to the side of its line; front: how long before
@@ -22,7 +23,7 @@ import { STUCK, baitCar, caught, goHook, runDown } from '../actors/stuck.js';
 // open road between two of them; back: how far he backs up, and the speeds he does it all at (px/s, and /s)
 export const RUNOVER = { gap: 178, off: 82, front: 250, first: 540, last: 400, apart: 400, back: 74, backV: 100, goV: 300, acc: 430, after: 120 }; // prettier-ignore
 const TLH = 63; // (the truck's half length, and its ram's nose past that)
-export const DRUM_IN = 520; // from how far off the drum in a roadblock is pointed out
+export const DRUM_IN = 440; // from how far off the drum in a roadblock is pointed out
 const HEED = [0, 1.4, 2.8]; // how long an alarm screams before it turns on the car, by how often it's been run down
 
 // ---- where ----
@@ -84,7 +85,7 @@ export function parkCars(path, B, have = [], far = null) {
   while (got.length < 3 && add(lo, end + 40, (R.first + end) / 2));
 }
 const LOOKS = [['car', '#7c2f28'], ['wagon', '#6f7f86'], ['hatchback', '#9a8a5c'], ['suv', '#3f5a4c'], ['car', '#b9b4a6']]; // prettier-ignore
-function put(k) {
+function put(k, road = true) {
   const [body, col] = LOOKS[Math.floor(Math.abs(k.x * 3 + k.y)) % LOOKS.length],
     c = {
       x: k.x,
@@ -108,10 +109,16 @@ function put(k) {
       hasAlarm: false,
       alarmUsed: false,
       alarm: 0,
-      road: true, // (one of these)
+      road, // (one of these)
     };
   cars.push(c);
   seatCar(c);
+  return c;
+}
+// the place is laid out: the car it comes on through (chase-scene.js), and then the three
+export function parkRoad(path, B) {
+  parkGate(path, at, put);
+  parkCars(path, B);
 }
 // boarding: where it'll stop him, from how the cars stand now. Any that has burnt out or been shoved off since has
 // another for it, somewhere on the road you can't see from here

@@ -142,10 +142,11 @@ export function updateQueen(e, dt, ux, uy, dist) {
   if (e.recT > 0.25 && !e.recWas) sfx.grunt(e.x, e.y);
   e.recWas = e.recT > 0.25; // an opening: it sags and catches its breath
   e.tvx = e.tvy = 0;
-  if (e.chase && !(e.stunT > 0) && !(e.emerge < 1) && !caught(e)) {
+  if (e.chase && GS.state !== 'cine' && !(e.stunT > 0) && !(e.emerge < 1) && !caught(e)) {
     const X = chaseTarget(e);
     if (X) chasePace(e, X, false);
-  } // on the road it keeps running with the truck whatever else it's doing (chase.js); the turn below sets its own pace
+  } // on the road it keeps running with the truck whatever else it's doing (chase.js); the turn below sets its own pace. Not in its entrance, where the
+  // scene says where it looks: it turned its back on you there
   if (G) {
     const sp = Math.hypot(e.vx, e.vy),
       sd = Math.floor((e.stride || 0) * 2);

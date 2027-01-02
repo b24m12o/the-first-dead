@@ -164,7 +164,7 @@ export function stickIn(e, c, hold, bait) {
   shake(0.5);
   GS.hitstop = Math.max(GS.hitstop, 0.05);
 }
-function glass(x, y, ux, uy, n) {
+export function glass(x, y, ux, uy, n) {
   for (let i = 0; i < n; i++)
     part({
       k: 3,

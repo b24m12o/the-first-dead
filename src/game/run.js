@@ -227,7 +227,7 @@ export function newRun(forMenu = false) {
   GS.ev = null;
   GS.evac = null;
   GS.sunUp = 0;
-  GS.truck = GS.roadOut = GS.blockade = null; // no way on from the last run carries into this one
+  GS.truck = GS.roadOut = GS.blockade = GS.gate = null; // no way on from the last run carries into this one
   GS.sewerPend = 0;
   GS.shook = GS.burst = GS.risen = GS.tombs = null; // (headstones shaken and gone over, graves opened: ways-up.js)
   GS.nightDone = false;

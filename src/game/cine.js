@@ -43,6 +43,7 @@ export function cinePlay({ x, y, steps, reveal, end, name, sub, key, onTick = nu
   CINE.sx = x;
   CINE.sy = y;
   CINE.boss = null;
+  CINE.ex = CINE.ey = null;
   CINE.onTick = onTick; // every frame of it (a clip that poses the boss)
   CINE.onEnd = onEnd; // when it's over, played out or skipped
   CINE.age = 0;
@@ -76,7 +77,9 @@ export function cineTick(dt) {
   if (CINE.onTick) CINE.onTick(CINE.t);
   const e = CINE.boss;
   if (e && !e.dead) updateEnemy(e, dt, GS.P);
-  if (e && !e.dead && CINE.t >= CINE.rev && cam.cine) {
+  if (CINE.ex !== null && cam.cine)
+    (cam.cine.x = CINE.ex), (cam.cine.y = CINE.ey); // (a scene that says where to look)
+  else if (e && !e.dead && CINE.t >= CINE.rev && cam.cine) {
     cam.cine.x = CINE.sx + (e.x - CINE.sx) * CINE_FOLLOW;
     cam.cine.y = CINE.sy + (e.y - CINE.sy) * CINE_FOLLOW;
   } // out, the eye goes with it a way as it walks on, so it doesn't walk out of the shot

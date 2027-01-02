@@ -15,6 +15,7 @@ import { showStreak } from '../ui/callouts.js';
 import { chips, flashLight, floatText, shake, sparks } from '../render/effects.js';
 import { smoke } from '../world/fire.js';
 import { freeAround, chaseEntrance } from './boss-flow.js';
+import { gateAt } from './chase-scene.js';
 import { STOPS } from './route.js';
 import { along, jumpDown, stopNow } from './journey.js';
 import { banner } from './waves.js';
@@ -80,7 +81,8 @@ export function tickChase(dt, T, r) {
   if (!C) return;
   C.t += dt;
   // it comes: out of the dark behind, running
-  if (!C.came && C.t > C.comeT) {
+  const gate = gateAt();
+  if (!C.came && (gate === null ? C.t > C.comeT : r.s >= gate && C.t > C.comeT - 2.5)) {
     C.came = true;
     C.pend = true; // (its scene: it isn't on the road till the scene puts it there)
     const ok = chaseEntrance(T, b => {
