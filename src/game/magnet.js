@@ -25,6 +25,8 @@ import { breakShield, hurtEnemy, hurtPlayer, tripOver } from './combat.js';
 import { workHand } from './hands.js';
 import { LOUD, makeNoise } from './noise.js';
 import { DRIP, drawLine, gate, isPz, magHolds, magThrown, pzHard, standMarks } from '../actors/drip.js';
+import { tickToss } from '../actors/pz-catch.js';
+import { needsHelp } from '../actors/fightback.js';
 
 export const MAG = {
   hold: 0.9, // at the panel before the switch goes over, s
@@ -81,7 +83,7 @@ export function magStop(M) {
   M.rest = GS.enemies.some(e => isPz(e) && !e.dead) ? DRIP.rest : MAG.rest;
   sfx.magnetOff(SCAN.x, SCAN.y);
   for (const o of M.loose)
-    if (o.v > 0 || o.stuck) {
+    if ((o.v > 0 || o.stuck) && !o.toss && !inHand(o)) {
       // it lets go: what was on it slides down and lies by the bed
       const s = o.y < SCAN.y ? -1 : 1;
       o.stuck = false;
@@ -90,6 +92,7 @@ export function magStop(M) {
     }
   for (const e of GS.enemies) e.mag = 0;
 }
+const inHand = o => GS.enemies.some(e => e.drip && e.drip.cat && e.drip.cat.o === o);
 // one of them, hauled in by what it's wearing. Returns true once it's up against it
 function haul(e, dt, k) {
   const big = e.type === 'queen',
@@ -169,6 +172,7 @@ function fly(M, o, dt) {
   const go = Math.min(d, o.v * dt);
   o.x += dx * go;
   o.y += dy * go;
+  o.tl = (o.tl || 0) + (0.35 - (o.tl || 0)) * Math.min(1, dt * 5);
   o.z += (Math.min(tz, 10 + (1 - d / MAG.r) * 26) - o.z) * Math.min(1, dt * 6);
   o.roll += dt * Math.min(9, o.v * 0.02) * (o.i % 2 ? 1 : -1);
   if (d < 20) {
@@ -214,9 +218,7 @@ export function tickMag(dt) {
   if (!T.mag && live() && (toIt(P.x, P.y) < 420 || (M.unseen = (M.unseen || 0) + dt) > 12)) {
     T.mag = 1;
     const pz = GS.enemies.find(e => isPz(e) && !e.dead);
-    if (pz)
-      showStreak('The scanner is a magnet', 'Its steel stand will stick to it · get it close and throw the switch', true, () => pzHard(pz)); // prettier-ignore
-    else showStreak('The hospital’s scanner', 'A magnet, still live · it pulls in anything steel', true);
+    if (!pz) showStreak('The hospital’s scanner', 'A magnet, still live · it pulls in anything steel', true);
   }
   if (M.st === 'up') {
     M.pz = GS.enemies.some(e => !e.dead && pzHard(e));
@@ -263,7 +265,12 @@ export function tickMag(dt) {
     }
   }
   for (const o of M.loose) {
-    if (o.fall) {
+    if (!o.v && !o.toss && !o.stuck && !o.fall && o.tl > 0 && !inHand(o))
+      o.tl = o.tl > 0.5 ? Math.min(1, o.tl + dt * 3) : Math.max(0, o.tl - dt * 3); // (it settles: on its side, or back on its wheels)
+    if (o.toss) tickToss(o, dt);
+    else if (inHand(o))
+      continue; // (Patient Zero has it, or it's on its way to him: actors/pz-catch.js)
+    else if (o.fall) {
       const f = o.fall,
         t = (f.t = Math.min(1, f.t + dt * 2.6));
       o.x = f.x0 + (f.x - f.x0) * t;
@@ -275,7 +282,7 @@ export function tickMag(dt) {
         sfx.signClang(o.x, o.y);
         dust(o.x, o.y, 3, 40, 1, 0.8);
       }
-    } else if (!o.stuck && (o.v || M.st === 'on' || M.st === 'wind')) fly(M, o, dt);
+    } else if (!o.stuck && (o.v || ((M.st === 'on' || M.st === 'wind') && !(o.keep && magHolds())))) fly(M, o, dt);
   }
 }
 // beside the panel: that something is happening, and when it can be done again; out of sight, the way there (ui/markers.js)
@@ -288,7 +295,7 @@ export function magMark() {
   if (!M.near) {
     // (and in view, the moment he's where it would have him)
     const now = need && !cools && !gate();
-    if (need && M.st !== 'on' && M.st !== 'wind') return { x, y, col: cools ? '#c8c2b4' : '#9fd4ff', label: cools || 'SCANNER SWITCH', on: now ? 'STAND HERE NOW · SWITCH IT ON' : undefined }; // prettier-ignore
+    if (need && M.st !== 'on' && M.st !== 'wind') return { x, y, col: cools ? '#c8c2b4' : '#9fd4ff', label: cools || 'SCANNER SWITCH', on: now && GS.enemies.some(e => pzHard(e) && needsHelp(e)) ? 'STAND HERE NOW · SWITCH IT ON' : undefined }; // prettier-ignore
     return !M.uses && GS.RUN.told && GS.RUN.told.mag ? { x, y, col: '#9fd4ff', label: 'SCANNER', far: true } : null;
   }
   const m = { x, y: y - 26, low: true };
@@ -318,13 +325,12 @@ function drawBed(M) {
   } else if (M.st === 'up') glint(SCAN.bx - 78, SCAN.y + 19 - 40 * TILT, 0.3, 420);
 }
 function drawLoose(o) {
-  const fast = o.v > 0 || o.stuck || o.fall;
   if (o.m === 'ivpole') {
     const c = Math.cos(o.a),
       s = Math.sin(o.a),
       k = FIGK * 1.62; // (as Patient Zero's own: draw-props.js drawLying)
     drawPick3D(o.E || (o.E = {}), 'ivpole', [c, 0, s, s, 0, -c, 0, 1, 0], o.x, o.y, 5 + o.z, k, k, 1, 99);
-  } else drawStreet3D(o.m, o.x, o.y, o.a, 1, fast ? 0.35 : 0, o.roll * 0.5, o.roll, o.z, 'ls' + o.i);
+  } else drawStreet3D(o.m, o.x, o.y, o.a, 1, o.tl || 0, o.roll * 0.5, o.roll, o.z, 'ls' + o.i);
 }
 export const magMarks = () => [magMark(), ...standMarks()].filter(Boolean);
 export { drawLine as magLine };

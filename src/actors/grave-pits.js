@@ -16,7 +16,8 @@ import { MH, MW, ROAD, TILE, grassCells, grid, ttype } from '../world/map.js';
 import { reachPt } from '../world/nav.js';
 import { sfx } from '../audio/sfx.js';
 import { showStreak } from '../ui/callouts.js';
-import { chips, decal, dent, dust, floatText, shake } from '../render/effects.js';
+import { knows, needsHelp } from './fightback.js';
+import { chips, decal, dent, dust, shake } from '../render/effects.js';
 import { radarTile } from '../ui/radar.js';
 import { viewH, viewW } from '../render/sprites.js';
 import { bossWarn, interruptBoss } from './bosses.js';
@@ -202,11 +203,12 @@ export function pitOnWay(e, tx, ty) {
   return p ? [p.x, p.y] : [tx, ty];
 }
 // what to do next, on the thing itself: his lantern; then the grave to put between you, and when to fire; then its
-// headstone; then him. How to get him down there was said once and was gone, and nobody could tell which grave, or when
+// headstone; then him. Only for one who has never done it, and is getting nowhere (fightback.js)
 export function pitMarks() {
   const e = GS.boss,
     HOT = '#ffcf3a';
-  if (GS.state !== 'play' || !e || e.dead || e.btype !== 'grave' || e.emerge < 1 || !GS.pits.length) return [];
+  if (GS.state !== 'play' || !e || e.dead || e.btype !== 'grave' || e.emerge < 1 || !GS.pits.length || !needsHelp(e))
+    return [];
   if (e.st === 'buried') return e.offT ? [] : [{ x: e.x, y: e.y - 18, col: HOT, label: 'NOW SHOOT HIM', ring: 34 }];
   if (e.st === 'pit') {
     const g = stoneAt(headOf(e.pit));
@@ -304,7 +306,7 @@ function fallIn(e, p, ph) {
   sfx.roar(p.x, p.y);
   shake(0.4);
   GS.hitstop = Math.max(GS.hitstop || 0, 0.05);
-  showStreak('He is in the grave', 'Shoot its headstone down on him', true);
+  if (!knows('grave')) showStreak('He is in the grave', 'Shoot its headstone down on him', true);
 }
 const behind = p => GS.P.y < p.y - TILE - 10 && Math.abs(GS.P.x - p.x) < TILE;
 export function shutGrave(p) {
@@ -359,8 +361,8 @@ export function tickPit(e, dt) {
       e.blindT = Math.max(e.blindT || 0, BURY.blind);
       e.hx2 = GS.P.x;
       e.hy2 = GS.P.y;
-      showStreak('His light is out', 'He is blind, and walks at the sound of your gun');
-    } else floatText(p.x, p.y - 50, 'The grave closes', '#c8b898', 14);
+      if (!knows('grave')) showStreak('His light is out', 'He is blind, and walks at the sound of your gun');
+    }
   }
 }
 
@@ -427,7 +429,7 @@ export function delveStart(e, dist, dt, ph) {
   e.tvx = e.tvy = e.vx = e.vy = e.kx = e.ky = 0;
   sfx.dig(e.x, e.y);
   sfx.grunt(e.x, e.y, true);
-  if (GS.RUN && !GS.RUN.delveTold) {
+  if (GS.RUN && !GS.RUN.delveTold && !knows('grave')) {
     GS.RUN.delveTold = true;
     showStreak('He is under the ground', 'Get off the ground that cracks · or lead him across an open grave', true);
   }

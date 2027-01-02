@@ -378,7 +378,12 @@ window.__bot2 = () => {
       D = Math.hypot(q.x - p.x, q.y - p.y);
     if (q.st === 'buried') {
       aim(q.x, q.y);
-      if (!near) go(q.x + ((p.x - q.x) / D) * 110, q.y + ((p.y - q.y) / D) * 110);
+      // (in the way of where he's dragging himself to, out of the spade's reach; round him by the front, not through him)
+      const F = q.bury,
+        a0 = Math.atan2(p.y - q.y, p.x - q.x),
+        to = F ? F.side : a0,
+        a = a0 + clamp(angDiff(a0, to), -0.7, 0.7);
+      if (!near) go(q.x + Math.cos(a) * 92, q.y + Math.sin(a) * 92);
       return __kmApply();
     }
     if (q.st === 'pit') {
@@ -509,7 +514,14 @@ window.__bot2 = () => {
       };
     if (q.st === 'stuck') {
       aim(q);
-      if (!near) go(q.x + ((p.x - q.x) / D) * 120, q.y + ((p.y - q.y) / D) * 120);
+      // (the car on its antlers comes round, or comes at you: out of its reach, or off to one side: actors/car-swing.js)
+      const H = q.hook,
+        c = H.car,
+        off = Math.atan2(p.y - q.y, p.x - q.x) + (Math.sin(Math.atan2(p.y - q.y, p.x - q.x) - H.a) < 0 ? -1 : 1) * 1.1,
+        r = H.p === 'plant' || H.p === 'swing' ? 190 : 150;
+      if (H.p === 'run' || (H.to === 'run' && H.p === 'plant')) go(p.x + Math.cos(off) * 90, p.y + Math.sin(off) * 90);
+      else if (c.slide && Math.hypot(c.x - p.x, c.y - p.y) < 160) go(p.x + c.slide.vy, p.y - c.slide.vx);
+      else if (!near) go(q.x + ((p.x - q.x) / D) * r, q.y + ((p.y - q.y) / D) * r);
       return __kmApply();
     }
     if (near || q.st !== 'move') return;
@@ -534,14 +546,7 @@ window.__bot2 = () => {
     b2();
     const p = GS.P,
       q = GS.boss;
-    if (
-      !p ||
-      GS.state !== 'play' ||
-      !q ||
-      q.dead ||
-      q.btype !== 'abom' ||
-      !(q.plug && q.plug.on && !window.__unlearnt)
-    )
+    if (!p || GS.state !== 'play' || !q || q.dead || q.btype !== 'abom' || !(q.plug && q.plug.on && !window.__unlearnt))
       return;
     const near = GS.warns.some(w => w.k !== 'friend' && Math.hypot(w.x - p.x, w.y - p.y) < w.r + 20),
       go = (x, y) => {
@@ -664,7 +669,11 @@ window.__bot2 = () => {
       const over = Math.hypot(q.x - bx, q.y - by);
       if (over < 110 && M.work < 0.6) q.botLure = 1;
       else if (over > 190) q.botLure = 0;
-      if (!q.botLure) round(bx, by);
+      // (he won't come away from it, or comes and goes: well off and round the other way, then to it whatever he does)
+      q.botLureT = q.botLure ? (q.botLureT || 0) + 1 / 60 : 0;
+      if (q.botLureT > 20) (q.botLure = 0), (q.botGo = GS.time + 8);
+      if (!q.botLure || q.botGo > GS.time) round(bx, by);
+      else if (q.botLureT > 8) go(bx + ((p.x - bx) / (Math.hypot(p.x - bx, p.y - by) || 1)) * 340, by + ((p.y - by) / (Math.hypot(p.x - bx, p.y - by) || 1)) * 340); // prettier-ignore
       return __kmApply();
     }
     // which side of the line from the stand to the magnet he's on, and the switch

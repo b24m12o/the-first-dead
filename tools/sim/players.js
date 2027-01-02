@@ -258,8 +258,8 @@
       for (const e of GS.enemies) if (!e.dead && e.emerge >= 1) nd = Math.min(nd, Math.hypot(e.x - p.x, e.y - p.y));
       if (nd > K.panic) pad.lx = pad.ly = 0;
     }
-    // the Fire Chief put out, or a boss down for a moment: that's the time to go in, not to keep off
-    if (q && !p.ride && (q.out || q.stunT > 0.5 || q.st === 'buried' || q.st === 'held' || q.st === 'nailed')) {
+    // a boss down for a moment, or with its back to you (the Fire Chief, off to a fire): that's the time to go in, not to keep off
+    if (q && !p.ride && ((q.fury && q.fury.to) || q.stunT > 0.5 || q.st === 'held' || q.st === 'nailed')) {
       const dx = q.x - p.x,
         dy = q.y - p.y,
         l = Math.hypot(dx, dy) || 1;

@@ -553,7 +553,8 @@ export function updateHud() {
   if (GS.boss && !GS.boss.dead) {
     setB('bossFill', GS.boss.hp / GS.boss.maxHp);
     setB('bossStg', (GS.boss.stg || 0) / (GS.boss.maxHp * 0.05));
-    const ns = GS.boss.btype === 'abom' || pzHard(GS.boss) || onMag(GS.boss); // (the Abomination isn't staggered at all: abom-moves.js; nor Patient Zero, where the scanner's the way)
+    const ns =
+      GS.boss.btype === 'abom' || (GS.boss.btype === 'chief' && !!GS.hose) || pzHard(GS.boss) || onMag(GS.boss); // (the Abomination isn't staggered at all: abom-moves.js; nor Patient Zero, where the scanner's the way)
     if (hc.noStg !== ns) $('bossStg').closest('.stgrow').hidden = hc.noStg = ns;
     const ct = GS.boss.btype === 'chief' && !GS.boss.tankGone;
     if (hc.tankOn !== ct) {

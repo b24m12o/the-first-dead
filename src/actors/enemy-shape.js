@@ -237,6 +237,8 @@ class Dead {
     this.legW = undefined;
     this.turnT = undefined;
     this.drip = undefined;
+    this.fury = undefined;
+    this.bury = undefined;
     this.recWas = undefined;
     this.tvy = undefined;
     this.dripT = undefined;

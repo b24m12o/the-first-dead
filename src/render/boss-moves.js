@@ -5,6 +5,7 @@
 // fight's own; and, set by hand on top, the way what he holds points all through it: carried as he fights with it, so
 // it never has to be turned end for end, its head trailing the hands on the way in, square to his front as the blow
 // counts, and on past it after
+import { clamp, lerp } from '../core/util.js';
 import { FK } from './motion.js';
 import { FKC } from './motion-cmu.js';
 import { FKS } from './motion-strokes.js';
@@ -80,13 +81,15 @@ export const HIT = 0.55; // a close swing counts this long after it starts (quee
 // up); lean, tw: how much of his own weight-shift (fig3d.js giantPose) goes on top, aw: how much of the lean his arms go
 // with; edge: 1 the blade led by the way it's swung, 0 as it falls
 export function giantMove(e, t, key, fkT) {
-  const st = e.st,
-    act = st === 'act' ? e.act : null,
+  // (the Gravekeeper under his headstone, flinging earth: as he does it on his feet, actors/bury.js)
+  const fl = e.st === 'buried' && e.bury && e.bury.hit && e.bury.hit.k === 'earth' ? e.bury.hit : null,
+    st = fl ? (fl.done ? 'move' : 'act') : e.st,
+    act = fl && !fl.done ? 'shovel' : st === 'act' ? e.act : null,
     pz = key === 'pz',
     grave = key === 'grave',
     X = e._gx || (e._gx = {}),
     hv = Math.sin(t * 7),
-    stT = Math.max(0, e.stT || 0),
+    stT = fl ? Math.max(0, 0.55 - fl.t) : Math.max(0, e.stT || 0),
     K0 = CARRY[key],
     C = FK.clips;
   if (X.st !== st || stT > (X.sT || 0) + 0.05) {
@@ -136,9 +139,11 @@ export function giantMove(e, t, key, fkT) {
         arm: { r: [0.5, 0.35, 0.1] },
         haft: [20, 62, 11, 4, 0.7],
       };
+    // (one hand is enough for it while he catches what flies past him: actors/pz-catch.js)
+    const one = D.hand && D.hand.k > 0.1;
     return {
       ...go,
-      id: 'hauled',
+      id: one ? 'caught' : 'hauled',
       c: C.zidle,
       t,
       still: null,
@@ -148,7 +153,7 @@ export function giantMove(e, t, key, fkT) {
       tw: 1,
       aw: 0.15,
       arm: { r: [0.93, -0.16 + q, 0.02], l: [0.93, -0.2 - q, -0.04] },
-      haft: [0, 0, 11, 4, 1],
+      haft: [0, 0, 11, 4, one ? 0 : 1],
       pin: [SCAN.x - (dx / l) * 16, SCAN.y - (dy / l) * 16, 40],
     };
   }
@@ -264,6 +269,21 @@ export function giantMove(e, t, key, fkT) {
       haft: [-16, -72, 0, 13, 0],
       arm: { r: [0.5, 0.05, -0.3], l: [-0.02, 0.3, -0.72 + 0.03 * Math.sin(t * 9)] },
     };
+  if (act === 'kindle')
+    // (the Fire Chief, put out, at something that burns: the axe let hang, his left arm down in it to the shoulder)
+    return {
+      ...go,
+      id: 'kindle',
+      c: C.zidle,
+      t,
+      still: null,
+      fade: 0.28,
+      lean: 1,
+      tw: 0.6,
+      aw: 0.25,
+      haft: null,
+      arm: { r: [0.05, 0.42, -0.84], l: [0.62, 0.02, -0.74 + 0.05 * Math.sin(t * 11)] },
+    };
   if (act === 'restock')
     return {
       ...go,
@@ -375,6 +395,7 @@ export function giantMove(e, t, key, fkT) {
     if (!(t - X.sE < 0.05) || e.clawT > X.cT + 0.05) {
       X.s0 = t - Math.max(0, (e.clawW || 0.75) - e.clawT);
       X.sn = (X.sn || 0) + 1;
+      X.sd = grave && !(e.st === 'buried' && e.bury && e.bury.hit && Math.cos(e.bury.hit.a) > 0) ? -1 : 1; // (under his headstone: round by the way that's clear of it)
     }
     X.sE = t;
     X.cT = e.clawT;
@@ -403,13 +424,13 @@ export function giantMove(e, t, key, fkT) {
         ),
       };
     // (the Chief from his right, the Gravekeeper, his left hand the nearer the blade, from his left)
-    const sd = grave ? -1 : 1,
+    const sd = X.sd,
       [a0, r0, uR, uL] = K0,
       R1 = grave ? -1 : 9, // (his hands along it as it's swung)
       L1 = grave ? 6 : 3;
     return {
       id: 'swing' + (X.sn % 2),
-      c: grave ? mirrored(FKS.bat) : FKS.bat,
+      c: sd < 0 ? mirrored(FKS.bat) : FKS.bat,
       t: at(D, [0, 0.25], [0.4, 0.54], [HIT, 0.665], [0.66, 0.76], [0.85, 0.85], [1.15, 0.88]),
       fade: 0.22,
       lean: 0.35,
@@ -465,8 +486,34 @@ export function giantMove(e, t, key, fkT) {
   if (st === 'buried') {
     // (under a headstone: clawing at the grass ahead of him, one arm and then the other; then both hands flat, pushing)
     const w = Math.min(1, e.push || 0),
-      c = Math.sin(t * 5.2),
-      to = (a, b) => a.map((v, i) => v + (b[i] - v) * w);
+      c = Math.sin((e.buT || 0) * 5.2),
+      to = (a, b) => a.map((v, i) => v + (b[i] - v) * w),
+      H = e.bury && e.bury.hit;
+    if (H && H.k === 'grab') {
+      // after your feet: his left hand drawn in, then out along the grass as far as it goes; and with you in it, the spade up
+      // in his right and down on you
+      const has = H.has > 0,
+        up = has ? clamp((0.75 - H.has) / 0.35, 0, 1) * (1 - clamp((0.14 - H.has) / 0.12, 0, 1)) : 0,
+        g = has ? 1 : at(H.t, [0, 0], [0.34, 0.1], [0.5, 1], [0.8, 0.85]);
+      return {
+        ...go,
+        id: 'snatch',
+        c: C.zidle,
+        t,
+        still: null,
+        arms: null,
+        fade: 0.12,
+        lean: 1,
+        tw: 1,
+        aw: 0.3,
+        arm: {
+          now: 1,
+          l: [lerp(0.35, 1.02, g), lerp(0.4, 0.06, g), lerp(0.1, -0.24, g)],
+          r: [lerp(0.5, -0.05, up), 0.4, lerp(-0.4, 0.85, up)],
+        },
+        haft: [-10, lerp(4, 80, up), 2, 13, 0],
+      };
+    }
     return {
       ...go,
       id: 'buried',
@@ -555,6 +602,14 @@ export function giantMove(e, t, key, fkT) {
             haft: grave ? [0, -78, 0, 5, 1] : [0, -80, 9, 4, 1],
             arm: { r: [0.62, -0.12, grave ? -0.42 : -0.2], l: [0.62, -0.12, grave ? -0.42 : -0.2] },
           }),
+    };
+  if (e.fury && e.fury.to)
+    // (making for a fire: bent to it, his left hand out ahead of him)
+    return {
+      ...go,
+      id: 'toFire',
+      lean: 1,
+      arm: { r: [0.2, 0.4, -0.78], l: [0.74, 0.04, -0.28 + 0.06 * Math.sin(t * 5)] },
     };
   if (e.blindT > 0) return { ...go, id: 'blind', haft: [28 * Math.sin(t * 1.7), -26, -1, 13, 1] }; // feeling ahead with it
   return go;

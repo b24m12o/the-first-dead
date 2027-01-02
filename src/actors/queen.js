@@ -47,7 +47,7 @@ import {
 } from './bosses.js';
 import { BILE } from '../render/draw-enemies.js';
 import { NOISE, makeNoise, screamAt } from '../game/noise.js';
-import { arenaPhase, bossName } from '../game/boss-flow.js';
+import { BOSS_RADIO, arenaPhase, bossName } from '../game/boss-flow.js';
 import { chaseTarget } from '../game/chase.js';
 import { JETW, inJet } from '../game/hose.js';
 import { pitOnWay, pitStep, tickDelve, tickPit } from './grave-pits.js';
@@ -55,8 +55,10 @@ import { tickBuried } from './bury.js';
 import { tickLantern } from './lantern.js';
 import { OVER, plugged, tickDrink, tickOver } from './plug.js';
 import { ABOM, abomTick, bossAbom, huntPace } from './abom-moves.js';
-import { onMag, tickOnMag } from './drip.js';
-import { DOWNED, caught, tickDowned, tickHook, tickStuck } from './stuck.js';
+import { OUT, furyPace } from './chief-out.js';
+import { onMag, tickOnMag, pzHard } from './drip.js';
+import { DOWNED, caught, rkHard, tickDowned, tickHook, tickStuck } from './stuck.js';
+import { gettingNowhere } from './fightback.js';
 import { roundTruck } from '../game/rundown.js';
 const REAR_LOCK = 0.2; // a charge: its line is settled this long before it goes
 const FOOT_DUST = [0.42, 0.39, 0.35];
@@ -72,6 +74,12 @@ export function updateQueen(e, dt, ux, uy, dist) {
   }
   e.cueT = Math.max(0, (e.cueT || 0) - dt); // the tell: as a move begins its head snaps to you and its eyes catch the light
   crushCrystals(e.x, e.y, e.r * 0.8);
+  {
+    // (what there is to do about it, as long as it's there to be done: the hose, a grave, the scanner, a car)
+    const L = BOSS_RADIO[e.btype] || {},
+      can = { chief: GS.hose, grave: GS.pits && GS.pits.length, pz: pzHard(e), roadkill: rkHard(e) }[e.btype];
+    gettingNowhere(e, dt, can && (e.mut ? L.how2 : L.how));
+  }
   const hpr = e.hp / e.maxHp,
     bt = e.btype,
     ph =
@@ -260,7 +268,7 @@ export function updateQueen(e, dt, ux, uy, dist) {
     e.stunT -= dt;
     e.vx *= 0.8;
     e.vy *= 0.8;
-    if (e.stunT <= 0) e.recT = 0.6;
+    if (e.stunT <= 0) e.recT = e.fury ? 0.15 : 0.6;
     return;
   } // reeling: armour down
   if (e.st === 'roar') {
@@ -414,8 +422,8 @@ export function updateQueen(e, dt, ux, uy, dist) {
     if (e.stT <= 0 || edge || (e.line && chiefLevel(e))) {
       e.st = 'move';
       e.rushHit = false;
-      e.recT = 0.7;
-      e.turnT = 0.9;
+      e.recT = e.fury ? 0.45 : 0.7;
+      e.turnT = e.fury ? 0.5 : 0.9;
       if (e.line) {
         e.line = 0;
         chiefLineEnd(e); // down the fire line to you (chief-moves.js)
@@ -532,7 +540,12 @@ export function updateQueen(e, dt, ux, uy, dist) {
         chips(fg.x, fg.y, 6, [0.4, 0.3, 0.2], 4, 200);
         sfx.dig(fg.x, fg.y);
       } // a hand out of a fresh grave
-  const br = bt === 'chief' ? chiefBreach(e, dt) || chiefRestock(e, dt, dist) : e.chase ? null : shutOut(e, dt); // the Fire Chief: straight at the wall you're behind, and through it; out of flares, back to his engine for more
+  const br =
+    bt === 'chief'
+      ? (!(e.fury && e.fury.to) && chiefBreach(e, dt)) || (!e.fury && chiefRestock(e, dt, dist)) || null
+      : e.chase
+        ? null
+        : shutOut(e, dt); // the Fire Chief: straight at the wall you're behind, and through it; out of flares, back to his engine for more
   if (br) [ux, uy] = br;
   const round = e.gLos === false && !br; // on its way round a building
   const k = br || round ? 1 : dist > 240 * GK ? 1 : dist < 150 * GK ? -0.35 : 0.25,
@@ -558,6 +571,8 @@ export function updateQueen(e, dt, ux, uy, dist) {
   e.tvx = (ux * k - uy * side) * e.sp * spMul * slow * hurry;
   e.tvy = (uy * k + ux * side) * e.sp * spMul * slow * hurry;
   if (e.live) huntPace(e, ux, uy, dist, ph); // (straight at you)
+  if (e.fury) furyPace(e, ux, uy, dist, ph, br || round); // (the same, or to a fire)
+  if (e.st !== 'move') return;
   if (e.emerge < 1) return;
   e.stuckT = Math.max(0, (e.stuckT || 0) - dt);
   closeSwing(e, dist);
@@ -606,7 +621,7 @@ export function closeSwing(e, dist) {
             da = Math.abs(angDiff(lockA, Math.atan2(GS.P.y - e.y, GS.P.x - e.x)));
           ring(e.x + Math.cos(lockA) * 80 * GK, e.y + Math.sin(lockA) * 80 * GK, 10, 120, 0.25, [1.2, 1.0, 0.7], 0.7);
           if (d < (bt === 'grave' ? 130 * GK : swingR) + 40 * GK + GS.P.r * 0.3 && da < 0.9)
-            hurtPlayer(e.dmg * (bt === 'grave' ? 0.9 : 1.1), e.x, e.y);
+            hurtPlayer(e.dmg * (bt === 'grave' ? 0.9 : e.fury ? OUT.cut : 1.1), e.x, e.y);
         } else {
           const [cx, cy] = toWorld(e, bt === 'roadkill' ? 120 : 130, 0);
           ring(cx, cy, 10, 90, 0.25, [2.2, 0.5, 0.4], 0.9);

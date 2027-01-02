@@ -36,7 +36,8 @@ const TRY = `(async () => {
     if (${!!FILM} && GS.boss && i % ${EVERY} === 0 && (${WHEN})) { if (GS.state === 'play') updateHud(); document.body.dataset.st = GS.state; render(); await window.__shot(GS.boss.st + ' ' + GS.state); }
     if (GS.boss && !q) { q = GS.boss; t0 = GS.time; }
     if (GS.P) { if (GS.P.hp < hp) { lost += hp - GS.P.hp; const k = String(GS.P.lastBy) + '/' + (q ? q.st : '-'); o.by[k] = Math.round((o.by[k] || 0) + ((hp - GS.P.hp) / S.maxHp) * 100); } hp = GS.P.hp; }
-    if (q && q.st !== st) { st = q.st; if (${LOG}) o.log.push(Math.round(GS.time - t0) + ' ' + st + ' ' + (q.hp / q.maxHp).toFixed(2)); if (st === 'held' || st === 'nailed') o.uses++; }
+    const sn = q && (q.fury ? 'out' + (q.fury.to ? ':fire' : '') + (q.stunT > 0 ? ':reel' : q.clawT > 0 ? ':swing' : q.recT > 0 ? ':rec' : '') + ':' : '') + (q.st === 'act' ? q.act : q.st) + (q.bury && q.bury.hit ? ':' + q.bury.hit.k + (q.bury.hit.has > 0 ? ':has' : '') : '');
+    if (sn && sn !== o.sn) { o.sn = sn; st = q.st; if (${LOG}) o.log.push((GS.time - t0).toFixed(1) + ' ' + sn + ' ' + (q.hp / q.maxHp).toFixed(2)); if (st === 'held' || st === 'nailed') o.uses++; }
     if (q && (st === 'held' || st === 'nailed')) o.open += 1 / 60;
     if (q && ((q.dead && (!${!!FILM} || (o.end = (o.end || 0) + 1) > 300)) || GS.state === 'over' || GS.state === 'dying' || GS.P.hp <= 0 || GS.time - t0 > ${SECS})) break;
   }

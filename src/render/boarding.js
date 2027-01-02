@@ -12,7 +12,7 @@ const H = Math.PI / 2,
   ANK = 2.4, // (an ankle, over what the foot's on)
   STEP = 9.3 + ANK,
   FLOOR = 14 + ANK,
-  POST = [23.4, 26.6, 40], // the door's front post, and the edge over it
+  POST_AT = [23.4, 26.6, 40], // the door's front post, and the edge over it
   OVER = [3, 27.6, 51],
   BENCH = { hip: -16.5, foot: -6.5, w: 28.6 };
 export const DOOR = { u: 8, v: 46, in: 1.25 }; // the foot of it; and how soon after one the next can start up
@@ -90,7 +90,7 @@ export function boarding(from, v) {
     // goes in stooped; and what it's on after that, and when
     hands = [
       { on: [0, 0.26], at: OVER, off: [0.8, 1.06] },
-      { on: [0.06, 0.34], at: POST, off: [0.95, 1.24] },
+      { on: [0.06, 0.34], at: POST_AT, off: [0.95, 1.24] },
     ];
   let end;
   if (v === undefined) {
@@ -102,7 +102,7 @@ export function boarding(from, v) {
     R.push([1.22, 1.46, [5.6, 16.5, FLOOR], 2.5, 1], [1.84, 2.18, [5.6, 30.4, STEP], 4, H]);
     hips.push([1.24, 9.6, 14.5, 32, 1], [1.5, 9, 12.6, 31.5, 0.95], [1.7, 9.5, 11.6, 29, 0.9], [2.12, 9.5, 19, 17.9, 0.6], [2.5, 9.5, 20.5, 17.9, 0.36]); // prettier-ignore
     turn.push([1.72, H]);
-    Object.assign(hands[0], { to: [POST[0], 26.6, 35], then: [1.6, 2] });
+    Object.assign(hands[0], { to: [POST_AT[0], 26.6, 35], then: [1.6, 2] });
     Object.assign(hands[1], { to: [5.8, 28, 25.6], then: [1.9, 2.35] });
     end = 2.5;
   } else {

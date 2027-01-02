@@ -5,9 +5,10 @@
 //    sweeps the legs from under them, so it holds a crowd off your people while they do the shooting; and it puts out
 //    what's burning, wherever it lands: the Fire Chief's flares and his lines of fire, a car, one of yours alight.
 //  - Kept on the Fire Chief it puts him out, and that's how he's beaten. While he burns, his gear is baked hard and turns
-//    whatever you fire at it (combat.js). Under the water his flames go down, and out: the hot gear cracks, he drops to
-//    his knees, and till he's alight again he can be hurt and has no fire to throw. Then it's the hose again
-//    (actors/chief-moves.js). A hydrant shot open beside him does it too.
+//    whatever you fire at it (combat.js). Under the water his flames go down, and out: the hot gear cracks, and till he's
+//    alight again he can be hurt and has no fire to throw. It's the axe he comes at you with then, and he goes for
+//    anything that burns to light himself at (actors/chief-out.js). Then it's the hose again.
+//     A hydrant shot open beside him does it too.
 //  - The pressure falls while it runs and comes back while it doesn't: a long blast, then short ones.
 //  - It's a hose: it reaches so far and no further, you're slow with it, and it lies where you drop it. The gun
 //    wheel's key puts it down (it says so under you the while), and so does any gun's, or a roll; and when the Chief's
@@ -29,6 +30,9 @@ import { showStreak } from '../ui/callouts.js';
 import { sfx } from '../audio/sfx.js';
 import { kn } from '../core/binds.js';
 import { RADIO, tellPlace } from '../audio/radio.js';
+import { interruptBoss } from '../actors/bosses.js';
+import { OUT, startFury } from '../actors/chief-out.js';
+import { knows, learnt } from '../actors/fightback.js';
 import { tripOver } from './combat.js';
 import { LOUD, makeNoise } from './noise.js';
 
@@ -48,12 +52,11 @@ export const JETW = {
   fire: 0.38, // how much sooner one slug has a patch of fire out, s
   grab: 24,
   // the Chief: this long in it, s, and he's out (by his phase: longer the more of him is burning); how quickly it's lost
-  // with the water off him; for how long he's out (by his phase: near the end of him he can hardly get it lit); on his knees for; what it takes off him. In it, so much of his pace
+  // with the water off him; for how long he's out (by his phase: near the end of him he can hardly get it lit); what it takes off him. In it, so much of his pace
   // (wade), and of a run he was in already (wall): he leans into it, one step at a time, and starts nothing but the axe
   soak: [1.5, 1.8, 2.1],
   dries: 0.25,
-  out: [13, 13, 22],
-  kneel: 2,
+  out: [17, 17, 26],
   hurt: 0.02,
   wade: 0.55,
   wall: 0.4,
@@ -338,16 +341,18 @@ export function douse(e, s) {
   if (Math.random() < 0.3) steam(e.x + rand(-20, 20), e.y - 40, 1);
   if (e.soak < soakFor(e)) return;
   e.hp = Math.max(1, e.hp - e.maxHp * JETW.hurt);
-  putOut(e, JETW.kneel);
+  putOut(e, OUT.stagger);
 }
 // out: under the hose, or his own engine's blast blew it out (chief-moves.js)
-export function putOut(e, kneel) {
+export function putOut(e, reel) {
+  interruptBoss(e);
   e.soak = 0;
   e.out = true;
   e.outN = (e.outN || 0) + 1;
   e.outHp = e.hp;
   e.outT = GS.time + JETW.out[clamp(e.ph || 0, 0, 2)];
-  e.stunT = Math.max(e.stunT || 0, kneel);
+  startFury(e);
+  e.stunT = Math.max(e.stunT || 0, reel);
   e.st = 'move';
   e.busyT = 0;
   e.line = 0;
@@ -359,7 +364,8 @@ export function putOut(e, kneel) {
   const had = GS.hose && GS.hose.on;
   if (had) letGo(GS.hose, GS.P);
   if (GS.hose) GS.hose.wait = false;
-  showStreak('His fire is out', had && e.outN < 3 ? 'You drop the hose · shoot him now' : 'Shoot him now', true); // (cuts in on whatever's up: it's what to do now)
+  if (!knows('chief')) showStreak('His fire is out', had ? 'You drop the hose · shoot him now' : 'Shoot him now', true); // (cuts in on whatever's up: it's what to do now)
+  learnt('chief');
 }
 // where it comes down, and what it goes through on the way: fire goes out
 function wet(w) {

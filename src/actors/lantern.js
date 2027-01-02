@@ -16,6 +16,7 @@ import { firePool, ignite } from '../world/fire.js';
 import { toWorld } from './projectiles.js';
 import { bossAct, interruptBoss } from './bosses.js';
 import { openPits } from './grave-pits.js';
+import { knows } from './fightback.js';
 
 // takes: how much it takes to put it out; near: how close to it a round has to pass, as you see it (px); blind: how long
 // he's without it (s); light: how long he takes to light it; strike: when in that the flame first catches
@@ -90,10 +91,11 @@ export function breakLantern(e) {
   sfx.shatter();
   sfx.roar(e.x, e.y);
   shake(0.3);
-  showStreak(
-    'His light is out',
-    openPits() ? 'He is blind, and walks at the sound of your gun' : 'He hunts by sound now'
-  );
+  if (!knows('grave'))
+    showStreak(
+      'His light is out',
+      openPits() ? 'He is blind, and walks at the sound of your gun' : 'He hunts by sound now'
+    );
 }
 // each frame: the flame comes up and goes down; dark, and no longer blind with it, he sees to it
 export function tickLantern(e, dt) {
@@ -109,7 +111,7 @@ export function tickLantern(e, dt) {
       e.lantHits = 0;
       const [x, y] = lanternAt(e);
       flashLight(x, y, 200, [1.3, 0.75, 0.3], 0.25);
-      showStreak('His lantern is lit', 'He sees you again · shoot it out');
+      if (!knows('grave')) showStreak('His lantern is lit', 'He sees you again · shoot it out');
     },
     {
       busy: 0.5,

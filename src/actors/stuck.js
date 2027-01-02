@@ -4,8 +4,8 @@
 // antlers stay in there:
 //  - on the truck (game/rundown.js) the driver does the rest: he backs up, puts his foot down and runs it over, a third
 //    of it each time. Nothing else ever kills it there
-//  - on foot its head's in a car and its back is to you: that's when rounds go in, a third of it at the most before it
-//    wrenches itself out. Any car it charges into will do; a screaming one it comes to by itself, and is in deeper
+//  - on foot its head's in a car: that's when rounds go in, a third of it at the most before it's out again. But it swings
+//    that car round itself at you, drives at you with it, and throws it at you at the last (car-swing.js). Any car it charges into will do; a screaming one it comes to by itself, and is in deeper
 // hook: on its way to the car. stuck: its antlers in it. hit: thrown by the truck. floored: lying where it came to rest.
 // rise: getting up again. One beast all through, posed by the same springs (render/fig3d.js, poseBeast)
 import { GS } from '../core/gs.js';
@@ -21,6 +21,8 @@ import { showStreak } from '../ui/callouts.js';
 import { bleed, chips, dust, part, shake, sparks } from '../render/effects.js';
 import { BLOOD } from '../render/draw-enemies.js';
 import { interruptBoss } from './bosses.js';
+import { takeHold, tickSwing } from './car-swing.js';
+import { knows, learnt } from './fightback.js';
 
 // hard: what gets through to it while it isn't stuck (on foot; road: from the truck), takes: the most it can lose each
 // time it is, least: bullets never bring it lower than this on the road; cars: how near there has to be a car that would
@@ -35,8 +37,8 @@ export const STUCK = {
   cars: 620,
   head: 61,
   into: 15,
-  hold: [5.5, 5, 4.5],
-  less: 3.2,
+  hold: [11, 10.5, 10],
+  less: 7,
   free: 0.5,
   again: 4,
   run: 330,
@@ -143,6 +145,7 @@ export function stickIn(e, c, hold, bait) {
   e.recT = e.stunT = 0;
   e.bait = null;
   e.hook = { car: c, a, t: 0, hp: e.hp, bait };
+  if (!e.chase) takeHold(e);
   e.vx = e.vy = e.tvx = e.tvy = 0;
   if (c.alarm > 0) c.alarm = Math.min(c.alarm, 1.1); // (it goes on a moment, and dies)
   c.hasAlarm = false;
@@ -186,8 +189,8 @@ export function glass(x, y, ux, uy, n) {
 // in there: it heaves back, and the car comes with it a little, again and again. On foot it gets out in the end
 export function tickStuck(e, dt, ph) {
   const H = e.hook,
-    c = H.car,
-    ux = Math.cos(H.a),
+    c = H.car;
+  let ux = Math.cos(H.a),
     uy = Math.sin(H.a);
   H.t += dt;
   e.tvx = e.tvy = 0;
@@ -195,7 +198,7 @@ export function tickStuck(e, dt, ph) {
   e.vy *= 0.7;
   e.face = H.a;
   const was = H.tug || 0;
-  H.tug = H.t > 0.35 ? Math.max(0, Math.sin((H.t - 0.35) * 5.2)) ** 2 : 0;
+  H.tug = H.t > 0.35 && !(H.p && H.p !== 'heave') ? Math.max(0, Math.sin((H.t - 0.35) * 5.2)) ** 2 : 0;
   c.jvx = (c.jvx || 0) - ux * H.tug * 620 * dt;
   c.jvy = (c.jvy || 0) - uy * H.tug * 620 * dt;
   if (H.tug > 0.9 && was <= 0.9) {
@@ -207,12 +210,18 @@ export function tickStuck(e, dt, ph) {
   }
   e.stT -= dt;
   e.busyT = Math.max(e.busyT, 0.5);
-  if (!e.chase && ph < 2 && rkTakes(e) <= 0) e.stT = Math.min(e.stT, STUCK.free);
-  if (e.stT > 0 && !c.dead) return;
+  if (!e.chase && !c.dead) {
+    if (!tickSwing(e, dt, ph, e.stT <= 0 || (ph < 2 && rkTakes(e) <= 0))) return;
+    ux = Math.cos(H.a);
+    uy = Math.sin(H.a);
+  } else if (e.stT > 0 && !c.dead) return;
+  const knew = knows('roadkill');
+  if (!e.chase) learnt('roadkill');
   // out: the door, or what's left of it, comes too, and the car's alight
   e.st = 'move';
   e.busyT = 1.1;
   e.recT = 0;
+  e.vx = e.vy = e.tvx = e.tvy = 0;
   e.baitT = STUCK.again;
   e.kx -= ux * 150;
   e.ky -= uy * 150;
@@ -221,14 +230,13 @@ export function tickStuck(e, dt, ph) {
   sfx.crunch(c.x, c.y);
   sfx.roar(e.x, e.y);
   shake(0.35);
-  c.jvx = (c.jvx || 0) + ux * 160;
-  c.jvy = (c.jvy || 0) + uy * 160;
+  if (!H.flung) (c.jvx = (c.jvx || 0) + ux * 160), (c.jvy = (c.jvy || 0) + uy * 160);
   c.held = false;
   c.burnK = 0.08;
   damageCar(c, Math.max(0, c.hp - c.max * 0.28));
   c.held = true; // (3.5 s, and it goes up, whoever shoots at it: time to get clear)
   e.stg = 0;
-  if (!e.chase) showStreak('It is loose again', 'Get a car between you, or shoot one to set off its alarm');
+  if (!e.chase && !knew) showStreak('It is loose again', 'Get a car between you, or shoot one to set off its alarm');
 }
 
 // ---- under the truck ----

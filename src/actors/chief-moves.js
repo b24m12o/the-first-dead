@@ -26,13 +26,16 @@ import { dust, flashLight, floatText, shake, sparks } from '../render/effects.js
 import { sfx } from '../audio/sfx.js';
 import { bossAct, bossWarn } from './bosses.js';
 import { showStreak } from '../ui/callouts.js';
+import { catching, furyTick, spent } from './chief-out.js';
+import { knows } from './fightback.js';
 import { JETW, chiefOut, putOut, soakFor } from '../game/hose.js';
 
 // - Water. He's on fire, and while he is his gear is baked hard: bullets, blasts and fire do next to nothing to him. The
-//   station's hose puts him out (game/hose.js): his flames go down as it plays on him, then he's out, on his knees and
-//   steaming, his gear cracked, with no flares, no lines and no blaze. He stays out for JETW.out seconds, or till you've
-//   had a third of his health off him; then he lights a road flare on himself and it all comes up again. So it takes the
-//   hose three times at the least. (Anywhere there's no hose he's fought as he is: chiefHard)
+//   station's hose puts him out (game/hose.js): his flames go down as it plays on him, then he's out and steaming, his
+//   gear cracked, with no flares, no lines and no blaze, and comes at you with the axe and tries to get to a fire to light
+//   himself at (chief-out.js). Kept from it, he stays out for JETW.out seconds, or till you've had a third of his health
+//   off him; then he lights a road flare on himself and it all comes up again. So it takes the hose three times at the
+//   least. (Anywhere there's no hose he's fought as he is: chiefHard)
 export const CHIEF = {
   // forcible entry: how much longer than straight at you the way round must be before he goes through instead (in
   // tiles: x times the straight run, plus), how near the wall must be to bother, and how close he stands to swing
@@ -62,7 +65,7 @@ export const CHIEF = {
   relight: 1.3, // (how long he stands and roars as it comes up again)
   blastR: 280,
   blastHurt: 0.08,
-  blastStun: 2.2,
+  blastStun: 1.6,
   // the fire lines: how far off you have to be (px, life size) and for how long (s) before he burns them, how often by
   // phase, how long the axe is up; the furthest he'll do it from; how far either side of you they run and how far on past
   // you; how fast the fire runs along them (px, life size, a second), how far apart its patches are, how big, how long
@@ -97,12 +100,12 @@ export const chiefTurn = e => chiefOut(e) && e.outHp - e.hp > e.maxHp * 0.15 && 
 export function chiefRelight(e, turn) {
   if (!chiefOut(e)) return;
   e.out = false;
+  e.fury = null;
   e.soak = 0;
   if (!turn) {
     e.st = 'roar';
     e.stT = e.busyT = CHIEF.relight;
     sfx.roar(e.x, e.y, 'chief');
-    if ((e.relitN = (e.relitN || 0) + 1) === 1) showStreak('He is burning again', 'Put him out with the hose', true);
   }
   e.toss = [GS.time + 0.1]; // (the flare, struck in his left hand)
   sfx.flareLight(e.x, e.y);
@@ -114,12 +117,14 @@ export function chiefRelight(e, turn) {
 // alight again. The flames go down as the water's on him, and climb back
 export function chiefBurn(e, dt) {
   if (!chiefOut(e) && e.soak > 0 && GS.time - (e.soakT ?? 0) > 0.4) e.soak = Math.max(0, e.soak - JETW.dries * dt);
-  const to = chiefOut(e) ? 0 : 1 - 0.8 * Math.min(1, (e.soak || 0) / soakFor(e)),
+  furyTick(e, dt);
+  const to = chiefOut(e) ? catching(e) : 1 - 0.8 * Math.min(1, (e.soak || 0) / soakFor(e)),
     k = e.lit ?? 1;
   e.lit = k + Math.max(-2.5 * dt, Math.min(0.8 * dt, to - k));
   if (
     chiefOut(e) &&
-    !(e.ph >= 2 && e.hp < e.maxHp * CHIEF.spent) &&
+    !spent(e) &&
+    !(e.fury && e.fury.to) &&
     (GS.time >= e.outT || chiefTakes(e) <= 0) &&
     e.st === 'move' &&
     !(e.stunT > 0) &&
@@ -321,7 +326,7 @@ export function chiefRestock(e, dt, dist) {
     e.rsGive = CHIEF.giveFor;
     return null;
   }
-  if (!GS.RUN.flareTold) {
+  if (!GS.RUN.flareTold && !knows('chief')) {
     GS.RUN.flareTold = true;
     showStreak('He has no more flares', 'He goes back to his fire truck for more · blow it up when he is next to it');
   }
@@ -400,14 +405,14 @@ export function chiefLine(e, dist, dt, ph) {
   e.lnF = 0;
   e.lnN = CHIEF.lineAgain[ph];
   sfx.breath(e.x, e.y, true);
-  if (GS.RUN && !GS.RUN.lineTold) {
+  if (GS.RUN && !GS.RUN.lineTold && !knows('chief')) {
     GS.RUN.lineTold = true;
     showStreak('Fire on both sides of you', 'He runs at you between the two lines · get out of his way', true);
   }
   return true;
 }
 // how far it's open street for him, going a, up to max
-function openWay(e, a, max) {
+export function openWay(e, a, max) {
   const c = Math.cos(a),
     s = Math.sin(a);
   let d = 0;

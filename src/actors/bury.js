@@ -4,14 +4,19 @@
 //  - get him into an open grave: blind, he walks into one; under the ground, he can be led across one (grave-pits.js)
 //  - its headstone has come loose under his weight. Shoot it, shove it or blow it over (game/headstones.js) and it comes
 //    down across his back and bears him into the edge of the grave
-//  - under it he can be hurt, by a third of all he has at the most. Then he gets his arms under him and throws it off,
-//    and that grave's gone. He rings for more of them to open (sinkGrave)
+//  - under it he can be hurt, by a third of all he has at the most; and he's no less dangerous for it. He drags himself
+//    out to whichever side you've left open, heave by heave: stand there and he has to try another, and lose some of what
+//    he'd gained. But that's within reach of him. The spade comes round flat along the grass, his hand goes for your feet and
+//    holds you there for the spade, and further off it's a spadeful of earth in your eyes. Right behind the stone is the
+//    one place he can't get at you, and nowhere to stop him from
+//  - out far enough, or hurt enough, he gets his arms under him and throws it off, and that grave's gone. He rings for
+//    more of them to open (sinkGrave)
 //  - the last of him goes while he's under a stone: he slides down, his coffin is dragged in after him by its chain, the
 //    earth comes in over them both and the stone lies down on top. He's never killed on his feet
 // The stone's the same one all through: where it stood, going over, across his back, and thrown off or lying on him.
 import { GS } from '../core/gs.js';
 import { GK } from '../core/scale.js';
-import { clamp, lerp, rand } from '../core/util.js';
+import { angDiff, clamp, lerp, rand } from '../core/util.js';
 import { MW, TILE, grid, ttype } from '../world/map.js';
 import { sfx } from '../audio/sfx.js';
 import { radarTile } from '../ui/radar.js';
@@ -23,12 +28,16 @@ import { drawEnemy } from '../render/draw-enemies.js';
 import { letGo } from '../world/dropped.js';
 import { freeAround } from '../game/boss-flow.js';
 import { hurtPlayer } from '../game/combat.js';
-import { bossWarn, slabHit } from './bosses.js';
+import { bossWarn, earthFlung, slabHit } from './bosses.js';
+import { knows, learnt, rated } from './fightback.js';
 import { GRAVE_PIT, shutGrave } from './grave-pits.js';
 
 // hard, pit: what gets through to him on his feet, and down in a grave with nothing on him; least: he can't be brought
 // lower than this (of all he has) but under a stone; takes: the most he can lose each time he's under one; crush: what the
-// stone takes as it lands; hold: how long he's under it, by phase; spent: with less of him left than
+// stone takes as it lands; rate: how fast he can be hurt there (fightback.js rated); crawl: how long he takes to drag himself out, by phase, with nobody in
+// his way (s), hold: and the longest he's under it; block: this near him, and this much either side of where he's going (radians),
+// you're in his way, sick: for how long before he tries another, lost: and how much of it he loses by that; spade, grab: how far
+// those reach, earth: and that; gap: between two of them, by phase; grip: how long he has hold of you before the spade; spent: with less of him left than
 // this he can't shift it, and he's there till he's finished; off: how long he takes to throw it off, and at when
 // (of that) it leaves his back, r: who's that near then is knocked down; high: how tall a stone reaches his back
 // from where it stood (a lower one slides in over the crumbling edge), rest: how far over it lies on him (0 up, 1 flat); lies: how
@@ -41,7 +50,18 @@ export const BURY = {
   least: 0.03,
   takes: 0.34,
   crush: 0.05,
-  hold: [7.5, 7, 6.5],
+  rate: [0.05, 0.032, 0.06, 0.25],
+  crawl: [3.8, 3.5, 3.2],
+  hold: [15, 14, 13],
+  block: 118,
+  wide: 1,
+  sick: 0.5,
+  lost: 0.3,
+  spade: 76,
+  grab: 56,
+  earth: 190,
+  gap: [1.5, 1.25, 1],
+  grip: 1.15,
   spent: 0.1,
   off: 1.1,
   when: 0.62,
@@ -107,7 +127,96 @@ export function stoneOn(e, p, s) {
   if (!e.slabGone) slabHit(e, 1e9, x, y); // (the one on his back, broken under it)
   e.hp -= Math.min(e.maxHp * BURY.crush, graveTakes(e), e.hp - 1);
   e.flash = 0.08;
-  showStreak('He is under the stone', 'Shoot him now', true);
+  if (!knows('grave'))
+    showStreak('He is under the stone', 'Shoot him now · he gets out on the side you leave open', true);
+  learnt('grave');
+  e.bury = { t: 0, lost: 0, side: away(e, p), out: 0, cov: 0, next: 0.9, n: 0, hit: null, x0: p.stone.x };
+}
+// the way out for him: to the left, to the right or straight ahead, whichever's furthest from you
+const SIDES = [0, Math.PI / 2, Math.PI];
+const you = p => Math.atan2(GS.P.y - p.y, GS.P.x - p.x);
+const away = (e, p) => SIDES.slice().sort((a, b) => Math.abs(angDiff(b, you(p))) - Math.abs(angDiff(a, you(p))))[0];
+export const buriedTakes = (e, dmg) => (e.bury ? rated(e, e.bury, dmg, BURY.rate) : dmg);
+// what he does to you from under there, by how far off you are
+const BLOWS = {
+  // round flat along the ground, all the way across in front of him
+  spade: {
+    wind: 0.55,
+    after: 0.35,
+    go: (e, F) => {
+      sfx.crunch(e.x, e.y);
+      if (nearYou(e) < BURY.spade && Math.abs(angDiff(F.hit.a, youAt(e))) < 1.25)
+        hurtPlayer(e.dmg * 0.7, e.x, e.y, 'the Gravekeeper');
+    },
+  },
+  // his hand out after your feet
+  grab: {
+    wind: 0.5,
+    after: 0.3,
+    go: (e, F) => {
+      const P = GS.P,
+        d = nearYou(e);
+      sfx.dig(e.x + Math.cos(F.hit.a) * 40, e.y + Math.sin(F.hit.a) * 40);
+      dust(e.x + Math.cos(F.hit.a) * 44, e.y + Math.sin(F.hit.a) * 44, 4, 50, 1, 0.7, EARTH);
+      if (
+        d > BURY.grab + 6 ||
+        P.dashT > 0 ||
+        P.inv > 0 ||
+        P.held ||
+        P.ride ||
+        Math.abs(angDiff(F.hit.a, youAt(e))) > 0.6
+      )
+        return;
+      P.held = e;
+      e.grip = 1;
+      F.hit.has = BURY.grip;
+      hurtPlayer(4 * (1 + 0.04 * GS.wave), e.x, e.y, 'the Gravekeeper');
+      sfx.grunt(e.x, e.y, true);
+      shake(0.15);
+    },
+  },
+  earth: { wind: 0.55, after: 0.55, go: (e, F) => earthFlung(e, F.hit.a, 0.3) },
+};
+const nearYou = e => (GS.state === 'play' ? Math.hypot(GS.P.x - e.x, GS.P.y - e.y) : 1e9),
+  youAt = e => Math.atan2(GS.P.y - e.y, GS.P.x - e.x);
+function strike(e, F, ph) {
+  const d = nearYou(e),
+    a = youAt(e);
+  F.next = F.t + 0.25;
+  if (d > BURY.earth || Math.abs(angDiff(Math.PI / 2, a)) > 1.9) return; // (too far; or behind the stone)
+  const k = d < BURY.grab && F.n % 2 ? 'grab' : d < BURY.spade ? 'spade' : 'earth';
+  F.n++;
+  F.hit = { k, a, t: 0, done: false, has: 0 };
+  F.next = F.t + BURY.gap[ph] * (k === 'earth' ? 1.7 : 1) + BLOWS[k].wind;
+  if (k === 'spade') e.clawW = e.clawT = 0.85;
+  sfx.grunt(e.x, e.y);
+}
+function blow(e, F, dt) {
+  const H = F.hit,
+    B = BLOWS[H.k],
+    P = GS.P;
+  H.t += dt;
+  if (!H.done && H.t < B.wind - 0.2) H.a += clamp(angDiff(H.a, youAt(e)), -2.5 * dt, 2.5 * dt); // (he's settled on where, by the last of it)
+  if (!H.done && H.t >= B.wind) {
+    H.done = true;
+    B.go(e, F);
+  }
+  if (H.has > 0) {
+    // he has you by the ankle: in toward him, and the spade comes up
+    if (P.held !== e) H.has = 0;
+    else {
+      H.a = youAt(e);
+      const d = nearYou(e) || 1;
+      if (d > 38) (P.vx += ((e.x - P.x) / d) * 260 * dt), (P.vy += ((e.y - P.y) / d) * 260 * dt);
+      if ((H.has -= dt) <= 0) {
+        P.held = null;
+        hurtPlayer(e.dmg * 0.8, e.x, e.y, 'the Gravekeeper');
+        sfx.crunch(e.x, e.y);
+        shake(0.25);
+      }
+    }
+    H.t = B.wind;
+  } else if (H.t > B.wind + B.after) F.hit = null;
 }
 // under it: he heaves at it, again and again, and it gives a little each time; then he has his arms under him
 export function tickBuried(e, dt, ph) {
@@ -115,16 +224,41 @@ export function tickBuried(e, dt, ph) {
     S = p.stone;
   e.buT += dt;
   e.tvx = e.tvy = e.vx = e.vy = e.kx = e.ky = 0;
-  e.x += (p.x - e.x) * Math.min(1, dt * 12);
-  e.y += (p.y + GRAVE_PIT.stand - e.y) * Math.min(1, dt * 12);
-  e.face = Math.PI / 2;
-  const spent = e.hp < e.maxHp * BURY.spent;
-  if (!e.offT && !spent && (e.buT >= BURY.hold[ph] || graveTakes(e) <= 0) && e.buT > 0.8) {
+  const spent = e.hp < e.maxHp * BURY.spent,
+    F = e.bury;
+  F.t += dt;
+  if (F.hit) blow(e, F, dt);
+  else if (!e.offT && GS.state === 'play') {
+    const way = Math.abs(angDiff(F.side, you(p))),
+      inWay = nearYou(e) < BURY.block && way < BURY.wide;
+    F.cov = Math.max(0, F.cov + (inWay ? dt : -dt));
+    if (F.cov > BURY.sick) {
+      // you're in his way: he'll try another
+      F.cov = 0;
+      F.side = away(e, p);
+      F.out = Math.max(0, F.out - BURY.lost);
+      sfx.grunt(e.x, e.y, true);
+    }
+    if (!inWay) F.out += (dt / BURY.crawl[ph]) * (0.4 + 1.2 * Math.max(0, Math.sin(e.buT * 5.2)));
+    if (spent) F.out = Math.min(F.out, 0.5);
+    if (F.t > F.next) strike(e, F, ph);
+  }
+  // he lies toward where he's going, or what he's hitting
+  F.turn =
+    (F.turn || 0) +
+    (clamp(angDiff(Math.PI / 2, F.hit ? F.hit.a : F.side), -1, 1) * (F.hit ? 1 : 0.75) - (F.turn || 0)) *
+      Math.min(1, dt * (F.hit ? 11 : 6));
+  e.face = Math.PI / 2 + F.turn;
+  if (!e.offT && !spent && (F.out >= 1 || e.buT >= BURY.hold[ph] || graveTakes(e) <= 0) && e.buT > 0.8 && !F.hit) {
     e.offT = 1e-6;
     bossWarn({ x: p.x, y: p.y, r: BURY.r / GK, dur: BURY.off * BURY.when, k: 'rock' });
     sfx.roar(e.x, e.y, 'grave');
     sfx.scrape(e.x, e.y);
   }
+  const go = 15 * Math.min(1, F.out); // (hauled that far over the edge)
+  e.x += (p.x + Math.cos(F.side) * go - e.x) * Math.min(1, dt * 9);
+  e.y += (p.y + GRAVE_PIT.stand + Math.max(0, Math.sin(F.side)) * go - e.y) * Math.min(1, dt * 9);
+  if (S) S.x += (F.x0 + (e.x - p.x) * 0.7 - S.x) * Math.min(1, dt * 9);
   const sq = Math.sin(e.buT * 3.6);
   let to = sq > 0 ? sq ** 3 : 0;
   if (e.offT) {
@@ -144,6 +278,7 @@ export function tickBuried(e, dt, ph) {
   if (e.offT < BURY.off) return;
   // and out of it, as out of any (grave-pits.js)
   e.st = 'pit';
+  e.bury = null;
   e.stT = e.busyT = GRAVE_PIT.out;
   e.push = 0;
 }
@@ -176,6 +311,7 @@ export function layToRest(e) {
   const p = e.pit;
   e.keep = 0;
   e.dying = 99;
+  if (GS.P.held === e) GS.P.held = null;
   const t = {
     ...e,
     dead: false,

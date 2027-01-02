@@ -32,7 +32,7 @@ export async function run(b) {
     const d = q.stand && q.stand.d; out.stand = !!d && [GS.dropped.includes(d), d.keep, Math.round(Math.hypot(d.x - SCAN.x, d.y - SCAN.y)), !solidPt(d.x, d.y)];
     // not between the two: it waits. Between them: through him, and nailed
     M.rest = 0; M.st = 'up'; M.work = 0; you = [bx, by]; const dx = SCAN.x - d.x, dy = SCAN.y - d.y, l = Math.hypot(dx, dy);
-    go(2, put(d.x + dx * 0.5 + (dy / l) * 130, d.y + dy * 0.5 - (dx / l) * 130)); out.off = [M.st, (magMark() || {}).label, standMarks().length];
+    go(2, put(d.x + dx * 0.5 + (dy / l) * 130, d.y + dy * 0.5 - (dx / l) * 130)); out.off = [M.st, (magMark() || {}).label, standMarks().length, ((q.dryT = 99), standMarks().length)];
     const on = put(d.x + dx * 0.45, d.y + dy * 0.45); out.hears = till(() => q.st === 'hears', 3, on); const h1 = q.hp; out.through = till(() => q.st === 'run', 4); out.same = q.stand.d === d && q.stand.in; out.spear = +((h1 - q.hp) / q.maxHp).toFixed(3);
     out.nailed = till(() => q.st === 'nailed', 4); out.at = from(); go(0.3); q.hp = q.maxHp * 0.05; go(9); out.spent = q.st; shoot(0.2); go(0.2); out.dead = !!q.dead;
     return JSON.stringify(out);
@@ -59,7 +59,10 @@ export async function run(b) {
     `at his last he throws the stand away: ${s}`
   );
   check(o.stand[2] > 90 && o.stand[2] < 420, `it lies near enough to the scanner: ${s}`);
-  check(o.off[0] === 'up' && /BETWEEN/.test(o.off[1]) && o.off[2] === 1, `it waits till he's between the two: ${s}`);
+  check(
+    o.off[0] === 'up' && /BETWEEN/.test(o.off[1]) && o.off[2] === 0 && o.off[3] === 1, // (marked only for one who's getting nowhere)
+    `it waits till he's between the two: ${s}`
+  );
   check(o.hears > 0 && o.through > 0 && o.same && o.spear > 0.03 && o.spear < 0.1, `that stand goes through him: ${s}`);
   check(o.nailed > 0 && o.at < 130 && o.spent === 'nailed' && o.dead, `nailed there, and there he dies: ${s}`);
   check(!e[0] && e[1] > 0.03 && e[2] === null, `without the scanner he's fought as before: ${JSON.stringify(e)}`);

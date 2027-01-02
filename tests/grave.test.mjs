@@ -35,7 +35,9 @@ export async function run(b) {
     out.seeing = q.st; out.wasIn = was;
     // his lantern: rounds by it put it out, rounds past his other side don't; he's blind, then has it lit again. What to do
     // next is marked all along: the lantern, which grave and when to fire, its headstone, him
-    const says = () => pitMarks().map(m => m.label).join(' | ');
+    // (and only for one who's getting nowhere, and has never done it)
+    out.quiet = pitMarks().length; q.dryT = 99; GS.meta.tips = { grave: 1 }; out.quiet += pitMarks().length; GS.meta.tips = {};
+    const says = () => (delete GS.meta.tips.grave, (q.dryT = 99), pitMarks()).map(m => m.label).join(' | ');
     { q.x = p.x + 4; q.y = p.y - 5 * TILE; q.st = 'move'; q.recT = q.stunT = 0; quiet(); q.a = q.face = Math.PI / 2; P.x = q.x + 90; P.y = q.y; st(2); quiet(); updateCamera(9); render(); out.mark1 = says(); P.x = p.x; P.y = p.y + 3 * TILE;
       const hit = sd => { const [lx, ly] = lanternAt(q); q.hitP = [sd > 0 ? lx : 2 * q.x - lx, q.y, (q.y - ly) / GK]; hurtEnemy(q, 40, false, 0, -900, 0, 'bolt', q.hitP[0], q.y + 10); q.hitP = null; };
       for (let i = 0; i < 20; i++) hit(-1); out.past = q.lant; let n = 0; while (q.lant && n < 60) { hit(1); n++; } out.lantN = n; out.blindT = q.blindT;
@@ -107,7 +109,11 @@ export async function run(b) {
     `a few rounds by his lantern should put it out, and he should light it again: ${o.past}, ${o.lantN} rounds, blind ${o.blindT} s, lit ${o.relit}`
   );
   check(
-    /LANTERN/.test(o.mark1) && /FIRE/.test(o.mark2) && /BETWEEN/.test(o.mark3) && o.mark4 === 'SHOOT THE HEADSTONE',
+    o.quiet === 0 &&
+      /LANTERN/.test(o.mark1) &&
+      /FIRE/.test(o.mark2) &&
+      /BETWEEN/.test(o.mark3) &&
+      o.mark4 === 'SHOOT THE HEADSTONE',
     'the next thing to do should be marked: ' + JSON.stringify([o.mark1, o.mark2, o.mark3, o.mark4])
   );
   check(

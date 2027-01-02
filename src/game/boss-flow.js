@@ -58,26 +58,23 @@ export const BOSS_RADIO = {
   },
   roadkill: {
     pre: 'Truckers on nine call it Roadkill. It goes for anything that makes noise. Car alarms drive it crazy.',
+    how: 'Car alarms pull it away from you. Shoot a car, and let it run into the wrecks.',
     p1: 'It tore a road sign out of the ground. Watch the throw.',
-    p2: 'Car alarms pull it away from you. Shoot a car, and let it run into the wrecks.',
     kill: 'Route 9 just went quiet. First time in weeks.',
     dawn: 'Dawn on Route 9. Nothing out there chasing alarms anymore.',
   },
   grave: {
-    pre: [
-      'There was a gravekeeper on Hollow Hill. He put this whole town in the ground, and nobody was left to bury him.',
-      'Bullets barely hurt him, nine. Shoot out his lantern and he is blind. Then fire from behind an open grave, and he will walk into it.',
-    ],
+    pre: 'There was a gravekeeper on Hollow Hill. He put this whole town in the ground, and nobody was left to bury him.',
+    how: 'Bullets barely hurt him, nine. Shoot out his lantern and he is blind. Then fire from behind an open grave, and he will walk into it.',
     p1: 'It is pulling up headstones. Do not stand where it can reach.',
     p2: 'Fog has swallowed the hill. The lantern on its hip is the only light left.',
     kill: 'The bell has stopped. He is in the ground with the rest of them now. The hill is yours, nine.',
     dawn: 'Fog is lifting off Hollow Hill. First quiet morning up there in a long time.',
   },
   chief: {
-    pre: [
-      'Engine 4 went into a fire the first night and never came back out. Something in turnout gear just walked out of the smoke.',
-      'That thing is on fire, nine, and bullets bounce off it. Get the fire hose at the station and put it out. Then shoot.',
-    ],
+    pre: 'Engine 4 went into a fire the first night and never came back out. Something in turnout gear just walked out of the smoke.',
+    // (said if you're getting nowhere with him, and not once you've done it: actors/chief-moves.js)
+    how: 'That thing is on fire, nine, and bullets bounce off it. Get the fire hose at the station and put it out. Then shoot.',
     p1: 'It is calling Engine 4 on the fire channel. The dead on the station floor are getting up, nine. That is its crew.',
     p2: 'It is all burning out there now. Keep moving, nine.',
     kill: 'Engine 4, stand down. Rest easy, Chief.',
@@ -92,9 +89,8 @@ export const BOSS_RADIO = {
     p1: 'It is bleeding infection into the street. Do not stand in it.',
     p2: 'The whole town heard that. Hold on, nine. The helicopter is starting up.',
     // (where the scanner is: actors/drip.js)
-    magPre:
-      'Bullets do nothing, nine. That drip closes every wound. But the stand is steel. Get it close to the scanner and throw the switch.',
-    magP2: 'It threw the stand away, nine. Get it between the stand and the scanner. Then throw the switch.',
+    how: 'Bullets do nothing, nine. That drip closes every wound. But the stand is steel. Get it close to the scanner and throw the switch.',
+    how2: 'It threw the stand away, nine. Get it between the stand and the scanner. Then throw the switch.',
     kill: 'Patient Zero is down! The helicopter is in the air. Get to the landing zone.',
   },
 };
@@ -283,6 +279,7 @@ function pzChange(e) {
     if (e.mut) return;
     away();
     e.mut = true;
+    e.dryT = 0;
     e.r *= 1.12;
     e.sp *= 1.12;
     e._ax = null; // (its arms are its own now: fig3d.js)
@@ -435,7 +432,7 @@ export function bossEntrance(bt, quick) {
   GS.bossDue = true;
   if (bt === 'abom') boxesFor(); // (power boxes, for it to feed on: plug.js)
   const L = BOSS_RADIO[bt];
-  if (L) radioCut(storyBoss(bt) ? [L.pre[0], PATIENT.pre()] : bt === 'pz' && GS.mag ? [L.pre[0], L.magPre] : L.pre); // said now, over whatever was on, so the warning comes before the thing (and through its entrance)
+  if (L) radioCut(storyBoss(bt) ? [L.pre[0], PATIENT.pre()] : L.pre); // said now, over whatever was on, so the warning comes before the thing (and through its entrance)
   GS.later.push({ t: quick ? 0.6 : 2.2, fn: whenPlay(() => (ENTRANCE[bt] || ENTRANCE.walk)(bt)) });
 }
 function gzSecond() {
@@ -1461,7 +1458,6 @@ export function arenaPhase(e, ph, skip) {
   } // its company comes when it turns, in one lot, rather than all through the fight // each boss changes the place it fights in when it gets hurt (a burst through two phases plays both)
   const bt = e.btype,
     L = BOSS_RADIO[bt];
-  if (L && !skip && ph === 2 && bt === 'pz' && GS.mag) radio(L.magP2, null, 2);
   const say = L && (ph === 1 ? L.p1 : L.p2);
   if (say && !skip) radio(say, null, 2);
   if (bt === 'abom') {

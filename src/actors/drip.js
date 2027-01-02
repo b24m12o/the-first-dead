@@ -3,7 +3,9 @@
 // feet bullets do next to nothing to him. But the drip hangs off a steel stand, the line of it is in his arm, he won't let
 // go of it, and there's a scanner in County's car park whose magnet still works (game/magnet.js):
 //  - let him come close to it and throw its switch: the stand goes to the magnet, and he's dragged after it, heels in
-//  - held there by it his wounds stay open. A third of him goes at the most, then he wrenches it off
+//  - held there by it his wounds stay open. A third of him goes at the most, then he wrenches it off. He's pulling away
+//    from it all the while, heave by heave, and every hit you land lets it draw him back; and what steel flies past him
+//    he takes out of the air and throws at you (pz-catch.js)
 //  - at his last he tears the line out and hurls the stand across the car park, and changes. His own flesh closes up now.
 //    But the stand's still steel, and the magnet still draws it, in a straight line: get him between the two and throw
 //    the switch, and it goes clean through him and nails him to the scanner. The last of him goes there
@@ -27,12 +29,16 @@ import { FIGK, drawPick3D, held3D } from '../render/fig3d.js';
 import { quad } from '../render/sprites.js';
 import { R as REG } from '../render/atlas.js';
 import { interruptBoss } from './bosses.js';
+import { knowsIt, learntIt, needsHelp, rated } from './fightback.js';
+import { dropCatch, keepSome, tickCatch } from './pz-catch.js';
 import { magStop } from '../game/magnet.js';
 
 // hard: what gets through to him on his feet; soft: and held; takes: the most he can lose each time he's held; least: he
 // can't be brought lower than this (of all he has) but there; clang: what being slammed into it takes, and the stand
 // through him; reach: how near the magnet he has to be for it to have him, px; lane: how far off the line from the stand
-// to the magnet he can be; hold: how long it has him, by phase; rest: how long it cools then; work: how long at the
+// to the magnet he can be; gain: how long he takes to pull himself off it, by phase, with nobody shooting, and back: how much of that he loses (1:
+// all of it) for so much off him (of all he has); away: how far off it he gets, px; hold: the longest it has him; rate: how fast he can
+// be hurt there (fightback.js rated); rest: how long it cools then; work: how long at the
 // switch it takes, and how fast that's lost again, a second, if you're driven off it; spent: with less of him
 // left than this he can't get loose; off: tearing loose; at: how far off its middle he's held, on his feet, and nailed
 export const DRIP = {
@@ -44,7 +50,11 @@ export const DRIP = {
   spear: 0.05,
   reach: 300,
   lane: 88,
-  hold: [6.5, 6, 7],
+  gain: [5.5, 5, 5],
+  back: 2.6,
+  away: 30,
+  hold: [14, 13, 14],
+  rate: [0.05, 0.032, 0.06, 0.25],
   rest: 7,
   work: [0.65, 0.15],
   spent: 0.1,
@@ -66,6 +76,7 @@ export const pzTakes = e =>
       : (e.ph || 0) >= 2
         ? Infinity
         : Math.max(0, e.hp - (e.drip.hp - e.maxHp * DRIP.takes));
+export const heldTakes = (e, dmg) => (e.drip && e.drip.lost !== undefined ? rated(e, e.drip, dmg, DRIP.rate) : dmg);
 const all = () => GS.enemies.filter(e => isPz(e) && !e.dead && e.emerge >= 1);
 export const magHolds = () => all().some(e => ONMAG[e.st] && e.st !== 'wrench');
 
@@ -105,6 +116,7 @@ export function magThrown() {
     e.busyT = 9;
     e.stunT = e.recT = e.clawT = e.spinT = 0;
     e.drip = { t: 0, hp: e.hp, x: e.x, y: e.y, stuck: 0 };
+    keepSome(e);
     if (!d) {
       e.st = e.stand ? 'run' : 'hauled';
       e.drip.side = e.y < SCAN.y ? -1 : 1;
@@ -277,6 +289,11 @@ function slam(e) {
   e.st = nailed ? 'nailed' : 'held';
   D.t = 0;
   D.hp = Math.max(D.hp, e.hp);
+  D.lost = D.gain = 0;
+  // (as far as there's room behind him)
+  const b = Math.atan2(e.y - SCAN.y, e.x - SCAN.x);
+  for (D.room = 0; D.room < DRIP.away && !solidPt(e.x + Math.cos(b) * (D.room + 20), e.y + Math.sin(b) * (D.room + 20)); ) D.room += 3; // prettier-ignore
+  D.was = e.hp;
   e.hp = Math.max(e.hp - e.maxHp * DRIP.clang, e.maxHp * 0.01);
   const x = lerp(e.x, SCAN.x, 0.6),
     y = lerp(e.y, SCAN.y, 0.6) - 18;
@@ -289,7 +306,9 @@ function slam(e) {
   shake(0.45);
   GS.hitstop = Math.max(GS.hitstop, 0.05);
   M.t = 0;
-  showStreak('Stuck to the scanner', 'Shoot it now, before it gets loose', true, () => !!OPEN[e.st]);
+  if (!knowsIt(e))
+    showStreak('Stuck to the scanner', 'Shoot it now · it throws what flies past it', true, () => !!OPEN[e.st]);
+  learntIt(e);
 }
 export function tickOnMag(e, dt, ph) {
   const D = e.drip,
@@ -299,7 +318,8 @@ export function tickOnMag(e, dt, ph) {
   e.stunT = e.recT = e.clawT = 0;
   e.tvx = e.tvy = e.vx = e.vy = e.kx = e.ky = 0;
   e.av = 0;
-  if (!M || (e.st !== 'wrench' && M.st !== 'on' && M.st !== 'wind')) return void ((e.drip = null), (e.st = 'move')); // (off, whatever put it off)
+  if (!M || (e.st !== 'wrench' && M.st !== 'on' && M.st !== 'wind'))
+    return void (dropCatch(D), (e.drip = null), (e.st = 'move')); // (off, whatever put it off)
   const to = Math.atan2(SCAN.y - e.y, SCAN.x - e.x);
   if (e.st === 'hears') {
     tickHears(e, dt);
@@ -323,7 +343,11 @@ export function tickOnMag(e, dt, ph) {
     if (Math.random() < dt * 30) bleed(e.x, e.y - 18, 10, Math.cos(to), Math.sin(to), 3, BLOOD, 160);
     if (l < 4 || D.t > 4) slam(e);
   } else if (OPEN[e.st]) {
-    const back = 9 * (D.pull || 0) ** 0.7,
+    // he draws off it, and what you put into him lets it have him back
+    D.gain = Math.max(0, D.gain + dt / DRIP.gain[ph] - ((D.was - e.hp) / e.maxHp) * DRIP.back);
+    D.was = e.hp;
+    tickCatch(e, dt, ph);
+    const back = 9 * (D.pull || 0) ** 0.7 + D.room * Math.min(1, D.gain),
       x = spot(e)[0] - Math.cos(to) * back,
       y = spot(e)[1] - Math.sin(to) * back;
     e.x += (x - e.x) * Math.min(1, dt * 10);
@@ -340,9 +364,10 @@ export function tickOnMag(e, dt, ph) {
     D.pull = Math.max(0, (D.pull || 0) - dt * 2.2);
     if (e.st === 'nailed' && Math.random() < dt * 7) bleed(e.x, e.y - 14, 8, rand(-1, 1), 1, 2, BLOOD, 90);
     const spent = e.ph >= 2 && e.hp < e.maxHp * DRIP.spent;
-    if (!spent && D.t > 0.8 && (D.t > DRIP.hold[ph] || (e.ph < 2 && pzTakes(e) <= 0))) {
+    if (!spent && D.t > 0.8 && !D.cat && (D.gain >= 1 || D.t > DRIP.hold[ph] || (e.ph < 2 && pzTakes(e) <= 0))) {
       e.st = 'wrench';
       D.t = 0;
+      dropCatch(D);
       sfx.roar(e.x, e.y, 'pz');
     }
   } else {
@@ -368,6 +393,7 @@ export function tickOnMag(e, dt, ph) {
   e.a += clamp(angDiff(e.a, e.face), -7 * dt, 7 * dt);
 }
 function leave(e, ph) {
+  dropCatch(e.drip);
   e.drip = null;
   e.st = 'roar';
   e.stT = e.busyT = 0.9;
@@ -381,6 +407,7 @@ function leave(e, ph) {
 // off it, whatever it was doing to him (his change: boss-flow.js)
 export function letLoose(e) {
   if (!onMag(e)) return;
+  dropCatch(e.drip);
   e.drip = null;
   e.st = 'move';
   if (GS.mag && !magHolds()) magStop(GS.mag);
@@ -464,7 +491,7 @@ export function drawLine() {
 }
 export const standMarks = () =>
   GS.mag && GS.mag.st === 'up'
-    ? all().filter(loose).map(e => ({ x: e.stand.d.x, y: e.stand.d.y, col: '#9fd4ff', label: 'ITS STAND' })) // prettier-ignore
+    ? all().filter(e => loose(e) && needsHelp(e)).map(e => ({ x: e.stand.d.x, y: e.stand.d.y, col: '#9fd4ff', label: 'ITS STAND' })) // prettier-ignore
     : [];
 export function dripHint(e) {
   if (OPEN[e.st]) return 'Stuck to the scanner · shoot it before it gets loose';

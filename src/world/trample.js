@@ -153,9 +153,29 @@ const fits = (c, x, y, a, but = null) => {
   return true;
 };
 // thrown aside by the truck (actors/stuck.js): it goes, turning, on its locked wheels, till the road stops it
-export function knockCar(c, vx, vy, w) {
-  c.slide = { vx, vy, w };
+// (or flung by it: hits, called with how fast it's going)
+export function knockCar(c, vx, vy, w, hits = null) {
+  c.slide = { vx, vy, w, hits };
 }
+// for one held by its antlers, going where it's taken (actors/car-swing.js): is there room for it, its tyres dragging, what it
+// goes through, and where it stands
+export const carFits = (c, x, y, a) => fits(c, x, y, a);
+export function dragCar(c) {
+  drag(c, Math.cos(c.a), Math.sin(c.a), ...carHalf(c));
+  if (thr('carDrag', 170)) noise(0.22, 0.1, 900, 300, 'bandpass', 0, spat(c.x, c.y));
+}
+export function carBreaks(c, ux, uy) {
+  for (let ty = Math.floor((c.y - 40) / TILE); ty <= (c.y + 40) / TILE; ty++)
+    for (let tx = Math.floor((c.x - 40) / TILE); tx <= (c.x + 40) / TILE; tx++) {
+      if (tx < 3 || ty < 3 || tx > MW - 4 || ty > MH - 4) continue;
+      const i = ty * MW + tx;
+      if (grid[i] && ttype[i] === 9) breakTile(i, false, ux, uy);
+    }
+  for (const t of trees)
+    if (!t.fall && grid[t.ty * MW + t.tx] && ttype[t.ty * MW + t.tx] === 3 && d2(c.x, c.y, t.x, t.y) < 32 * 32)
+      fellTree(t, Math.abs(ux) > 0.25 ? ux : t.x - c.x || 1);
+}
+export const carStands = c => reseat(c);
 function slideCar(c, dt) {
   const K = c.slide,
     k = Math.exp(-2.6 * dt),
@@ -167,9 +187,8 @@ function slideCar(c, dt) {
   K.vx *= k;
   K.vy *= k;
   K.w *= k;
-  const [hl, hw] = carHalf(c);
-  drag(c, Math.cos(c.a), Math.sin(c.a), hl, hw);
-  if (thr('carDrag', 170)) noise(0.22, 0.1, 900, 300, 'bandpass', 0, spat(c.x, c.y));
+  if (K.hits) K.hits(c, K.vx, K.vy);
+  dragCar(c);
   if (Math.hypot(K.vx, K.vy) > 8) return;
   c.slide = null;
   reseat(c);

@@ -1,6 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { delveStart, openPits, pitNear, sinkGrave } from './grave-pits.js';
 import { graveHard, pitOf } from './bury.js';
+import { furyNext } from './chief-out.js';
 import { CHIEF, chiefChopWall, chiefLine, chiefTick, carBetween } from './chief-moves.js';
 import { GS } from '../core/gs.js';
 import { GK } from '../core/scale.js';
@@ -31,6 +32,7 @@ import { sitDown } from './plug.js';
 import { HUNT, leapt } from './abom-moves.js';
 import { dripHint, pzHard } from './drip.js';
 import { STUCK, baitCar, rkHard, stickIn } from './stuck.js';
+import { knows } from './fightback.js';
 GS.curBoss = null;
 // a heavy body gets up to speed over a few strides: a charge starts at a third of its pace and is flat out in 0.4 s
 export const runUp = e => Math.min(1, 0.35 + (e.stAge || 0) / 0.4);
@@ -368,7 +370,7 @@ export function slabHit(e, dmg, hx, hy) {
   sfx.boom(bx, by, 0.7);
   sfx.grunt(e.x, e.y);
   if (e.st === 'buried') return; // (broken under another: bury.js)
-  showStreak('The stone on his back is broken', 'He is stunned for a moment');
+  showStreak('The stone on his back is broken');
 }
 export function tankHit(e, dmg, hx, hy) {
   e.tank -= dmg;
@@ -819,10 +821,10 @@ export function bossGrave(dist, dt, e, lead, ph) {
           sfx.signClang(e.x, e.y);
           sparks(e.x + Math.cos(e.face) * 60 * GK, e.y + Math.sin(e.face) * 60 * GK, [1, 0.9, 0.7], 6, 160);
           const p = few && sinkGrave();
-          if (p && !GS.RUN.sunkTold) {
+          if (p && !GS.RUN.sunkTold && !knows('grave')) {
             GS.RUN.sunkTold = true;
             showStreak('The ground falls in', 'Another open grave, near you');
-          } else if (!GS.RUN.knellTold && G.length) {
+          } else if (!GS.RUN.knellTold && G.length && !knows('grave')) {
             GS.RUN.knellTold = true;
             showStreak('He rings the bell', 'The graves near you open · stay close to him and they don’t');
           }
@@ -967,35 +969,7 @@ export function bossGrave(dist, dt, e, lead, ph) {
       'shovel',
       0.5,
       () => {
-        const R0 = 290 * GK,
-          half = 0.5;
-        for (let i = 0; i < 34; i++) {
-          const a = base + rand(-half, half),
-            v = rand(180, 420) * GK;
-          part({
-            k: 2,
-            x: e.x + Math.cos(base) * 50 * GK,
-            y: e.y + Math.sin(base) * 50 * GK,
-            vx: Math.cos(a) * v,
-            vy: Math.sin(a) * v,
-            life: rand(0.5, 1.0),
-            max: 1,
-            size: rand(0.5, 0.9),
-            grow: 1.4,
-            drag: 3,
-            rot: rand(0, TAU),
-            vr: rand(-2, 2),
-            c: [0.34, 0.27, 0.19],
-          });
-        }
-        chips(e.x + Math.cos(base) * 50, e.y + Math.sin(base) * 50, 12, [0.36, 0.28, 0.2], 4, 380);
-        sfx.dirt(e.x, e.y);
-        const d = Math.hypot(GS.P.x - e.x, GS.P.y - e.y),
-          da = Math.abs(angDiff(base, Math.atan2(GS.P.y - e.y, GS.P.x - e.x)));
-        if (GS.state === 'play' && d < R0 && da < half + 0.12) {
-          hurtPlayer(7.7 * (1 + 0.04 * GS.wave), e.x, e.y);
-          GS.P.daze = Math.max(GS.P.daze || 0, 0.7);
-        }
+        earthFlung(e, base);
       },
       { face: base, arm: true, busy: 0.5 }
     );
@@ -1003,32 +977,78 @@ export function bossGrave(dist, dt, e, lead, ph) {
   }
   return;
 }
+// a spadeful of grave earth, flung that way: a short cone, it stings and blinds
+export function earthFlung(e, base, half = 0.5) {
+  const R0 = 290 * GK;
+  for (let i = 0; i < 34; i++) {
+    const a = base + rand(-half, half),
+      v = rand(180, 420) * GK;
+    part({
+      k: 2,
+      x: e.x + Math.cos(base) * 50 * GK,
+      y: e.y + Math.sin(base) * 50 * GK,
+      vx: Math.cos(a) * v,
+      vy: Math.sin(a) * v,
+      life: rand(0.5, 1.0),
+      max: 1,
+      size: rand(0.5, 0.9),
+      grow: 1.4,
+      drag: 3,
+      rot: rand(0, TAU),
+      vr: rand(-2, 2),
+      c: [0.34, 0.27, 0.19],
+    });
+  }
+  chips(e.x + Math.cos(base) * 50, e.y + Math.sin(base) * 50, 12, [0.36, 0.28, 0.2], 4, 380);
+  sfx.dirt(e.x, e.y);
+  const d = Math.hypot(GS.P.x - e.x, GS.P.y - e.y),
+    da = Math.abs(angDiff(base, Math.atan2(GS.P.y - e.y, GS.P.x - e.x)));
+  if (GS.state === 'play' && d < R0 && da < half + 0.12) {
+    hurtPlayer(7.7 * (1 + 0.04 * GS.wave), e.x, e.y);
+    GS.P.daze = Math.max(GS.P.daze || 0, 0.7);
+  }
+}
+// (line: all that way, and he pulls up by you and swings: chief-moves.js chiefLineEnd)
+export function chiefRush(e, wind, line = 0) {
+  e.st = 'brace';
+  e.line = line;
+  e.stT = wind;
+  e.busyT = e.stT + (line ? line / (600 * GK) + 0.6 : 0.55 + 0.5);
+  e.ra = Math.atan2(GS.P.y - e.y, GS.P.x - e.x); // it picks its line as it braces, and the line shows on the ground: its most
+  bossWarn({
+    lane: true,
+    x: e.x,
+    y: e.y,
+    a: e.ra,
+    len: line ? line / GK : 360,
+    w: (e.r * 1.8) / GK,
+    dur: e.stT,
+    k: 'slam',
+  }); // frequent attack can be read and side-stepped (it used to lead you, unmarked)
+  sfx.breath(e.x, e.y, true);
+}
+export function chiefChop(e, wind) {
+  e.ga = e.face;
+  e.st = 'chop';
+  e.stT = wind;
+  e.busyT = e.stT + (e.fury ? 1 : 1.4);
+  // (as far and as wide as the axe reaches: bossChop takes it 320 out and 28 to a side, and you are a body)
+  bossWarn({ lane: true, x: e.x, y: e.y, a: e.ga, len: 330, w: 60, dur: e.stT, k: 'slam' });
+  sfx.axeRing(e.x, e.y);
+}
 export function bossChief(dist, dt, e, lead, ph) {
   chiefTick(e, dt, ph);
-  if (e.br) return; // (on his way through a wall to you: chief-moves.js)
+  if (e.br && !(e.fury && e.fury.to)) return; // (on his way through a wall to you: chief-moves.js)
+  if (e.fury) return furyNext(e, dist, dt, ph); // (put out: chief-out.js)
   const wet = inJet(e); // (leaning into the hose: the axe, if you're that near, and nothing else)
   if (!wet && chiefLine(e, dist, dt, ph)) return; // kept off: he burns a line down each side of you and comes between them
   if ((e.rushT -= dt) <= 0 && !wet && e.los && dist > 170 * GK && dist < 520 * GK && !carBetween(e, dist)) {
     e.rushT = [4.2, 3.2, 2.4][ph];
-    e.st = 'brace';
-    e.line = 0;
-    e.stT = [0.65, 0.55, 0.5][ph];
-    e.busyT = e.stT + 0.55 + 0.5;
-    e.ra = Math.atan2(GS.P.y - e.y, GS.P.x - e.x); // it picks its line as it braces, and the line shows on the ground: its most
-    bossWarn({ lane: true, x: e.x, y: e.y, a: e.ra, len: 360, w: (e.r * 1.8) / GK, dur: e.stT, k: 'slam' }); // frequent attack can be read and side-stepped (it used to lead you, unmarked)
-    sfx.breath(e.x, e.y, true);
-    return;
+    return chiefRush(e, [0.65, 0.55, 0.5][ph]);
   }
   if (e.mortT <= 0 && dist < 330 * GK) {
     e.mortT = [5, 4, 3.2][ph];
-    e.ga = e.face;
-    e.st = 'chop';
-    e.stT = [0.8, 0.7, 0.6][ph];
-    e.busyT = e.stT + 1.4;
-    // (as far and as wide as the axe reaches: bossChop takes it 320 out and 28 to a side, and you are a body)
-    bossWarn({ lane: true, x: e.x, y: e.y, a: e.ga, len: 330, w: 60, dur: e.stT, k: 'slam' });
-    sfx.axeRing(e.x, e.y);
-    return;
+    return chiefChop(e, [0.8, 0.7, 0.6][ph]);
   }
   if (wet) return;
   if (ph >= 1 && e.summonT <= 0) {
@@ -1300,7 +1320,7 @@ export function bossCharge(G, bt, dt, e, ph) {
       else if (!car.dead) {
         const baited = e.bait === car;
         stickIn(e, car, baited ? STUCK.hold[ph] : STUCK.less, baited);
-        showStreak('It is stuck in the car', 'Shoot it now, before it gets out', true);
+        if (!knows('roadkill')) showStreak('It is stuck in the car', 'Shoot it now · mind the car', true);
         return;
       }
     }
@@ -1412,8 +1432,8 @@ export function bossChop(dt, e, ph) {
   e.face = e.ga;
   if (e.stT <= 0) {
     e.st = 'move';
-    e.recT = 1.4;
-    e.stuckT = 1.1;
+    e.recT = e.fury ? 1 : 1.4;
+    e.stuckT = e.fury ? 0.75 : 1.1;
     if (e.btype === 'chief') chiefChopWall(e); // (through the wall it was swung at, or whatever wall the blade meets)
     const c = Math.cos(e.ga),
       s2 = Math.sin(e.ga),

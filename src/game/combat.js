@@ -72,7 +72,7 @@ import { oxyBlast } from './oxygen.js';
 import { stoneBlast, stoneMeant } from './headstones.js';
 import { chiefOut } from './hose.js';
 import { chiefHard, chiefTakes } from '../actors/chief-moves.js';
-import { BURY, graveHard, graveTakes, layToRest } from '../actors/bury.js';
+import { BURY, buriedTakes, graveHard, graveTakes, layToRest } from '../actors/bury.js';
 import { isBlock } from '../render/blocks.js';
 import { carAt, damageCar, firePool, fireball, flame, hitCar, ignite, shootCar, smoke } from '../world/fire.js';
 import { makeNoise } from './noise.js';
@@ -86,10 +86,13 @@ import { dropCarried, sporeBurst } from '../actors/specials.js';
 import { turnedDown } from '../actors/turned.js';
 import { climbFall } from '../actors/climb.js';
 import { bark, heroSay, nearestUp } from '../audio/barks.js';
+import { outTakes } from '../actors/chief-out.js';
+import { knows, needsHelp, rated } from '../actors/fightback.js';
 import { OVER, PLUG, abomHard, abomKnown, abomTakes, boxKept, boxTold, boxWent } from '../actors/plug.js';
 import { heaving, huntTakes, throatHit } from '../actors/abom-moves.js';
 import { STUCK, caught, rkHard, rkTakes } from '../actors/stuck.js';
-import { DRIP, pzHard, pzTakes } from '../actors/drip.js';
+import { SWING } from '../actors/car-swing.js';
+import { DRIP, heldTakes, pzHard, pzTakes } from '../actors/drip.js';
 GS.HITB = null; // the player's bullet being resolved right now (gun family for boss armour)
 const CHOKE_W = { hunter: 4, lever: 3, pistol: 1.6 }; // so every gun can choke Patient Zero in a 1.3 s inhale
 const BOSS_DEF = {
@@ -202,19 +205,22 @@ function bossDefense(e, dmg, src, hx, hy, lamp) {
     dmg *= D.burn;
     armor = true;
     crit = false;
-    tag = ['Bullets bounce off while he burns · hose him down', '#ffb070'];
+    tag = knows('chief') ? null : ['Bullets bounce off while he burns', '#ffb070'];
   } else if (bt === 'chief' && !e.tankGone && gun && back) {
     dmg *= 1.25;
     tankHit(e, dmg, hx, hy);
   } // the air pack on its back
+  if (e.fury)
+    dmg = outTakes(e, dmg); // (put out: chief-out.js)
   else if (graveHard(e)) {
     const pit = e.st === 'pit';
     dmg *= pit ? BURY.pit : BURY.hard;
     armor = true;
     crit = false;
-    tag = pit || lamp ? null : ['Bullets barely hurt him', '#9aa4ae']; // (what does is marked: grave-pits.js pitMarks)
+    tag = pit || lamp || knows('grave') ? null : ['Bullets barely hurt him', '#9aa4ae']; // (what does is marked: grave-pits.js pitMarks)
     if (gun && thr('gkearth', 60)) chips(hx, hy, 2, [0.3, 0.23, 0.16], 3, 120); // (it's the hill that's on him that comes off)
   }
+  if (bt === 'grave' && e.st === 'buried') dmg = buriedTakes(e, dmg);
   if (bt === 'abom' && OVER[e.st]) {
     dmg *= PLUG.soft;
     crit = true;
@@ -240,15 +246,17 @@ function bossDefense(e, dmg, src, hx, hy, lamp) {
     dmg *= e.chase ? STUCK.road : STUCK.hard;
     armor = true;
     crit = false;
-    tag = e.chase ? null : ['Bullets don’t stop it · use a car alarm', '#9aa4ae']; // (on the road you're told where it's wanted: rundown.js)
+    tag =
+      e.chase || knows('roadkill')
+        ? null
+        : [needsHelp(e) ? 'Bullets don’t stop it · use a car alarm' : 'Bullets don’t stop it', '#9aa4ae']; // (on the road you're told where it's wanted: rundown.js)
   }
   if (bt === 'pz' && GS.mag) {
     const held = !pzHard(e);
-    dmg *= held ? DRIP.soft : DRIP.hard;
+    dmg = held ? heldTakes(e, dmg * DRIP.soft) : dmg * DRIP.hard;
     armor = !held;
     crit = held && crit;
-    if (!held) tag = [e.mut ? 'Its own flesh closes up' : 'Its drip closes every wound', '#9aa4ae'];
-    else if (tag) tag = ['Its wounds stay open', '#ffcf3a'];
+    tag = held || knows('pz') ? null : [e.mut ? 'Its own flesh closes up' : 'Its drip closes every wound', '#9aa4ae'];
   } // (the scanner's magnet: drip.js)
   if (tag && (b || src === 'fire') && thr('btag' + (abomHard(e) ? 'abom' : tag[0]), armor ? 3200 : 1600)) {
     floatText(e.x, e.y - (e.z || 0) - e.r - 34 * GK, tag[0], tag[1], 15);
@@ -257,6 +265,7 @@ function bossDefense(e, dmg, src, hx, hy, lamp) {
   } // tells you what is working (above the boss, never faded by the cursor)
   if (bt === 'chief') dmg = Math.min(dmg, chiefTakes(e)); // (no more than a third of him each time he's out)
   if (bt === 'grave') dmg = Math.min(dmg, graveTakes(e)); // (nor of the Gravekeeper, each time he's under a stone)
+  if (bt === 'roadkill' && e.st === 'stuck' && !e.chase) dmg = rated(e, e.hook.F, dmg, SWING.rate);
   if (bt === 'roadkill') dmg = Math.min(dmg, rkTakes(e)); // (nor of Roadkill, each time it's stuck in a car)
   if (bt === 'abom') dmg = Math.min(dmg, abomTakes(e)); // (nor of the Abomination, each time it's on its back)
   if (bt === 'pz') dmg = Math.min(dmg, pzTakes(e)); // (nor of Patient Zero, each time the magnet has hold of him)
@@ -463,7 +472,8 @@ export function hurtEnemy(e, dmg, crit, kx, ky, kb = 1, src = 'bolt', hx, hy) {
       !(e.stunT > 0) &&
       !(e.spinT > 0) &&
       STAGGERABLE[e.st] &&
-      e.btype !== 'abom'
+      e.btype !== 'abom' &&
+      !(e.btype === 'chief' && GS.hose)
     ) {
       e.stg = 0;
       e.stgCd = GS.time + 8;

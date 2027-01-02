@@ -2487,7 +2487,16 @@ function beastTarget(e, t, sp) {
     // at a screaming car, and in it by the antlers (actors/stuck.js); run over, and getting up from it
     const H = e.hook || {},
       g = H.tug || 0;
-    if (st === 'stuck')
+    if (st === 'stuck' && H.p && H.p !== 'heave') {
+      // the car on its antlers, and going somewhere with it (actors/car-swing.js)
+      const s = H.to === 'run' ? 0 : H.s || 0;
+      if (H.p === 'plant') Object.assign(T, { pit: 0.2, hp: 0.5, hr: 0.16 * s, br: 0.1 * s, low: 6, bk: -5, k: 110 });
+      else if (H.p === 'swing')
+        Object.assign(T, { pit: 0.02, hp: 0.5, hr: -0.24 * s, br: -0.17 * s, low: 4.5, bk: -2, k: 200 });
+      else if (H.p === 'jar')
+        Object.assign(T, { pit: 0.18, hp: 0.66, hy: Math.sin(t * 5) * 0.06, hr: Math.sin(t * 3.3) * 0.14, low: 7, k: 60 }); // prettier-ignore
+      else Object.assign(T, { pit: 0.14, hp: 0.56, hr: Math.sin(t * 9) * 0.06, low: 4, bk: 3, k: 160 });
+    } else if (st === 'stuck')
       Object.assign(T, {
         pit: 0.12 - 0.2 * g,
         hp: 0.62 - 0.1 * g,
@@ -3093,9 +3102,14 @@ function poseMany(e, D, o) {
         lerp(7, 19, hi) - Math.max(0, V.fw) * 5 + Math.sin(q * 1.7) * 2.5 * live,
       ];
     if (dead) tg[2] = lerp(tg[2], 3, fl);
-    const hand = add(top, mv(RB, sc3(tg, k))),
-      pole = nrm(add(mv(RB, [-0.5, sd * 0.9, 0.25]), [0, 0, 0.2]));
-    limb(D, o, b1, b1 + 1, RB, top, softReach(top, hand, segL(b1, b1 + 1, MODEL_END[b1 + 1], k)), pole, k);
+    let hand = add(top, mv(RB, sc3(tg, k)));
+    const pole = nrm(add(mv(RB, [-0.5, sd * 0.9, 0.25]), [0, 0, 0.2])),
+      Lb = segL(b1, b1 + 1, MODEL_END[b1 + 1], k),
+      Ch = i === 0 && !dead && e.drip && e.drip.hand;
+    if (Ch && Ch.k > 0.01) hand = lerp3(hand, add(top, mul(Ch.to, Lb)), Math.min(1, Ch.k)); // (after the steel flying past: actors/pz-catch.js)
+    hand = softReach(top, hand, Lb);
+    if (Ch) e._lh = { t, p: Array.from(hand) };
+    limb(D, o, b1, b1 + 1, RB, top, hand, pole, k);
   }
   const q = o + NB * 12,
     fade = dead ? clamp(((e.keep || 0.55) - e.dying) / 1.5, 0, 1) : 1,
@@ -6958,6 +6972,7 @@ function giantPose(e, t) {
   if (after === 'hook' || after === 'spear') return [0.6, -0.45, 0, 0.24, 0.18, 420];
   if (act === 'shovel') return [0.68, 0.12, 0, 0.22, 0.1, 130];
   if (after === 'shovel') return [-0.14, -0.5, 0, 0.04, 0, 300];
+  if (act === 'kindle') return [0.98 + 0.03 * Math.sin(t * 7), -0.22, -0.06, 0.34, 0.06, 90]; // (down on his haunches over it)
   if (act === 'rip') return [0.52 + 0.12 * heave, 0.1, 0, 0.23 - 0.05 * heave, 0, 110];
   if (e.recT > 0.25) return [0.66 + 0.06 * Math.sin(t * 5), 0.06, 0, 0.2, 0.05, 60]; // (over it still, his breath heaving)
   if (claw > 0) return [0.34, lerp(0.75, -0.8, claw), lerp(-0.1, 0.12, claw), 0.16, 0.12 * claw, 420];
@@ -6966,7 +6981,7 @@ function giantPose(e, t) {
   const s = (e.stride || 0) * Math.PI * 2,
     mv = clamp(Math.hypot(e.vx || 0, e.vy || 0) / 40, 0, 1);
   return [
-    0.1 + 0.035 * Math.sin(2 * s) * mv + 0.02 * Math.sin(t * 1.7) * (1 - mv),
+    (e.fury && e.fury.to ? 0.36 : 0.1) + 0.035 * Math.sin(2 * s) * mv + 0.02 * Math.sin(t * 1.7) * (1 - mv),
     0.12 * Math.sin(s) * mv,
     0.085 * Math.cos(s) * mv,
     0.03 + 0.022 * Math.sin(2 * s + 1) * mv,
@@ -7187,6 +7202,10 @@ function giantFK(e, D, o, MM) {
     const tg = add(J[ub], mul(add(add(mul(F, P[0]), mul(Rt, sd * P[1])), [0, 0, P[2]]), L0));
     reach(ub, sd, lerp3(J[ub + 2], tg, a), poleOf(sd, P[2] > -0.2));
   }
+  // (Patient Zero's free hand, after the steel that's flying past him: actors/pz-catch.js)
+  const Ch = e.drip && e.drip.hand;
+  if (Ch && Ch.k > 0.01)
+    reach(11, -1, lerp3(J[13], add(J[11], mul(Ch.to, L0)), Math.min(1, Ch.k)), poleOf(-1, Ch.to[2] > -0.2));
   const s = FIGK * G.k;
   // what he holds: by both hands, along the line through them; by his right alone, as his forearm carries it
   const has = !(e.dying > 0.2),
@@ -7194,6 +7213,7 @@ function giantFK(e, D, o, MM) {
     hole = (hb, g) => add(J[hb], mv(R[hb], sc3(sub(g.c, r[hb]), k)));
   let hr = hole(9, Gr);
   const hl = hole(13, Gl);
+  if (Ch) e._lh = { t, p: Array.from(hl) };
   let X, Zt;
   // X: from its butt to its head
   if (M.rec) {
@@ -7514,6 +7534,10 @@ export function drawGiant3D(e) {
       A.spin = A.left = 0;
       A.sp = angDiff(0, s0) * Math.exp(-9 * A.dt);
     }
+    // (Roadkill with a car on its antlers: the one can't turn without the other, so he's drawn round just as it goes)
+    const car = e.st === 'stuck' && !e.chase;
+    if (car && A.car !== undefined) A.yaw += angDiff(A.car, to);
+    A.car = car ? to : undefined;
     const base = A.yaw - s0;
     const most = (G.beast ? 5.5 : 10) * A.dt; // (a ton of it, or a man half as big again as you: he can't be round in a few frames)
     A.yaw = base + clamp(angDiff(base, to) * (1 - Math.exp(-kq * A.dt)), -most, most) + A.sp;
