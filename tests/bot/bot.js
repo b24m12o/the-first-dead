@@ -692,6 +692,41 @@ window.__bot2 = () => {
   };
 }
 
+// pushing at a wall and getting nowhere, with something close: out of the corner by the most open way there is, for a moment
+{
+  const b2 = window.__bot2,
+    U = { x: 0, y: 0, t: 0, till: 0, a: 0 };
+  window.__bot2 = () => {
+    b2();
+    const p = GS.P;
+    if (!p || GS.state !== 'play' || p.ride || p.pour || p.held) return void (U.t = U.till = 0);
+    if (U.till > 0) U.till--;
+    else if (Math.hypot(p.x - U.x, p.y - U.y) > 10 || Math.hypot(pad.lx, pad.ly) < 0.3) {
+      if (U.t) U.t = 0;
+      (U.x = p.x), (U.y = p.y);
+      return;
+    } else if (++U.t > 70) {
+      let best = -1e9;
+      for (let a = 0; a < 6.28; a += 0.393) {
+        let d = 0;
+        while (d < 150 && !solidPt(p.x + Math.cos(a) * (d + 14), p.y + Math.sin(a) * (d + 14))) d += 10;
+        for (const e of GS.enemies) {
+          const u = (e.x - p.x) * Math.cos(a) + (e.y - p.y) * Math.sin(a),
+            v = Math.abs((e.y - p.y) * Math.cos(a) - (e.x - p.x) * Math.sin(a));
+          if (!e.dead && u > 0 && u < d && v < 40) d -= (40 - v) * 1.5;
+        }
+        if (d + Math.random() * 20 > best) (best = d), (U.a = a);
+      }
+      U.t = 0;
+      U.till = 45;
+      if (p.dashCd <= 0) (pad.lx = Math.cos(U.a)), (pad.ly = Math.sin(U.a)), __kmApply(), tryDash();
+    } else return;
+    pad.lx = Math.cos(U.a);
+    pad.ly = Math.sin(U.a);
+    __kmApply();
+  };
+}
+
 // the relay's night at the bridge: to the generator, and stand there till it starts (game/signal.js)
 window.__callGoal = () => {
   const o = GS.obj,

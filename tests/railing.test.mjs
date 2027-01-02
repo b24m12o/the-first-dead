@@ -35,6 +35,11 @@ export async function run(b) {
       for (let f = 0; f < 60 * 25 && left.some(e => !e.dead && !got.has(e)); f++) { P.x = px; P.y = py; P.vx = P.vy = 0; fr(); for (const e of left) if (!railAcross(e.x, e.y, px, py) || Math.hypot(e.x - px, e.y - py) < 34) got.add(e); }
       const stuck = left.filter(e => !e.dead && !got.has(e) && R.some(([y, a, c]) => Math.abs(e.y - y) < 40 && e.x > a - 30 && e.x < c + 30)).length; // (one that wandered off and was sent round again is still walking)
       out.crowd.push([E.length, through, far.filter(e => got.has(e) || !e.dead).length, far.filter(e => got.has(e)).length, stuck]); }
+    // you over the river and up the bank: they come along the deck, not to and fro round the end of it
+    { GS.enemies.length = 0; const at = [792, 182], E = []; P.x = at[0]; P.y = at[1]; GS.flowTile = -1; buildFlow(...at);
+      for (let k = 0; k < 14; k++) { const e = makeEnemy('skitter', 1322 + (k % 5) * 9, 1046 + Math.floor(k / 5) * 9); if (!GS.enemies.includes(e)) GS.enemies.push(e); e.emerge = 1; e.hunt = true; E.push(e); }
+      for (let f = 0; f < 60 * 14; f++) { P.x = at[0]; P.y = at[1]; P.vx = P.vy = 0; for (const e of E) e.noProg = e.offN = 0; GS.blankT = GS.dryT = 0; fr(); } // (on their own feet: not brought round)
+      out.over = [E.length, E.filter(e => e.dead || (e.x < SPAN.cx && e.roundT == null)).length]; }
     // one of your people, over it from you
     GS.enemies.length = 0; if (bank) { P.x = bank[0]; P.y = bank[1]; const s = Object.assign(makeSurvivor(P.x, P.y), { a: 0, cd: 0, aim: 0, look: 0, tint: [1, 1, 1] }); budSetup(s, rollBud()); GS.buddies = [s]; if (s) { [s.x, s.y] = bank; P.x = bank[0]; P.y = bank[1] + (bank[1] < 30 * TILE ? 48 : -48); let t = 0, x = s.x, y = s.y; out.friend = 'round'; while (railAcross(s.x, s.y, P.x, P.y) && t++ < 600) { x = s.x; y = s.y; P.vx = P.vy = 0; GS.enemies.length = 0; fr(); if (Math.hypot(s.x - x, s.y - y) < 30 && crossed(x, y, s.x, s.y)) out.friend = 'through'; } out.took = +(t / 60).toFixed(1); } }
     return out; })()`);
@@ -49,6 +54,7 @@ export async function run(b) {
     check(got > far * 0.7, `the ones on the far side come round it, or reach you over it: ${s}`);
     check(stuck === 0, `and the rest once there's room, none left stood against it: ${s}`);
   }
+  check(o.over[1] > o.over[0] * 0.8, `with you over the river, they cross the bridge: ${s}`);
   check(!o.bank || (o.friend === 'round' && o.took < 6), `your own people come round it: ${s}`);
   check(!errs.length, 'page errors: ' + errs.join(' | '));
   return `${o.tried} tries at them; of a crowd, ${o.crowd.map(c => `${c[3]} of ${c[2]}`).join(' and ')} came round`;

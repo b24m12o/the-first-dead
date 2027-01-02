@@ -325,6 +325,11 @@ export function roundRail(x, y, tx, ty) {
       q = r;
     }
   if (!q) return null;
+  // (over the river from it, and off the bridge: it's the water that's between, and the way is along the deck. Round the
+  // railing's end they were on the bank, turned back for the bridge, and round again: a dozen of the dead went to and
+  // fro there for good, and the night never ended)
+  const off = SPAN.rails.every(r => ty < r[0]) || SPAN.rails.every(r => ty > r[0]);
+  if (off && (x - SPAN.cx) * (tx - SPAN.cx) < 0) return [X, q[0], false];
   const Y = x > q[1] - 10 && x < q[2] + 10 ? q[0] : q[0] + (ty < q[0] ? -13 : 13); // (out past the end, then over the line)
   return [X, Y, !blockPt(X, Y) && walkLine(x, y, X, Y)];
 }

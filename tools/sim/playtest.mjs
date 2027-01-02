@@ -52,11 +52,8 @@ const swap = (s, a, b) => {
 };
 export const play = k => {
   let s = RUN.replace('%s', 'false').replace('%s', JSON.stringify(k.prefer));
-  // a breath for the page now and then: in one go, the sounds and the old maps of a whole run pile up till memory's out
-  s = swap(s, '(()=>{', '(async () => { const rest = window.__rest; let steps = 0;');
-  s = swap(s, "if (GS.state === 'levelup')", "if (++steps % 1800 === 0) await rest(); if (GS.state === 'levelup')");
   s = swap(s, 'GS.evac) || deedGoal()', 'GS.evac) || window.__jobGoal() || deedGoal()');
-  s = swap(s, 'cap = 3600', 'cap = 5 * 3600');
+  s = swap(s, 'cap = 5400', 'cap = 5 * 3600');
   s = swap(s, "GS.state !== 'over' &&", "(GS.state !== 'over' || window.__retry()) &&");
   s = swap(s, 'if (GS.wave !== curW) {', 'if (GS.wave !== curW || window.__fresh) { window.__fresh = 0;');
   s = swap(s, 'trail: N.trail }; break; }', 'trail: N.trail }; if (!window.__stalled(N)) break; continue; }');

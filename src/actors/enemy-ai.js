@@ -147,6 +147,7 @@ export function comeRound(e, r0 = 420, r1 = 560) {
   e.noProg = 0;
   e.sgT = 0;
   e.lastPD = 1e9;
+  e.bestD = undefined;
 }
 export function updateEnemy(e, dt, p) {
   if (e.dead) return;
@@ -553,6 +554,8 @@ export function updateEnemy(e, dt, p) {
       const got = Math.min(25, Math.max(4, e.sp * 0.5 * (e.crawl ? crawlK(e) : 1)));
       e.noProg =
         !busy && !dirRelax() && (d > 260 * GK || !e.los) && d > (e.lastPD ?? 1e9) - got ? (e.noProg || 0) + 1 : 0; // far off, or near but walled off from you (two were left 240 px away behind a wall all night)
+      // (to and fro counts as coming every other second: so, far off, how long since it was ever this near)
+      if (busy || d <= 620 || d < (e.bestD ?? 1e9) - 30) (e.bestD = d), (e.bestT = GS.time);
       const nearing = d < 620 && d <= (e.lastPD ?? 1e9) - got; // (on its way, and not far: let it come)
       e.lastPD = d;
       // one of the last few, out of sight and not coming: nobody hunts the last of them round the map
@@ -566,7 +569,11 @@ export function updateEnemy(e, dt, p) {
       // (at the quarry all night long, and sooner: walk off from the pit and a hundred of them were strung out in a line
       // on the long way round it, with two or three ever near you)
       const pit = LAYOUT === 'quarry' && !seen && !e.lurk && !e.kind && !GS.nightDone;
-      if ((e.noProg >= (pit ? 3 : 12) || e.offN >= 3) && (pit || !GS.queue.length) && GS.nightLive) {
+      if (
+        (e.noProg >= (pit ? 3 : 12) || e.offN >= 3 || (!seen && !e.lurk && GS.time - e.bestT > 20)) &&
+        (pit || !GS.queue.length) &&
+        GS.nightLive
+      ) {
         // stuck where it can't reach you once the night's last wave is out, or one of the last few hanging back out of
         // sight: it comes round again just out of sight of you, however many are left
         comeRound(e);

@@ -133,6 +133,8 @@ class Dead {
     this.wokeT = undefined;
     this.puffT = undefined;
     this.lastPD = undefined;
+    this.bestD = undefined;
+    this.bestT = undefined;
     this.cine = undefined;
     this.hnT = undefined;
     this.charging = undefined;
