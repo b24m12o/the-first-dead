@@ -731,7 +731,7 @@ function paintPark(a) {
 
 export const LAYOUTS = {
   // Main Street: the town's three streets each way, and along the north side of Route 9 its shops, shoulder to
-  // shoulder with their windows on the pavement: the laundromat, the diner and the pharmacy, the hardware store with the
+  // shoulder with their windows on the pavement: the pharmacy, the diner and the laundromat, the hardware store with the
   // relay's mast on its roof, the barber's, the bank. Behind them and across the road, what's left of people's houses
   main(k) {
     const RX = [12, 30, 47],
@@ -739,9 +739,9 @@ export const LAYOUTS = {
     k.roads(RX, RY);
     RX.forEach(streetX);
     RY.forEach(y => streetY(y));
-    shop(k, 3, 22, 7, 6, 'laundry', [[2, 3, 1]]);
+    shop(k, 3, 22, 7, 6, 'pharmacy', [[2, 3, 1]]); // (the far end from the road out, and over a street from the diner: the medicine for the driver is a trip of its own, and the whole street to come back along with its alarm going: game/deeds.js)
     shop(k, 15, 21, 8, 7, 'diner', [[2, 3, 2]]);
-    shop(k, 22, 22, 6, 6, 'pharmacy', [[2, 3, 1]]);
+    shop(k, 22, 22, 6, 6, 'laundry', [[2, 3, 1]]);
     shop(k, 33, 21, 7, 7, 'hardware', [[2, 3, 1]]);
     shop(k, 39, 22, 6, 6, 'barber', [[2, 2, 1]]);
     shop(k, 50, 21, 7, 7, 'bank', [[2, 3, 1]]);
