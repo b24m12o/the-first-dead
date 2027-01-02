@@ -19,6 +19,7 @@ import { giveTraps, trapKitShow } from './traps.js';
 import { planSiege, siegeHouse } from './siege.js';
 import { BOSS_HORDE_J, HILL_J, HORDE_J, SIEGE_J } from './route.js';
 import { deedFewer } from './deeds.js';
+import { newCall } from './signal.js';
 // every ordinary night from the second on has its own signature, known at dawn: weather, a horde, car alarms, a dog
 // pack, brutes. The first ones bring in one new threat each; later ones are dealt from a deck, never the same twice
 // running. Job and boss nights have their own story instead
@@ -148,6 +149,7 @@ function makeObj(type) {
     GS.obj.job = type;
     GS.obj.fav = true;
     GS.obj.title = JOBS[type].name;
+    if (type === 'relay' && GS.guard) GS.obj.call = newCall(); // (at the bridge: signal.js)
     return;
   }
   if (type === 'gen') {
@@ -182,8 +184,8 @@ export const JOBS = {
     risk: 'Bring her with you',
   },
   relay: {
-    name: 'Defend the radio generator',
-    desc: 'The radio runs on one generator. Keep the dead off it, or the pilot cannot find you.',
+    name: 'Signal the helicopter',
+    desc: 'The pilot needs three signals to find you. Start the generator for each one, and keep the dead off it.',
     risk: 'Stay in one place',
   },
   low: { name: 'Stay hidden', desc: 'No job tonight. 20% fewer zombies come.', risk: 'Easier night' },

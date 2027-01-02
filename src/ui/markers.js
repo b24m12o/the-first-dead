@@ -34,6 +34,7 @@ import { tankerCrowd } from '../world/fuel.js';
 import { rigTarget } from '../game/traps.js';
 import { siegePrompt } from '../game/siege.js';
 import { genHot } from '../game/objective-update.js';
+import { callMarks, callReady, callRuns } from '../game/signal.js';
 import { kn } from '../core/binds.js';
 import { mouse } from '../core/input.js';
 import { cabDoors } from '../game/cab.js';
@@ -100,7 +101,10 @@ export function objectiveLights() {
   placeLights(); // the place's own lights: the motel's neon, the quarry's floods, the hospital's emergency lamp
   for (const k of deedPicks()) addLight(k.x, k.y - 6, 130, 0.62, 0.54, 0.4); // (the cooler, the key: in a dark room)
   for (const k of boonDrops()) addLight(k.x, k.y - 6, 120, 0.5, 0.42, 0.3); // a warm glow where it lies, so you see it at night
-  if (GS.obj && GS.obj.type === 'gen' && GS.obj.hp > 0) addLight(GS.obj.x, GS.obj.y - 30, 200, 0.4, 0.36, 0.28);
+  if (GS.obj && GS.obj.type === 'gen' && GS.obj.hp > 0) {
+    const k = !GS.obj.call ? 1 : callRuns() ? 2.6 + 0.16 * Math.sin(GS.time * 31) : 0.5; // (the relay's: its lamp comes up with it)
+    addLight(GS.obj.x, GS.obj.y - 30, k > 1 ? 250 : 200, 0.4 * k, 0.36 * k, 0.28 * k);
+  }
   if (GS.obj && GS.obj.type === 'siege' && GS.obj.inside > 0) addLight(GS.obj.cx, GS.obj.cy, 190, 0.5, 0.36, 0.2); // a lantern on the floor in there
   if (GS.obj && GS.obj.type === 'rescue' && (GS.obj.s.hp > 0 || GS.obj.s.down > 0) && !GS.obj.joined)
     addLight(
@@ -231,7 +235,8 @@ export function markerList() {
     m.push(...deedMarks()); // what there is to do on the way (deeds.js)
   } // (what's worked by hand: nothing to you from up on a gun)
   if (GS.obj && !GS.obj.done) {
-    if (GS.obj.type === 'gen') {
+    if (callReady()) m.push(...callMarks());
+    else if (GS.obj.type === 'gen') {
       const hot = genHot();
       m.push({
         x: GS.obj.x,

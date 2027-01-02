@@ -39,6 +39,7 @@ const ALL = [
   'clues',
   'drawbridge',
   'guardpost',
+  'signal',
   'oxygen',
   'hose',
   'chief-fire',

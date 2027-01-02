@@ -63,7 +63,7 @@ export const RADIO = {
   },
   obj: {
     hale: 'Hale is near you, nine, and she is alone. Get to her. Please.',
-    relay: 'That generator is the only thing keeping this channel alive. Stay by it.',
+    relay: 'Whenever you are ready, nine. The first ones will come down the road on your side.',
     gen: 'There is a generator near you. The dead will break it. Stay by it, and the lights stay on.',
     rescue: 'Somebody near you is calling for help. Go to them, and keep them alive till dawn.',
   },
@@ -117,11 +117,16 @@ export const RADIO = {
       'Nine, the Guard left a heavy gun by the road, behind the sandbags. Stand at it to use it, and bring it ammo belts. There are mines on both banks, so read the signs.',
   }, // (his, on the nights he has the channel)
   okHawk: {
-    relay: 'Relay held all night. I will come in on your signal now.',
+    relay: 'I have you on the map now, nine. On the last night I will come straight in for you.',
   },
   failHawk: {
     relay: 'Relay is down to battery. I will have to come in slow.',
   },
+  // his word after each of the first two signals at the bridge (game/signal.js)
+  signal: [
+    'That is one. Let it cool down. The next ones will come over the bridge, so get ready for them.',
+    'That is two. One more and I can find you. This time they will come from both sides.',
+  ],
   jobOk: 'Copy that, nine. The job is yours. You get paid at dawn.',
   // the convoy's own asks, at their dawns: no menu, the radio gives you the night (objectives.js openJobs)
   favour: {
@@ -131,7 +136,7 @@ export const RADIO = {
         : 'Nine, our doctor, Hale, is alone a few streets from you. Go and get her tonight, and keep her alive till dawn.',
     relay: () =>
       GS.RUN.voice === 'Hawk'
-        ? 'Nine, Hawk. The generator for the bridge radio is near you. Keep the dead off it till sunrise, or I cannot find you.'
+        ? 'Nine, Hawk. I need three signals from the bridge radio to find you. Start the generator when you are ready. It is loud, and they will come for it, so get set first.'
         : 'Nine, the generator for our radio is near you. Keep the dead off it till sunrise, or the pilot cannot find you.',
   },
   jobLow: 'Understood. Keep your head down tonight, nine.',

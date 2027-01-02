@@ -11,11 +11,13 @@ import { bump } from './challenges.js';
 import { objKey, objName, teamRoom } from './objectives.js';
 import { RADIO, radio } from '../audio/radio.js';
 import { siegeText } from './siege.js';
+import { callText, callWhy } from './signal.js';
 import { rideKills } from './evac-ride.js';
 import { TRAITS, getUp, rollBud } from '../actors/backups.js';
 export const OBJ_TIP = {
   hale: 'Go to Dr. Hale, then keep her alive till dawn. She joins your team as a medic',
-  relay: 'Stay near the generator till dawn and kill what comes for it',
+  relay:
+    'Start the generator when you are ready. It is loud: keep the dead off it until the signal is sent, three times',
   gen: 'Stay near it till dawn and kill what comes for it. If it breaks, the street lamps go out',
   siege: 'Keep the dead out of the house till dawn. Stand still by broken boards to fix them',
   rescue: 'Go to them, then keep them alive till dawn. They join your team',
@@ -59,6 +61,7 @@ export function objText() {
   if (GS.obj.done && GS.nightDone) return '';
   if (GS.obj.done) return pre + (GS.obj.failed ? 'Job failed' : 'Job done');
   if (GS.obj.type === 'siege') return siegeText(GS.obj);
+  if (GS.obj.call) return callText();
   if (GS.obj.type === 'gen')
     return pre + `${GS.obj.title || 'Defend the generator'} · ${Math.ceil((GS.obj.hp / GS.obj.max) * 100)}%`;
   const dawnIn = GS.obj.hold && GS.obj.grace > 0 ? ` · ${Math.ceil(GS.obj.grace)} s left` : '';
@@ -183,7 +186,7 @@ export function finishObjective(ok, why, say = showStreak) {
       null,
       2
     );
-    say('Job done', `${objName()} · +${sc} scrap${extra}`);
+    say('Job done', `${GS.obj.call ? callWhy() : objName()} · +${sc} scrap${extra}`);
     sfx.elite();
   } else {
     GS.RUN.noCrate = true;

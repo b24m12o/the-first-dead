@@ -135,6 +135,7 @@
   // ---- the night's job, gone about when they aren't on top of you: to whoever's waiting, by the generator, into the house
   // and to its broken boards (playtest.mjs asks on every step; no answer: fight on)
   let job = null;
+  window.__callGoal = null; // (they go about it, or don't: below)
   window.__jobGoal = () => {
     const o = GS.obj,
       p = GS.P;
@@ -154,6 +155,7 @@
     }
     const to = (x, y, stop) => (Math.hypot(x - p.x, y - p.y) > stop ? { x, y, stop, label: 'JOB' } : null),
       busy = near < 55 || n > 7;
+    if (callReady()) return near < 50 || p.hp < S.maxHp * 0.3 ? null : { x: o.x - 30, y: o.y + 4, stop: 9, label: 'JOB' }; // (and stand there till it starts)
     if (o.type === 'gen') {
       const hot = GS.time - (o.hitT ?? -9) < 3;
       return busy && !hot ? null : to(o.x, o.y, hot ? 60 : 120);
