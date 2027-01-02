@@ -25,7 +25,7 @@ import { showStreak } from '../ui/callouts.js';
 import { chips, dust, flashLight, floatText, part, shake, sparks } from '../render/effects.js';
 import { makeEnemy } from '../actors/enemies.js';
 import { freeSpot, makeSurvivor } from '../actors/backups.js';
-import { pourer } from '../actors/posts.js';
+import { bringers, pourer } from '../actors/posts.js';
 import { npcSay } from '../audio/barks.js';
 import { smoke } from '../world/fire.js';
 import { ramWay, roadMouth } from '../world/edge.js';
@@ -354,49 +354,119 @@ const capOf = (T, P, inset = 16) => {
     v = (P ? flank(T, P) : 1) * (TW_ / 2 + inset);
   return [T.x + u * c - v * s, T.y + u * s + v * c];
 }; // (inset 16: where you stand to pour)
-// the cans, off his back and set down one by one in a row along the truck, either side of where he stands to pour, each
-// clear of the next (a can is 5 by 10, and stands 14 high). Each is lifted from there, emptied into the filler and put
-// back; he steps along to each (stand: where, along the truck, from the filler)
-const CAN_GAP = 13;
-function setDown(T, W) {
+// the cans by the truck, in a row along it either side of where you stand to pour, each clear of the next (a can is 5
+// by 10, and stands 14 high). Whoever has one on their back brings it there themselves and sets it down by hand: nobody
+// else's comes off their back from where they stand. Each is then lifted from there, emptied into the filler and put
+// back by whoever pours, who steps along to each. u: where, along the truck, from the filler. The one who pours has the
+// ones by the filler, and keeps to the back of it while there's somebody still to come up the lane with theirs
+const SLOTS = { all: [-17, 17, 30], back: [-17, -30, 17, 30, 43], front: [17, 30, 43, -30, -17] };
+const rowBy = (T, o) =>
+  (T.row = T.row || {
+    sd: flank(T, o),
+    a: T.a - (flank(T, o) * Math.PI) / 2,
+    f: fillerAt(T, flank(T, o)),
+    cans: [],
+    who: new Map(), // (who's at it there, and where each has got to)
+  });
+const fillerAt = (T, sd) => {
   const c = Math.cos(T.a),
     s = Math.sin(T.a),
-    sd = flank(T, W),
-    // (each from the back it's on, if they're standing by, and on it till its turn)
-    had = [W, GS.P, ...GS.buddies]
-      .filter((o, i, L) => L.indexOf(o) === i && o.cans > 0 && o._back && d2(o.x, o.y, W.x, W.y) < 130 ** 2)
-      .flatMap(o => Array.from({ length: o.cans }, (_, i) => ({ o, i }))),
-    at = (u, v) => [T.x + u * c - v * sd * s, T.y + u * s + v * sd * c],
-    along = T.cans.map((_, i) => (i % 2 ? -1 : 1) * (17 + CAN_GAP * (i >> 1))).sort((a, b) => b - a);
-  T.row = {
-    sd,
-    t: 0,
-    a: T.a - (sd * Math.PI) / 2,
-    f: [...at(FILLER.u, FILLER.v), FILLER.z],
-    cans: along.map((u, i) => ({
-      at: at(FILLER.u + u, 31.5),
-      stand: u - Math.sign(u) * 9,
-      turn: [0.1, -0.12, 0.05][i % 3],
-      off: had[i] || { o: W, i },
-    })),
-  };
-  for (const o of [GS.P, ...GS.buddies]) o.cans = 0;
-  T.pass = null;
+    v = FILLER.v * sd;
+  return [T.x + FILLER.u * c - v * s, T.y + FILLER.u * s + v * c, FILLER.z];
+};
+const setting = (T, o) => T.row && T.row.cans.find(q => q.by === o && q.e < 1), // (the one they're setting down now)
+  coming = (T, o) => !!T.pass && T.pass.some(q => q.o === o); // (one on its way onto their back)
+// how far along the truck from the filler they are
+const alongOf = (T, o) => {
+  const [x, y] = capOf(T, o);
+  return clamp((o.x - x) * Math.cos(T.a) + (o.y - y) * Math.sin(T.a), -46, 46);
+};
+// held in close beside the truck, so far along it (by), turned a little to the can (at) as they go down to it (low).
+// Their feet go with it (feet)
+function standBy(T, o, by, at, low, dt, feet) {
+  const R = T.row,
+    Z = R.who.get(o) || { near: false },
+    [cx, cy] = capOf(T, o),
+    tx = cx + Math.cos(T.a) * by,
+    ty = cy + Math.sin(T.a) * by,
+    ox = o.x,
+    oy = o.y,
+    g = damp(Z.near ? 16 : 6, dt);
+  R.who.set(o, Z);
+  Z.on = true;
+  Z.to = [tx, ty];
+  o.x += (tx - o.x) * g;
+  o.y += (ty - o.y) * g;
+  if (d2(o.x, o.y, tx, ty) < 9) Z.near = true;
+  if (feet && dt > 0) o._climbV = [(o.x - ox) / dt, (o.y - oy) / dt];
+  // (round to each can and back to the filler as a body turns: from one can to the next, he was round in a frame)
+  const to = R.a + clamp(angDiff(R.a, Math.atan2(at[1] - o.y, at[0] - o.x)), -0.7, 0.7) * low;
+  Z.aim = (Z.aim ?? o.bodyA) + angDiff(Z.aim ?? o.bodyA, to) * damp(10, dt);
+  o.aimA = o.bodyA = Z.aim;
+  if (o !== GS.P) o.aim = o.aimA;
 }
-// where can i is as they're set down, the last first: on the back it's on; round to in front of him; and down
-function canDown(W, i) {
-  const q = W.cans[i],
-    e = clamp(W.t / UNLOAD - (W.cans.length - 1 - i), 0, 1),
-    { o, i: j } = q.off,
-    back = onBack(o, j);
-  if (e <= 0) return { e, ...back, eye: o.y };
-  const { c: f, R } = q.from || (q.from = back),
-    m = [q.at[0] + (W.wx - q.at[0]) * 0.35, q.at[1] + (W.wy - q.at[1]) * 0.35, 17],
+// one of you at the truck with cans on their back: each set down by it in turn, the last first. True while they're at it
+function setDown(T, o, dt, pours) {
+  const R = rowBy(T, o);
+  let q = setting(T, o);
+  if (!q) {
+    if (coming(T, o)) return true;
+    if (!(o.cans > 0)) return false;
+    const more = pours && T.cans.length > R.cans.length + o.cans,
+      u = SLOTS[!pours ? 'front' : more ? 'back' : 'all'].find(u => !R.cans.some(c => c.u === u)) ?? 56,
+      c = Math.cos(T.a),
+      s = Math.sin(T.a),
+      v = 31.5 * R.sd;
+    q = {
+      u,
+      at: [T.x + (FILLER.u + u) * c - v * s, T.y + (FILLER.u + u) * s + v * c],
+      stand: u - Math.sign(u) * 9, // (where they stand to lift it)
+      turn: [0.1, -0.12, 0.05][R.cans.length % 3],
+      back: [o, --o.cans], // (off this back, that one of them)
+      by: o,
+      from: alongOf(T, o),
+      e: 0,
+    };
+    q.put = !pours && u === 17 ? 26 : q.stand; // (clear of whoever is at the filler)
+    R.cans.push(q);
+  }
+  q.wx = o.x;
+  q.wy = o.y;
+  const go = smooth(clamp(q.e / 0.6, 0, 1)),
+    D = canDown(R, q);
+  standBy(T, o, lerp(q.from, q.put, go), q.at, go, dt, true);
+  o.pour = { a: R.a, k: 0, turn: q.turn, slot: q.at, f: R.f, set: { e: D.e, c: D.c } };
+  return true;
+}
+// where a can is as it's set down: on the back it's on (or in the hands of someone called away from pouring it); round to
+// in front of them; and down
+function canDown(R, q) {
+  const e = q.e;
+  if (e >= 1) return { e, c: [q.at[0], q.at[1], CAN_MID[2] * CAN_K], R: pickTurn(R.a + q.turn, 0, 0) };
+  if (e <= 0 && q.back) return { e, ...onBack(...q.back), eye: q.back[0].y };
+  const { c: f, R: fR } = q.was || (q.was = onBack(...q.back)),
+    m = [q.at[0] + (q.wx - q.at[0]) * 0.35, q.at[1] + (q.wy - q.at[1]) * 0.35, 17],
     a = smooth(Math.min(1, e / 0.5)),
     b = smooth(clamp((e - 0.45) / 0.5, 0, 1)),
     c = [0, 1, 2].map(k => lerp(lerp(f[k], m[k], a), k < 2 ? q.at[k] : CAN_MID[2] * CAN_K, b));
   c[2] += Math.sin(Math.PI * a) * 4;
-  return { e, c, R: slerpR(R, pickTurn(W.a + q.turn, 0, 0), a) };
+  return { e, c, R: slerpR(fR, pickTurn(R.a + q.turn, 0, 0), a) };
+}
+// called away with a can up, or someone else taking over: it goes back down out of their hands, and is poured afresh
+function putBack(T) {
+  const R = T.row,
+    q = R.cans[T.poured],
+    o = R.by;
+  if (R.held && q && o._can) {
+    q.was = { c: o._can.c.slice(), R: o._can.R.slice() };
+    q.back = q.by = null;
+    q.wx = o.x;
+    q.wy = o.y;
+    q.e = 0.001;
+  }
+  R.held = false;
+  R.by = null;
+  T.fill = 0;
 }
 // the cans by the truck, for drawing (draw-props.js): where each is, how high and how it's turned. The one in his
 // hands is drawn with him
@@ -407,7 +477,7 @@ export function fuelRow() {
   if (!W) return out;
   W.cans.forEach((q, i) => {
     if (T.dry && i === (T.poured || 0) && W.held) return;
-    const D = canDown(W, i);
+    const D = canDown(W, q);
     [q.x, q.y, q.z] = D.c;
     q.R = D.R;
     q.eye = D.eye; // (still on his back)
@@ -429,6 +499,10 @@ const onBack = (o, i) =>
 function passTick(T, dt) {
   if (!T.pass || !T.pass.length) return;
   for (const q of T.pass) {
+    if (q.can) {
+      fallTick(T, q, dt);
+      continue;
+    }
     const o = q.o,
       n = (o.cans || 0) + 1,
       to = onBack(o, n - 1);
@@ -443,17 +517,55 @@ function passTick(T, dt) {
   }
   T.pass = T.pass.filter(q => q.t < 1);
 }
+// someone down lets go of what's on their back: it lies beside them, to be picked up again by any of you
+const FALL = 0.5;
+function dropCans(T, o) {
+  for (; o.cans > 0; ) {
+    const can = T.cans.find(c => c.got && !c.air),
+      n = --o.cans;
+    if (!can) return;
+    can.air = true;
+    let to = [o.x, o.y];
+    for (let k = 0; k < 8; k++) {
+      const a = (o.bodyA || 0) + 1.9 + n * 1.2 + k * 0.8,
+        x = o.x + Math.cos(a) * 22,
+        y = o.y + Math.sin(a) * 22;
+      if (blockPt(x, y) || !los(o.x, o.y, x, y)) continue;
+      to = [x, y];
+      break;
+    }
+    (T.pass = T.pass || []).push({ can, from: onBack(o, n), to, t: 0 });
+  }
+}
+function fallTick(T, q, dt) {
+  const c = q.can;
+  q.t += dt / FALL;
+  const e = Math.min(1, q.t);
+  if (c._yaw === undefined) c._yaw = Math.random() * TAU;
+  q.x = lerp(q.from.c[0], q.to[0], e);
+  q.y = lerp(q.from.c[1], q.to[1], e);
+  q.z = lerp(q.from.c[2], 2.6 * CAN_K, e * e);
+  q.R = slerpR(q.from.R, pickTurn(c._yaw, c._yaw, Math.PI / 2), smooth(e));
+  if (e < 1) return;
+  [c.x, c.y] = q.to;
+  c.got = c.air = false;
+  c.again = true;
+  c.by = 0;
+  T.fuel--;
+  noise(0.1, 0.06, 900, 300, 'bandpass'); // the clank of it
+}
 // one of your people off to pour the fuel gets the cans first, from whoever has them on their back (actors/posts.js
 // takes them there): who has some, and a can handed over, one at a time
 export function canHolder(s) {
   const T = GS.truck;
-  if (!T || T.row || s.noCans > GS.time) return null;
+  if (!T || s.noCans > GS.time) return null;
   let best = null;
   for (const o of [GS.P, ...GS.buddies])
     if (
       o !== s &&
       o.cans > 0 &&
       !(o.down > 0) &&
+      !(o.task && o.task.k === 'bring') && // (on their way to the truck with it)
       d2(o.x, o.y, s.x, s.y) < (best ? d2(best.x, best.y, s.x, s.y) : 320 ** 2) &&
       los(o.x, o.y, s.x, s.y)
     )
@@ -476,7 +588,7 @@ export function takeCan(c, by = null) {
   T.fuel++;
   passCan(T, { c: [c.x, c.y, 2.6 * CAN_K], R: pickTurn(c._yaw || 0, c._yaw || 0, Math.PI / 2) }, by || GS.P); // (onto his back, till it's poured)
   sfx.ammo();
-  if (T.fuel < T.cans.length) fuelKnot(T, 480, 760, Infinity); // (the clank of it carries: a knot of them comes to see)
+  if (T.fuel < T.cans.length && !c.again) fuelKnot(T, 480, 760, Infinity); // (the clank of it carries: a knot of them comes to see)
   floatText(
     c.x,
     c.y - 30,
@@ -496,6 +608,35 @@ const hands = () => GS.buddies.some(b => !(b.down > 0)); // (anyone with you to 
 // dry); find the cans round the place (in any order: some may be in your hands already); pour them into its tank,
 // standing at its side; he starts it and pulls it out, and you climb in the back
 const CAN_REACH = 82; // (before GK)
+const setTick = (q, dt) => {
+  const was = q.e;
+  q.e = Math.min(1, q.e + dt / UNLOAD);
+  if (was < 0.9 && q.e >= 0.9) noise(0.12, 0.06, 700, 260, 'bandpass'); // set down on the concrete
+};
+// one can lifted from where it stands by the truck, emptied into the filler and put back
+function pourCan(T, W, dt) {
+  const R = T.row;
+  if (R.by !== W) {
+    // (the nearest to him of those set down)
+    const u = alongOf(T, W);
+    let n = -1;
+    R.cans.forEach((q, i) => {
+      if (i >= T.poured && q.e >= 1 && (n < 0 || Math.abs(q.stand - u) < Math.abs(R.cans[n].stand - u))) n = i;
+    });
+    [R.cans[T.poured], R.cans[n]] = [R.cans[n], R.cans[T.poured]];
+    R.by = W;
+    R.from = u;
+  }
+  const q = R.cans[T.poured],
+    k = T.fill / POUR,
+    K = { k },
+    by = k < 0.5 ? lerp(R.from, q.stand, pourU(K, 'go')) * (1 - pourU(K, 'back')) : q.stand * pourU(K, 'go2'),
+    low = k < 0.5 ? pourU(K, 'go') * (1 - pourU(K, 'back')) : pourU(K, 'go2');
+  standBy(T, W, by, q.at, low, dt, W === GS.P);
+  W.pour = { a: R.a, k, turn: q.turn, slot: q.at, f: R.f };
+  R.held = k > 0.13 && k < 0.98;
+  T.fill += dt * (W === GS.P ? 1 : 0.8); // (a little slower, one of them)
+}
 function fuelRun(T, P, dt) {
   const G = T.garage;
   passTick(T, dt);
@@ -524,7 +665,8 @@ function fuelRun(T, P, dt) {
     } // you're at the door: he lets you in
     return;
   }
-  if (T.fuel < T.cans.length) return;
+  for (const b of GS.buddies) if (b.down > 0 && b.cans > 0) dropCans(T, b);
+  if (T.fuel < T.cans.length && !T.row) return;
   // pouring: at the filler and standing there, the gun lowered, a can lifted and tipped into it, one can after
   // another (each one's empty thrown down); step away and what's poured stays poured. One of your people does it if
   // you leave them to it (actors/posts.js), a little slower, with your gun free to hold the door
@@ -541,70 +683,40 @@ function fuelRun(T, P, dt) {
   T.offT = off ? (T.offT || 0) + dt : 0;
   const zone = (40 * GK) ** 2,
     near =
-      (pl * pl < zone || (P.pour && T.row && T.row.to && d2(P.x, P.y, ...T.row.to) < zone)) &&
+      (pl * pl < zone || (P.pour && T.row && T.row.who.has(P) && d2(P.x, P.y, ...T.row.who.get(P).to) < zone)) &&
       T.offT < 0.2 &&
       P.hp > 0 &&
       !(P.dashT > 0) &&
       !P.held,
-    H = near ? null : pourer(),
-    W = near ? P : H,
+    B = pourer(),
+    // (one of them already at it is left to it)
+    H = B && (!near || B.cans > 0 || setting(T, B) || (T.row && T.row.by === B)) ? B : null,
+    W = H || (near ? P : null),
     [cx, cy] = capOf(T, W || P);
   T.pourer = H;
+  T.mine = W === P; // (so your people bring theirs, and hold the door)
+  T.wait = null;
   // (who's on their way to do it, for the line at the top: ui/hud.js)
-  T.pourBy = near ? null : GS.buddies.find(b => b.task && b.task.k === 'pour' && !(b.down > 0)) || null;
+  T.pourBy = T.mine ? null : GS.buddies.find(b => b.task && b.task.k === 'pour' && !(b.down > 0)) || null;
   T.poured = T.poured || 0;
-  if (!near && P.pour) P.pour = P._climbV = null;
-  if (T.row) T.row.held = false;
-  if (!W)
-    T.fill = 0; // (stepped away: the can he was on is put back down)
-  else {
-    if (!T.row) setDown(T, W);
-    const R = T.row,
-      q = R.cans[T.poured];
-    // settled in close beside the truck at its filler, and along it to each can as he sets it down, picks it up and puts
-    // it back, turned a little to it (update.js holds the gun's fire while he's at it)
-    const down = R.t < UNLOAD * R.cans.length,
-      n = R.cans.length - 1 - Math.floor(R.t / UNLOAD),
-      k = down ? 0 : T.fill / POUR,
-      K = { k },
-      was = down ? (R.cans[n + 1] || { stand: 0 }).stand : (R.cans[T.poured - 1] || R.cans[0]).stand,
-      go = down ? smooth(clamp((R.t % UNLOAD) / UNLOAD / 0.6, 0, 1)) : pourU(K, 'go'),
-      by = down
-        ? lerp(was, R.cans[n].stand, go)
-        : k < 0.5
-          ? lerp(was, q.stand, go) * (1 - pourU(K, 'back'))
-          : q.stand * pourU(K, 'go2'),
-      tx = cx + Math.cos(T.a) * by,
-      ty = cy + Math.sin(T.a) * by,
-      Q = down ? R.cans[n] : q,
-      low = down ? go : k < 0.5 ? go * (1 - pourU(K, 'back')) : pourU(K, 'go2'),
-      ox = W.x,
-      oy = W.y,
-      g = damp(R.near ? 16 : 6, dt);
-    R.to = [tx, ty];
-    W.x += (tx - W.x) * g;
-    W.y += (ty - W.y) * g;
-    if (d2(W.x, W.y, tx, ty) < 9) R.near = true;
-    R.wx = W.x;
-    R.wy = W.y;
-    if (!H && dt > 0) W._climbV = [(W.x - ox) / dt, (W.y - oy) / dt]; // (and his feet go with it)
-    // (round to each can and back to the filler as a body turns: from one can to the next, he was round in a frame)
-    const to = R.a + clamp(angDiff(R.a, Math.atan2(Q.at[1] - W.y, Q.at[0] - W.x)), -0.7, 0.7) * low;
-    R.aim = (R.aim ?? W.bodyA) + angDiff(R.aim ?? W.bodyA, to) * damp(10, dt);
-    W.aimA = W.bodyA = R.aim;
-    if (H) H.aim = W.aimA;
-    if (down) {
-      const D = canDown(R, n);
-      W.pour = { a: R.a, k: 0, turn: Q.turn, slot: Q.at, f: R.f, set: { e: D.e, c: D.c } };
-      const e0 = R.t % UNLOAD;
-      R.t += dt;
-      if (e0 < UNLOAD * 0.9 && e0 + dt >= UNLOAD * 0.9) noise(0.12, 0.06, 700, 260, 'bandpass'); // set down on the concrete
-    } else {
-      W.pour = { a: R.a, k, turn: q.turn, slot: q.at, f: R.f };
-      R.held = k > 0.13 && k < 0.98;
-      T.fill += dt * (H ? 0.8 : 1);
+  if (T.row) for (const q of T.row.cans) if (q.e < 1) setTick(q, dt);
+  if (T.row && T.row.by && T.row.by !== W) putBack(T);
+  for (const b of bringers()) if (!setDown(T, b, dt, false)) b.pour = b._climbV = null;
+  if (W) {
+    const R = rowBy(T, W);
+    if (setDown(T, W, dt, true)) {
+      /* his own first */
+    } else if (R.by === W || R.cans.some((q, i) => i >= T.poured && q.e >= 1)) pourCan(T, W, dt);
+    else {
+      // nothing by the truck to pour: it's on its way, or on the back of someone right here, who hands it over
+      W.pour = W._climbV = null;
+      const all = [P, ...GS.buddies].filter(o => o !== W && o.cans > 0),
+        by = all.find(o => o.task && o.task.k === 'bring'),
+        o = all.find(o => o !== by && d2(o.x, o.y, W.x, W.y) < 46 ** 2 && los(o.x, o.y, W.x, W.y));
+      if (o) handOver(o, W, dt);
+      T.wait = { by: by || all.find(o => o !== P) || null, you: !by && P !== W && P.cans > 0 };
     }
-    const run = W.pour.k > FLOW[0] && W.pour.k < FLOW[1];
+    const run = W.pour && W.pour.k > FLOW[0] && W.pour.k < FLOW[1];
     T.glugT = (T.glugT || 0) - dt;
     if (run && T.glugT <= 0) {
       T.glugT = 0.16;
@@ -628,9 +740,19 @@ function fuelRun(T, P, dt) {
         c: [0.78, 0.6, 0.2],
       }); // its stream, running down into the filler
   }
+  if (T.row)
+    for (const [o, Z] of T.row.who) {
+      if (!Z.on) {
+        T.row.who.delete(o);
+        if (o === P || !(o.task && o.task.there)) o.pour = o._climbV = null;
+      }
+      Z.on = false;
+    }
   if (T.fill > 0.3) driverSay(T, 'pour');
   if (T.fill >= POUR) {
     T.fill = 0;
+    T.row.by = null;
+    T.row.held = false;
     T.poured++; // (the marker's bar shows it, a part of it a can: ui/markers.js)
     noise(0.1, 0.06, 900, 300, 'bandpass'); // the empty, put down
   }
@@ -765,13 +887,12 @@ export function truckWork() {
       { k: 'post', x: dx - 100, y: dy + 30, face: Math.PI * 0.88 },
       { k: 'post', x: dx - 104, y: dy - 6, face: Math.PI },
     ]; // (clear of the way the truck comes out: they hold there till it's through)
-    if (P.pour || !T.dry) return { k: 'fuel', key: 'door', spots: () => posts };
-    const pour = {
-      k: 'pour',
+    const lane = {
       way(o) {
         const [u, v] = uv(o),
           sd = T.row ? T.row.sd : v < 0 ? -1 : 1;
-        [this.x, this.y] = capOf(T, o);
+        [this.x, this.y] = capOf(T, o, this.k === 'bring' ? 18 : 16);
+        if (this.k === 'bring') [this.x, this.y] = [this.x + c * 24, this.y + s * 24]; // (a step short of whoever pours)
         this.face = T.a - (sd * Math.PI) / 2;
         if (u <= TL / 2 - 6) return [];
         const D = T.driver,
@@ -782,8 +903,35 @@ export function truckWork() {
           : [at(TL / 2 + 16, sd * 40), at(TL / 2 - 20, sd * 40)];
       },
     }; // (in past the truck's nose, down the side they're nearer, to its filler)
-    [pour.x, pour.y] = capOf(T, P);
-    return { k: 'fuel', key: 'fuel', spots: () => [pour, ...posts] };
+    if (!T.dry) return { k: 'fuel', key: 'door', spots: () => posts };
+    // whoever has cans on their back brings them in, when it's you pouring, or when whoever it is couldn't get to them;
+    // the next as the one before is setting theirs down
+    const [px, py] = capOf(T, P),
+      by = [];
+    if (T.mine || T.row) {
+      const on = b => (b.task && b.task.k === 'bring' ? 0 : 1),
+        L = GS.buddies
+          .filter(
+            b =>
+              !(b.down > 0) &&
+              (b.cans > 0 || setting(T, b)) &&
+              !(b.noTask > GS.time) &&
+              !(b.task && b.task.k === 'pour')
+          )
+          .sort((a, b) => on(a) - on(b) || d2(a.x, a.y, px, py) - d2(b.x, b.y, px, py));
+      if (L[0]) by.push(L[0]);
+      if (L[1] && !on(L[0]) && L[0].task.there) by.push(L[1]);
+    }
+    return {
+      k: 'fuel',
+      keep: b => (b.task.k === 'pour' && !T.mine) || (b.task.k === 'bring' && by.includes(b)),
+      key: `${T.mine ? 'door' : 'fuel'}${by.map(b => b.id)}`,
+      spots: () => [
+        ...(T.mine ? [] : [{ ...lane, k: 'pour', x: px, y: py, first: T.row ? null : o => o.cans || 0 }]),
+        ...by.map(b => ({ ...lane, k: 'bring', x: px, y: py, who: b })),
+        ...posts,
+      ],
+    };
   }
   if (!T.parked || d2(P.x, P.y, T.x, T.y) > 250 ** 2) return null;
   // which side of the cab

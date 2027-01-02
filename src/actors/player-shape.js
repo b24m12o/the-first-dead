@@ -21,6 +21,7 @@ class You {
     this.dashA = undefined;
     this.tumble = undefined;
     this.dashN = undefined;
+    this.span = undefined;
     this.landT = undefined;
     this.dashBack = undefined;
     this.inv = undefined;

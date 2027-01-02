@@ -30,6 +30,7 @@ import { makeEnemy } from '../actors/enemies.js';
 import { TRAITS, anyoneLeft, budSetup, freeSpot, makeSurvivor, rollBud } from '../actors/backups.js';
 import { markFallen } from '../actors/turned.js';
 import { doorDown } from './doors.js';
+import { crewLeaves, tickLeaving } from './siege-crew.js';
 import { pullField, startFlare } from './gadgets.js';
 import { workHand } from './hands.js';
 import { makeNoise } from './noise.js';
@@ -308,7 +309,11 @@ function knockDawn(ask) {
   if (!R) return;
   const who = (K && K.who) || rollBud();
   D().knock = { st: 'asked', i: R.i, who };
-  const o = houses.find(h => h.x === 40 && h.y === 9 && h.style === 'store');
+  const o = houses.find(h => h.x === 40 && h.y === 9 && h.style === 'store'),
+    // (in there from the start, by the door they're knocking beside)
+    p = makeSurvivor(R.door.x, R.door.y - 30);
+  budSetup(p, who);
+  p.aim = p.aimA = p.bodyA = Math.PI / 2;
   R.door.locked = R.door.inside = true;
   R.door.key = 'master';
   R.door.hp = R.door.max = 1e9; // (what's left of it is kept here: tickKnock)
@@ -319,6 +324,7 @@ function knockDawn(ask) {
     door: R.door,
     wins: winsOf(R.h),
     who,
+    p,
     hp: DEED.knock.hp,
     st: 'shut',
     t: 0,
@@ -380,6 +386,7 @@ function tickKnock(E, dt) {
       [x, y] = reachPt(c.x, c.y) && !blockPt(c.x, c.y) ? [c.x, c.y] : [P.x, P.y + 20];
     E.key = { x, y, t: 0, mdl: 'key' };
   }
+  if (E.off) tickOff(E, dt);
   if (E.st !== 'shut') return;
   E.t += dt;
   if ((E.nextT -= dt) <= 0 && E.n < K.most) {
@@ -415,7 +422,7 @@ function tickKnock(E, dt) {
     E.door.broken = true;
     doorDown(E.door);
     for (const w of E.wins) if (!w.broke) breakWindow(w.i, false);
-    lostIt();
+    lostIt(E.p);
     showStreak(`${E.who.nm} is dead`, 'The dead got in first', true);
     radio(RADIO.inMotelLost, 'Reyes', 2, { story: true });
     saveRun();
@@ -433,27 +440,50 @@ function openRoom(E) {
   if (full) {
     GS.runSeeds += 15;
     showStreak(`${E.who.nm} is safe`, 'Your team is full, so they go to the convoy · +15 max health', true);
-    radio(RADIO.okFull.rescue, 'Reyes', 2, { story: true });
+    E.off = [E.p]; // (out by the door and away to the convoy, and on the trucks once they've gone: tickOff)
   } else {
+    const was = E.p;
+    E.p = null;
     GS.RUN.nextBud = E.who;
     UP.find(u => u.id === 'buddy').apply();
     const b = GS.buddies[GS.buddies.length - 1];
-    b.x = E.door.x;
-    b.y = E.door.y - TILE;
-    b.bodyA = b.aimA = Math.PI / 2;
+    Object.assign(b, { x: was.x, y: was.y, look: was.look, tint: was.tint, aim: was.aim }); // (the one who was in there)
+    b.bodyA = b.aimA = was.bodyA;
     floatText(E.door.x, E.door.y - 46, `${b.nm}, ${TRAITS[b.tr].name.toLowerCase()} · +15 max health`, '#8ef0b8', 15);
     radio(RADIO.inMotelDone, 'Reyes', 2, { story: true });
   }
   saveRun();
 }
-// nobody came for them: they'll get up again
-function lostIt() {
+// your team's full: they come out past you and walk off to the convoy on their own feet, and the radio has them then
+function tickOff(E, dt) {
+  if (!E.offFlow) {
+    if (blockPt(E.door.x, E.door.y)) return; // (the door's not open yet)
+    crewLeaves(Object.assign(E, { civ: [E.p], bars: [{ door: true, x: E.door.x, y: E.door.y, nx: 0, ny: 1 }], cx: E.door.x, cy: E.door.y })); // prettier-ignore
+  }
+  tickLeaving(
+    E,
+    dt,
+    (x, y) => Math.abs(x - cam.x - viewW / 2) < viewW / 2 + 30 && Math.abs(y - cam.y - viewH / 2) < viewH / 2 + 50
+  );
+  if (E.off.length) return;
+  E.off = E.p = null;
+  radio(RADIO.okFull.rescue, 'Reyes', 2, { story: true });
+}
+// whoever is in the room, or on their way from it (draw-props.js, doors.js)
+export const knocker = () => (GS.deed && GS.deed.k === 'knock' && GS.deed.p) || null;
+// nobody came for them: they'll get up again. (in: the one in there, who lies where the dead got to them)
+function lostIt(inn) {
   const K = did().knock,
-    s = makeSurvivor(0, 0);
-  budSetup(s, K.who);
+    s = inn || makeSurvivor(0, 0);
+  if (!inn) budSetup(s, K.who);
+  else {
+    Object.assign(s, { gone: true, hp: 0, strideAmp: 0, fellT: GS.time, fellW: GS.wave });
+    GS.fallen = [...(GS.fallen || []), s].slice(-6);
+    GS.deed.p = null;
+  }
   D().knock = { ...K, st: 'lost' };
   (GS.RUN.lost = GS.RUN.lost || []).push(K.who.nm);
-  markFallen(s, true);
+  markFallen(s, !inn);
 }
 
 // ---- the quarry's charges, and the bridge ----

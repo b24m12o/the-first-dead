@@ -30,7 +30,7 @@ import { askBridge, bridgeUp, overBridge } from './deeds.js';
 
 // hold: seconds at the box; warn: the bell before it moves; rise, open, fall: seconds each; rest: before it can go again;
 // reach: how far off they hear the bell; mid: this near the middle there's nothing to hold on to
-export const BRIDGE = { hold: 1.1, warn: 2.6, rise: 3, open: 20, fall: 4, rest: 45, reach: 900, mid: 78, up: 1.2 };
+export const BRIDGE = { hold: 1.1, warn: 2.6, rise: 3, open: 20, fall: 4, rest: 45, reach: 900, mid: 62, up: 1.2 };
 GS.span = null;
 const X0 = () => SPAN.x0 * TILE,
   X1 = () => SPAN.x1 * TILE,
@@ -92,38 +92,81 @@ function splash(x, y, k = 1) {
   ring(x, y, 3, 26 * k, 0.5, [0.7, 0.8, 0.82], 0.6);
   dust(x, y, Math.round(7 * k), 70, 0.8, 0.6);
 }
-// everyone on it as it starts to move
+// everyone on it as it starts to move: each is on one half or the other, u px along it from its hinge, and goes up with
+// it. The dead out by the middle never think to turn back: they lurch on for the gap, and over the edge of it. Anyone
+// else keeps their feet while they can, and once it's too steep slides down it to their own bank
+const LEN = () => SPAN.cx - X0(); // (each half)
+const sideOf = x => (x < SPAN.cx ? -1 : 1);
+const alongIt = (x, s) => (s < 0 ? x - X0() : X1() - x);
 function clearSpan(B) {
   let wet = 0;
+  const on = (o, more) => {
+    const s = sideOf(o.x);
+    o.span = { s, u: alongIt(o.x, s), v: 0, z: 0, ...more };
+  };
   for (const e of GS.enemies) {
     if (e.dead || !onSpan(e.x, e.y, 2) || e.type === 'queen') continue;
-    const s = e.x < SPAN.cx ? -1 : 1,
-      d = Math.abs(e.x - SPAN.cx);
-    e.span = { s, wet: d < BRIDGE.mid + rand(-14, 14), t: 0, at: 0.35 + rand(0, 0.5), v: rand(150, 230) };
-    if (e.span.wet) wet++;
+    const over = Math.abs(e.x - SPAN.cx) < BRIDGE.mid + rand(-10, 10);
+    on(e, { wet: over, go: rand(44, 74), wait: rand(1.25, 1.9), t: 0 });
+    if (over) wet++;
   }
-  // you, or one of yours: down to your own side of it
-  for (const b of [GS.P, ...GS.buddies]) if (b && onSpan(b.x, b.y, 2)) b.span = { s: b.x < SPAN.cx ? -1 : 1, v: 260 };
+  for (const b of [GS.P, ...GS.buddies]) if (b && onSpan(b.x, b.y, 2)) on(b);
   B.wet = wet;
-  // and whatever else was lying about on it: off to the bank it was nearer, or gone
-  for (const L of [GS.pickups, GS.boonDrops, GS.crates, GS.barrels, GS.lying, GS.mines, GS.lmines])
-    for (const o of L || []) if (onSpan(o.x, o.y, 8)) o.x = o.x < SPAN.cx ? X0() - 22 : X1() + 22;
-  for (const k of ['corpses', 'decals', 'firePools', 'pools', 'gasClouds'])
-    if (GS[k]) GS[k] = GS[k].filter(o => !onSpan(o.x, o.y));
+  // and whatever else is lying about on it slides down with them (its y is put up the screen as it rises: nothing but
+  // its picture minds)
+  B.load = [];
+  for (const L of [GS.pickups, GS.boonDrops, GS.crates, GS.barrels, GS.lying, GS.mines, GS.lmines, GS.corpses])
+    for (const o of L || [])
+      if (onSpan(o.x, o.y, 8)) {
+        const s = sideOf(o.x);
+        B.load.push({ o, s, u: alongIt(o.x, s), v: 0, y: o.y, to: -rand(14, 40) });
+      }
+  B.marks = new WeakSet(GS.decals);
+  for (const k of ['firePools', 'pools', 'gasClouds']) if (GS[k]) GS[k] = GS[k].filter(o => !onSpan(o.x, o.y));
 }
-function slide(o, dt) {
-  const S = o.span,
-    edge = S.s < 0 ? X0() - 16 : X1() + 16;
-  o.x += S.s * S.v * dt;
-  o.kx = o.ky = 0;
-  if ((o.x - edge) * S.s >= 0) {
-    o.x = edge;
-    o.span = null;
-    return true;
+// The marks on the road (blood, scorches) stay where they are on it and go up with it (render/remains.js). One that's made
+// while it's up is put where it is on the road then; over the gap there's nothing to mark
+function marksUp(B, c) {
+  let gap = null;
+  for (const d of GS.decals) {
+    if (B.marks.has(d)) continue;
+    B.marks.add(d);
+    if (!onSpan(d.x, d.y)) continue;
+    const s = sideOf(d.x),
+      u = alongIt(d.x, s) / c;
+    if (u > LEN()) (gap = gap || new Set()).add(d);
+    else d.x = s < 0 ? X0() + u : X1() - u;
   }
-  return false;
+  if (gap) GS.decals = GS.decals.filter(d => !gap.has(d));
 }
-function tickRiders(dt) {
+// where such a mark shows: [x, y, how wide and how high it looks], or nothing if it's on no road that's up
+export function markUp(d) {
+  const B = GS.span;
+  if (!B || !(B.lean > 0) || !onSpan(d.x, d.y)) return null;
+  const th = B.lean * BRIDGE.up,
+    c = Math.cos(th),
+    s = sideOf(d.x),
+    u = alongIt(d.x, s),
+    q = Math.cos(d.rot) ** 2;
+  return [
+    s < 0 ? X0() + u * c : X1() - u * c,
+    d.y - u * Math.sin(th) * TILT,
+    Math.sqrt(q * c * c + 1 - q),
+    Math.sqrt((1 - q) * c * c + q),
+  ];
+}
+// down it by its steepness, once that's more than the grip there is; and where that leaves them
+const GRAV = 210; // (px a second, each second: life size)
+function slip(S, th, grip, dt) {
+  S.v = Math.max(0, S.v + GRAV * (Math.sin(th) - grip * Math.cos(th)) * dt);
+  S.u -= S.v * dt;
+}
+const xAt = (S, c) => (S.s < 0 ? X0() + S.u * (S.u > 0 ? c : 1) : X1() - S.u * (S.u > 0 ? c : 1));
+function tickRiders(B, dt) {
+  const th = B.lean * BRIDGE.up,
+    c = Math.cos(th),
+    n = Math.sin(th);
+  if (B.marks && B.st !== 'down' && B.st !== 'warn') marksUp(B, c);
   for (const e of GS.enemies) {
     const S = e.span;
     if (!S) continue;
@@ -132,19 +175,56 @@ function tickRiders(dt) {
       continue;
     }
     S.t += dt;
-    if (S.wet) {
-      // the road goes from under it at the middle: a stagger, then over the edge
+    e.kx = e.ky = 0;
+    if (S.drop) {
+      // over the edge: on the way it was going, and down
       e.vx = e.vy = 0;
-      if (S.t > S.at) {
+      e.x = S.x -= S.s * 26 * dt;
+      S.v += 420 * dt;
+      S.z -= S.v * dt;
+      if (S.z < -30) {
         e.span = null;
-        splash(e.x, e.y + 14, e.big ? 1.6 : 1);
+        splash(e.x, e.y, e.big ? 1.6 : 1);
         drowned(e);
       }
-    } else if (slide(e, dt)) {
-      e.stag = Math.max(e.stag || 0, 0.7);
+      continue;
+    }
+    if (S.wet) {
+      S.u = Math.min(LEN() - 2, S.u + S.go * dt);
+      if (S.u >= LEN() - 3 && S.t > S.wait) {
+        S.drop = true;
+        S.v = 0;
+      }
+    } else slip(S, th, 0.17, dt);
+    const x = (S.x = xAt(S, c));
+    e.vx = S.wet && S.u < LEN() - 3 ? -S.s * S.go * c : 0; // (its feet go with it)
+    e.vy = 0;
+    e.x = x;
+    S.z = Math.max(0, S.u) * n;
+    if (S.wet) continue;
+    e.stag = Math.max(e.stag || 0, 0.25);
+    if (S.u < -16) {
+      e.span = null;
+      e.stag = 0.7;
     }
   }
-  for (const b of [GS.P, ...GS.buddies]) if (b && b.span) slide(b, dt);
+  for (const b of [GS.P, ...GS.buddies]) {
+    const S = b && b.span;
+    if (!S) continue;
+    // (they can still run for it, on top of that; never off the end)
+    const d = alongIt(b.x, S.s);
+    S.u = Math.min(LEN() - 8, d > 0 ? d / c : d);
+    slip(S, th, 0.2, dt);
+    b.x = xAt(S, c);
+    S.z = Math.max(0, S.u) * n;
+    if (S.u < -16) b.span = null;
+  }
+  for (const L of B.load || []) {
+    slip(L, th, 0.26, dt);
+    L.o.x = xAt(L, c);
+    L.o.y = L.y - Math.max(0, L.u) * n * TILT;
+  }
+  if (B.load) B.load = B.load.filter(L => L.u > L.to);
 }
 export function raiseSpan() {
   const B = GS.span;
@@ -206,7 +286,7 @@ export function tickSpan(dt) {
     return;
   }
   B.t += dt;
-  tickRiders(dt);
+  tickRiders(B, dt);
   if (B.st === 'warn') {
     if (B.t < BRIDGE.warn) return;
     B.st = 'rise';
@@ -304,19 +384,61 @@ const LEAFS = [{}, {}],
 export function spanProps(push) {
   const B = GS.span;
   if (!B) return;
-  if (B.st !== 'down' && B.st !== 'warn') push(Y1() - 20, drawLeaves, B);
+  const off = Math.abs(cam.x + viewW / 2 - SPAN.cx) - viewW / 2;
+  if (off < SPAN.cx - X0()) push(Y0() - 10, drawLeaves, B); // (under everyone on it; the same whether it's up or down)
   for (const [i, y] of [Y0() + 16, Y1() - 16].entries()) {
     push(y + (i ? 6 : 2), drawGate, [B, X0() - GATE, y, i, 0]);
     push(y + (i ? 6 : 2), drawGate, [B, X1() + GATE, y, i, 1]);
   }
 }
-function drawLeaves(B) {
+// how the two halves stand, told to the ground, which draws the road on them (render/ground.js): the same road it is when
+// it's down. What the mesh draws is the rest: rails, girders and the teeth they lock with (fig3d.js onCard)
+export function spanLeaf() {
+  const B = GS.span;
+  if (!B || B.st === 'down' || B.st === 'warn') return [1, 0, 0, 0];
+  const th = B.lean * BRIDGE.up;
+  return [Math.cos(th), Math.sin(th) * TILT, Math.sin(th), SPAN.cx - X0()];
+}
+// a turn with each half, side 1 the one hinged on the west bank, -1 the other (its mirror)
+const tilt = (B, side) => {
   const th = B.lean * BRIDGE.up,
     c = Math.cos(th),
-    s = Math.sin(th),
-    y = (Y0() + Y1()) / 2;
-  drawPick3D(LEAFS[0], 'st_leaf', [c, 0, -s, 0, 1, 0, s, 0, c], X0(), y, 0, 2, 2, 1, 9999);
-  drawPick3D(LEAFS[1], 'st_leaf', [-c, 0, s, 0, -1, 0, s, 0, c], X1(), y, 0, 2, 2, 1, 9999);
+    s = Math.sin(th);
+  return [side * c, 0, -side * s, 0, 1, 0, s, 0, c];
+};
+function drawLeaves(B) {
+  if (GS.SHMODE) return; // (its shadow would be thrown on the road it carries)
+  const y = (Y0() + Y1()) / 2;
+  drawPick3D(LEAFS[0], 'st_leaf', tilt(B, 1), X0(), y, 0, 2, 2, 1, 9999);
+  drawPick3D(LEAFS[1], 'st_leaf', tilt(B, -1), X1(), y, 0, 2, 2, 1, 9999);
+}
+// its railing, a length of it (world/layouts.js): on the half it's on. The one over the joint is two, one to a half, each
+// ending at the joint and lying along the length beside it as far as that goes (a hair lower, or the two would flicker)
+const RAILS = new Map();
+export function spanRail(d) {
+  const B = GS.span,
+    L = SPAN.cx - X0(),
+    mid = Math.abs(d.x - SPAN.cx) < 1;
+  for (const side of mid ? [1, -1] : [d.x < SPAN.cx ? 1 : -1]) {
+    const R = B ? tilt(B, side) : [side, 0, 0, 0, 1, 0, 0, 0, 1],
+      u = mid ? L - 40 : Math.abs(d.x - (side > 0 ? X0() : X1())),
+      h = mid ? -0.08 : 0,
+      k = d.x + side + d.y * 1e4;
+    if (!RAILS.has(k)) RAILS.set(k, {});
+    drawPick3D(
+      RAILS.get(k),
+      'st_rail',
+      R,
+      (side > 0 ? X0() : X1()) + R[0] * u,
+      d.y + (mid ? -0.08 : 0),
+      R[6] * u + h,
+      1,
+      1,
+      GS.gA ?? 1,
+      9999
+    );
+  }
+  return true;
 }
 function drawGate([B, x, y, i, side]) {
   drawStreet3D('armpost', x, y, side ? 0 : Math.PI, 1, 0, 0, 0, 0, 'g' + i + side);

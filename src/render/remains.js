@@ -18,6 +18,7 @@ import { LYB, lyState } from './draw-bodies.js';
 import { pieceAO } from './pieces.js';
 import { pileKeep } from '../world/piles.js';
 
+import { markUp } from '../game/drawbridge.js';
 import { lain } from '../world/life.js';
 export const REMAINS = {
   hold: 1.6, // seconds before its time is up that a body is handed over: it never starts to fade
@@ -154,14 +155,14 @@ function flatten(e) {
   }
 }
 const digs = d => d.reg === R.crater_a || d.reg === R.crater_c || d.reg === R.crater_d;
-function drawMark(d, reg = d.reg, al = d.tint[3], g = 0) {
+function drawMark(d, reg = d.reg, al = d.tint[3], g = 0, at = null) {
   quad(
     reg,
-    d.x,
-    d.y,
+    at ? at[0] : d.x,
+    at ? at[1] : d.y,
     d.rot,
-    d.s,
-    d.s * (d.ky || 1),
+    d.s * (at ? at[2] : 1),
+    d.s * (d.ky || 1) * (at ? at[3] : 1),
     d.tint[0],
     d.tint[1],
     d.tint[2],
@@ -194,7 +195,8 @@ export function drawMarks(list, live) {
         d,
         pass === 1 ? deep : d.reg,
         live ? d.tint[3] * Math.min(1, d.life / 5) : d.tint[3],
-        live ? d.life / d.max : 0
+        live ? d.life / d.max : 0,
+        live ? markUp(d) : null
       );
     }
   setDamp(1);

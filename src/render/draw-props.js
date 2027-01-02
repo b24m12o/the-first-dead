@@ -4,7 +4,7 @@ import { tombProps } from '../actors/bury.js';
 import { drawWeed, drawWeeds } from '../world/weeds.js';
 import { drawOpened } from '../world/opened.js';
 import { CAN } from '../game/traps.js';
-import { deedPicks } from '../game/deeds.js';
+import { deedPicks, knocker } from '../game/deeds.js';
 import { spanProps } from '../game/drawbridge.js';
 import { callGens, callRuns } from '../game/signal.js';
 import { poolProps } from '../game/pool.js';
@@ -516,7 +516,8 @@ export function drawCasters() {
     push(carKey(GS.truck) + 0.01, drawClimber, GS.P); // up its ladder and along its roof (walking round to it, he's where he stands: behind the truck when it's between you and him)
   else if (GS.P && (GS.state !== 'over' || GS.P.down > 0) && !GS.NOHERO && !GS.P.ride) {
     // (up against a wall, the half of your ring that lies under it goes up it, faintly, behind you: it was cut in two)
-    if (!GS.SHMODE && [-12, 0, 12].some(d => solidPt(GS.P.x + d, GS.P.y - GS.P.r - 6)))
+    if (!GS.SHMODE && GS.P.span) push(GS.P.y - 0.01, youRing, GS.P);
+    else if (!GS.SHMODE && [-12, 0, 12].some(d => solidPt(GS.P.x + d, GS.P.y - GS.P.r - 6)))
       push(GS.P.y - 0.01, ringUp, GS.P);
     push(GS.P.y, drawRanger, GS.P);
     if (GS.putting) push(GS.P.y + 0.02, drawPutting, GS.P);
@@ -526,6 +527,7 @@ export function drawCasters() {
   if (GS.obj && GS.obj.type === 'siege') {
     if (!GS.NOHERO || GS.SHMODE === 1) for (const s of GS.obj.off || GS.obj.civ) push(s.y, drawRanger, s);
   }
+  if (knocker()) push(knocker().y, drawRanger, knocker()); // (the one in the motel's room: deeds.js)
   for (const b of GS.planks) {
     if (!vis(b.x, b.y, 90)) continue;
     push(b.y + 18, drawPosts, b);
