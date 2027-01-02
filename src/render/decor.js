@@ -506,7 +506,7 @@ export function genDecor() {
       put('tire', 2, lot);
     }
   }
-  for (const c of cars) if (!c.police && !c.burnt && Math.random() < 0.3) c.lights = 1;
+  for (const c of cars) if (!c.police && !c.burnt && !c.convoy && Math.random() < 0.3) c.lights = 1;
   setChairs(ROOM.loose); // (and the loose ones: world/chairs.js)
   signGear();
   ROOM.props.forEach(q => GS.decor.push({ ...q, v: 0, fixed: true })); // what's inside the shops and the rest (world/furnish.js)
@@ -1039,7 +1039,7 @@ function builtRoof(o) {
       P.x < x0 + o.w * TILE + 6 &&
       P.y > y0 - 38 - r.rise &&
       P.y < y0 + o.h * TILE + (o.garage && GARAGE && GARAGE.open ? 190 : 4),
-    seen = inside || (o.garage && GS.seeIn === 1); // (seeIn: the scene in there, story-scenes.js)
+    seen = inside || GS.seeIn === o || (o.garage && GS.seeIn === 1); // (seeIn: the scene in there, story-scenes.js)
   // (all the way: at a tenth of itself its fans and ladders hung over the floor like ghosts)
   o.fade += ((seen ? 0 : 1) - o.fade) * (GS.fadeK || 0.15);
   if (o.fade < 0.012) return true;

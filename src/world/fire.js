@@ -201,6 +201,7 @@ export function shootCar(c, dmg, x, y) {
 }
 export function damageCar(c, dmg) {
   if (!c || c.dead || GS.state !== 'play') return;
+  if (c.convoy) return; // (the convoy's, at the quarry: there are people in it)
   if (!c.held) c.hp -= dmg; // (held: Roadkill's, for now: it isn't to go up under a stray round, actors/stuck.js)
   if (c.hasAlarm && !c.alarmUsed && !c.burnt) startAlarm(c);
   if (c.hp < c.max * 0.3 && !c.fire) {

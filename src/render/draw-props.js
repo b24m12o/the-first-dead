@@ -354,7 +354,7 @@ function bossKey(e) {
   return k;
 }
 // someone getting into the truck: inside its cab, it's drawn over them
-const cabKey = o => (o.getIn && o.getIn.under ? Math.min(o.y, carKey(GS.truck) - 0.5) : o.y);
+const cabKey = o => (o.getIn && o.getIn.under ? Math.min(o.y, carKey(o.getIn.T) - 0.5) : o.y);
 // a can standing by the truck, full or empty, or on its way down to there off his back (journey.js: fuelRow)
 function drawRowCan(q) {
   drawPick3D(q, 'jerry', q.R, q.x, q.y, q.z, CAN_K, CAN_K, 1, 99, CAN_MID);
@@ -484,6 +484,7 @@ export function drawCasters() {
   for (const k of GS.boonDrops || []) if (vis(k.x, k.y, 40) && pickup3D(k, true)) push(k.y, drawBoonPick, k);
   for (const h of GS.chutesDown) if (vis(h.x, h.y, 160)) push(h.cy - 30, drawChuteDown, h);
   if (!GS.NOHERO || GS.SHMODE === 1) for (const b of GS.buddies) push(b.y, drawRanger, b);
+  for (const b of GS.folk || []) if (vis(b.x, b.y)) push(cabKey(b), drawRanger, b); // (who else is in a scene: game/arrivals.js)
   for (const b of GS.leftGuns || []) if (vis(b.x, b.y)) push(b.y - 19, drawLeftGun, b); // the gun of one who got up without it
   for (const b of GS.fallen || []) if (vis(b.x, b.y)) push(b.y - 18, drawHero3D, b); // (lying: under whoever stands by them)
   for (const b of victims) if (vis(b.x, b.y)) push(b.y - 18, drawHero3D, b); // (the town's own dead: the same)

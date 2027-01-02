@@ -48,6 +48,7 @@ export function lampShadowPass() {
     P = GS.P;
   if (P && GS.state !== 'menu' && GS.state !== 'over' && !P.ride && !GS.NOHERO) who.push([P, drawRanger, 0]);
   for (const s of GS.buddies) if (!(s.down > 0) && on(s)) who.push([s, drawRanger, 1]);
+  for (const s of GS.folk || []) if (on(s)) who.push([s, drawRanger, 1]);
   for (const e of GS.enemies)
     if (!e.dead && !e.fly && e.z < 10 && e.emerge > 0.5 && on(e))
       who.push([e, drawEnemy, 2 + (P ? Math.hypot(e.x - P.x, e.y - P.y) : 0)]);

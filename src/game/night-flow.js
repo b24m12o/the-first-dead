@@ -40,6 +40,7 @@ import { dawnTalk, mournDawn } from './threads.js';
 import { beginVigil } from '../actors/habits.js';
 import { BOSS_HORDE_J, STOPS } from './route.js';
 import { newRun } from './run.js';
+import { arrivalScene } from './arrivals.js';
 import { deedsArrive, deedsDawn, deedsLeave } from './deeds.js';
 import { $ } from '../core/errors.js';
 function dawnDrops() {
@@ -376,7 +377,6 @@ export function travelStep() {
     GS.P.inv = 1;
     if (GS.truck) GS.truck.gone = true;
   } // (only if moving on failed and you play on where you were: off the truck, mortal again)
-  fade(false);
   arrive();
 }
 function moveOn() {
@@ -403,9 +403,19 @@ function arrive() {
   GS.nightLive = false;
   GS.nightDone = true;
   GS.interT = MORNING;
-  GS.RUN.lvHold = GS.time + 5; // the place's name and the radio first, then any cards banked on the way
+  const stop = stopNow();
+  // (a scene, at some: the place's name and what the radio has to say about it are in that)
+  if (arrivalScene(STOPS[stop].id, stop, () => settleIn(true))) return;
+  fade(false);
+  settleIn(false);
+}
+// how much shorter the morning is for a scene watched: you've been told, and the walk in is behind you
+const SCENE_OFF = 6;
+function settleIn(shown) {
+  GS.RUN.lvHold = GS.time + (shown ? 2 : 5); // the place's name and the radio first, then any cards banked on the way
   const S = STOPS[stopNow()];
-  banner(S.name, S.area);
+  if (shown) GS.interT = MORNING - SCENE_OFF;
+  else banner(S.name, S.area);
   if (GS.RUN.chaseLoot) {
     const L = GS.RUN.chaseLoot;
     GS.RUN.chaseLoot = null;
@@ -428,7 +438,7 @@ function arrive() {
   } // the crate of the thing that chased the truck, and any gun with it: the convoy drops them here
   // the night before was the ride here (chase.js), so its dawn is this one: what the radio has to say about it is said now
   if (STOPS[stopNow() - 1]?.chase) storyDawn(GS.wave);
-  storyArrive(stopNow());
+  if (!shown) storyArrive(stopNow());
   deedsArrive();
   planDawn();
   saveRun(); // the new place is the checkpoint now

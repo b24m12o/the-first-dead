@@ -640,7 +640,7 @@ float bodyNearHands(vec3 p){ float x=min(handX(p,1.0),handX(p,-1.0)); return ful
   // the fuller skeleton, for recorded motion (fk22.mjs); the 14 bones it was made from kept too (B14), for the poses
   // worked out on those (fig3d.js moves them on to the 22)
   const { BONES, REMAP } = fk22(B, REGION),
-    live = P.kit ? living(BODY, J, Z, [lo, hi]) : null; // (you and your people: a body of their own on it)
+    live = P.kit ? living(BODY, J, Z, [lo, hi], P.plain) : null; // (you and your people: a body of their own on it)
   for (const K of Object.values(kits)) Object.assign(K, { BONES, REMAP, B14: B });
   return {
     BONES,
@@ -681,6 +681,9 @@ export const MODELS = {
   }),
   // and a woman among them (living.mjs FEM): what goes on her head is his, fitted to hers (fig3d.js figFlush)
   herof: humanoid({ tw: 0.93, td: 0.98, sw: 1.06, lt: 1.1, ll: 0.97, kit: 1, fem: 1, bare: 1, mres: 0.52 }),
+  // and people who never carried a gun, in their own clothes (game/arrivals.js): the same two, without the gear
+  civ: humanoid({ tw: 1.02, td: 1.06, sw: 1.02, lt: 1.08, ll: 0.97, kit: 1, bare: 1, plain: 1, mres: 0.52 }),
+  civf: humanoid({ tw: 0.93, td: 0.98, sw: 1.04, lt: 1.1, ll: 0.97, kit: 1, fem: 1, bare: 1, plain: 1, mres: 0.52 }),
   bloat: humanoid({ tw: 1.3, td: 1.25, lt: 1.3, belly: 1, bumps: 0.5, scale: 1.08, mres: 1.25 }), // swollen: the bloater among them, and the spore
   drag: humanoid({
     tw: 1.35,

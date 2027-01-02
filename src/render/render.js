@@ -373,6 +373,7 @@ export function render() {
       youRing(GS.P);
     }
     for (const b of GS.buddies) ao(b.x - 0.5, b.y + 1, 18 * PEOPLE * 1.2, 0.4, b.bodyA, 1.15);
+    for (const b of GS.folk || []) ao(b.x - 0.5, b.y + 1, 18 * PEOPLE * 1.2, 0.4, b.bodyA, 1.15);
     // what's thrown up in the air has its shadow on the street under it, smaller and fainter the higher it is: without
     // one, a piece coming down seemed to slide along the ground
     for (const q of GS.parts)

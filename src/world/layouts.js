@@ -944,13 +944,19 @@ export const LAYOUTS = {
     machine(k, 'heap', 43.6, 24, 0, [42, 23, 44, 24]);
     machine(k, 'heap', 12.6, 47.5, 2.1, [11, 46, 13, 48]);
     machine(k, 'heap', 37.6, 41, 4, [36, 40, 38, 41]);
+    // the convoy, drawn up round its fire, their noses in to it: the ones you see as you come (game/arrivals.js). Whole, and
+    // they stay so: there are people in them
+    for (const [x, y, flip, col] of [
+      [14, 41, false, '#8a8f6a'],
+      [23, 42, true, '#b0a890'],
+      [19, 44, false, '#c8c8c0'],
+    ])
+      if (car(k, x, y, { truck: true, burnt: false, flip, col, jit: rand(-0.04, 0.04) }))
+        k.cars[k.cars.length - 1].convoy = true;
     const trucks = [
-      [14, 42],
-      [21, 46, true],
       [33, 44],
       [40, 49, true],
-      [16, 51],
-      [44, 40],
+      [16, 51, true],
     ];
     for (const [x, y, tk] of trucks)
       car(k, x, y, {
@@ -972,7 +978,7 @@ export const LAYOUTS = {
     car(k, 22, 21, { truck: true, col: '#c9a23a', burnt: false });
     car(k, 27, 24, { col: '#c9a23a', burnt: false });
     for (const [x, y] of [
-      [20, 40],
+      [20, 39], // (the convoy's)
       [38, 53],
       [46, 45],
     ])
@@ -983,7 +989,7 @@ export const LAYOUTS = {
     for (let y = 32; y <= 38; y++) for (let x = y < 35 ? 23 : 28; x <= 32; x++) if (!isPit(at(x, y))) ramp.push([x, y]);
     for (const [x, y] of ramp) k.set(x, y, 1);
     k.bigRuin();
-    dressing(k, { rubble: 4, fires: 2, boxes: 0, trees: 10 });
+    dressing(k, { rubble: 4, fires: 2, boxes: 0, trees: 10, keep: [[13, 38, 26, 45]] }); // (in among the convoy: clear)
     SHOT.on = true;
     for (const [x, y] of ramp) k.clear(x, y);
     for (const [x, y] of [

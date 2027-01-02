@@ -61,7 +61,7 @@ export const nextName = () => nextStop().name.replace(/^The /, 'the '); // (in t
 
 // the cab: its doorways' middle along it, how far out you stand to get in, how far in the seats are, its floor's height;
 // and the filler necks, one on each flank, up from the tanks slung under the box (tools/mesh/vehicles.mjs)
-const CAB = { u: 43, out: 32, in: 6, floor: 9 },
+export const CAB = { u: 43, out: 32, in: 6, floor: 9 },
   FILLER = { u: -12, v: 23.6, z: 17 };
 const smooth = x => x * x * (3 - 2 * x),
   carTop0 = T => carTop(T, -40, 0) || 30; // (the height fig3d.js lifts a climber by, at _climbZ 1)
@@ -989,11 +989,12 @@ export function boardCab(b) {
 }
 // getting in, one at a time at each door (sd: -1 the driver's side, 1 the other): the door swings open, a step to the
 // doorway, up onto its floor and in under the roof (draw-props.js draws the cab over them), and it shuts after the last
-function getIn(T, o, sd) {
-  o.getIn = { sd, k: 0, up: false };
+// (T: yours, or one of the convoy's: arrivals.js)
+export function getIn(T, o, sd) {
+  o.getIn = { T, sd, k: 0, up: false };
   (T.getting = T.getting || []).push(o);
 }
-function cabTick(T, dt) {
+export function cabTick(T, dt) {
   T.getting = T.getting || [];
   const D = T.door || (T.door = [0, 0]),
     c = Math.cos(T.a),

@@ -96,6 +96,12 @@ export function updateWeather(dt) {
     sun = k < 0.42 ? sun.map(v => v * (1 - k / 0.42)) : DAWN.sun.map(v => v * clamp((k - 0.44) / 0.56, 0, 1));
   }
   sunLit(GS.sunUp >= 0.42);
+  // the lamps failing in the hospital's lobby, as you get there (game/arrivals.js): black dark in there, for a moment
+  if (GS.wardK < 1) {
+    const k = lerp(0.06, 1, GS.wardK);
+    sky = sky.map(v => v * k);
+    sun = sun.map(v => v * k);
+  }
 
   const fl =
     GS.lightning > 0

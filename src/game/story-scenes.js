@@ -34,7 +34,7 @@ const ease = (a, b, t) => {
   return k * k * (3 - 2 * k);
 };
 // the picture comes up out of black, slower than it goes down between places
-function fromBlack() {
+export function fromBlack() {
   const f = $('fade');
   if (!f) return;
   f.style.transition = 'none';

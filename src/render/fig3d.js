@@ -4443,6 +4443,7 @@ function heroLooks(p, D, o, id) {
   D.set([0, L.hat || 0, 0, 2 + bloodOn(p)], q + 24);
   p._kits = L.kits || (L.kits = [L.hd]);
   p._fem = !!L.fem;
+  p._civ = !!L.civ; // (their own clothes, no gear: arrivals.js)
   D.set([0, 0, 0, 0], q + 28);
 }
 // what one of your people has on, as plain numbers: kept with them when they turn (actors/turned.js)
@@ -8295,7 +8296,16 @@ export function figFlush() {
           (e.veh3d ? d < 460 : d < LOD.r && FIG.drawn + near < LOD.n) || // (a car's light mesh loses its stripes and trim: it keeps its full one on the screen)
           GS.buddies.includes(e)),
       mn0 = queue[i]._gm,
-      mn = mn0 === 'hero' && e._fem && e === queue[i] && FIG.models.herof ? 'herof' : mn0, // (posed as he is, on the one skeleton)
+      mn =
+        mn0 === 'hero' && e === queue[i]
+          ? e._civ && FIG.models.civ
+            ? e._fem
+              ? 'civf'
+              : 'civ'
+            : e._fem && FIG.models.herof
+              ? 'herof'
+              : mn0
+          : mn0, // (posed as he is, on the one skeleton)
       K = meshesOf(mn);
     if (full && e === queue[i]) near++;
     if (e.piece)

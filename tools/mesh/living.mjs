@@ -150,6 +150,12 @@ float lstrap(vec3 p){ vec3 q=lq(p); float y=abs(abs(q.y)-2.45)-0.32; float r=len
   float b=max(abs(sdBox(q,vec3(-6.15,0.0,38.9),vec3(1.65,9.0,4.6),1.3)+0.02)-0.11,max(y,q.z-43.4)); return min(a,b); }
 float lshstr(vec3 p){ vec3 q=ay(lq(p)); return smax(ltorso(p)-1.05,max(abs(q.y-5.3+0.12*max(0.0,q.x))-0.62,max(38.5-q.z,q.x-3.6)),0.25); } // its straps over his shoulders
 float lmed(vec3 p){ vec3 q=lq(p); return sdBox(q,vec3(-8.75,0.0,37.0),vec3(0.55,1.55,1.5),0.35); }
+// someone with none of it, in their own clothes: a jacket hanging loose to the hip, its collar up, open at the neck
+float lcoat(vec3 p){ vec3 q=lq(p); float an=atan(q.y,q.x), f=0.12*sin(an*7.0+q.z*0.35)*smoothstep(38.0,28.0,q.z);
+  float d=smin(ltorso(p)-0.55,smax(lhipE(q,mix(-0.5,1.5,smoothstep(36.5,28.0,q.z))),max(26.6-q.z,q.z-37.0),0.3),1.6)+f;
+  d=smax(d,max(26.6-q.z,q.z-45.2),0.3); d=smax(d,-sdCap(q,vec3(4.4,0.0,47.5),vec3(4.9,0.0,42.0),1.5,0.5),0.25);
+  float c=length(vec2((q.x+0.2)*0.95,q.y)), co=smax(abs(c-3.05-0.12*(q.z-45.0))-0.28,abs(q.z-45.9+0.25*q.x)-1.25,0.2); co=smax(co,q.x-1.9,0.2);
+  return min(d,co); }
 `;
 // where a leg's piece rides: its shin, below the knee; its thigh above
 const LEG = '(p.z>KNEE.z?(p.y>0.0?8:11):(p.y>0.0?9:12))',
@@ -202,23 +208,30 @@ void bodyAt(vec3 p){ best=1e9; float u,f; larm(p,u,f); vec3 q=ay(p); bool r=p.y>
 void legsAt(vec3 p){ best=1e9; vec3 q=ay(p); bool r=p.y>0.0; float z=p.z; gU=0.5;
   if(z>HIP.z-0.6-(q.y-1.0)*0.25){ gPart=0; gReg=5; } else if(z>KNEE.z){ gPart=r?8:11; gReg=9; } else { gPart=r?9:12; gReg=10; } }
 `;
-const only = i => {
+// what of it somebody has who never was a soldier (plain)
+const CLOTHES = /^(lbody|llegs|lcuff|lhead|lhair|leyes|liris|lbrows|llips|bsole|bwelt|bupper|btoe|blace)$/,
+  PLAIN = [
+    ...PIECES.filter(q => CLOTHES.test(q.fn)),
+    { fn: 'lcoat', reg: 4, part: '(p.z-ZU<31.0?0:p.z-ZU<36.0?1:2)', res: 0.34, at: 'coat' },
+  ];
+const only = (PIECES, i) => {
   const Q = PIECES[i];
   return `float model(vec3 p){ return ${Q.fn}(p); }
 void attrs(vec3 p){ ${i === 0 ? 'bodyAt(p);' : i === 1 ? 'legsAt(p);' : `gPart=${Q.part}; gReg=${Q.reg}; gU=0.5;`} }`;
 };
 
 // the hero's shape on the skeleton J (humanoid.mjs), body: the GLSL the people share (its knobs and joints)
-export function living(body, J, Z, [lo, hi]) {
-  const LIB = body + SHAPES + BODY_AT,
-    U = i => PIECES.slice(i).reduceRight((a, q) => (a ? `min(${q.fn}(p),${a})` : `${q.fn}(p)`), ''),
+export function living(body, J, Z, [lo, hi], plain) {
+  const PC = plain ? PLAIN : PIECES,
+    LIB = body + SHAPES + BODY_AT,
+    U = i => PC.slice(i).reduceRight((a, q) => (a ? `min(${q.fn}(p),${a})` : `${q.fn}(p)`), ''),
     // all of him, for the far-off model and for what lies under what
     ALL = `
 float whole(vec3 p){ return ${U(0)}; }`,
-    far = PIECES.map(
+    far = PC.map(
       (q, i) => `e=${q.fn}(p); if(e<d-0.02){ d=e; k=${i}; }` // the nearest piece
     ).join(' '),
-    pick = PIECES.map((q, i) => (i < 2 ? '' : `else if(k==${i}){ gPart=${q.part}; gReg=${q.reg}; gU=0.5; }`)).join(' '),
+    pick = PC.map((q, i) => (i < 2 ? '' : `else if(k==${i}){ gPart=${q.part}; gReg=${q.reg}; gU=0.5; }`)).join(' '),
     zz = z => z + Z,
     K = J.shinR,
     A = J.footR,
@@ -237,6 +250,7 @@ float whole(vec3 p){ return ${U(0)}; }`,
       chest: both(1.8, 7.4, 5.2, zz(33.2), zz(43.4)),
       radio: both(2, 6.4, 5.6, zz(38.8), zz(48.4)),
       neck: both(-5.4, 6, 5.4, zz(41), zz(50)),
+      coat: both(-7.5, 7.5, 10, zz(25.5), zz(48.5)),
       belt: both(-6.4, 6, 8, zz(27.4), zz(33.2)),
       holster: [
         [-4.6, 0, zz(17.4)],
@@ -260,8 +274,8 @@ void attrs(vec3 p){ float d=1e9, e; int k=0; ${far} if(k==0) bodyAt(p); else if(
     FINE: {
       ERR: 0.034, // how far off its shape a corner may be left out
       ALL: LIB + ALL + '\nfloat model(vec3 p){ return whole(p); }',
-      PARTS: PIECES.map((q, i) => ({
-        GLSL: LIB + only(i),
+      PARTS: PC.map((q, i) => ({
+        GLSL: LIB + only(PC, i),
         BOUNDS: AT[q.at] || [lo, hi],
         RES: q.res,
       })),
