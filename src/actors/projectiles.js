@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { ABOM } from './abom-moves.js';
 import { nickLand } from '../game/closecall.js';
 import { chaseProj } from '../game/chase.js';
 import { GS } from '../core/gs.js';
@@ -280,7 +281,6 @@ export function tailHit(e, b, tx, ty) {
       sfx.roar(e.x, e.y);
       sfx.wet(tx, ty);
       bleed(tx, ty, 26, b.vx, b.vy, 12, BILE, 260);
-      showStreak('Its tail is hurt', 'It can’t spray acid for a while · stay behind it');
     }
   }
 }
@@ -380,7 +380,7 @@ export function bossSlam(e, harm = true) {
   if (!harm) return;
   nickLand(e, R0);
   if (GS.state === 'play' && d2(e.x, e.y, GS.P.x, GS.P.y) < (R0 + GS.P.r * 0.3) ** 2)
-    hurtPlayer(e.dmg * 1.35 * bigHit(e), e.x, e.y);
+    hurtPlayer(e.dmg * (e.btype === 'abom' ? ABOM.land : 1.35) * bigHit(e), e.x, e.y);
   crushCrystals(e.x, e.y, R0);
   for (const b of GS.barrels)
     if (!b.dead && d2(e.x, e.y, b.x, b.y) < R0 * R0) {

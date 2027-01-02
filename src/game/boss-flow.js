@@ -46,13 +46,11 @@ export const BOSS_PRE = {
   chief: 'Sirens, coming closer',
   pz: 'Something walked out of the hospital',
 };
-const BOSS_RADIO = {
+export const BOSS_RADIO = {
   abom: {
-    pre: [
-      'Nine, streetlights are dying on your block one by one. Something is down in the wiring.',
-      'Bullets bounce off it, nine. It feeds on the power boxes. When its tail is in one, get behind it and shoot the box.',
-    ],
-    p1: 'Those sacs on the ground are moving. Shoot them before they open.',
+    pre: ['Nine, streetlights are dying on your block one by one. Something is down in the wiring.'],
+    // (only if you've let it drink one dry, and never again once you've done it: plug.js)
+    how: 'Bullets bounce off it, nine. It feeds on the power boxes. When its tail is in one, get behind it and shoot the box.',
     p2: 'Half the grid just flickered on our board. Whatever it is, it is angry now.',
     kill: 'Lights are coming back on our board. Did you just kill that thing, nine?',
     dawn: 'Sun is up. Whatever lived under that street is not getting up again.',
@@ -1506,7 +1504,8 @@ export function arenaPhase(e, ph, skip) {
   const bt = e.btype,
     L = BOSS_RADIO[bt];
   if (L && !skip && ph === 2 && bt === 'pz' && GS.mag) radio(L.magP2, null, 2);
-  if (L && !skip) radio(ph === 1 ? L.p1 : L.p2, null, 2);
+  const say = L && (ph === 1 ? L.p1 : L.p2);
+  if (say && !skip) radio(say, null, 2);
   if (bt === 'abom') {
     if (ph === 1) lampsOff(lampsNear(e.x, e.y, 650, 6), 0.18, 0, e);
     else {

@@ -526,8 +526,8 @@ window.__bot2 = () => {
   };
 }
 
-// The Abomination (actors/plug.js): bullets do little to it till its belly's up. With its tail in a power box: round to where
-// the box can be seen past it, and the box; then it, from up close
+// The Abomination (actors/plug.js): bullets do little to it till its plates are split. With its tail in a power box: round to
+// where the box can be seen past it, and the box; split open, it's fought like any other
 {
   const b2 = window.__bot2;
   window.__bot2 = () => {
@@ -540,7 +540,7 @@ window.__bot2 = () => {
       !q ||
       q.dead ||
       q.btype !== 'abom' ||
-      !(q.st === 'belly' || (q.plug && q.plug.on && !window.__unlearnt))
+      !(q.plug && q.plug.on && !window.__unlearnt)
     )
       return;
     const near = GS.warns.some(w => w.k !== 'friend' && Math.hypot(w.x - p.x, w.y - p.y) < w.r + 20),
@@ -562,12 +562,6 @@ window.__bot2 = () => {
         pad.ry = (y - p.y) / 220;
         pad.fire = true;
       };
-    if (q.st === 'belly') {
-      aim(q.x, q.y);
-      const D = Math.hypot(q.x - p.x, q.y - p.y) || 1;
-      if (!near) go(q.x + ((p.x - q.x) / D) * 75, q.y + ((p.y - q.y) / D) * 75);
-      return __kmApply();
-    }
     const c = q.plug.c,
       th = Math.atan2(q.y - c.y, q.x - c.x),
       ph = Math.atan2(p.y - c.y, p.x - c.x),
@@ -583,7 +577,16 @@ window.__bot2 = () => {
       x = c.x + Math.cos(at) * r,
       y = c.y + Math.sin(at) * r;
     if (solidPt(x, y) && solidPt(c.x + Math.cos(at) * (r + 40), c.y + Math.sin(at) * (r + 40))) q.plug.way *= -1;
-    if (Math.abs(off) < 1.6 || R > 170) go(x, y);
+    if (Math.abs(off) < 1.6 || R > 170) {
+      // (up against a building: along it for a while, and the other way the next time)
+      const K = q.plug;
+      if (GS.time - (K.seenT ?? -9) > 0.6) {
+        if (!(K.alongT > GS.time) && Math.hypot(p.x - (K.sx ?? -99), p.y - (K.sy ?? -99)) < 25) (K.along = -(K.along || 1)), (K.alongT = GS.time + 1.6); // prettier-ignore
+        Object.assign(K, { seenT: GS.time, sx: p.x, sy: p.y });
+      }
+      if (K.alongT > GS.time) go(p.x - (y - p.y) * K.along, p.y + (x - p.x) * K.along);
+      else go(x, y);
+    }
     __kmApply();
   };
 }
