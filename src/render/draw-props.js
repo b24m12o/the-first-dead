@@ -17,15 +17,13 @@ import { wardProps } from '../world/wardlights.js';
 import { hoseProps } from '../game/hose.js';
 import { doorFrames, doorSet, drawWall } from './masonry.js';
 import { youRing } from './render.js';
-import { gunPose, rideCiv } from '../game/evac-ride.js';
 import { GS } from '../core/gs.js';
 import { GROUND } from './ground.js';
 import { drawPosts } from '../world/planks.js';
-import { TAU, angDiff, clamp, d2, lerp } from '../core/util.js';
+import { TAU, angDiff, clamp, d2 } from '../core/util.js';
 import { lineQ, quad, scaled, setH, viewH, viewW, scaleNow } from './sprites.js';
 import { BARREL, BOX, CAN_K, CRATE, GEAR, GEN, JERRY, MANHOLE, TILT, WCASE } from '../core/scale.js';
 import { R } from './atlas.js';
-import { drawMuzzles } from './muzzle3d.js';
 import { MH, MW, TILE, cars, crystals, fires, lamps, roofs, trees, ttype } from '../world/map.js';
 import { drumLit } from '../world/fire.js';
 import { drawRanger, lampHot, thrownAt } from './draw-player.js';
@@ -516,8 +514,7 @@ export function drawCasters() {
       push(GS.P.y - 0.01, ringUp, GS.P);
     push(GS.P.y, drawRanger, GS.P);
     if (GS.putting) push(GS.P.y + 0.02, drawPutting, GS.P);
-  } else if (GS.P && GS.P.ride === 'truck' && GS.truck && !GS.NOHERO) push(carKey(GS.truck) + 0.02, drawClimber, GS.P); // up on the truck, on its gun // aboard the chopper, you're up in its door; dead, you lie where you fell
-  for (const s of rideCiv()) push(s.y, drawRanger, s);
+  } else if (GS.P && GS.P.ride === 'truck' && GS.truck && !GS.NOHERO) push(carKey(GS.truck) + 0.02, drawClimber, GS.P); // up on the truck, on its gun // (aboard the helicopter, you're in under its roof; dead, you lie where you fell)
   if (GS.obj && GS.obj.type === 'gen' && GS.obj.hp > 0) push(GS.obj.y, drawGen, null);
   if (GS.obj && GS.obj.type === 'siege') {
     if (!GS.NOHERO || GS.SHMODE === 1) for (const s of GS.obj.off || GS.obj.civ) push(s.y, drawRanger, s);
@@ -856,12 +853,9 @@ export function drawCasters() {
     const e = heli;
     setH(e.z + 60);
     drawHeli(e);
-    heliCrew(e);
     heliRotor(e);
   } // in the air it is drawn later, over roofs and trees
 }
-// on the ride out the gun shows by what it does, not by a drawing of it: the flash at the right-hand door and the
-// brass falling from it to the street (the tracers, hits and heat ring are drawn with the other effects)
 // a boss's thing left lying in the road: in 3D, on its side (its length along the ground, what stood up from it now
 // standing out sideways), its own size at the boss's scale
 function drawLying(o) {
@@ -940,34 +934,6 @@ export function drawHeli(e) {
   }
   const hk = e.t >= e.land ? 0.8 : 1.4;
   quad(R.heli, e.hx, e.hy - e.z * 0.35, a, s / 2, s / 2, 1, 1, 1, 1, hk, hk, hk, 0);
-}
-export function heliCrew(e) {
-  const r = e.ride;
-  if (!r || GS.SHMODE || e.z < 20) return;
-  const S = 1 + e.z / 900,
-    G = gunPose(e);
-  setH(e.z + 65);
-  if (r.flashT > 0)
-    drawMuzzles([
-      {
-        x: G.fx + Math.cos(G.a) * 6 * S,
-        y: G.fy + Math.sin(G.a) * 6 * S,
-        rot: G.a,
-        kind: 'big',
-        fs: 1.1 * S,
-        life: r.flashT,
-        max: 0.05,
-        al: 1,
-      },
-    ]);
-  for (const k of r.cases) {
-    const q = k.t / 0.7,
-      x = lerp(k.x0, k.x, q),
-      y = lerp(k.y0, k.y, q * q),
-      sc = (0.7 - q * 0.25) * S;
-    setH(lerp(e.z + 60, 4, q));
-    scaled(x, y, GEAR, quad, R.shell, x, y, k.rot + k.t * 22, sc, sc, 1, 0.85, 0.5, 1, 0.12, 0.1, 0.04, 0);
-  } // the brass, out of the door and down to the street
 }
 export function heliRotor(e) {
   // the disc of its four main blades (paint/survivors.js), the hub on the mast ahead of centre

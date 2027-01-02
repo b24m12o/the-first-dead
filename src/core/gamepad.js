@@ -242,7 +242,7 @@ function fight(g, dn, up, dt) {
   mouse.seen = true;
   mouse.down = b(B.RT) && !WHEEL.open;
   if (dn(B.START)) setPause(true);
-  if (P.ride) return; // on the truck, in the chopper's door: the gun is all you have
+  if (P.ride) return; // on the truck the gun is all you have; in the helicopter, nothing
   if (dn(B.A)) tryDash();
   if (dn(B.B)) tryShove();
   if (dn(B.X)) reloadKey();

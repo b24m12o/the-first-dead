@@ -7,14 +7,13 @@ import { TAU, angDiff, clamp, d2, damp, lerp, pick, rand, randi } from '../core/
 import { saveMeta, store } from '../core/settings.js';
 import { DIFF } from '../core/profile.js';
 import { MW, TILE, lamps } from '../world/map.js';
-import { AC, MUS, duck, noise, noiseBuf, playS, sfxBus, spat, tone } from '../audio/audio.js';
+import { AC, MUS, duck, noise, noiseBuf, sfxBus, tone } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
 import { viewW } from '../render/sprites.js';
 import { rec } from './state.js';
 import { makeEnemy } from '../actors/enemies.js';
 import { banner, spawnPoint } from './waves.js';
-import { dust, part, shake, sparks } from '../render/effects.js';
-import { hurtEnemy } from './combat.js';
+import { dust, part, shake } from '../render/effects.js';
 import { PK } from '../ui/hangar.js';
 import { renderRunReport } from '../ui/screens.js';
 import { renderSummary } from '../ui/summary.js';
@@ -25,8 +24,8 @@ import { freeSpot } from '../actors/backups.js';
 import { RADIO, radio, radioVoice, storyEnd } from '../audio/radio.js';
 import { bossLogHtml } from './boss-flow.js';
 import { planHorde } from './horde.js';
-import { flow, los, solidPt } from '../world/nav.js';
-import { rideKills, rideTick, startRide } from './evac-ride.js';
+import { flow, solidPt } from '../world/nav.js';
+import { rideTick, startRide } from './evac-ride.js';
 import { lvBank } from './upgrades.js';
 export function startEvac() {
   const lz = GS.RUN.lz,
@@ -50,10 +49,6 @@ export function startEvac() {
     hy: y - 700,
     z: 300,
     ha: 2.48,
-    leave: 0,
-    gunT: 2,
-    burst: 0,
-    tr: [],
     said: 0,
     th0: Math.atan2(-700, 900),
   };
@@ -82,8 +77,7 @@ const EVAC_ORB = 340,
   EVAC_DOWN = 7;
 // a hot landing zone: the pilot won't set down into a crowd. Coming down, with HOT.n of the dead in the ring, the
 // chopper pulls up and goes round again (a lap: HOT.lap s more), climbing back out over HOT.up s; twice at most, then
-// it lands on whatever is in it. The searchlight (SEARCH) is the pilot's: it swings to what the gunner is shooting,
-// else sweeps the ground round the landing zone; aboard, it goes where you aim
+// it lands on whatever is in it. The searchlight (SEARCH) is the pilot's: it sweeps the ground round the landing zone
 export const HOT = { r: 95, n: 8, max: 2, lap: 13, up: 4 };
 export const SEARCH = { r: 150, slew: 2.2, aim: 5 };
 export const lzCrowd = e => {
@@ -99,46 +93,14 @@ export const lzCrowd = e => {
       n++;
   return n;
 };
-function evacTarget(e) {
-  // the door gunner covers the landing zone, and you if you are near it
-  let best = null,
-    bd = 1e12;
-  for (const z of GS.enemies) {
-    if (z.dead || z.type === 'queen' || z.emerge < 0.6 || z.dying !== undefined) continue;
-    const dl = d2(z.x, z.y, e.x, e.y);
-    if (dl > (520 * GK) ** 2) continue;
-    if (e.t >= e.land && !los(e.x, e.y, z.x, z.y)) continue; // on the ground the gunner can't shoot through a wall
-    const dp = d2(z.x, z.y, GS.P.x, GS.P.y),
-      sc = Math.min(dl, dp * 0.6);
-    if (sc < bd) {
-      bd = sc;
-      best = z;
-    }
-  }
-  return best;
-}
 export function updateEvac(dt) {
   const e = GS.evac;
   e.t += dt;
-  for (const t of e.tr) t.t -= dt;
-  if (e.tr.length && e.tr[0].t <= 0) e.tr = e.tr.filter(t => t.t > 0);
   if (e.ride) {
     if (GS.state === 'play' && rideTick(e, dt)) winRun();
     return;
   } // aboard: the ride out (see evac-ride.js)
-  if (e.leave > 0) {
-    e.leave += dt;
-    e.z = Math.min(400, e.z + dt * 140);
-    e.hx += dt * 420;
-    e.hy -= dt * 260;
-    e.ha = Math.atan2(-260, 420);
-    if (e.leave > 4) {
-      GS.evac = null;
-      stopHeli();
-    }
-    return;
-  }
-  // the flight: in from the edge of the map, a slow orbit over the landing zone while the gunner works, then a spiral down onto the smoke
+  // the flight: in from the edge of the map, a slow orbit over the landing zone, then a spiral down onto the smoke
   const px = e.hx,
     py = e.hy,
     wOrb = 0.32,
@@ -192,16 +154,9 @@ export function updateEvac(dt) {
     }
   } else e.crowd = e.t > tDown - 6 && e.t < e.land ? lzCrowd(e) : 0; // (counted from a little before it comes in, for the ring's label)
   {
-    let tx, ty, k;
-    if (e.tg && !e.tg.dead && e.tg.dying === undefined && e.burst) {
-      tx = e.tg.x;
-      ty = e.tg.y;
-      k = SEARCH.slew * 1.6;
-    } else {
-      tx = e.x + Math.cos(e.t * 0.55) * 150 + Math.cos(e.t * 1.3) * 40;
-      ty = e.y + Math.sin(e.t * 0.8) * 110;
+    const tx = e.x + Math.cos(e.t * 0.55) * 150 + Math.cos(e.t * 1.3) * 40,
+      ty = e.y + Math.sin(e.t * 0.8) * 110,
       k = SEARCH.slew;
-    }
     if (e.slx === undefined) {
       e.slx = tx;
       e.sly = ty;
@@ -252,10 +207,6 @@ export function updateEvac(dt) {
     }); // the flare's red smoke marks the landing zone
   if (GS.state !== 'play') return;
   // radio and pressure: the rotors are the loudest thing in the county
-  if (e.said < 1 && e.t > 10) {
-    e.said = 1;
-    radio(RADIO.evacGun);
-  }
   if (e.said < 2 && e.t > e.land - EVAC_DOWN) {
     e.said = 2;
     radio(RADIO.evacDown, 'Hawk'); // (the one landing it)
@@ -282,42 +233,6 @@ export function updateEvac(dt) {
       }
     }
     dust(sx, sy, 5, 50, 1, 1);
-  }
-  // the door gunner: short bursts from the open side door while the bird circles, a breath off while it touches down,
-  // then again from the ground, covering you across the last few yards until you're aboard
-  if (e.t > EVAC_IN && (e.t < e.land - 1.5 || e.t > e.land + 0.6)) {
-    e.gunT -= dt;
-    if (e.gunT <= 0 && !e.burst) {
-      const tg = evacTarget(e);
-      if (tg) {
-        e.burst = 4;
-        e.bT = 0;
-        e.tg = tg;
-      } else e.gunT = 0.4;
-    }
-    if (e.burst) {
-      e.bT -= dt;
-      if (e.bT <= 0) {
-        e.bT = 0.08;
-        e.burst--;
-        const tg = e.tg;
-        if (!e.burst) e.gunT = rand(0.8, 1.1);
-        if (tg && !tg.dead) {
-          const gx = e.hx - Math.sin(e.ha) * 18,
-            gy = e.hy - e.z * 0.35 + Math.cos(e.ha) * 18,
-            hit = Math.random() < 0.72,
-            tx = tg.x + (hit ? rand(-6, 6) : rand(-40, 40)) * GK,
-            ty = tg.y + (hit ? rand(-6, 6) : rand(-40, 40)) * GK;
-          e.tr.push({ x0: gx, y0: gy, x1: tx, y1: ty, t: 0.07 });
-          if (!playS('lmg_m', 0.2, 0.95, 0, 0.5)) noise(0.05, 0.06, 2400, 600, 'bandpass', 0, spat(e.hx, e.hy));
-          if (hit) hurtEnemy(tg, 34 + GS.wave, false, tx - gx, ty - gy, 1.2, 'gunner');
-          else {
-            dust(tx, ty, 2, 50, 0.6, 0.5);
-            sparks(tx, ty, [1, 0.8, 0.5], 2, 140);
-          }
-        }
-      }
-    }
   }
   if (e.t >= e.land) {
     if (!e.down) {
@@ -422,24 +337,13 @@ function winRun() {
   const out = GS.RUN.aboard.slice(),
     left = GS.buddies.slice();
   GS.runSeeds += 40 * out.length;
-  const rk = rideKills(GS.evac),
-    rs = GS.evac && GS.evac.ride ? GS.evac.ride.saved : 0,
-    rl = GS.evac && GS.evac.ride ? GS.evac.ride.lost : 0;
-  GS.runSeeds += 25 * rs; // the ones you covered from the door: the convoy picks them up
   const unspent = lvBank();
   GS.runSeeds += 15 * unspent; // levels you never got to spend: there's no next night for them, so they pay in scrap
-  if (rs && !rl) bump('rideAll');
   if (out.length >= 2 && !left.length && !(GS.RUN.lost || []).length) bump('evacAll'); // everyone who came along the road, out with you
   // (who they were and what became of them: ui/summary.js)
   $('wCrew').innerHTML = out.length
     ? `You brought <b>${out.length}</b> ${out.length > 1 ? 'people' : 'person'} out · +${40 * out.length} scrap.`
     : '';
-  if (GS.evac && GS.evac.ride)
-    $('wCrew').innerHTML +=
-      ` From the door gun: <b>${rk} kills</b>` +
-      (GS.evac.ride.crewKills ? ` · your people in the cabin got <b>${GS.evac.ride.crewKills}</b>` : '') +
-      (rs + rl ? ` · <b>${rs} of ${rs + rl}</b> survivors saved${rs ? ` · +${25 * rs} scrap` : ''}` : '') +
-      '.';
   if (unspent)
     $('wCrew').innerHTML += ` Unspent level${unspent > 1 ? 's' : ''}: <b>${unspent}</b> · +${15 * unspent} scrap.`;
   $('wCrew').hidden = !$('wCrew').innerHTML;

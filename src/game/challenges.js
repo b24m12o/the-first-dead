@@ -71,16 +71,6 @@ export const CHAL = [
   ),
   ch(
     1,
-    'rideAll',
-    'Nobody left behind',
-    'rideAll',
-    1,
-    250,
-    'Bring every survivor on the ride out through alive',
-    'Keep the door gun on the dead around them until you have flown past.'
-  ),
-  ch(
-    1,
     'evacAll',
     'No one left',
     'evacAll',

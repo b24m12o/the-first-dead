@@ -233,14 +233,13 @@ function gunPanel() {
     HUDF.gun = GS.P.gun;
   }
   {
-    const heli = GS.evac && GS.evac.ride,
-      T = heli || (GS.P.ride === 'truck' && GS.truck && GS.truck.ride),
+    const T = GS.P.ride === 'truck' && GS.truck && GS.truck.ride,
       g2 = $('gunPlate');
     g2.classList.toggle('riding', !!T);
     $('gauge').classList.toggle('riding', !!T);
     if (T) {
       panelPic('st_hmg', modelPic);
-      setT('gunName', T.over > 0 ? 'Too hot' : heli ? 'Door gun' : 'Truck gun');
+      setT('gunName', T.over > 0 ? 'Too hot' : 'Truck gun');
       $('gunName').classList.toggle('rl', T.over > 0);
       if (hc.gunAmmo !== 'ride') {
         hc.gunAmmo = 'ride';
@@ -368,7 +367,7 @@ export function updateHud() {
     'waveSub',
     !GS.wave
       ? 'Get ready'
-      : GS.evac && !GS.evac.leave
+      : GS.evac
         ? GS.evac.ride
           ? 'Flying home'
           : 'Go to the helicopter'

@@ -502,7 +502,7 @@ export function update(dt) {
     if (buddyHurt(s, p, dt)) return; // down: it sits where it fell and keeps shooting
     budPerk(s, dt, Math.hypot(p.x - s.x, p.y - s.y));
     if (passing() && passBud(s, i, dt)) return;
-    if (GS.evac && GS.evac.t >= GS.evac.land - 3 && !GS.evac.leave && !GS.evac.ride && budBoard(s, dt)) return; // wheels down: they run for the door
+    if (GS.evac && GS.evac.down && !GS.evac.ride && budBoard(s, dt)) return; // wheels down: they run for the door
     if (payBack(s, p, dt) || doTask(s, p, dt)) return;
     // each survivor holds a spot round you: open ground you can see, out of your line of fire, clear of the others; kept while you stand still, so nobody shuffles about
     const taken = p.__slots;

@@ -43,49 +43,6 @@ import { baitMark, drumMark } from '../game/rundown.js';
 import { plugMark } from '../actors/plug.js';
 export function drawObjectiveGlow() {
   for (const c of truckCans()) quad(R.glow, c.x, c.y, 0, 0.6, 0.6, 0, 0, 0, 1, 0.6, 0.4, 0.1, 0);
-  if (GS.evac)
-    for (const t of GS.evac.tr) {
-      const f = 1 - t.t / 0.07,
-        f0 = Math.max(0, f - 0.45),
-        dx = t.x1 - t.x0,
-        dy = t.y1 - t.y0;
-      if (t.big) {
-        lineQ(t.x0 + dx * f0, t.y0 + dy * f0, t.x0 + dx * f, t.y0 + dy * f, 3.4, 0, 0, 0, 1, 3.4, 2.1, 0.8, 0, R.pixel);
-        lineQ(
-          t.x0 + dx * f0,
-          t.y0 + dy * f0,
-          t.x0 + dx * f,
-          t.y0 + dy * f,
-          12,
-          0,
-          0,
-          0,
-          0.5,
-          0.9,
-          0.5,
-          0.15,
-          0,
-          R.glow
-        );
-      } else
-        lineQ(
-          t.x0 + dx * f0,
-          t.y0 + dy * f0,
-          t.x0 + dx * f,
-          t.y0 + dy * f,
-          1.4,
-          0,
-          0,
-          0,
-          0.6,
-          1.8,
-          1.2,
-          0.5,
-          0,
-          R.pixel
-        );
-      if (f > 0.9) quad(R.glow, t.x1, t.y1, 0, t.big ? 0.28 : 0.16, t.big ? 0.28 : 0.16, 0, 0, 0, 1, 1.4, 0.9, 0.4, 0);
-    } // door-gun tracers: every fourth round a bright one
   if (GS.fxTr && GS.fxTr.length) {
     for (const t of GS.fxTr) {
       if (t.t <= 0) continue;
@@ -140,7 +97,7 @@ export function markerList() {
     m.push({ x: k.x, y: k.y, col: BOONS[k.id].col, label: BOONS[k.id].name.toUpperCase(), low: true }); // a game changer on the ground, while it lasts
   if (GS.evac && !GS.evac.ride) {
     const n = GS.evac.crowd || 0,
-      hold = GS.evac.t >= GS.evac.land && !GS.evac.leave ? clamp(GS.evac.hold / 2.5, 0, 1) : 0;
+      hold = GS.evac.t >= GS.evac.land ? clamp(GS.evac.hold / 2.5, 0, 1) : 0;
     m.push({
       x: GS.evac.x,
       y: GS.evac.y,
@@ -156,9 +113,6 @@ export function markerList() {
       f: hold,
     }); // coming in, how many of the dead are in the landing zone: the pilot won't set down with HOT.n
   }
-  if (GS.evac && GS.evac.ride)
-    for (const g of GS.evac.ride.groups)
-      if (g.on && !g.done) m.push({ x: g.x, y: g.y, col: '#bff4ff', label: 'SURVIVORS' }); // under attack below you
   {
     const c = drumMark(); // the wrecks across the road, and the drum that blows them off it: shoot it
     if (c) m.push({ x: c.x, y: c.y, col: '#ff9a4a', label: 'SHOOT THE FUEL DRUM', ring: 34 });
@@ -542,7 +496,7 @@ export function drawMarkersUI(toS) {
       ui.fillText(lb, x, y - R0 - 15 * k);
     }
   } // the car rig picked and a car in reach: which car it goes on, and the key
-  const gunR = GS.evac && GS.evac.ride ? GS.evac.ride : riding() && GS.P.ride ? GS.truck.ride : null; // (down off the truck on foot: your own gun, no heat)
+  const gunR = riding() && GS.P.ride ? GS.truck.ride : null; // (down off the truck on foot: your own gun, no heat)
   if (gunR && GS.state === 'play') {
     const r = gunR,
       k = TS(),

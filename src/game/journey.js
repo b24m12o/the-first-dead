@@ -14,7 +14,6 @@ import { $ } from '../core/errors.js';
 import { TAU, angDiff, clamp, d2, damp, lerp, pick, rand } from '../core/util.js';
 import { GARAGE, MH, MW, ROAD, RY, TILE, WH, WW, cars, fires, grid, isWall, lamps, ttype } from '../world/map.js';
 import { breakTile, standable } from '../world/physics.js';
-import { GUN_HEAT } from './evac-ride.js';
 import { pullField, pullTo } from './gadgets.js';
 import { ZOOM, addLight, viewH, viewW } from '../render/sprites.js';
 import { CLING, RIG_NOSE, rigNose } from './truck-dims.js';
@@ -2114,7 +2113,10 @@ export function rollOut(dt) {
   P.y = T.y - Math.sin(T.a) * 30;
   setTruckGun(T, P, 1, dt);
 }
-// the gun on the truck's roof: where you aim, while you hold it, until it overheats
+// the gun on the truck's roof: where you aim, while you hold it, until it overheats. Its heat: about seven seconds of fire
+// from cold before it locks up for 1.8 s; let go and it cools slowly (about four and a half seconds from hot), so you can
+// fire about three fifths of the time without it locking: bursts, with real breaks between
+const GUN_HEAT = { cool: 0.22, lock: 1.8, after: 0.35 };
 function mountedGun(r, P, dt) {
   r.cd -= dt;
   if (r.over > 0) {
@@ -2127,7 +2129,7 @@ function mountedGun(r, P, dt) {
   } else if (!mouse.down) r.heat = Math.max(0, r.heat - dt * GUN_HEAT.cool);
   if (!mouse.down || r.over > 0 || r.cd > 0 || r.t < 1.2) return;
   r.cd = Math.max(r.cd, -1 / 60) + 0.08;
-  r.heat += 0.0115; // the same budget as the door gun: about seven seconds from cold (evac-ride.js GUN_HEAT)
+  r.heat += 0.0115; // about seven seconds from cold (GUN_HEAT)
   shake(0.025);
   const c = Math.cos(P.aimA),
     s = Math.sin(P.aimA),
