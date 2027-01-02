@@ -86,14 +86,15 @@ import { dropCarried, sporeBurst } from '../actors/specials.js';
 import { turnedDown } from '../actors/turned.js';
 import { climbFall } from '../actors/climb.js';
 import { bark, heroSay, nearestUp } from '../audio/barks.js';
-import { OVER, PLUG, abomHard, abomTakes, boxKept, boxTold, boxWent } from '../actors/plug.js';
+import { OVER, PLUG, abomHard, abomKnown, abomTakes, boxKept, boxTold, boxWent } from '../actors/plug.js';
+import { heaving, huntTakes, throatHit } from '../actors/abom-moves.js';
 import { STUCK, caught, rkHard, rkTakes } from '../actors/stuck.js';
 import { DRIP, pzHard, pzTakes } from '../actors/drip.js';
 GS.HITB = null; // the player's bullet being resolved right now (gun family for boss armour)
 const CHOKE_W = { hunter: 4, lever: 3, pistol: 1.6 }; // so every gun can choke Patient Zero in a 1.3 s inhale
 const BOSS_DEF = {
   // grounded counters: what the armour is, what gets through it
-  abom: { front: 0.55, back: 1.6, fire: 1.5, crack: 160 }, // chitin plates in front; buckshot up close cracks them; soft belly behind; it burns
+  abom: { front: 0.55, back: 1.6, bare: 1.1, fire: 1.5, crack: 160 }, // chitin plates in front; buckshot up close cracks them; soft belly behind; it burns. bare: its throat, and its tail (abom-moves.js)
   roadkill: { front: 0.5, back: 1.6, ap: 0.75 }, // the STOP sign stops pistol rounds and buckshot; rifle rounds punch through it
   grave: { front: 0.6, back: 1.4 }, // the spade held across the body guards the front: get round to the lantern side or behind
   chief: { front: 0.45, back: 1.6, rifle: 0.8, buck: 0.35, torn: 0.75, burn: 0.08, wet: 0.8 }, // turnout gear in front; rifles cut through better; the air tank behind. Burning, it turns nearly everything (burn); hosed down, it's cracked (wet)
@@ -145,7 +146,7 @@ function bossDefense(e, dmg, src, hx, hy, lamp) {
     if (e.stunT > 0 && bt === 'roadkill') dmg *= 1.15;
   } // an opening: armour is down, and its back is wide open
   else if (gun) {
-    let fr = D.front;
+    let fr = e.live ? 1 : D.front;
     if (bt === 'chief' && e.tankGone) fr = D.torn;
     if (bt === 'chief' && chiefOut(e)) fr = D.wet;
     if (bt === 'roadkill' && !e.sign) fr = 1;
@@ -218,13 +219,23 @@ function bossDefense(e, dmg, src, hx, hy, lamp) {
     dmg *= PLUG.soft;
     crit = true;
     armor = false;
-    tag = ['Soft belly', '#ffcf3a'];
+    tag = null;
+  } else if (gun && abomHard(e) && ((heaving(e) && df < 0.8) || (back && e.hoseR > 0.5))) {
+    // down its throat as it heaves, or into its tail as it hoses
+    dmg *= D.bare / (back ? D.back : D.front);
+    crit = true;
+    armor = false;
+    tag = null;
+    if (!back) throatHit(e, dmg);
   } else if (abomHard(e)) {
     dmg *= PLUG.hard;
     armor = true;
     crit = false;
-    tag = [e.plug && e.plug.on ? 'Shoot the power box, not its back' : 'Bullets bounce off its back', '#9aa4ae'];
-  } // (its belly, once it's been thrown over; its plates till then: plug.js)
+    tag = abomKnown() ? null : ['Bullets bounce off its plates', '#9aa4ae'];
+  } else if (e.live) {
+    dmg = huntTakes(e, dmg);
+    tag = null;
+  } // (its belly, once it's been thrown over, and all of it then; its plates till then: plug.js)
   if (rkHard(e)) {
     dmg *= e.chase ? STUCK.road : STUCK.hard;
     armor = true;
@@ -446,7 +457,14 @@ export function hurtEnemy(e, dmg, crit, kx, ky, kb = 1, src = 'bolt', hx, hy) {
     e.rvy = (e.rvy || 0) + (ky / kl) * 46 * GK * hk; // a hit rocks the upper body back on its legs (a spring: queen.js)
     e.twv = (e.twv || 0) + Math.sign(Math.sin(angDiff(e.a, Math.atan2(-ky, -kx))) || 1) * 1.4 * hk; // and twists it, round the side that was hit
     e.stg = (e.stg || 0) + dmg;
-    if (e.stg > e.maxHp * 0.05 && GS.time > (e.stgCd || 0) && !(e.stunT > 0) && !(e.spinT > 0) && STAGGERABLE[e.st]) {
+    if (
+      e.stg > e.maxHp * 0.05 &&
+      GS.time > (e.stgCd || 0) &&
+      !(e.stunT > 0) &&
+      !(e.spinT > 0) &&
+      STAGGERABLE[e.st] &&
+      e.btype !== 'abom'
+    ) {
       e.stg = 0;
       e.stgCd = GS.time + 8;
       interruptBoss(e);

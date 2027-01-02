@@ -32,6 +32,7 @@ import { FEED, feeding } from '../actors/feeding.js';
 import { SILL } from '../actors/sill.js';
 import { climbHold } from '../actors/climb.js';
 import { ZSHIRT } from './draw-enemies.js';
+import { heaving } from '../actors/abom-moves.js';
 import { abom3dOn, abomBones, abomPose, abomWhen } from './abom.js';
 // a 3D figure's heights against a pictured one's (whose shadows the lamps and the torch were tuned on): about 0.3
 const SH3 = 0.3;
@@ -642,7 +643,11 @@ void matter(int R, float px, float seed, float bl, float turn, bool bare, inout 
   if(R==56){ // bone and horn: grown in rings, pitted, stained in its hollows, worn pale at its edges
     float n1=v3(p*0.42+w), n2=v3(p*1.7+w), gr=rdg(vec3(p.x*0.75,p.y*0.16,p.z*0.3)+w+n1*0.8); c*=0.66+0.4*n1+0.22*gr; c=mix(c,c*1.55+0.04,edge*0.55);
     c=mix(c,vec3(0.12,0.05,0.035),smoothstep(0.62,0.8,n1*0.6+(1.0-gr)*0.4)*0.55); c=mix(c,vec3(0.2,0.025,0.02),smoothstep(0.66,0.74,v3(p*0.2+w*1.7)*0.75+n2*0.25)*0.7);
-    h=gr*0.22*fd(0.75,px)+(n2-0.5)*0.12*fd(1.7,px); sp=0.4; rk=0.3; return; }
+    h=gr*0.22*fd(0.75,px)+(n2-0.5)*0.12*fd(1.7,px); sp=0.4; rk=0.3;
+    if(vK.w>=2.0){ // split by the current (abom-moves.js): cracks run through it, dark at their lips, and the current's in them still
+      float k=vK.w-2.0, cr=rdg(p*0.155+vec3(n1*0.5)+w*0.7), wd=0.045*k, op=smoothstep(0.985-wd,0.995-wd*0.5,cr), lip=smoothstep(0.93-wd,0.98-wd,cr);
+      c=mix(c,vec3(0.05,0.03,0.03),lip*0.85*k); h-=lip*0.6*k; gE+=(vec3(0.12,0.3,0.95)*op+vec3(0.9,1.15,1.2)*smoothstep(0.996-wd*0.4,1.0,cr))*k*(0.35+1.1*smoothstep(0.35,0.7,v3(p*0.12+vec3(0.0,0.0,fract(vK.w*7.0)*3.0)))); }
+    return; }
 #endif
 #if LIVE
   if(uLive==1&&R>=60&&R<=62){ if(R==62){ float st=v3(vec3(p.x*2.2,p.y*3.6,p.z*1.6)+w); c*=0.7+0.55*st; h=st*0.1*fd(3.0,px); sp=0.2; } else sp=R==60?0.9:0.3; rk=0.2; return; } // the living's hair, eyes and lips
@@ -781,7 +786,11 @@ void main(){
     if(sty==3) c=mix(c,vSk*0.62*(0.8+0.4*vn(q.yz*9.0)),vM.y); }
 #endif
   // what it's made of (MATTER): its own colour worn, stained and torn, the lie of its surface, how it shines
+#if ODD
+  bl=smoothstep(0.58,0.7,fbm(vO.xz*0.16+vO.y*0.11+seed*1.7))*(vK.w>=2.0?0.55:clamp(vK.w,0.0,1.99)); // (from 2 on: the Abomination's plates, split: matter())
+#else
   bl=smoothstep(0.58,0.7,fbm(vO.xz*0.16+vO.y*0.11+seed*1.7))*clamp(vK.w,0.0,1.99); // old blood, soaked in
+#endif
 #if LIVE || GEAR
   if(vK.w>=2.0){ // the living: what has come off the dead and out of them so far tonight (bloodOn), in splashes and flecks, their front first
     float gb=vK.w-2.0, fr=smoothstep(-3.0,5.0,vO.x), hv=fbm(vO.yz*0.27+vO.x*0.19+3.7);
@@ -3130,7 +3139,9 @@ function poseAbom(e, D, o) {
   // its bile lit from inside: dimly, breathing; bright as a blow winds up; out when it's dead. Its eyes the same light
   const cue = e.cueT > 0 && !dead ? clamp(1 - e.cueT / e.cueMax, 0, 1) : 0,
     hose = e.hoseR || 0,
-    gl0 = dead ? 0.12 * Math.max(0, 1 - e.dying) : 0.16 + 0.05 * Math.sin(t * 1.8) + Math.max(cue, hose) * 0.75,
+    up = (S.up = (S.up || 0) + ((!dead && heaving(e) ? 1 : 0) - (S.up || 0)) * 0.12), // (bringing bile up)
+    gl0 = dead ? 0.12 * Math.max(0, 1 - e.dying) : 0.16 + 0.05 * Math.sin(t * 1.8) + Math.max(cue, hose, up) * 0.75,
+    crk = dead ? 0 : e.crk || 0,
     fade = dead ? clamp(((e.keep || 0.55) - e.dying) / 1.5, 0, 1) : 1,
     fls = e.flash > 0 && !dead ? 0.1 * Math.min(1, e.flash / 0.05) : 0,
     q = o + NB * 12,
@@ -3141,7 +3152,7 @@ function poseAbom(e, D, o) {
   D.set([0.6, 0.53, 0.475, 1.1], q + 12);
   D.set([0.075, 0.06, 0.05, 0], q + 16);
   D.set([1, 1, 1, 0], q + 20);
-  D.set([0, 0, 0, 0.55], q + 24);
+  D.set([0, 0, 0, crk > 0.02 ? 2 + crk * (0.86 + 0.14 * Math.sin(t * 31) * Math.sin(t * 13)) : 0.55], q + 24);
   D.set([0.8 * ey, 0.86 * ey, 0.16 * ey, ey ? gl0 / ey : 0], q + 28);
 }
 // draws it into whichever pass is running (the scene, the moon's shadows, a lamp's); false if it can't be, so its

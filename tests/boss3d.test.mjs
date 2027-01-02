@@ -25,7 +25,7 @@ export async function run(b) {
     // the lowest any joint of it has been (its hands' middles, wrists, knees, blades' points, tail, mouth)
     let low = 99, low1 = '';
     const D = new Float32Array(4096), pose = () => poseAbom(e, D, 0); // (posed as it is to be drawn, without a picture each time)
-    const quiet = () => { e.leapT = e.vlT = e.lobT = e.tailT = e.chargeT = e.k2T = 99; e.clawT = 0; e.swingCd = GS.time + 9; GS.P.hp = S.maxHp; GS.P.inv = 9; },
+    const quiet = () => { e.moveT = e.plugT = 99; e.clawT = 0; e.swingCd = GS.time + 9; GS.P.hp = S.maxHp; GS.P.inv = 9; },
       look = (n, what) => { for (let i = 0; i < n; i++) { step(1); pose(); const a = e._ab;
         for (const [w, l] of [['hand', a.hands], ['joint', a.joints], ['tail', a.tail], ['mouth', [a.mouth]]]) for (const p of l) if (p[2] < low) { low = p[2]; low1 = what + ' ' + w; } } };
     quiet(); step(30); render();
@@ -54,7 +54,7 @@ export async function run(b) {
     // off: the picture
     opt.b3d = false; out.offDraws = drawAbom3D(e); opt.b3d = true; out.onDraws = drawAbom3D(e);
     // dead: down on the street, and not through it
-    e.hp = 1; hurtEnemy(e, 50, false, 1, 0, 1, 'bolt', e.x, e.y);
+    splitOpen(e); e.ph = 2; e.hp = 1; hurtEnemy(e, 50, false, 1, 0, 1, 'bolt', e.x, e.y);
     for (let i = 0; i < 90; i++) { tickWorld(1 / 60); GS.time += 1 / 60; pose(); for (const p of [...e._ab.hands, ...e._ab.joints, ...e._ab.tail]) if (p[2] < low) { low = p[2]; low1 = 'dying'; } }
     out.deadZ = Math.round(e._ab.mid[2]); out.low = +low.toFixed(1); out.low1 = low1;
     return out;

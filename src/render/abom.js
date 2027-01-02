@@ -9,7 +9,8 @@
 import { GS } from '../core/gs.js';
 import { TAU, angDiff, clamp, lerp } from '../core/util.js';
 import { queenTail, tailUp } from '../actors/queen-tail.js';
-import { OVER, flipOf } from '../actors/plug.js';
+import { OVER, PLUG, flipOf } from '../actors/plug.js';
+import { ABOM } from '../actors/abom-moves.js';
 import { figK } from '../core/scale.js';
 
 // ---------- vectors; turns (three columns: forward, right, up); two-bone reach ----------
@@ -324,8 +325,8 @@ function poseLive(e) {
     swell = 1.06;
     cock = 1;
   } else if (act === 'volley') {
-    // it swells and draws its head back, and heaves
-    const u = sm(1 - actT / 0.4);
+    // it swells and draws its head back, its throat bare and its jaw hanging, and heaves
+    const u = sm(1.25 * (1 - actT / (K0 ? PLUG.heave : ABOM.heave)));
     z = STAND + 3 * u;
     pitch = 0.14 * u;
     bp = 0.2 * u;
@@ -333,8 +334,8 @@ function poseLive(e) {
     bw = 0.05 * Math.sin(now * 17) * u; // (gagging)
     hp = 0.34 * u;
     hy = 0.12 * Math.sin(now * 17) * u;
-    jaw = 0.1 + 0.2 * u;
-    swell = 1 + 0.11 * u;
+    jaw = 0.1 + 0.52 * u + 0.06 * Math.sin(now * 17) * u;
+    swell = 1 + 0.13 * u;
     K = 140;
   } else if (spat) {
     z = 22;
@@ -356,17 +357,6 @@ function poseLive(e) {
     jaw = 0.3;
     if (act === 'hose' && Number.isFinite(e.hoseNow)) yo = clamp(angDiff(e.a, e.hoseNow), -0.9, 0.9) * 0.4;
     K = 150;
-  } else if (act === 'lay') {
-    // straining, its hindquarters down on the street
-    const b = Math.max(0, Math.sin(now * 7.5));
-    z = 21.5;
-    pitch = 0.2 + 0.03 * Math.sin(now * 15);
-    fw = 2 - 5 * b;
-    bw = 0.1 * Math.sin(now * 3.7);
-    hp = -0.1 + 0.2 * b;
-    jaw = 0.2 + 0.4 * b;
-    swell = 1.02 + 0.05 * b;
-    cock = 0.6;
   } else if (claw > 0) {
     // down and through behind its blades
     z = 21.5;
@@ -681,7 +671,7 @@ function poseLive(e) {
       h = [48 + 9 * Math.cos(a), sd * 26, 36 + 8 * Math.sin(a)];
       b = [0.8, -0.1 * sd, -0.45 + 0.3 * Math.sin(a)];
       Kh = 600;
-    } else if (act === 'hosewind' || act === 'hose' || act === 'lay' || st === 'crouch' || e.recT > 0.25) {
+    } else if (act === 'hosewind' || act === 'hose' || st === 'crouch' || e.recT > 0.25) {
       // leant on them, points in the street
       h = [st === 'crouch' ? 46 : 49, sd * 33, 31];
       b = [0.3, 0.12 * sd, -0.94];

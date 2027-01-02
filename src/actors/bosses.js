@@ -3,12 +3,12 @@ import { delveStart, openPits, pitNear, sinkGrave } from './grave-pits.js';
 import { graveHard, pitOf } from './bury.js';
 import { CHIEF, chiefChopWall, chiefLine, chiefTick, carBetween } from './chief-moves.js';
 import { GS } from '../core/gs.js';
-import { GK, TILT, figK } from '../core/scale.js';
+import { GK } from '../core/scale.js';
 import { TAU, angDiff, clamp, d2, keepIf, lerp, rand, randi } from '../core/util.js';
 import { RK_TY } from './roadkill-moves.js';
 import { CHASE, chaseCatchUp, chaseLead, chaseTarget, truckHit } from '../game/chase.js';
 import { R } from '../render/atlas.js';
-import { MH, MW, TILE, WH, WW, cars, grid, lamps, ttype } from '../world/map.js';
+import { MH, MW, TILE, WH, WW, cars, grid, ttype } from '../world/map.js';
 import { carHere, los, solidPt } from '../world/nav.js';
 import { roofBreak, roofOver, roofShed } from '../world/roofs.js';
 import { noise, spat, thr, tone } from '../audio/audio.js';
@@ -19,7 +19,6 @@ import { spawnPoint } from '../game/waves.js';
 import { bleed, chips, decal, dent, distort, dust, floatText, part, ring, shake, sparks } from '../render/effects.js';
 import { crushCrystals, hurtPlayer } from '../game/combat.js';
 import { bossSlam, toWorld } from './projectiles.js';
-import { queenTail, tailUp } from './queen-tail.js';
 import { BILE, BLOOD } from '../render/draw-enemies.js';
 import { hsh } from '../render/blocks.js';
 import { damageCar, ember, firePool, smoke } from '../world/fire.js';
@@ -28,8 +27,8 @@ import { chiefOut, inJet } from '../game/hose.js';
 import { crewCall } from '../game/engine4.js';
 import { radarTile } from '../ui/radar.js';
 import { dropAll, signFalls } from '../world/dropped.js';
-import { abomHard, goPlug, plugHint, sitDown } from './plug.js';
-import { aheadOf } from './queen.js';
+import { sitDown } from './plug.js';
+import { HUNT, leapt } from './abom-moves.js';
 import { dripHint, pzHard } from './drip.js';
 import { STUCK, baitCar, rkHard, stickIn } from './stuck.js';
 GS.curBoss = null;
@@ -187,8 +186,6 @@ export function bossDeathSfx(e) {
   } // the clicking slows and stops
 }
 // its reach at the old size of things, brought to life size (core/scale.js)
-// the Abomination's bile: gobs the size of the thing that hacks them up, a metre across, not a man's spit
-const GLOB = 6.3;
 export function bossWarn(o) {
   for (const k of ['r', 'len', 'w']) if (o[k] !== undefined) o = { ...o, [k]: o[k] * GK };
   GS.warns.push(Object.assign({ t: 0, k: 'slam', owner: GS.curBoss }, o));
@@ -205,7 +202,6 @@ const BOSS_HINT = {
 };
 export function bossHint(e) {
   // the hint follows the fight: once the sign, the lantern or the tank is gone, it says what to do next
-  if (e.btype === 'abom') return plugHint(e);
   if (e.st === 'stuck')
     return e.chase ? 'Stuck in the car · he runs it down' : 'Stuck in the car · pour it on before it gets out';
   if (e.chase) return 'Shoot down what it throws · when it blocks the road, shoot the parked car beside it';
@@ -334,7 +330,6 @@ export function interruptBoss(e) {
   e.gs2 = false;
   e.gfan = false;
   e.ps2 = false;
-  e.lc = 0;
   e.rc = 0;
   e.stuckT = 0;
   e.spin = 0;
@@ -407,19 +402,6 @@ function ruptureTank(e) {
   }
   showStreak('The air tank blew up', 'His armour is gone · shoot now');
 }
-// the Abomination's reach: it leaps for you from as far off as you can see it (leapR), and from past where its bile
-// fan and its tail reach (volleyR) it lobs bile sacs that come down on you and burn there (lobR, lobEvery, lobN by
-// phase); it scuttles at you faster when you keep off (far, farSp). At the old size of things (core/scale.js)
-export const ABOM = {
-  leapR: 1150,
-  volleyR: 760,
-  volleyLife: 2.0,
-  lobR: [560, 1700],
-  lobEvery: [3.4, 2.8, 2.2],
-  lobN: [2, 3, 4],
-  far: 600,
-  farSp: 1.7,
-};
 // the Gravekeeper kept off: in his first part he throws headstones at range (throwR, every throwEvery by phase), he
 // strides after you faster (far, farSp: still slower than you), and he rings for the dead (the knell: past knellR,
 // every knellEvery by phase, knellN of the graves nearest you open, knellLead after the ground cracks over them,
@@ -455,201 +437,6 @@ function knellGraves(n) {
   return out.sort((a, b) => a.d - b.d).slice(0, n);
 }
 export const WIND_ST = new Set(['act', 'crouch', 'rear', 'brace', 'gslam', 'chop', 'inhale', 'pswing']);
-// sacs of bile heaved up over whatever's between you, to come down where you're going
-export function abomLob(e, ph) {
-  const n = ABOM.lobN[ph],
-    [hx, hy] = toWorld(e, 70, 0, e.sc || 1);
-  for (let i = 0; i < n; i++) {
-    const dur = 0.85 + Math.hypot(GS.P.x - hx, GS.P.y - hy) / 900 + i * 0.12,
-      [tx, ty] = aheadOf(dur * [1, 1.5, 0.5, 2][i], (i ? 40 : 0) * GK); // (where you'll be, and either side of it along your way)
-    GS.mortars.push({ x0: hx, y0: hy, tx, ty, t: 0, dur, x: hx, y: hy, z: 0, abom: true });
-    bossWarn({ x: tx, y: ty, r: 62, dur, k: 'bile' });
-  }
-  sfx.retch(e.x, e.y);
-  sfx.spit(e.x, e.y);
-}
-// and a fan of it, hacked up at where you're heading
-export function abomFan(e, ph) {
-  const n = 5 + ph,
-    [hx, hy] = toWorld(e, 70, 0, e.sc || 1),
-    v = 400 * GK,
-    [tx, ty] = aheadOf(Math.hypot(GS.P.x - hx, GS.P.y - hy) / v),
-    base = Math.atan2(ty - hy, tx - hx);
-  for (let i = 0; i < n; i++) {
-    const a = base + (i - (n - 1) / 2) * 0.13;
-    GS.ebullets.push({
-      k: 'acid',
-      x: hx,
-      y: hy,
-      vx: Math.cos(a) * v,
-      vy: Math.sin(a) * v,
-      r: GLOB,
-      dmg: 9 * (1 + 0.04 * GS.wave),
-      life: ABOM.volleyLife,
-      c: BILE,
-      ghost: 0.2,
-      owner: e,
-    });
-  }
-  sfx.spit(e.x, e.y);
-  sfx.retch(e.x, e.y);
-}
-export function bossAbom(dist, dt, e, lead, ph) {
-  if (e.tailLimp > 0) e.tailLimp -= dt;
-  if (e.plugT <= 0) {
-    if (abomHard(e) && goPlug(e, ph)) return; // to a power box, to feed (plug.js)
-    e.plugT = 2;
-  }
-  if (e.leapT <= 0 && dist > 130 * GK && dist < ABOM.leapR * GK) {
-    e.leapT = [7.5, 5.8, 4.4][ph] + rand(-0.6, 0.6);
-    e.st = 'crouch';
-    e.stT = 0.7;
-    e.ldur = 0.8;
-    e.busyT = 1.5 + 1.2;
-    // it jumps for the street light nearest you when there is one: the lights go out as the fight goes on
-    let [tx, ty] = lead(0.9);
-    const L = lamps
-      .filter(l => !l.down && !l.lantern && d2(l.bx, l.by, GS.P.x, GS.P.y) < (200 * GK) ** 2)
-      .sort((a, b) => d2(a.bx, a.by, GS.P.x, GS.P.y) - d2(b.bx, b.by, GS.P.x, GS.P.y))[0];
-    if (L) {
-      tx = lerp(tx, L.bx, 0.5);
-      ty = lerp(ty, L.by, 0.5);
-    }
-    e.tx = clamp(tx, 3 * TILE + 40 * GK, WW - 3 * TILE - 40 * GK);
-    e.ty = clamp(ty, 3 * TILE + 40 * GK, WH - 3 * TILE - 40 * GK);
-    bossWarn({ x: e.tx, y: e.ty, r: 150, dur: e.stT + e.ldur, k: 'dust' });
-    sfx.chitter(e.x, e.y, 0.7); // where it will land, in the colour of the dust it throws up
-    return;
-  }
-  if (ph >= 1 && e.chargeT <= 0 && e.los && dist > 160 * GK) {
-    e.chargeT = [9, 7, 5][ph];
-    e.st = 'rear';
-    e.stT = 0.75;
-    e.busyT = 0.75 + 0.95 + 1.2;
-    e.lx = Math.cos(e.face);
-    e.ly = Math.sin(e.face);
-    sfx.roar(e.x, e.y);
-    return;
-  }
-  if (ph >= 1 && e.k2T <= 0) {
-    e.k2T = [0, 10, 8][ph];
-    bossAct(
-      e,
-      'lay',
-      0.7,
-      () => {
-        // two egg sacs glued to the ground near it: shoot them before they split
-        for (let i = 0, n = 0; i < 12 && n < 2; i++) {
-          const a = rand(0, TAU),
-            d = rand(90, 170) * GK,
-            x = e.x + Math.cos(a) * d,
-            y = e.y + Math.sin(a) * d;
-          if (solidPt(x, y) || x < 3 * TILE || y < 3 * TILE || x > WW - 3 * TILE || y > WH - 3 * TILE) continue;
-          const g = makeEnemy('egg', x, y);
-          g.emerge = 1;
-          g.hatch = 6.5;
-          n++;
-          bleed(x, y, 10, 0, 0, 8, BILE, 120);
-        }
-        sfx.wet(e.x, e.y);
-        sfx.chitter(e.x, e.y, 0.4);
-      },
-      { busy: 0.6 }
-    );
-    return;
-  }
-  if ((e.lobT = (e.lobT ?? 2) - dt) <= 0 && dist > ABOM.lobR[0] * GK && dist < ABOM.lobR[1] * GK) {
-    e.lobT = ABOM.lobEvery[ph]; // kept off at range, it heaves sacs of bile up over whatever's between you, to come down where you're going
-    bossAct(
-      e,
-      'volley',
-      0.55,
-      () => {
-        abomLob(e, ph);
-      },
-      { busy: 0.4 }
-    );
-    sfx.wet(e.x, e.y);
-    return;
-  }
-  if ((e.vlT = (e.vlT ?? 2.5) - dt) <= 0 && dist > 200 * GK && dist < ABOM.volleyR * GK && e.los) {
-    e.vlT = [3.4, 2.8, 2.3][ph]; // it hacks up a fan of bile globs where you are heading: keep at range and it still reaches you
-    bossAct(
-      e,
-      'volley',
-      0.45,
-      () => {
-        abomFan(e, ph);
-      },
-      { busy: 0.35 }
-    );
-    sfx.wet(e.x, e.y);
-    return;
-  }
-  if (e.tailT <= 0 && dist < 560 * GK && !(e.tailLimp > 0)) {
-    e.tailT = [5.2, 4.3, 3.5][ph];
-    const base = Math.atan2(GS.P.y - e.y, GS.P.x - e.x); // the acid hose: the tail rears over its back, gurgles, then hoses a sweeping arc of acid across the ground
-    bossAct(
-      e,
-      'hosewind',
-      0.6,
-      () => {
-        e.hoseA0 = base;
-        e.hoseDir = Math.random() < 0.5 ? -1 : 1;
-        e.hoseN = 0;
-        bossAct(e, 'hose', ph >= 1 ? 2.2 : 1.3, null, {
-          busy: 0.8,
-          rec: 0.9,
-          tick: dt2 => {
-            const total = ph >= 1 ? 2.2 : 1.3,
-              k = 1 - e.stT / total,
-              sweep = ph >= 1 ? Math.sin(k * Math.PI * 2) : k * 2 - 1,
-              a = e.hoseA0 + sweep * 0.8 * e.hoseDir;
-            e.hoseNow = a;
-            e.hoseAcc = (e.hoseAcc || 0) + dt2;
-            e.hoseA0 += clamp(angDiff(e.hoseA0, Math.atan2(GS.P.y - e.y, GS.P.x - e.x)), -0.7 * dt2, 0.7 * dt2);
-            const hd = Math.hypot(GS.P.x - e.x, GS.P.y - e.y);
-            const tpp = queenTail(e),
-              tip = tpp[tpp.length - 1],
-              [mx0, my0] = toWorld(e, tip[0], tip[1], e.sc || 1);
-            while (e.hoseAcc > 0.03) {
-              e.hoseAcc -= 0.03;
-              e.hoseN++;
-              // out of the tail's mouth, reared over its back: from where that's seen, up the screen by its height, for
-              // the street that way
-              const up = (24 + tailUp(6) / 2) * 2 * figK(e) * (e.sc || 1) * TILT,
-                [sx, sy] = [mx0 + Math.cos(a) * 12 * GK, my0 + Math.sin(a) * 12 * GK - up],
-                v = (430 + 22 * Math.sin(e.hoseN * 0.55)) * GK, // (it wavers as a hose does; at random, each gout its own way, the stream was a zigzag)
-                aim = Math.max(hd, 260 * GK),
-                aa =
-                  Math.atan2(e.y + Math.sin(a) * aim - sy, e.x + Math.cos(a) * aim - sx) +
-                  0.03 * Math.sin(e.hoseN * 0.8 + 1);
-              GS.ebullets.push({
-                k: 'acid',
-                x: sx,
-                y: sy,
-                vx: Math.cos(aa) * v,
-                vy: Math.sin(aa) * v,
-                r: GLOB * 0.85,
-                dmg: 10 * (1 + 0.04 * GS.wave),
-                life: clamp((hd + rand(30, 110)) / v, 0.5, 1.45),
-                c: BILE,
-                ghost: 0.3,
-                pool: e.hoseN % 5 === 0,
-                hose: 1,
-              });
-            }
-            if (Math.random() < 0.3) sfx.spit(e.x, e.y);
-          },
-        });
-      },
-      { busy: 0.2 }
-    );
-    sfx.retch(e.x, e.y);
-    return;
-  }
-  return;
-}
 // ================= ROADKILL ON THE ROAD: after the truck (chase.js) =================
 // It runs behind the truck (closer the more it's hurt), and when the truck slows for a corner or a roadblock it
 // closes in and brings its sign down on it. Running, it throws the sign at it and tears another off the verge, and
@@ -1539,7 +1326,7 @@ export function bossCharge(G, bt, dt, e, ph) {
     (e.x > WW - 3 * TILE - e.r && e.lx > 0) ||
     (e.y < 3 * TILE + e.r && e.ly < 0) ||
     (e.y > WH - 3 * TILE - e.r && e.ly > 0); // only running out of the map ends it, not starting near the edge
-  if (e.stT <= 0 && !edge && (e.rc || 0) < (bt === 'roadkill' ? ph : ph - 1) && e.los) {
+  if (e.stT <= 0 && !edge && bt === 'roadkill' && (e.rc || 0) < ph && e.los) {
     e.rc = (e.rc || 0) + 1;
     const a = Math.atan2(GS.P.y - e.y, GS.P.x - e.x);
     e.st = 'rear';
@@ -1558,7 +1345,7 @@ export function bossCharge(G, bt, dt, e, ph) {
     e.rc = 0;
     e.st = 'move';
     shake(0.3);
-    e.recT = 1.2;
+    e.recT = e.live ? HUNT.land : 1.2;
     e.turnT = 0.8;
     if (edge && bt === 'roadkill') {
       e.stunT = 1.2;
@@ -1614,47 +1401,10 @@ export function bossLeap(dist, dt, e, ph) {
     e.vx = e.vy = e.tvx = e.tvy = 0;
     bossSlam(e);
     if (e.plug) {
-      e.lc = 0;
       return sitDown(e);
     } // (down by the power box it was after: plug.js)
-    e.recT = 1.2;
-    {
-      const n = 14 + ph * 3,
-        off = rand(0, TAU);
-      for (let i = 0; i < n; i++) {
-        const a = off + ((i + rand(-0.24, 0.24)) / n) * TAU, // (thrown, not dealt out: no two gaps alike)
-          v = 290 * GK * rand(0.86, 1.08),
-          r0 = rand(48, 66) * GK;
-        GS.ebullets.push({
-          k: 'acid',
-          x: e.x + Math.cos(a) * r0,
-          y: e.y + Math.sin(a) * r0,
-          vx: Math.cos(a) * v,
-          vy: Math.sin(a) * v,
-          r: GLOB,
-          dmg: 9 * (1 + 0.04 * GS.wave),
-          life: 0.85,
-          c: BILE,
-          ghost: 0.25,
-          owner: e,
-        });
-      }
-      sfx.wet(e.x, e.y);
-    } // the landing bursts the sacs under it: a ring of bile runs out across the road, with gaps to slip through
-    if ((e.lc || 0) < ph && dist < 800 * GK) {
-      e.lc = (e.lc || 0) + 1;
-      e.recT = 0;
-      const [tx, ty] = [GS.P.x + GS.P.vx * 0.3, GS.P.y + GS.P.vy * 0.3];
-      e.tx = clamp(tx, 3 * TILE + 40 * GK, WW - 3 * TILE - 40 * GK);
-      e.ty = clamp(ty, 3 * TILE + 40 * GK, WH - 3 * TILE - 40 * GK);
-      e.st = 'crouch';
-      e.stT = 0.5;
-      e.ldur = 0.75;
-      e.busyT = 0.5 + 0.75 + 1.2;
-      bossWarn({ x: e.tx, y: e.ty, r: 150, dur: e.stT + e.ldur, k: 'dust', owner: e });
-      sfx.chitter(e.x, e.y, 0.7);
-    } else e.lc = 0;
-  } // hurt, it jumps again before you have settled
+    leapt(e);
+  }
   return;
 }
 export function bossChop(dt, e, ph) {

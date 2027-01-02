@@ -25,10 +25,8 @@ import { bleed, chips, dust, part, ring, shake } from '../render/effects.js';
 import { crushCrystals, hurtPlayer } from '../game/combat.js';
 import { toWorld } from './projectiles.js';
 import {
-  ABOM,
   GRAVE,
   WIND_ST,
-  bossAbom,
   bossCharge,
   bossChief,
   bossChop,
@@ -55,7 +53,8 @@ import { JETW, inJet } from '../game/hose.js';
 import { pitOnWay, pitStep, tickDelve, tickPit } from './grave-pits.js';
 import { tickBuried } from './bury.js';
 import { tickLantern } from './lantern.js';
-import { OVER, PLUG, plugged, tickDrink, tickOver } from './plug.js';
+import { OVER, plugged, tickDrink, tickOver } from './plug.js';
+import { ABOM, abomTick, bossAbom, huntPace } from './abom-moves.js';
 import { onMag, tickOnMag } from './drip.js';
 import { DOWNED, caught, tickDowned, tickHook, tickStuck } from './stuck.js';
 import { roundTruck } from '../game/rundown.js';
@@ -75,12 +74,15 @@ export function updateQueen(e, dt, ux, uy, dist) {
   crushCrystals(e.x, e.y, e.r * 0.8);
   const hpr = e.hp / e.maxHp,
     bt = e.btype,
-    ph = Math.max(hpr > 0.66 ? 0 : hpr > 0.33 ? 1 : 2, bt === 'abom' ? (e.ph ?? 0) : 0), // (the Abomination has some of its strength back off a power box, but isn't the less frenzied)
+    ph =
+      e.st === 'leap' && e.ph >= 0
+        ? e.ph
+        : Math.max(hpr > 0.66 ? 0 : hpr > 0.33 ? 1 : 2, bt === 'abom' ? (e.ph ?? 0) : 0), // (the Abomination has some of its strength back off a power box, but isn't the less frenzied; and in the air it comes down first: turned there, it was on the street from one frame to the next)
     G = e.giant;
   if (ph !== e.ph) {
     if (e.ph >= 0) {
-      if (!(bt === 'pz' && ph === 2 && GS.mag))
-        // (there what it does with its stand is the news: boss-flow.js pzChange)
+      if (bt !== 'abom' && !(bt === 'pz' && ph === 2 && GS.mag))
+        // (there what it does with its stand is the news: boss-flow.js pzChange; the Abomination's seen to be)
         banner(ph === 1 ? `${bossName()} is hurt` : `${bossName()} is frenzied`, '', true); // (no how-to in the fight)
       sfx.roar(e.x, e.y);
       shake(0.4);
@@ -91,6 +93,7 @@ export function updateQueen(e, dt, ux, uy, dist) {
         e.busyT = 1.5;
       } // (down in an open grave it stays there: grave-pits.js; or with its head in a car: stuck.js; or at its power box, or on its back: plug.js; or stuck to the scanner: drip.js)
       e.summonT = Math.max(e.summonT, 2);
+      e.live = null; // (split open, its plates knit again: abom-moves.js)
       for (const b of GS.ebullets)
         if (!b.owner || b.owner === e) {
           b.life = 0;
@@ -128,14 +131,7 @@ export function updateQueen(e, dt, ux, uy, dist) {
     e.twv = (e.twv || 0) + (-(e.tw || 0) * 110 - (e.twv || 0) * 11) * dt;
     e.tw = clamp((e.tw || 0) + e.twv * dt, -0.24, 0.24);
   }
-  // the Abomination's tail, up over its back to hose and down again (here, every frame: asked only while it wasn't busy, it
-  // never came up, and the acid came out of a tail lying on the street behind it)
-  if (bt === 'abom') {
-    if (!plugged(e) && e.emerge >= 1 && GS.state !== 'cine') e.plugT = (e.plugT ?? PLUG.first) - dt; // (hungrier all the while: plug.js)
-    e.hoseR =
-      (e.hoseR || 0) +
-      ((e.st === 'act' && (e.act === 'hosewind' || e.act === 'hose') ? 1 : 0) - (e.hoseR || 0)) * Math.min(1, dt * 7);
-  }
+  if (bt === 'abom') abomTick(e, dt); // (its tail, its throat, the current in it: every frame, busy or not)
   if (e.st !== e.stWas) {
     e.stWas = e.st;
     e.stAge = 0;
@@ -224,7 +220,7 @@ export function updateQueen(e, dt, ux, uy, dist) {
   if (e.st === 'stuck') return tickStuck(e, dt, ph);
   if (DOWNED[e.st]) return tickDowned(e, dt);
   if (e.st === 'drink') return tickDrink(e, dt, ph, dist); // at a power box (plug.js)
-  if (OVER[e.st]) return tickOver(e, dt, ph); // thrown on its back by it
+  if (OVER[e.st]) return tickOver(e, dt); // thrown on its back by it
   if (onMag(e)) return tickOnMag(e, dt, ph); // stuck to the scanner by his stand (drip.js)
   if (e.spinT > 0) {
     e.spinT -= dt;
@@ -561,6 +557,7 @@ export function updateQueen(e, dt, ux, uy, dist) {
   else e.farT = 0;
   e.tvx = (ux * k - uy * side) * e.sp * spMul * slow * hurry;
   e.tvy = (uy * k + ux * side) * e.sp * spMul * slow * hurry;
+  if (e.live) huntPace(e, ux, uy, dist, ph); // (straight at you)
   if (e.emerge < 1) return;
   e.stuckT = Math.max(0, (e.stuckT || 0) - dt);
   closeSwing(e, dist);
@@ -613,7 +610,7 @@ export function closeSwing(e, dist) {
         } else {
           const [cx, cy] = toWorld(e, bt === 'roadkill' ? 120 : 130, 0);
           ring(cx, cy, 10, 90, 0.25, [2.2, 0.5, 0.4], 0.9);
-          if (hitsP(cx, cy, swingR)) hurtPlayer(e.dmg * 1.1, e.x, e.y);
+          if (hitsP(cx, cy, swingR)) hurtPlayer(e.dmg * (bt === 'abom' ? ABOM.cut : 1.1), e.x, e.y);
         }
         sfx.crunch(e.x, e.y);
         shake(0.2);
