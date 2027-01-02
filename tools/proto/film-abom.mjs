@@ -19,8 +19,7 @@ const OUT = process.argv[2],
   [W, H] = arg('--size', '960x720').split('x').map(Number);
 // what it does: seconds, how far off you are (d), whether it's hurt enough for all it can do (hurt), how it starts, and
 // what's done each step (e: it)
-const still =
-    'e.leapT = e.vlT = e.lobT = e.tailT = e.chargeT = e.k2T = 99; e.clawT = Math.min(e.clawT, 0); e.swingCd = GS.time + 9;',
+const still = 'e.plugT = e.moveT = 99; e.clawT = Math.min(e.clawT, 0); e.swingCd = GS.time + 9;',
   SCENES = {
     entrance: { secs: 7 },
     idle: { secs: 2, step: still + ' e.busyT = 1; e.sp = 0;' },
@@ -41,35 +40,28 @@ const still =
     volley: {
       secs: 2,
       d: 170,
-      step: 'e.leapT = e.lobT = e.tailT = e.chargeT = e.k2T = 99; e.swingCd = GS.time + 9;',
-      start: 'e.vlT = 0; e.busyT = 0;',
+      step: 'e.plugT = e.moveT = 99; e.swingCd = GS.time + 9;',
+      start: "e.busyT = 0; __do(e, 'spit');",
     },
     hose: {
       secs: 3,
       d: 150,
-      step: 'e.leapT = e.lobT = e.vlT = e.chargeT = e.k2T = 99; e.swingCd = GS.time + 9;',
+      step: 'e.plugT = e.moveT = 99; e.swingCd = GS.time + 9;',
       hurt: 1,
-      start: 'e.tailT = 0; e.busyT = 0;',
+      start: "e.busyT = 0; __do(e, 'hose');",
     },
     leap: {
       secs: 2.6,
       d: 240,
-      step: 'e.tailT = e.lobT = e.vlT = e.chargeT = e.k2T = 99; e.swingCd = GS.time + 9;',
-      start: 'e.leapT = 0; e.busyT = 0;',
+      step: 'e.plugT = e.moveT = 99; e.swingCd = GS.time + 9;',
+      start: "e.busyT = 0; __do(e, 'leap');",
     },
     charge: {
       secs: 2.4,
       d: 260,
-      step: 'e.tailT = e.lobT = e.vlT = e.leapT = e.k2T = 99; e.swingCd = GS.time + 9;',
+      step: 'e.plugT = e.moveT = 99; e.swingCd = GS.time + 9;',
       hurt: 1,
-      start: 'e.chargeT = 0; e.busyT = 0; e.los = true;',
-    },
-    lay: {
-      secs: 1.6,
-      d: 200,
-      step: 'e.tailT = e.lobT = e.vlT = e.leapT = e.chargeT = 99; e.swingCd = GS.time + 9;',
-      hurt: 1,
-      start: 'e.k2T = 0; e.busyT = 0;',
+      start: "e.busyT = 0; __do(e, 'charge');",
     },
     reel: { secs: 2, d: 150, step: still, start: 'e.stunT = 2;' },
     limp: { secs: 2.5, d: 220, step: still + ' e.busyT = 0; e.tailLimp = 3;' },
@@ -96,6 +88,20 @@ const still =
       start:
         "__feed(e, P); goPlug(e, 0); e.x = e.tx; e.y = e.ty; e.a = e.plug.th; sitDown(e); __sim(150); hitCrystal(e.plug.c, 50, 1, 0); __sim(160); e.ph = 2; e.hp = 1; hurtEnemy(e, 50, false, 1, 0.3, 1, 'bolt', e.x, e.y); window.__dead = [e.hp, e.dead, e.st];",
     },
+    // split open, and after you: you stand, then run (hunt)
+    hunt: {
+      secs: 9,
+      d: 200,
+      step: 'const a = Math.atan2(P.y - e.y, P.x - e.x), v = GS.time % 3 < 1.6 ? 1.6 : 0; for (const o of [0, 0.5, -0.5, 1, -1, 1.6, -1.6]) { const x = P.x + Math.cos(a + o) * v, y = P.y + Math.sin(a + o) * v; if (!blockPt(x + Math.cos(a + o) * 9, y + Math.sin(a + o) * 9)) { P.x = x; P.y = y; break; } }',
+      start: 'e.busyT = 0; splitOpen(e);',
+    },
+    close: { secs: 3, d: 170, step: 'e.live && (e.live.t += 0);', start: 'splitOpen(e); e.live.t = 99; e.busyT = 0;' },
+    choke: {
+      secs: 2.5,
+      d: 170,
+      step: still + " if (e.act === 'volley' && e.stT < 0.35) e.throat = 1e9;",
+      start: "e.busyT = 0; __do(e, 'spit');",
+    },
     die: { secs: 3, d: 150, start: "e.hp = 1; hurtEnemy(e, 50, false, 1, 0.3, 1, 'bolt', e.x, e.y);" },
   };
 const b = await browser();
@@ -115,6 +121,7 @@ try {
     // by a power box with room round it, you off to one side of it
     window.__feed = (e, P) => { const L = crystals.filter(c => c.alive && c.hue !== 2), n = c => { let k = 0; for (let a = 0; a < 6.28; a += 0.26) if (!blockPt(c.x + Math.cos(a) * 90, c.y + Math.sin(a) * 90)) k++; return k; };
       const c = L.sort((a, b) => n(b) - n(a))[0]; P.x = c.x + 130; P.y = c.y + 90; e.x = c.x + 260; e.y = c.y - 60; e.p3 = null; };
+    window.__do = (e, k) => { e.los = true; ABOM_MOVES[k].go(e, e.ph || 0, t => [GS.P.x, GS.P.y]); };
     for (let i = 0; i < 400 && GS.state !== 'cine'; i++) __sim(1);
     return 1; })()`);
   let first = true;
