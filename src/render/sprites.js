@@ -134,6 +134,15 @@ let sIBO;
 let bAdd;
 let SHX, SHY, SHH;
 export let SUNV; // the way the moon's shadows fall, for each unit of height
+const MOON = { v: [0.75, 0.95], from: [-0.48, -0.56, 0.68] }, // over your left shoulder
+  SUN = { v: [-1.75, 0.3], from: [0.84, -0.14, 0.42] }; // (just up, in the east: long shadows)
+let LIT = MOON;
+// the end: the sun's light, not the moon's (world/weather.js, once the moon's has gone out of the sky)
+export function sunLit(on) {
+  LIT = on ? SUN : MOON;
+  SUNV = LIT.v;
+}
+export const lightFrom = () => LIT.from;
 // everything drawn from here on scaled about (x, y) by k (1: as drawn): a figure painted at the pictures' size, drawn at
 // its true size in the world
 let PK = 1,
@@ -657,7 +666,7 @@ export function init() {
   GS.gR = 1;
   GS.gG = 1;
   GS.gB = 1;
-  SUNV = [0.75, 0.95];
+  sunLit(false);
   CX = [-1, 1, 1, -1];
   CY = [-1, -1, 1, 1];
   MAXL = 128;

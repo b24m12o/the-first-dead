@@ -25,7 +25,7 @@ import { RADIO, radio, radioVoice, storyEnd } from '../audio/radio.js';
 import { bossLogHtml } from './boss-flow.js';
 import { planHorde } from './horde.js';
 import { flow, solidPt } from '../world/nav.js';
-import { rideTick, startRide } from './evac-ride.js';
+import { cabIn, doorAt, endScene, gettingIn } from './evac-ride.js';
 import { lvBank } from './upgrades.js';
 export function startEvac() {
   const lz = GS.RUN.lz,
@@ -72,13 +72,15 @@ export function startEvac() {
       'Hawk'
     );
 }
+export const BOARD = 95; // how near the foot of its door you have to be to get in
 const EVAC_ORB = 340,
   EVAC_IN = 6,
-  EVAC_DOWN = 7;
+  EVAC_DOWN = 7,
+  SQUARE = { t: 4.8, k: 1.6, max: 1.1 }; // coming down, from so long before it's on its wheels, it swings its nose round to the east: its door is to you then, and it's the way it goes
 // a hot landing zone: the pilot won't set down into a crowd. Coming down, with HOT.n of the dead in the ring, the
 // chopper pulls up and goes round again (a lap: HOT.lap s more), climbing back out over HOT.up s; twice at most, then
 // it lands on whatever is in it. The searchlight (SEARCH) is the pilot's: it sweeps the ground round the landing zone
-export const HOT = { r: 95, n: 8, max: 2, lap: 13, up: 4 };
+export const HOT = { r: 190, n: 12, max: 2, lap: 13, up: 4 };
 export const SEARCH = { r: 150, slew: 2.2, aim: 5 };
 export const lzCrowd = e => {
   let n = 0;
@@ -96,10 +98,7 @@ export const lzCrowd = e => {
 export function updateEvac(dt) {
   const e = GS.evac;
   e.t += dt;
-  if (e.ride) {
-    if (GS.state === 'play' && rideTick(e, dt)) winRun();
-    return;
-  } // aboard: the ride out (see evac-ride.js)
+  if (e.ride) return; // (you're in it: evac-ride.js has it from here)
   // the flight: in from the edge of the map, a slow orbit over the landing zone, then a spiral down onto the smoke
   const px = e.hx,
     py = e.hy,
@@ -164,7 +163,8 @@ export function updateEvac(dt) {
     e.slx += (tx - e.slx) * damp(k, dt);
     e.sly += (ty - e.sly) * damp(k, dt);
   } // the searchlight
-  if (e.t < e.land) {
+  if (e.t > e.land - SQUARE.t) e.ha += clamp(angDiff(e.ha, 0) * SQUARE.k, -SQUARE.max, SQUARE.max) * dt;
+  else {
     const mx = e.hx - px,
       my = e.hy - py;
     if (mx * mx + my * my > 0.01) e.ha += angDiff(e.ha, Math.atan2(my, mx)) * damp(3, dt);
@@ -240,14 +240,17 @@ export function updateEvac(dt) {
       banner('It has landed', 'Get in the helicopter', false);
       shake(0.15);
     }
-    const pd = d2(GS.P.x, GS.P.y, e.x, e.y);
-    if (pd < (80 * GK) ** 2) {
+    cabIn(e, dt);
+    const [dx, dy] = doorAt(e),
+      pd = d2(GS.P.x, GS.P.y, dx, dy);
+    if (pd < (BOARD * GK) ** 2) {
       e.hold += dt;
       e.outT = 0;
       const late = GS.buddies.find(b => !(b.down > 0) && d2(b.x, b.y, e.x, e.y) < (500 * GK) ** 2);
-      if (late && e.hold >= 2.4 && (e.waitT = (e.waitT || 0) + dt) < 8) e.hold = 2.4; // the pilot holds for a teammate on the way
-      e.waiting = late && e.hold >= 2.4 && e.waitT < 8 ? late.nm : null;
-      if (e.hold >= 2.5) GS.RUN.practice ? winRun() : startRide(e);
+      const wait = e.hold >= 2.4 && (gettingIn(e) || (late && (e.waitT = (e.waitT || 0) + dt) < 10)); // the pilot holds for a teammate on the way
+      if (wait) e.hold = 2.4;
+      e.waiting = wait && late ? late.nm : null;
+      if (e.hold >= 2.5) GS.RUN.practice ? winRun() : endScene(e, winRun);
     } else if ((e.outT = (e.outT || 0) + dt) > 1.2 || pd > (150 * GK) ** 2) e.hold = Math.max(0, e.hold - dt * 0.6); // shoved just outside by the horde, the count waits a moment for you to step back in; walk away and it runs down
   }
 }
@@ -297,8 +300,9 @@ export function startHeli() {
 export function heliVolume() {
   const e = GS.evac || GS.flyby;
   if (!heliNodes || !e) return;
-  const dx = e.hx - GS.P.x,
-    d = Math.hypot(dx, e.hy - GS.P.y),
+  const L = GS.ear || GS.P, // (in the last scene, from where the picture is)
+    dx = e.hx - L.x,
+    d = Math.hypot(dx, e.hy - L.y),
     near = clamp(1 - d / 1500, 0, 1),
     t = AC.currentTime,
     H = heliNodes;
@@ -318,9 +322,9 @@ export function stopHeli() {
   heliNodes = null;
 }
 function winRun() {
-  if (GS.state !== 'play') return;
-
+  if (GS.state === 'won') return;
   GS.state = 'won';
+  stopHeli();
   clearSave(); // the evac made: the run is done
   GS.evac.hold = 2.5;
   sfx.level();
@@ -350,10 +354,11 @@ function winRun() {
   {
     const [who, t] = storyEnd();
     $('wRadio').innerHTML = `<b>Channel 9, ${who}, last transmission</b>“${t}”`;
-    setTimeout(() => {
-      if (GS.state === 'won') radioVoice(t, who);
-    }, 1100);
-  } /* and you hear it, over the win screen */
+    if (!(GS.evac.ride && GS.evac.ride.said))
+      setTimeout(() => {
+        if (GS.state === 'won') radioVoice(t, who);
+      }, 1100);
+  } /* and you hear it, over the win screen, if you haven't in the last scene */
   const earned = Math.round(
     (GS.kills * PAY.kill + GS.wave * PAY.night + GS.runSeeds + 200 + inf * 60) *
       (1 + 0.15 * (PK().vault || 0)) *
@@ -388,6 +393,7 @@ function winRun() {
   setTimeout(() => {
     if (GS.state === 'won') {
       $('won').hidden = false;
+      $('fade').classList.remove('on');
       $('wonMenuBtn').focus({ preventScroll: true });
     }
   }, 1400);

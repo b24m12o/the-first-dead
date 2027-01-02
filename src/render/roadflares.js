@@ -14,19 +14,19 @@ import { WINDX } from '../world/physics.js';
 import { R } from './atlas.js';
 import { addLight, lineQ, quad, setH } from './sprites.js';
 import { part } from './effects.js';
+import { HOT } from '../game/evac.js';
 import { drawGear } from './gear3d.js';
 import { THROW_AT, flyK, inHand, thrownAt } from './draw-player.js';
 
-const LZ_N = 9, // round the landing zone
-  LZ_R = 80; // ... as far out as you have to be in to climb aboard (evac.js)
+const LZ_A = [32, 70, 110, 148, 212, 250, 290, 328]; // round the landing zone, in degrees: clear of the helicopter's wheels and its nose (evac.js HOT.r: as far out as the dead are counted)
 // where they lie, each with the way it points and how it burns (settled once, from where it is: it stays put)
 function layLz(e) {
-  return Array.from({ length: LZ_N }, (_, i) => {
-    const a = ((i + 0.5) / LZ_N) * TAU,
+  return LZ_A.map((d, i) => {
+    const a = (d / 360) * TAU,
       w = Math.sin(i * 12.9898 + e.x) * 0.5;
     return {
-      x: e.x + Math.cos(a) * LZ_R * GK,
-      y: e.y + Math.sin(a) * LZ_R * GK,
+      x: e.x + Math.cos(a) * HOT.r * GK,
+      y: e.y + Math.sin(a) * HOT.r * GK,
       a: a * 3 + w * 4,
       ph: i * 1.7,
       lit: i % 3 === 0,
@@ -53,7 +53,7 @@ function layRoad(m) {
 }
 function sets() {
   const o = [];
-  if (GS.evac && !GS.evac.ride) o.push(...(GS.evac.fl ??= layLz(GS.evac)));
+  if (GS.evac) o.push(...(GS.evac.fl ??= layLz(GS.evac)));
   const m = GS.state !== 'menu' && leavesOnFoot() ? roadMouth('e') : null;
   if (m)
     for (const f of (m.fl ??= layRoad(m))) {
@@ -87,7 +87,7 @@ const tip = f => [f.x + Math.cos(f.a) * 3.6, f.y + Math.sin(f.a) * 3.6 - (f.z ||
 export function flareLights() {
   for (const f of sets())
     if (f.lit && f.on !== 0) {
-      const k = burnAt(f);
+      const k = burnAt(f) * (1 - 0.9 * (GS.sunUp || 0)); // (nothing beside the sun's)
       addLight(f.x, f.y, 150, 1.05 * k, 0.2 * k, 0.13 * k);
     }
 }
@@ -110,7 +110,7 @@ export function drawRoadFlares() {
 // when the rotors come down over them
 export function tickRoadFlares(dt) {
   const e = GS.evac,
-    wash = e && !e.ride ? clamp(1 - (e.z ?? 300) / 140, 0, 1) : 0;
+    wash = e ? clamp(1 - (e.z ?? 300) / 140, 0, 1) : 0;
   for (const w of GS.warns) if (w.fl && !inHand(w.fl.g, GS.P, dt)) w.fl.g.t += dt;
   for (const f of sets()) {
     if (f.on === 0) continue;

@@ -40,7 +40,7 @@ export function sightClear(x0, y0, x1, y1) {
 }
 export function sightTick(dt) {
   // fade each zombie in or out as it comes into or leaves your line of sight
-  const on = opt.los && GS.P && GS.state !== 'menu',
+  const on = opt.los && GS.P && GS.state !== 'menu' && !(GS.evac && GS.evac.ride), // (the last scene is seen from above)
     k = Math.min(1, dt * 9);
   const upd = e => {
     if (!on || e.big || e.type === 'queen') {

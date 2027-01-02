@@ -18,6 +18,7 @@ import { showStreak } from '../ui/callouts.js';
 import { bleed, dust, floatText, pool } from '../render/effects.js';
 import { shoveEnemy } from '../game/combat.js';
 import { STOPS } from '../game/route.js';
+import { climbIn, doorAt } from '../game/evac-ride.js';
 import { HLOOK, blow } from '../render/draw-player.js';
 import { BLOOD } from '../render/draw-enemies.js';
 import { makeNoise } from '../game/noise.js';
@@ -711,23 +712,24 @@ export function budTag(s, x, y) {
   ui.fillText(t, x, y);
 } // whose bar it is
 export function budBoard(s, dt) {
-  // to the side door; aboard, they are out of the fight and fly out with you
+  // to the side door, and in (evac-ride.js); aboard, they are out of the fight and fly out with you. One at a time: the
+  // others wait to the sides of it
   const e = GS.evac,
-    gx = e.x - 34 * GK,
-    gy = e.y + 8,
+    [x, y] = doorAt(e),
+    near = b => d2(b.x, b.y, x, y),
+    i = GS.buddies.filter(b => b !== s && !(b.down > 0) && near(b) < near(s)).length,
+    gx = x + [0, -30, 30, -52][Math.min(i, 3)],
+    gy = y + [0, 9, 9, 16][Math.min(i, 3)],
     dx = gx - s.x,
     dy = gy - s.y,
-    dd = Math.hypot(dx, dy);
+    dd = Math.hypot(dx, dy) || 0.01;
   if (!s.boardSaid) {
     s.boardSaid = true;
     bark(s, 'chopper');
   }
-  if (dd < 26 * GK) {
-    const i = GS.buddies.indexOf(s);
-    if (i >= 0) GS.buddies.splice(i, 1);
+  if (!i && dd < 7 && climbIn(e, s)) {
+    GS.buddies.splice(GS.buddies.indexOf(s), 1);
     GS.RUN.aboard.push(s);
-    floatText(s.x, s.y - 40, `${s.nm || 'Backup'} is aboard`, '#8ef0b8', 15);
-    sfx.ammo();
     return true;
   }
   let ux = dx / dd,

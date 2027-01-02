@@ -15,6 +15,7 @@ import { opt } from '../core/settings.js';
 import { gl, hasCBF } from './gl.js';
 import { PICK_K, pickZ, pickup3D } from './pickups3d.js';
 import {
+  lightFrom,
   P_COMP,
   P_DOWN,
   P_FINAL,
@@ -84,7 +85,9 @@ import {
 } from './fig3d.js';
 import { occTex } from './lampocc.js';
 import { hazeCollect, hazeSrc } from '../world/physics.js';
-import { drawCasters, drawChutes, drawFlatHatches, drawFlatPits, drawHeli, heliRotor } from './draw-props.js';
+import { drawCasters, drawChutes, drawFlatHatches, drawFlatPits } from './draw-props.js';
+import { HELI_LOW, drawHeliWith, heliRotor, inHeli, withHeli } from './heli.js';
+import { drawRanger } from './draw-player.js';
 import { drawUI } from '../ui/draw-ui.js';
 import { buildVisGPU, visH, visTex, visW } from './visgpu.js';
 import { drawRoof } from './masonry.js';
@@ -800,11 +803,13 @@ export function render() {
       quad(R[r.reg], r.x, r.y - 56, 0, r.s, r.s, 1, 1, 1, r.fade, 1.6 * r.fade, 1.6 * r.fade, 1.6 * r.fade, 0);
   }
   const up = GS.evac || GS.flyby; // (flyby: the opening's, over the crossroads and gone: game/story-scenes.js)
-  if (up && up.z >= 20) {
-    const e = up;
-    setH(e.z + 60);
-    drawHeli(e);
-    heliRotor(e);
+  if (up && up.z >= HELI_LOW) {
+    setH(up.z + 60);
+    drawHeliWith(
+      up,
+      inHeli(up).map(a => (withHeli(up, a), { f: drawRanger, a }))
+    );
+    heliRotor(up);
   } // airborne: above the roofs (canopies too) and the tree crowns
   drawChutes(); // canopies are the highest thing in the sky: above lamps and roofs
   drawFlames();
@@ -1376,7 +1381,7 @@ export function render() {
   ['uAlb', 'uEmi', 'uLight', 'uNrm', 'uShadow'].forEach((n, i) => gl.uniform1i(P_COMP.u[n], i));
   gl.uniform3f(P_COMP.u.uSun, NIGHT.sun[0], NIGHT.sun[1], NIGHT.sun[2]);
   gl.uniform3f(P_COMP.u.uSky, NIGHT.sky[0], NIGHT.sky[1], NIGHT.sky[2]);
-  const Lv = [-0.48, -0.56, 0.68], // (the moon, over your left shoulder)
+  const Lv = lightFrom(), // (the moon, over your left shoulder; or the sun, at the end: sprites.js)
     ll = Math.hypot(...Lv);
   gl.uniform3f(P_COMP.u.uL, Lv[0] / ll, Lv[1] / ll, Lv[2] / ll);
   gl.uniform1f(P_COMP.u.uCav, gfxPreset().cav);

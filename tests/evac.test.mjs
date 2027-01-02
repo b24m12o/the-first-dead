@@ -1,6 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // The last landing and the way out, with two of your people: nobody gets in before it's on the ground, nothing is fired
-// from it, in the air or down, and with everybody aboard it goes, straight off, and the run ends won.
+// from it, in the air or down; they go in by its door, one at a time, and can't be walked through it; and then the last
+// scene, watched or skipped: you in last, off it goes, the sun comes up, and the run ends won, its last line said once.
 import { openGame, check } from './lib/harness.mjs';
 
 export const name = 'evac: nobody aboard before it is down, nothing fired from it, and away';
@@ -15,7 +16,7 @@ export async function run(b) {
       for (let i = 0; i < 60 * 70 && !e.down; i++) {
         GS.P.x = e.x - 200 * GK; GS.P.y = e.y; GS.queue = [];
         GS.enemies = GS.enemies.filter(z => z.lz);
-        if (GS.enemies.length < 12) { const z = makeEnemy('skitter', e.x + rand(-40, 40) * GK, e.y + rand(-40, 40) * GK); z.emerge = 1; z.lz = [z.x, z.y]; z.hp = z.max = 1e6; }
+        if (GS.enemies.length < HOT.n + 3) { const z = makeEnemy('skitter', e.x + rand(-40, 40) * GK, e.y + rand(-40, 40) * GK); z.emerge = 1; z.lz = [z.x, z.y]; z.hp = z.max = 1e6; }
         for (const z of GS.enemies) [z.x, z.y] = z.lz; // (held where they stand, in the ring)
         const n0 = e.ga?.n || 0;
         ${fr}
@@ -29,37 +30,59 @@ export async function run(b) {
     check(h.down && h.t < 60, `it never set down after its two go-arounds (${h.t} s)`);
     check(!errs.length, 'page errors: ' + errs.join(' | '));
   }
-  const { pg, errs, ev } = await openGame(b, { noFrames: true });
-  const o = await ev(`(() => { initAudio(); GS.meta.tutDone = true; begin(); GS.RUN.tut = null;
+  const out = [];
+  for (const skip of [0, 1.3]) {
+    const { pg, errs, ev } = await openGame(b, { noFrames: true });
+    const o = await ev(`(() => { initAudio(); GS.meta.tutDone = true; begin(); GS.RUN.tut = null;
     const u = UP.find(u => u.id === 'buddy'); u.apply(); u.apply();
     GS.state = 'play'; GS.queue = []; GS.enemies.length = 0; GS.wave = 15; GS.nightLive = true; GS.nightDone = false; for (let i = 0; i < 60; i++) { ${fr} }
-    startEvac(); GS.horde = null; const e = GS.evac, o = { early: 0, shots: 0, by: [] }; e.land = 14;
+    startEvac(); GS.horde = null; const e = GS.evac, o = { early: 0, shots: 0, two: 0, inside: 0 }; e.land = 14;
     const h0 = hurtEnemy; hurtEnemy = function (z, n, c, x, y, k, by) { if (by === 'gunner') o.shots++; return h0.apply(this, arguments); };
-    for (const q of GS.buddies) { q.x = e.x + 40 * GK; q.y = e.y + 30 * GK; } // (your people are at the landing zone with you: it's getting in that's under test, not their run to it)
+    for (const q of GS.buddies) { q.x = e.x + 40 * GK; q.y = e.y + 130 * GK; } // (your people are at the landing zone with you: it's getting in that's under test, not their run to it)
     const z = makeEnemy('skitter', e.x + 220, e.y); z.emerge = 1; z.hp = z.max = 1e6; z.lz = [z.x, z.y]; // (one to shoot at, held where it stands)
-    for (let i = 0; i < 60 * 40 && !e.ride; i++) { GS.P.x = e.x; GS.P.y = e.y; GS.P.inv = 9; GS.enemies = GS.enemies.filter(q => q === z); [z.x, z.y] = z.lz; GS.queue = []; ${fr}
+    for (let i = 0; i < 60 * 40 && !e.ride; i++) {
+      if (e.down) [GS.P.x, GS.P.y] = doorAt(e); else { GS.P.x = e.x; GS.P.y = e.y + 60; }
+      GS.P.inv = 9; GS.enemies = GS.enemies.filter(q => q === z); [z.x, z.y] = z.lz; GS.queue = []; ${fr}
       if (!e.down && GS.RUN.aboard.length) o.early++;
-      if (e.down && o.downZ === undefined) o.downZ = e.z;
+      if ((e.cab || []).filter(b => b.cabT < 1).length > 1) o.two++;
+      if (e.down) for (const q of GS.buddies) if (Math.abs(q.x - e.hx - 22) < 70 && Math.abs(q.y - e.hy) < 26) o.inside++;
+      if (e.down && o.downZ === undefined) { o.downZ = e.z; o.ha = Math.abs(Math.sin(e.ha)); }
       if (GS.RUN.aboard.length === 1 && o.first === undefined) o.first = +(e.t - e.land).toFixed(2); }
     if (!e.ride) return { err: 'never took off' };
-    Object.assign(o, { aboard: GS.RUN.aboard.length, top: 0, t: 0, back: 0 });
+    Object.assign(o, { aboard: GS.RUN.aboard.length, top: 0, t: 0, back: 0, far: 0, scene: GS.state, lift: 0 });
+    o.said = 0; const line = storyEnd()[1];
     let d0 = 0;
-    mouse.down = true;
-    for (let i = 0; i < 60 * 40 && GS.state === 'play'; i++) { GS.enemies = GS.enemies.filter(q => q === z); ${fr} o.t += 1 / 60; o.top = Math.max(o.top, e.z); const d = Math.hypot(e.hx - e.x, e.hy - e.y); if (d < d0 - 0.01) o.back++; d0 = d; }
-    mouse.down = false;
-    return Object.assign(o, { state: GS.state, off: Math.round(d0), txt: $('wCrew').textContent });
+    for (let i = 0; i < 60 * 40 && GS.state === 'cine'; i++) { if (${skip} && o.t > ${skip}) { cineSkip(); break; } ${fr} o.t += 1 / 60; if (GS.state !== 'cine') break; o.top = Math.max(o.top, e.z); const d = e.hx - e.x; if (d < d0 - 1) o.back++; d0 = Math.max(d0, d); o.lift = Math.max(o.lift, GS.P._lift || 0);
+      if (GS.radioCur && GS.radioCur.t === line) o.said = 1; }
+    return Object.assign(o, { state: GS.state, off: Math.round(d0), sun: GS.sunUp, hurt: GS.P.hp < S.maxHp, txt: $('wCrew').textContent, bars: document.body.classList.contains('cine') });
   })()`);
-  await pg.close();
-  check(!o.err, o.err);
-  check(!o.early && o.downZ === 0, `somebody was aboard before it was down (${o.early} frames; down at ${o.downZ} up)`);
-  check(
-    o.aboard === 2 && o.first >= 0,
-    `both your people should be in: ${o.aboard}, the first ${o.first} s after it was down`
-  );
-  check(!o.shots, `the helicopter fired ${o.shots} rounds`);
-  check(o.state === 'won', `it ended in ${o.state}`);
-  check(o.top > 200 && o.off > 400 && !o.back && o.t < 25, `it should lift off and go: ${JSON.stringify(o)}`);
-  check(/brought 2 people out/.test(o.txt) && !/door gun/i.test(o.txt), 'what the end screen says: ' + o.txt);
-  check(!errs.length, 'page errors: ' + errs.join(' | '));
+    await pg.close();
+    const at = skip ? `skipped ${skip} s in: ` : '';
+    check(!o.err, at + o.err);
+    check(
+      !o.early && o.downZ === 0,
+      `somebody was aboard before it was down (${o.early} frames; down at ${o.downZ} up)`
+    );
+    check(o.ha < 0.03, `it should stand with its door to you: ${o.ha} off`);
+    check(!o.two && !o.inside, `two at the door at once (${o.two} frames), or through its side (${o.inside})`);
+    check(
+      o.aboard === 2 && o.first >= 0,
+      `both your people should be in: ${o.aboard}, the first ${o.first} s after it was down`
+    );
+    check(!o.shots, `the helicopter fired ${o.shots} rounds`);
+    check(o.scene === 'cine' && o.state === 'won', `${at}the last scene was ${o.scene}, and it ended in ${o.state}`);
+    check(!o.bars && o.sun === 1 && !o.hurt, `${at}what it left: ${JSON.stringify(o)}`);
+    if (!skip) {
+      check(
+        o.top > 150 && o.off > 400 && !o.back && o.t > 14 && o.t < 24,
+        `it should lift off and go: ${JSON.stringify(o)}`
+      );
+      check(o.said && o.lift > 100, `you go up with it, and the radio has its say: ${JSON.stringify(o)}`);
+    }
+    check(/brought 2 people out/.test(o.txt) && !/door gun/i.test(o.txt), 'what the end screen says: ' + o.txt);
+    check(!errs.length, 'page errors: ' + errs.join(' | '));
+    out.push(o);
+  }
+  const [o] = out;
   return `the first in ${o.first} s after it was down, away in ${Math.round(o.t)} s, ${o.off} off`;
 }

@@ -181,8 +181,8 @@ export function carHere(x, y, pad = 0) {
   return null;
 }
 export const inCarPt = (x, y, pad = 0) => !!carHere(x, y, pad);
-function pushOutCar(o, r, c) {
-  const [u, v, hl, hw, ca, sa] = inCar(c, o.x, o.y);
+const pushOutCar = (o, r, c) => pushOut(o, r, inCar(c, o.x, o.y));
+function pushOut(o, r, [u, v, hl, hw, ca, sa]) {
   if (Math.abs(u) >= hl + r || Math.abs(v) >= hw + r) return false;
   let nu, nv, pen;
   if (Math.abs(u) < hl && Math.abs(v) < hw) {
@@ -250,6 +250,20 @@ export function offCar(o, r) {
   const T = GS.truck;
   if (T && !T.gone && !T.ride && !(o === GS.P && (T.climb || GS.P.ride)) && d2(o.x, o.y, T.x, T.y) < 120 ** 2)
     if (pushOutCar(o, r, T)) hit = true;
+  // and the helicopter, as it comes down and while it stands there: its cabin, and its tail (it's the last of the way down
+  // that it takes its room up over, so nobody's thrown clear of it)
+  const H = GS.evac,
+    k = H ? clamp((52 - H.z) / 40, 0, 1) : 0;
+  if (k > 0 && !(H.ride && o === GS.P) && Math.abs(o.y - H.hy) < 60) {
+    const c = Math.cos(H.ha),
+      s = Math.sin(H.ha),
+      dx = o.x - H.hx,
+      dy = o.y - H.hy,
+      u = dx * c + dy * s,
+      v = dy * c - dx * s;
+    if (pushOut(o, r, [u - 22, v, 74 * k, 30 * k, c, s]) || pushOut(o, r, [u + 120, v, 68 * k, 8 * k, c, s]))
+      hit = true;
+  }
   return hit;
 }
 // a tile between the river's banks, at the bridge: the waist-high counters in the bait shop are the same kind of tile as

@@ -4378,7 +4378,8 @@ function holdFore(p, D, o, MM) {
 export const onTruck = p =>
   !!(GS.truck && p === GS.P && (p.ride === 'truck' || (GS.truck.climb && !p.ride && (p._lad || p._climbZ > 0))));
 // (and so are the dead hanging off its sides, on the ride)
-const eyeY = p => ((p.cling && GS.truck) || onTruck(p) ? GS.truck.y : p.y);
+// (and by the helicopter, or in it: heli.js)
+const eyeY = p => ((p.cling && GS.truck) || onTruck(p) ? GS.truck.y : (p._eye ?? p.y));
 // how much blood is on you by now, 0 to 1: every blow taken and everything that came apart at arm's length leaves some
 // (stains: combat.js, blow in draw-player.js). It soaks in over a moment, and stays the night
 function bloodOn(p) {
@@ -7751,7 +7752,12 @@ export function drawHero3D(p) {
   if (!FIG.models) return false; // (the meshes come in after the title is up: the picture until then)
   // (he falls as recorded; so does one of your people, downed)
   const fell = (GS.state === 'over' ? p === GS.P : !!p.npc) && FIG.models.hero && FIG.models.hero.rest.length > 14;
-  if (!fig3dOn() || !FIG.models.hero || ((p.down > 0 || p.hp <= 0) && !fell) || (p.ride && p.ride !== 'truck'))
+  if (
+    !fig3dOn() ||
+    !FIG.models.hero ||
+    ((p.down > 0 || p.hp <= 0) && !fell) ||
+    (p.ride && p.ride !== 'truck' && p.ride !== 'heli')
+  )
     return false;
   if (p.dashT > 0 && !(FIG.models.hero.rest.length > 14)) return false; // (the roll, recorded, on the fuller skeleton)
   if (p.id === undefined) p.id = 9000 + Math.floor(Math.random() * 999);

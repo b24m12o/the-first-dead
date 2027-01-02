@@ -1,9 +1,9 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 import { GS } from '../core/gs.js';
-import { TAU, d2, lerp, rand } from '../core/util.js';
+import { TAU, clamp, d2, lerp, rand } from '../core/util.js';
 import { opt } from '../core/settings.js';
 import { ui } from '../render/gl.js';
-import { VH, VW, ZOOM, quad, setH, softly, viewH, viewW } from '../render/sprites.js';
+import { VH, VW, ZOOM, quad, setH, softly, sunLit, viewH, viewW } from '../render/sprites.js';
 import { R } from '../render/atlas.js';
 import { AC, noise } from '../audio/audio.js';
 import { ring, sparks } from '../render/effects.js';
@@ -18,6 +18,7 @@ import { NIGHT } from '../render/draw-player.js';
 export const NIGHT_DIM = 0.82;
 let NK = 1;
 export const WXV = [0, 0, 0];
+const DAWN = { grey: [0.34, 0.36, 0.45], sky: [0.5, 0.48, 0.54], sun: [1.6, 1.08, 0.66] };
 export function updateWeather(dt) {
   {
     const inRun = GS.state !== 'menu',
@@ -85,6 +86,16 @@ export function updateWeather(dt) {
   if (GS.ev === 'storm') {
     sun = sun.map(v => v * 0.85);
   }
+
+  // the last morning (game/evac-ride.js): the moon's light goes, the sky comes up, and then the sun, in the east
+  if (GS.sunUp > 0) {
+    const k = GS.sunUp,
+      a = Math.min(1, k / 0.45),
+      b = clamp((k - 0.4) / 0.6, 0, 1);
+    sky = sky.map((v, i) => lerp(lerp(v, DAWN.grey[i], a), DAWN.sky[i], b));
+    sun = k < 0.42 ? sun.map(v => v * (1 - k / 0.42)) : DAWN.sun.map(v => v * clamp((k - 0.44) / 0.56, 0, 1));
+  }
+  sunLit(GS.sunUp >= 0.42);
 
   const fl =
     GS.lightning > 0

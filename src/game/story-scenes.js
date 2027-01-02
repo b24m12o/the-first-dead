@@ -50,7 +50,7 @@ export const openingDue = () => !!GS.RUN.journey && !GS.RUN.practice && !GS.RUN.
 // convoy has to say, the dead, and yours again
 const OPEN = { up: 5.8, heli: [3.2, 8.9, 11.7, 15.2], wave: 7.45, say: 10, dead: 13, end: 17.8 },
   // where it stops, from the crossroads: up and to the left, its nose to the word, so that neither it nor you are under it
-  HOVER = { x: -104, y: -112, z: 215, a: 1.05 };
+  HOVER = { x: -104, y: -112, z: 215, a: 1.05, fore: 40 };
 // the roller's way, by the second: across the stem and down it (as onP), and how high it's carried. Down one side of the
 // stem and back, down the other; loaded again in the lid; and the last of it
 const ROLL = [[0, 0.036, 0.6, 0], [0.62, 0.036, 0.78, 0], [1.16, 0.03, 0.57, 0], [1.76, -0.036, 0.8, 0], [2.26, -0.036, 0.62, 0], [2.52, 0.12, 0.68, 1], [2.78, 0.31, 0.75, 0], [3.08, 0.31, 0.82, 0], [3.36, 0.31, 0.75, 0], [3.6, 0.17, 0.74, 1], [3.86, 0.036, 0.74, 0], [4.36, 0.036, 0.9, 0], [4.78, 0.02, 0.72, 0], [5.3, -0.036, 0.9, 0], [5.75, -0.036, 0.79, 0]]; // prettier-ignore
@@ -171,12 +171,14 @@ export function openingScene(after) {
       far = Math.max(0, 1 - (t - t0) / (t1 - t0)) ** 2.3,
       off = clamp((t - t2) / (t3 - t2), 0, 1) ** 2.2,
       hung = ease(t1 - 1, t1, t) * (1 - ease(t2, t2 + 1, t));
-    H.hx = WW / 2 + HOVER.x - 1050 * far + 1050 * off + hung * 5 * Math.sin(t * 1.3);
-    H.hy = WH / 2 + HOVER.y + 150 * far - 620 * off + hung * 4 * Math.sin(t * 1.9);
+    const cx = WW / 2 + HOVER.x - 1050 * far + 1050 * off + hung * 5 * Math.sin(t * 1.3),
+      cy = WH / 2 + HOVER.y + 150 * far - 620 * off + hung * 4 * Math.sin(t * 1.9);
     H.z = HOVER.z + 40 * far + 110 * off + hung * 5 * Math.sin(t * 1.6);
     H.ha = lerp(-0.14, HOVER.a, ease(t1 - 2.4, t1 + 0.3, t)) - (HOVER.a + 0.55) * ease(t2 - 0.4, t2 + 1.9, t);
+    H.hx = cx + HOVER.fore * Math.cos(H.ha); // (its mast, ahead of the middle of it)
+    H.hy = cy + HOVER.fore * Math.sin(H.ha);
     // its light: up the road ahead of it, along the word a letter at a time, and on you; then off with it
-    const [tx, ty] = t < t1 - 2.3 ? [Math.min(H.hx + 300, WW / 2 - 130), WH / 2 + 8] : t < t1 - 0.4 ? [WW / 2 + lerp(-95, 92, ease(t1 - 2.3, t1 - 0.6, t)), WH / 2 + 4] : t < t2 + 0.3 ? [WW / 2 + 28, WH / 2 + 2] : [H.hx + 170, H.hy - 60]; // prettier-ignore
+    const [tx, ty] = t < t1 - 2.3 ? [Math.min(cx + 300, WW / 2 - 130), WH / 2 + 8] : t < t1 - 0.4 ? [WW / 2 + lerp(-95, 92, ease(t1 - 2.3, t1 - 0.6, t)), WH / 2 + 4] : t < t2 + 0.3 ? [WW / 2 + 28, WH / 2 + 2] : [cx + 170, cy - 60]; // prettier-ignore
     lx += (tx - lx) * (1 - Math.exp(-dt * 5));
     ly += (ty - ly) * (1 - Math.exp(-dt * 5));
     const k = 1 - ease(t2 + 0.6, t2 + 2.4, t);
@@ -185,7 +187,7 @@ export function openingScene(after) {
     if (Math.random() < dt * 34 * hung) {
       const a = rand(0, 2 * Math.PI),
         r = rand(20, 120);
-      part({ k: 2, x: H.hx + 45 + Math.cos(a) * r, y: H.hy + 90 + Math.sin(a) * r * 0.7, vx: Math.cos(a) * rand(160, 330), vy: Math.sin(a) * rand(120, 240), life: rand(0.8, 1.5), max: 1.5, size: rand(0.6, 1.1), grow: 1.5, drag: 1.3, rot: rand(0, 6), vr: rand(-2, 2), c: [0.4, 0.39, 0.36], low: true }); // prettier-ignore
+      part({ k: 2, x: cx + 45 + Math.cos(a) * r, y: cy + 90 + Math.sin(a) * r * 0.7, vx: Math.cos(a) * rand(160, 330), vy: Math.sin(a) * rand(120, 240), life: rand(0.8, 1.5), max: 1.5, size: rand(0.6, 1.1), grow: 1.5, drag: 1.3, rot: rand(0, 6), vr: rand(-2, 2), c: [0.4, 0.39, 0.36], low: true }); // prettier-ignore
     }
     heliVolume();
     if (t >= t3) {

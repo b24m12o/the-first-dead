@@ -29,6 +29,7 @@ import { TURN, lying, nameOf } from '../actors/turned.js';
 import { drawRainUI } from '../world/weather.js';
 import { cars } from '../world/map.js';
 import { HOT, SEARCH } from '../game/evac.js';
+import { doorAt } from '../game/evac-ride.js';
 import { FINAL_NIGHT } from '../game/districts.js';
 import { tankerCrowd } from '../world/fuel.js';
 import { rigTarget } from '../game/traps.js';
@@ -76,15 +77,17 @@ export function objectiveLights() {
     );
   if (GS.state === 'cine') for (const l of GS.sceneLit || []) addLight(...l); // (a scene's own: game/story-scenes.js)
   if (GS.evac) {
-    const landed = GS.evac.t >= GS.evac.land;
-    const e = GS.evac;
-    if (landed && !e.ride) addLight(e.hx, e.hy, 300, 0.85, 0.88, 0.92);
-    else {
+    const e = GS.evac,
+      day = 1 - 0.9 * (GS.sunUp || 0),
+      dn = clamp(1 - e.z / 90, 0, 1) * day; // (down by the ground: its own lights, on all round it)
+    if (dn > 0) addLight(e.hx, e.hy, 300, 0.85 * dn, 0.88 * dn, 0.92 * dn);
+    if (dn < 1) {
       addLight(e.hx, e.hy, 260, 0.3, 0.31, 0.33); // (the glow of it on the ground under it)
       if (e.slx !== undefined) {
-        const lo = clamp(1 - e.z / 520, 0.55, 1); // (a little wider and dimmer from higher up)
-        addLight(e.slx, e.sly, (SEARCH.r / lo) * GK, 1.25 * lo, 1.28 * lo, 1.35 * lo);
-        addLight(e.slx, e.sly, ((SEARCH.r * 0.5) / lo) * GK, 0.7 * lo, 0.72 * lo, 0.78 * lo);
+        const lo = clamp(1 - e.z / 520, 0.55, 1), // (a little wider and dimmer from higher up)
+          k = lo * day * (1 - dn);
+        addLight(e.slx, e.sly, (SEARCH.r / lo) * GK, 1.25 * k, 1.28 * k, 1.35 * k);
+        addLight(e.slx, e.sly, ((SEARCH.r * 0.5) / lo) * GK, 0.7 * k, 0.72 * k, 0.78 * k);
       } // the searchlight: a hard white pool where it points
     }
   }
@@ -97,10 +100,11 @@ export function markerList() {
     m.push({ x: k.x, y: k.y, col: BOONS[k.id].col, label: BOONS[k.id].name.toUpperCase(), low: true }); // a game changer on the ground, while it lasts
   if (GS.evac && !GS.evac.ride) {
     const n = GS.evac.crowd || 0,
-      hold = GS.evac.t >= GS.evac.land ? clamp(GS.evac.hold / 2.5, 0, 1) : 0;
+      hold = GS.evac.t >= GS.evac.land ? clamp(GS.evac.hold / 2.5, 0, 1) : 0,
+      [x, y] = GS.evac.t >= GS.evac.land ? doorAt(GS.evac) : [GS.evac.x, GS.evac.y]; // (down: its door)
     m.push({
-      x: GS.evac.x,
-      y: GS.evac.y,
+      x,
+      y,
       col: n >= HOT.n ? '#ff7a5a' : n ? '#ffd27a' : '#8ef0a0',
       label:
         hold > 0

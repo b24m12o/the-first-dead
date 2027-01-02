@@ -20,7 +20,7 @@ import { youRing } from './render.js';
 import { GS } from '../core/gs.js';
 import { GROUND } from './ground.js';
 import { drawPosts } from '../world/planks.js';
-import { TAU, angDiff, clamp, d2 } from '../core/util.js';
+import { TAU, clamp, d2 } from '../core/util.js';
 import { lineQ, quad, scaled, setH, viewH, viewW, scaleNow } from './sprites.js';
 import { BARREL, BOX, CAN_K, CRATE, GEAR, GEN, JERRY, MANHOLE, TILT, WCASE } from '../core/scale.js';
 import { R } from './atlas.js';
@@ -31,6 +31,7 @@ import { drawEnemy } from './draw-enemies.js';
 import { crows, drawCrow, drawFlies, drawRat, drawSheet, lying, rats, sheets } from '../world/life.js';
 import { victims } from '../actors/feeding.js';
 import { topAt } from '../actors/climb.js';
+import { HELI_LOW, byHeli, drawHeli, drawHeliWith, heliRotor, inHeli, withHeli } from './heli.js';
 import {
   FIGK,
   drawCar3D,
@@ -397,6 +398,31 @@ function drawCan0(c) {
     0
   );
 }
+// the helicopter, down on the street or nearly: everyone by it is drawn with it, in its depth (heli.js); further off, each
+// falls in the street's own order with it
+function heliCrowd() {
+  const e = GS.evac,
+    low = e && e.z < HELI_LOW,
+    near = [];
+  if (!e) return;
+  for (let i = DQ.length - 1; i >= 0; i--) {
+    const q = DQ[i];
+    if (q.f !== drawRanger && q.f !== drawEnemy) continue;
+    const by = low && byHeli(e, q.a);
+    withHeli(by ? e : null, q.a);
+    if (by && !GS.SHMODE) {
+      near.push(q);
+      DQ.splice(i, 1);
+    }
+  }
+  if (!low || GS.SHMODE) return;
+  for (const o of inHeli(e)) {
+    withHeli(e, o);
+    near.push({ f: drawRanger, a: o });
+  }
+  DQ.push({ y: e.hy, f: drawHeliNear, a: [e, near] });
+}
+const drawHeliNear = ([e, near]) => drawHeliWith(e, near);
 export function drawCasters() {
   DQ.length = 0;
   const push = (y, f, a) => DQ.push({ y, f, a });
@@ -543,6 +569,7 @@ export function drawCasters() {
   oxyProps(push, vis); // St. Mary's oxygen
   wardProps(push, vis); // the hospital's emergency lights
   hoseProps(push, vis); // the fire station's hose
+  heliCrowd();
   if (!GS.SHMODE) DQ.sort((a, b) => a.y - b.y); // (shadows: the order is no matter)
   const stones = graves3D();
   if (GS.SHMODE) figHold(true);
@@ -556,7 +583,7 @@ export function drawCasters() {
     }
   }
   figHold(false);
-  if (!GS.SHMODE && GS.P && !GS.NOHERO && GS.state !== 'over') {
+  if (!GS.SHMODE && GS.P && !GS.NOHERO && GS.state !== 'over' && GS.P.ride !== 'heli') {
     const P = GS.P,
       over = e =>
         e.type === 'queen' &&
@@ -570,7 +597,14 @@ export function drawCasters() {
       mob = thick > 0 || GS.buddies.some(front);
     // and whatever's solid just south of you (a trailer, a van, a wall): it stands up over you on the screen, and a man
     // behind a high trailer was gone altogether
-    const wall = !P.ride && [10, 24, 38].some(d => solidPt(P.x, P.y + d));
+    const wall =
+      !P.ride &&
+      ([10, 24, 38].some(d => solidPt(P.x, P.y + d)) ||
+        (GS.evac &&
+          GS.evac.z < 30 &&
+          Math.abs(P.x - GS.evac.hx - 20) < 80 &&
+          P.y < GS.evac.hy &&
+          P.y > GS.evac.hy - 90));
     if (GS.enemies.some(over) || GS.corpses.some(over) || mob || wall) {
       if (mob || wall) youRing(P, thick > 2 ? 0.8 : 0.5); // (under your own figure: it ran across your head and your gun)
       GS.xray = thick > 2 ? 0.8 : 0.5;
@@ -849,12 +883,11 @@ export function drawCasters() {
       );
   }
   const heli = GS.evac || GS.flyby;
-  if (heli && (GS.SHMODE || heli.z < 20)) {
-    const e = heli;
-    setH(e.z + 60);
-    drawHeli(e);
-    heliRotor(e);
-  } // in the air it is drawn later, over roofs and trees
+  if (heli && (GS.SHMODE || heli.z < HELI_LOW)) {
+    setH(heli.z + 60);
+    if (GS.SHMODE) drawHeli(heli);
+    heliRotor(heli);
+  } // (in the air it is drawn later, over roofs and trees)
 }
 // a boss's thing left lying in the road: in 3D, on its side (its length along the ground, what stood up from it now
 // standing out sideways), its own size at the boss's scale
@@ -876,82 +909,6 @@ function flungStone(m) {
   drawPick3D(m.E || (m.E = {}), 'st_grave' + m.gk, pickTurn(0.6, a + Math.PI / 2, m.t * 7), m.x, m.y, m.z / (TILT || 0.45) + 8, s, s, 1, 99, [0, 0, m.gk === 6 ? 7 : 20]); // prettier-ignore
   figFlush();
   return true;
-}
-// the helicopter: in 3D when its mesh is in (nose along its heading; its height drawn as the picture's was, a third
-// of it up the screen, and a little bigger the higher it is), else its picture
-// In the air it leans as a helicopter flies: into its turns (BANK per radian a second of turn), nose down as it
-// gathers speed and up as it slows (PITCH per px/s/s), each eased; on the ground it sits level
-const HELI_E = { id: 15500 },
-  HB = { bank: 0.5, maxB: 0.38, pitch: 0.0016, maxP: 0.16, ease: 3 };
-function heliLean(e) {
-  const L = e._lean || (e._lean = { t: GS.time, ha: e.ha ?? 2.4, x: e.hx, y: e.hy, v: 0, b: 0, p: 0 }),
-    dt = GS.time - L.t;
-  if (dt <= 0 || dt > 0.25) {
-    L.t = GS.time;
-    return L;
-  } // (once a frame; a pause resets it)
-  const turn = angDiff(L.ha, e.ha ?? 2.4) / dt,
-    v = Math.hypot(e.hx - L.x, e.hy - L.y) / dt,
-    acc = (v - L.v) / dt,
-    air = clamp(e.z / 60, 0, 1),
-    k = 1 - Math.exp(-HB.ease * dt);
-  L.b += (clamp(-turn * HB.bank, -HB.maxB, HB.maxB) * air - L.b) * k;
-  L.p += (clamp(acc * HB.pitch + v * 0.0006, -HB.maxP, HB.maxP) * air - L.p) * k;
-  Object.assign(L, { t: GS.time, ha: e.ha ?? 2.4, x: e.hx, y: e.hy, v });
-  return L;
-}
-export function drawHeli(e) {
-  const s = (1 + e.z / 900) * 2, // (its mesh is made at half size)
-    a = e.ha ?? 2.4,
-    c = Math.cos(a),
-    sn = Math.sin(a);
-  if (pick3dOn('heli')) {
-    const L = heliLean(e),
-      cb = Math.cos(L.b),
-      sb = Math.sin(L.b),
-      cp = Math.cos(L.p),
-      sp = Math.sin(L.p);
-    // yaw · pitch · roll, row by row
-    const P = [cp, sp * sb, sp * cb, 0, cb, -sb, -sp, cp * sb, cp * cb],
-      M = [
-        c * P[0] - sn * P[3],
-        c * P[1] - sn * P[4],
-        c * P[2] - sn * P[5],
-        sn * P[0] + c * P[3],
-        sn * P[1] + c * P[4],
-        sn * P[2] + c * P[5],
-        P[6],
-        P[7],
-        P[8],
-      ];
-    if (
-      drawPick3D(HELI_E, 'heli', M, e.hx, e.hy, (e.z * 0.35) / Math.max(0.2, TILT) + 12 * s, s, s, 1, 99, [0, 0, 12])
-    ) {
-      // (it leans about the middle of its cabin, not its wheels)
-      figFlush();
-      return;
-    }
-  }
-  const hk = e.t >= e.land ? 0.8 : 1.4;
-  quad(R.heli, e.hx, e.hy - e.z * 0.35, a, s / 2, s / 2, 1, 1, 1, 1, hk, hk, hk, 0);
-}
-export function heliRotor(e) {
-  // the disc of its four main blades (paint/survivors.js), the hub on the mast ahead of centre
-  const S = 1 + e.z / 900,
-    ha = e.ha ?? 2.4,
-    cx = e.hx + Math.cos(ha) * 48 * S,
-    cy = e.hy - e.z * 0.35 + Math.sin(ha) * 48 * S,
-    k = (136 * S) / 64;
-  setH(e.z + 72);
-  quad(R.rotor, cx, cy, GS.time * 24, k, k, 1, 1, 1, GS.SHMODE ? 0.8 : 1, 0, 0, 0, 0);
-  if (GS.SHMODE) return;
-  for (let b = 0; b < 2; b++) {
-    // the grips by the hub, slow enough at that reach to see
-    const a = GS.time * 24 + 0.62 + (b * Math.PI) / 2,
-      c = Math.cos(a) * 15 * S,
-      s = Math.sin(a) * 15 * S;
-    lineQ(cx - c, cy - s, cx + c, cy + s, 3.4 * S, 0.1, 0.105, 0.09, 0.85, 0, 0, 0, 0, R.pixel);
-  }
 }
 export const PREG = () => [null, null, null, R.chip, R.rockchip, R.leafbit, R.petalbit, R.brass, R.drop, R.g_meat0];
 GS.PARTREG = null;

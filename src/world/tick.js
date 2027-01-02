@@ -363,7 +363,7 @@ export function tickWorld(dt) {
           ? 'boss'
           : GS.bossDue && MUS.level !== 'menu'
             ? MUS.level
-            : GS.evac && GS.state === 'play'
+            : GS.evac && (GS.state === 'play' || GS.state === 'cine')
               ? 'fight'
               : GS.time < (MUS.cutT || 0) || !GS.wave
                 ? 'none'
