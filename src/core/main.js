@@ -159,7 +159,7 @@ function frame(now) {
   if (GS.state !== 'play' && GS.state !== 'cine' && GS.frameN % 12 === 0 && fig3dOn()) picAhead();
   padTick(dt);
   wheelTick();
-  if (GS.P && GS.P.ride && GS.state === 'play') GS.hitstop = GS.slowmo = 0; // the ride out never freezes or slows: the door gun's kills would stutter the flight
+  if (GS.P && GS.P.ride && GS.state === 'play') GS.hitstop = GS.slowmo = 0; // a ride never freezes or slows: the gun's kills would stutter it
   const sdt = WHEEL.open ? dt * 0.1 : GS.slowmo > 0 ? dt * 0.3 : dt;
   if (GS.slowmo > 0 && !WHEEL.open) GS.slowmo -= dt;
   if (GS.state !== 'menu') {

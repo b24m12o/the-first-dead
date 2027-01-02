@@ -141,6 +141,7 @@
       p = GS.P;
     if (!o || o.done || GS.nightDone || !p || p.held) return null;
     if (o !== job) {
+      o.w8 = 0;
       job = o;
       took = Math.random() < K.jobs;
     }
@@ -155,7 +156,20 @@
     }
     const to = (x, y, stop) => (Math.hypot(x - p.x, y - p.y) > stop ? { x, y, stop, label: 'JOB' } : null),
       busy = near < 55 || n > 7;
-    if (callReady()) return near < 50 || p.hp < S.maxHp * 0.3 ? null : { x: o.x - 30, y: o.y + 4, stop: 9, label: 'JOB' }; // (and stand there till it starts)
+    if (callReady())
+      return near < 50 || p.hp < S.maxHp * 0.3 ? null : { x: o.x - 30, y: o.y + 4, stop: 9, label: 'JOB' }; // (and stand there till it starts)
+    if (o.type === 'ramp') {
+      // let them come up it, and go to the box once there are enough
+      const k = rampOn(),
+        F = GS.face;
+      if (F.rest > 0 || F.st !== 'up' || k < (K.learn > 30 ? 10 : K.learn > 10 ? 16 : 22) - o.w8) {
+        if (!(F.rest > 0)) o.w8 += 1 / 150; // (and not for ever)
+        return busy ? null : to(26.2 * TILE, 30.2 * TILE, 50);
+      }
+      if (k >= RAMPJOB.crowd)
+        return near < 22 ? null : { x: SHOT.box[0] + 4, y: SHOT.box[1] + 22, stop: 8, label: 'JOB' };
+      return null;
+    }
     if (o.type === 'gen') {
       const hot = GS.time - (o.hitT ?? -9) < 3;
       return busy && !hot ? null : to(o.x, o.y, hot ? 60 : 120);

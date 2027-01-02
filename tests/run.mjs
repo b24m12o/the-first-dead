@@ -40,6 +40,7 @@ const ALL = [
   'drawbridge',
   'guardpost',
   'signal',
+  'rampjob',
   'oxygen',
   'hose',
   'chief-fire',

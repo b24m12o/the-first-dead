@@ -17,7 +17,7 @@ import { sfx } from '../audio/sfx.js';
 
 const K = 0.8, // a box: a metre across
   PUMP = 0.68,
-  FACE = 7.7 * K, // its door, before its middle
+  FRONT_Y = 7.7 * K, // its door, before its middle
   MID = 15.4 * K, // and that high
   HALF = 13 * K; // half as tall as it is
 export const box3dOn = () => pick3dOn('st_ebox0');
@@ -29,7 +29,7 @@ export function boxBlown(c, dx, dy) {
   if (c.hue === 2) return;
   c.door = {
     x: c.x,
-    y: c.y + FACE,
+    y: c.y + FRONT_Y,
     z: MID,
     vx: rand(-32, 32) + dx * 20,
     vy: rand(52, 78) + dy * 20,
@@ -117,7 +117,7 @@ export function boxTick(dt) {
     if (Math.random() < dt * 5 * (1 - t / 26)) smoke(c.x + rand(-4, 4), c.y - 6, 1, 14, true);
     if (c.hue !== 2 && (c.spit -= dt) < 0) {
       c.spit = rand(0.3, 1.4) * (1 + t * 0.12);
-      sparks(c.x + rand(-5, 5), c.y + FACE - rand(4, 9), [0.9, 1, 1.4], 4, 150, Math.PI / 2, 1.6);
+      sparks(c.x + rand(-5, 5), c.y + FRONT_Y - rand(4, 9), [0.9, 1, 1.4], 4, 150, Math.PI / 2, 1.6);
     }
   }
 }
@@ -139,4 +139,4 @@ export function drawBoxDoor(c) {
 export const boxLamp = c =>
   c.hue === 2
     ? [c.x, c.y + 6.4 * PUMP - 36.7 * PUMP * TILT, 0.13]
-    : [c.x + 6.4, c.y + FACE + 0.6 - 25.5 * K * TILT, 0.09];
+    : [c.x + 6.4, c.y + FRONT_Y + 0.6 - 25.5 * K * TILT, 0.09];

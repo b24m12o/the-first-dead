@@ -64,6 +64,7 @@ export const RADIO = {
   obj: {
     hale: 'Hale is near you, nine, and she is alone. Get to her. Please.',
     relay: 'Whenever you are ready, nine. The first ones will come down the road on your side.',
+    ramp: 'The quarry men left three charges in the rock, nine. Let the dead crowd onto the ramp, then stand at the box. Get as many as you can with each one.',
     gen: 'There is a generator near you. The dead will break it. Stay by it, and the lights stay on.',
     rescue: 'Somebody near you is calling for help. Go to them, and keep them alive till dawn.',
   },
@@ -71,7 +72,6 @@ export const RADIO = {
   place: {
     diner:
       'Nine, see that diner on your street? The dead are locked inside. Shoot the car out front till it blows, and stand well back. The fire will get them all.',
-    bell: 'That is the school bell, nine. It rings on a timer, and the dead walk to the sound. Shoot the bell to stop it. Shoot it again and it calls them back.',
     oxy: 'The green bottles at the clinic are oxygen, nine. Shoot one and it flies off like a rocket and knocks the dead down. It goes the way your shot pushes it, so do not stand in front of it.',
     canopy:
       'The lights are back on at the gas station, nine. The dead walk to the light and stand by the pumps. Get far away, then shoot a pump. The power box by the shop turns the lights off.',
@@ -95,6 +95,7 @@ export const RADIO = {
   ok: {
     hale: 'Hale is safe with you? I could kiss you, nine.',
     relay: 'Relay held all night. Hawk will come in on your signal now.',
+    ramp: 'We felt that from here, nine. Fewer of them will come when you look for fuel.',
     gen: 'Lights held all night. Nice work, nine.',
     rescue: 'Good. They are with you now. Look after each other.',
     siege: 'That house stood because you stood in the door. We will take them from here, nine.',
@@ -107,6 +108,7 @@ export const RADIO = {
   fail: {
     hale: 'We lost Hale. God.',
     relay: 'Relay is down to battery. Hawk will have to come in slow.',
+    ramp: 'Too many of them got up that ramp, nine. Watch yourself when you look for fuel.',
     gen: 'We lost your generator. You are in the dark.',
     rescue: 'We lost the civilian. Nothing more you could have done.',
     siege: 'We lost everyone in that house. Nothing more you could have done.',
@@ -124,8 +126,8 @@ export const RADIO = {
   },
   // his word after each of the first two signals at the bridge (game/signal.js)
   signal: [
-    'That is one. Let it cool down. The next ones will come over the bridge, so get ready for them.',
-    'That is two. One more and I can find you. This time they will come from both sides.',
+    'That is one, and that generator is out of fuel. The next one is across the bridge, between the minefields. They will come down the road on that side.',
+    'That is two. One more and I can find you. The last generator is by the bridge house, back on your side. This time they will come from both ends.',
   ],
   jobOk: 'Copy that, nine. The job is yours. You get paid at dawn.',
   // the convoy's own asks, at their dawns: no menu, the radio gives you the night (objectives.js openJobs)
@@ -136,7 +138,7 @@ export const RADIO = {
         : 'Nine, our doctor, Hale, is alone a few streets from you. Go and get her tonight, and keep her alive till dawn.',
     relay: () =>
       GS.RUN.voice === 'Hawk'
-        ? 'Nine, Hawk. I need three signals from the bridge radio to find you. Start the generator when you are ready. It is loud, and they will come for it, so get set first.'
+        ? 'Nine, Hawk. I need three signals from the bridge to find you. The Guard left three generators there, with fuel for one signal each. They are loud, and the dead will come for them, so get set before you start one.'
         : 'Nine, the generator for our radio is near you. Keep the dead off it till sunrise, or the pilot cannot find you.',
   },
   jobLow: 'Understood. Keep your head down tonight, nine.',
@@ -148,7 +150,6 @@ export const RADIO = {
     'Half the county was told to make for St. Mary’s. The other half was told to stay home. Nobody knows who got it right.',
   ],
   evac: 'The helicopter is on its way, nine. Stay by the landing zone and keep shooting.',
-  evacGun: 'Nine, the gunner can see you. Stay close to the smoke and he will help you.',
   evacDown: 'Coming in to land. Keep that landing zone clear!',
   evacHot: 'Too many of them down there, I cannot land. I will come round again. Clear it for me!',
   evacHot2: 'Still too many. One more time round, then I land on top of them.',

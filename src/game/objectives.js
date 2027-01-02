@@ -20,6 +20,7 @@ import { planSiege, siegeHouse } from './siege.js';
 import { BOSS_HORDE_J, HILL_J, HORDE_J, SIEGE_J } from './route.js';
 import { deedFewer } from './deeds.js';
 import { newCall } from './signal.js';
+import { rampNight, newRampJob } from './rampjob.js';
 // every ordinary night from the second on has its own signature, known at dawn: weather, a horde, car alarms, a dog
 // pack, brutes. The first ones bring in one new threat each; later ones are dealt from a deck, never the same twice
 // running. Job and boss nights have their own story instead
@@ -152,6 +153,10 @@ function makeObj(type) {
     if (type === 'relay' && GS.guard) GS.obj.call = newCall(); // (at the bridge: signal.js)
     return;
   }
+  if (type === 'ramp' && GS.face) {
+    GS.obj = newRampJob();
+    return;
+  }
   if (type === 'gen') {
     const [x, y] = parkSpot('gen') || guardSpot('gen') || oxySpot('gen') || freeSpot(170, 320);
     GS.obj = { type, x, y, hp: 500 + GS.wave * 70, max: 500 + GS.wave * 70 };
@@ -173,6 +178,11 @@ export const JOBS = {
     desc: 'Stay near it all night and keep the dead off it. If it breaks, the street lamps go out.',
     risk: 'Stay in one place',
   },
+  ramp: {
+    name: 'Bury them on the ramp',
+    desc: 'The dead climb out of the pit by the ramp. Let it fill up, then bring the rock down on them. Bury 60.',
+    risk: 'You have three blasts',
+  },
   rescue: {
     name: 'Rescue the survivor',
     desc: 'Go to them, then keep them alive till dawn.',
@@ -185,8 +195,8 @@ export const JOBS = {
   },
   relay: {
     name: 'Signal the helicopter',
-    desc: 'The pilot needs three signals to find you. Start the generator for each one, and keep the dead off it.',
-    risk: 'Stay in one place',
+    desc: 'The pilot needs three signals to find you. There are three generators at the bridge, one for each. Keep the dead off them.',
+    risk: 'You have to cross the bridge',
   },
   low: { name: 'Stay hidden', desc: 'No job tonight. 20% fewer zombies come.', risk: 'Easier night' },
 };
@@ -199,7 +209,9 @@ export const jobNight = w =>
   !lastNight(w) &&
   (GS.RUN.endless ? w % 5 === 2 : (GS.RUN.jobN || []).includes(w));
 function jobPay(t, rw) {
-  return (t === 'low' ? '' : `+${t === 'gen' || t === 'relay' ? 25 : 30} scrap, ammo · `) + jobPay0(t, rw);
+  return (
+    (t === 'low' ? '' : `+${t === 'gen' || t === 'ramp' || t === 'relay' ? 25 : 30} scrap, ammo · `) + jobPay0(t, rw)
+  );
 }
 function jobPay0(t, rw) {
   if (FAVOURS.includes(t))
@@ -216,7 +228,7 @@ function jobPay0(t, rw) {
         )
       : 'Your team is full, so they go to the convoy · +15 max health, +15 scrap';
   if (t === 'low') return 'Full heal at dawn · +1 reroll';
-  return JOB_RW[rw];
+  return t === 'ramp' ? `${JOB_RW[rw]} · fewer zombies at dawn` : JOB_RW[rw];
 }
 export const teamFull = () => GS.buddies.length >= 3;
 // how many the road has brought you by now: one through the first two nights, a second from the third (the rescue), a
@@ -247,7 +259,9 @@ export function openJobs() {
     } // the convoy's own ask: no menu, it's what tonight is (its name stands under the night's till then: ui/hud.js)
   }
   // (a full team has no room for one more: no rescue then, till you lose someone)
-  const pool = teamFull() ? ['gen'] : ['gen', 'rescue'],
+  // (the quarry's hold is its ramp: rampjob.js)
+  const hold = rampNight(GS.wave + 1) ? 'ramp' : 'gen',
+    pool = teamFull() ? [hold] : [hold, 'rescue'],
     rws = ['crate', 'scrap', 'reroll'];
   for (let i = rws.length - 1; i > 0; i--) {
     const j = (Math.random() * (i + 1)) | 0;

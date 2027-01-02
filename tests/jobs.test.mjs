@@ -1,10 +1,10 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // The convoy's jobs: on its own two dawns (Hale, the relay) there's no menu, the radio gives you the night and it's
-// set; on the other job dawns you pick: hold the generator, rescue someone, or lie low. No fuel run. And the team grows
+// set; on the other job dawns you pick: hold the generator (the quarry's ramp: rampjob.js), rescue someone, or lie low. No fuel run. And the team grows
 // down the road (objectives.js teamRoom): one with you at first, a second from the third night, a third from Hale's.
 import { openGame, check } from './lib/harness.mjs';
 
-export const name = "jobs: the convoy's favours just happen, the other job dawns offer generator, rescue or lie low";
+export const name = "jobs: the convoy's favours just happen, the other job dawns offer a hold, rescue or lie low";
 export async function run(b) {
   const { pg, errs, ev } = await openGame(b, { noFrames: true });
   const o = await ev(`(() => {
@@ -36,8 +36,9 @@ export async function run(b) {
     );
   for (const k of ['first', 'third'])
     check(
-      o[k].state === 'levelup' && o[k].picks.slice().sort().join() === 'gen,low,rescue',
-      `${k} job dawn: generator, rescue or lie low: ${JSON.stringify(o[k])}`
+      o[k].state === 'levelup' &&
+        o[k].picks.slice().sort().join() === (k === 'third' ? 'low,ramp,rescue' : 'gen,low,rescue'), // (the quarry's: game/rampjob.js)
+      `${k} job dawn: a hold, rescue or lie low: ${JSON.stringify(o[k])}`
     );
   check(
     o.obj && o.obj.job === 'hale' && o.obj.type === 'rescue' && o.obj.nm === 'Dr. Hale',

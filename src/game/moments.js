@@ -1,21 +1,18 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
-// The first three places on the road each have one thing that belongs to them, and that you can turn on the dead:
+// Two of the first places on the road have a thing that belongs to them, and that you can turn on the dead (St. Mary's has
+// its oxygen: oxygen.js):
 //  - Main Street, the diner: somebody chained its door with a crowd inside. They press at the lit windows. The car at the
 //    kerb, shot till it blows, burns them all in there (any fire or blast at its front does). Noise near it works them
 //    up, the glass cracking as it goes, till they come out; a round through a window or a few in the chain lets them out
 //    at once; on the last night here they come with its last surge anyway. They're the night's own dead, no more
-//  - St. Mary's, the school bell: still on its timer. It pulls the dead into the yard for a while. A round through it
-//    rings it, or shuts it up
 //  - the gas station: the power comes back under the canopy, and the dead who haven't found you go to the light, onto the
 //    forecourt, by the pumps (station.js). You're seen from further in it too. The breaker box by the shop cuts it
 import { opt } from '../core/settings.js';
 import { GS } from '../core/gs.js';
 import { TAU, clamp, d2, rand } from '../core/util.js';
 import { MW, TILE, cars, crystals, houses, roofs } from '../world/map.js';
-import { BELL_AT } from '../world/layouts.js';
 import { WINAT } from '../render/blocks.js';
-import { addLight, lineQ, quad } from '../render/sprites.js';
-import { R } from '../render/atlas.js';
+import { addLight } from '../render/sprites.js';
 import { breakWindow } from '../world/wear.js';
 import { clueLights, tickClues } from '../world/clues.js';
 import { carBlastR, ignite } from '../world/fire.js';
@@ -39,18 +36,17 @@ export const DINER = {
   calm: 0.012, // and how fast they settle, a second
   fire: 70, // flames this near its front get in
   chain: 90, // what the chain on its door takes: six rounds of the pistol
+  late: 40, // on a night with no surges: so long into it they come out, s
 };
-export const BELL = { dur: 18, reach: 780, rest: 1.2, late: 40 };
 export const CANOPY = { dur: 30, reach: 620, r: 330, late: 40, box: 330 };
 GS.diner = null;
-GS.bell = null;
 GS.canopy = null;
 
 const live = () => GS.nightLive && !GS.nightDone && GS.state === 'play' && !(GS.RUN && GS.RUN.tut);
 const say = key => tellPlace(key, RADIO.place[key]); // each explained once a run (Hawk only has the channel later, nights 11 and 12)
 // a new map: what of the three it has (run.js, once its doors are hung)
 export function momentsReset() {
-  GS.diner = GS.bell = GS.canopy = null;
+  GS.diner = GS.canopy = null;
   const R0 = GS.RUN || {},
     h = houses.find(o => o.shop === 'diner');
   if (h) {
@@ -75,10 +71,6 @@ export function momentsReset() {
       } // (come back to on a Continue: as you left it)
     }
   }
-  if (houses.some(o => o.style === 'store' && o.x === 28 && o.y === 36) && BELL_AT.on) {
-    const [tx, ty] = BELL_AT.tile;
-    GS.bell = { i: ty * MW + tx, x: (tx + 0.5) * TILE, y: (ty + 1) * TILE, f: null, hitT: -9 };
-  }
   const rf = roofs.find(r => r.reg === 'gs_roof');
   if (rf) GS.canopy = { x: rf.x, y: rf.y, on: 0, cut: false, f: null };
 }
@@ -88,16 +80,14 @@ export function momentsNight() {
   if (GS.canopy) GS.canopy.cut = false;
   // (a boss's night and a horde's have no surges to hang them on)
   if (bossNight(GS.wave) || GS.horde || GS.RUN.sig === 'horde') {
-    if (GS.bell) late(BELL.late, ringBell);
     if (GS.canopy) late(CANOPY.late, canopyOn);
-    if (GS.diner && GS.wave >= 2) late(BELL.late, () => burst(false));
+    if (GS.diner && GS.wave >= 2) late(DINER.late, () => burst(false));
   }
   if (GS.diner && GS.diner.st === 'full' && GS.diner.open) late(3, () => burst(false)); // (its glass went at dawn)
 }
 // a new surge (surges.js): i, and whether it's the night's last
 export function momentsSurge(i, last) {
   if (!live()) return;
-  if (GS.bell && i === 1) ringBell();
   if (GS.canopy && (i === 1 || last)) canopyOn();
   if (GS.diner && GS.diner.st === 'full' && last && GS.wave >= 2) burst(false);
 }
@@ -149,16 +139,14 @@ export function dinerDoor(tx, ty, x, y, b) {
   }
   return true;
 }
-// what the aim settles on (player-weapons.js): the door's chain, and the bell, at the height each hangs
+// what the aim settles on (player-weapons.js): the door's chain, at the height it hangs
 export function momentAims(look) {
-  const D = GS.diner,
-    B = GS.bell;
+  const D = GS.diner;
   if (D && D.st === 'full') look(D.x, D.y, 34, 50);
-  if (B) look(B.x, B.y, 13, 62);
 }
 // the car at its kerb, while it would still do the job
 const kerbCar = D => cars.find(c => !c.dead && !c.burnt && toFront(D, c.x, c.y) < carBlastR(c) + 24);
-// what to say over the three of them, near (ui/markers.js)
+// what to say over them, near (ui/markers.js)
 export function momentMarks() {
   const P = GS.P,
     m = [];
@@ -186,16 +174,6 @@ export function momentMarks() {
         f: 1 - D.chain / DINER.chain,
       });
   }
-  const B = GS.bell,
-    boss = GS.boss && !GS.boss.dead; // (nobody calls more of them in with a boss up)
-  if (B && by(B.x, B.y, 330) && (!boss || ringing(B)))
-    m.push({
-      x: B.x,
-      y: B.y - 14,
-      col: '#ffb35c',
-      low: true,
-      label: ringing(B) ? 'SHOOT THE BELL · STOP IT' : 'SHOOT THE BELL · CALL THEM',
-    });
   const C = GS.canopy;
   if (C && C.on && !C.off && !GS.station) {
     const box = crystals.find(c => c.alive && c.hue !== 2 && d2(c.x, c.y, C.x, C.y) < CANOPY.box ** 2),
@@ -384,41 +362,6 @@ export function drawCrowd(x, y, w, hw, hh) {
   }
 }
 
-// ---- the school bell ----
-const ringing = B => !!(B.f && B.f.alarm > 0);
-function ringBell() {
-  const B = GS.bell;
-  if (!B || ringing(B)) return;
-  B.f = startFlare(B.x, B.y + 60, true, true, { dur: BELL.dur, reach: BELL.reach, school: true });
-  say('bell');
-  if (!bossOn()) showStreak('The school bell', 'The dead walk to the sound · shoot the bell to stop it', true);
-}
-// a round in the wall it hangs on (wear.js)
-export function bellHit(i, x) {
-  const B = GS.bell;
-  if (!B || i !== B.i || Math.abs(x - B.x) > 13 || GS.time - B.hitT < BELL.rest) return;
-  B.hitT = GS.time;
-  sparks(B.x, B.y - 16, [1, 0.85, 0.5], 8, 240);
-  if (ringing(B)) {
-    B.f.alarm = 0;
-    sfx.bell(B.x, B.y); // one last note
-  } else if (live()) ringBell();
-}
-export function drawBell(i) {
-  const B = GS.bell;
-  if (!B || i !== B.i || GS.SHMODE) return;
-  const on = ringing(B),
-    j = on ? Math.sin(GS.time * 90) * 0.5 : 0,
-    x = B.x + j,
-    y = B.y - 17;
-  quad(R.limb, B.x, y + 0.8, 0, 0.78, 1.72, 0.05, 0.05, 0.05, 0.8, 0, 0, 0, 0); // its shadow on the brick
-  for (const a of [0, Math.PI / 4]) quad(R.limb, x, y, a, 0.68, 1.5, 0.62, 0.1, 0.07, 1, 0, 0, 0, 0); // the gong, red
-  for (const a of [0, Math.PI / 4]) quad(R.limb, x - 0.6, y - 0.8, a, 0.48, 1.08, 0.8, 0.17, 0.12, 1, 0, 0, 0, 0);
-  quad(R.limb, x, y, 0, 0.14, 0.32, 0.75, 0.7, 0.6, 1, 0, 0, 0, 0); // the bolt it hangs on
-  quad(R.pixel, B.x + 8.6, y + 2.5, 0, 0.9, 1.5, 0.3, 0.3, 0.28, 1, 0, 0, 0, 0); // the striker's box
-  lineQ(B.x + 8, y, x + 5, y - 1, 0.9, 0.55, 0.53, 0.48, 1, 0, 0, 0, 0, R.pixel);
-}
-
 // ---- the canopy's lights ----
 function canopyOn() {
   const C = GS.canopy;
@@ -467,11 +410,6 @@ export function momentLights() {
       [85, 0.8],
     ])
       addLight(C.x + dx, C.y + 58, 250, 0.98 * k * r, 1.02 * k * r, 0.9 * k * r);
-  const B = GS.bell;
-  if (B && ringing(B)) {
-    const f = Math.sin(GS.time * 12) > 0 ? 1 : 0.35;
-    addLight(B.x, B.y + 14, 150, 0.9 * f, 0.16 * f, 0.1 * f);
-  }
   const D = GS.diner;
   if (D && D.st === 'full') addLight(D.x, D.y + 26, 200, 0.42, 0.27, 0.11); // its lights left on, warm on the pavement
 }

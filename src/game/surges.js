@@ -28,6 +28,7 @@ import { digPits } from '../actors/grave-pits.js';
 import { tutStart, tutWanted } from './tutorial.js';
 import { dirReset } from './director.js';
 import { CALL, callLull, callOn } from './signal.js';
+import { rampJob } from './rampjob.js';
 import { turnedNight } from '../actors/turned.js';
 import { freeSpot } from '../actors/backups.js';
 import { LV } from './state.js';
@@ -81,7 +82,7 @@ function surgePlan(w) {
     sg.lull = BREATH_MAX;
     return sg;
   }
-  if (w >= 3 && GS.RUN.sig !== 'siege' && sg.cuts.length >= 2) pairSurge(sg, w);
+  if (w >= 3 && GS.RUN.sig !== 'siege' && !rampJob() && sg.cuts.length >= 2) pairSurge(sg, w);
   if (GS.RUN.sig === 'alarm') sg.piece = GS.RUN.sig;
   else if (w >= 6 && !GS.RUN.sig && !ownWay() && Math.random() < 0.3)
     // (not where the dead have a way up of their own: ways-up.js)

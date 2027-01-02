@@ -226,7 +226,7 @@ export function aimPoint(p, gx, gy) {
   guardAims(look); // the Guard's mines
   oxyAims(look); // St. Mary's oxygen
   hoseAims(look); // the fire station's hose
-  momentAims(look); // the diner's chained door, the school bell
+  momentAims(look); // the diner's chained door
   deedAims(look); // the pharmacy's
   stoneAims(look); // a headstone dug loose, on the hill
   for (const w of windows || []) if (!w.broke) look(w.x, w.y - 0.6 * TILE, 15, 50); // a lit window: seen over the foot of its wall, so a round fired at it from the side went into the bricks beside it

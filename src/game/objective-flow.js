@@ -12,18 +12,20 @@ import { objKey, objName, teamRoom } from './objectives.js';
 import { RADIO, radio } from '../audio/radio.js';
 import { siegeText } from './siege.js';
 import { callText, callWhy } from './signal.js';
-import { rideKills } from './evac-ride.js';
+import { rampText } from './rampjob.js';
 import { TRAITS, getUp, rollBud } from '../actors/backups.js';
 export const OBJ_TIP = {
   hale: 'Go to Dr. Hale, then keep her alive till dawn. She joins your team as a medic',
   relay:
-    'Start the generator when you are ready. It is loud: keep the dead off it until the signal is sent, three times',
+    'Three generators, one signal from each. Start one when you are ready. It is loud: keep the dead off it until the signal is sent',
+  ramp: 'Let them crowd onto the ramp, then stand still at the blasting box. You have three blasts to bury 60 of them',
   gen: 'Stay near it till dawn and kill what comes for it. If it breaks, the street lamps go out',
   siege: 'Keep the dead out of the house till dawn. Stand still by broken boards to fix them',
   rescue: 'Go to them, then keep them alive till dawn. They join your team',
 };
 export const OBJ_NAME = {
   gen: 'Defend the generator',
+  ramp: 'Bury them on the ramp',
   rescue: 'Rescue the survivor',
   siege: 'Hold the house',
 };
@@ -36,9 +38,7 @@ export function objText() {
       ? 'The truck has stopped · kill Roadkill'
       : roadLine(k) || `Truck ${k}% · keep Roadkill away from it`;
   } // (the run for the bridge: chase.js)
-  if (GS.evac && GS.evac.leave) return '';
-  if (GS.evac && GS.evac.ride)
-    return `Shoot from the helicopter · ${rideKills(GS.evac)} kills${GS.evac.ride.saved + GS.evac.ride.lost ? ` · ${GS.evac.ride.saved} people saved` : ''}`;
+  if (GS.evac && GS.evac.ride) return '';
   if (GS.evac) {
     if (GS.evac.t < GS.evac.land)
       return `The helicopter lands in ${Math.ceil(GS.evac.land - GS.evac.t)} s · keep the ring clear`;
@@ -62,6 +62,7 @@ export function objText() {
   if (GS.obj.done) return pre + (GS.obj.failed ? 'Job failed' : 'Job done');
   if (GS.obj.type === 'siege') return siegeText(GS.obj);
   if (GS.obj.call) return callText();
+  if (GS.obj.type === 'ramp') return rampText();
   if (GS.obj.type === 'gen')
     return pre + `${GS.obj.title || 'Defend the generator'} · ${Math.ceil((GS.obj.hp / GS.obj.max) * 100)}%`;
   const dawnIn = GS.obj.hold && GS.obj.grace > 0 ? ` · ${Math.ceil(GS.obj.grace)} s left` : '';
@@ -88,7 +89,7 @@ export function finishObjective(ok, why, say = showStreak) {
     else GS.RUN.metrics.objectivesFailed++;
   }
   if (ok) {
-    let sc = GS.obj.type === 'gen' ? 25 : 30,
+    let sc = GS.obj.type === 'gen' || GS.obj.type === 'ramp' ? 25 : 30,
       extra = '';
     bump('objs');
     addAmmo(1.5);

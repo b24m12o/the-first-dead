@@ -126,7 +126,7 @@ export async function run(b) {
   );
   check(o.ring === 2 && o.apart > 1.4, `the rest ring you while you help someone up (${o.ring}, ${o.apart} rad apart)`);
   check(
-    !o.full.includes('rescue') && o.full.includes('gen') && !o.cardFull,
+    !o.full.includes('rescue') && /gen|ramp/.test(o.full) && !o.cardFull,
     `a full team: no rescue, no Backup card (${o.full})`
   );
   check(o.short.includes('rescue') && !o.cardComing, `one short: a rescue again (${o.short})`);

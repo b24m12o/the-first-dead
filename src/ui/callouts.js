@@ -206,7 +206,8 @@ const FIGHT_BIG = new Set([
   'One got in',
   'The last attack',
   'Bring in Dr. Hale',
-  'Defend the radio generator',
+  'Signal the helicopter',
+  'Bury them on the ramp',
   // (the ride to the bridge: chase.js)
   'The truck is nearly broken',
   'It blocks the road',
@@ -227,7 +228,7 @@ const FIGHT_QUIET = new Set([
 ]);
 export const inFight = () => GS.state === 'play' && !!GS.nightLive && !GS.nightDone && GS.wave > 0 && !GS.RUN.tut;
 // The line at the bottom edge. One at a time, each up long enough to read before the next takes its place: they used
-// to wipe each other off (what the school bell does was gone within a second, under a challenge's name). What tells you
+// to wipe each other off (what a thing nearby does was gone within a second, under a challenge's name). What tells you
 // something waits its turn; the pats on the back only show if nothing else has anything to say. Nothing is counted down
 // while a card or the pause screen hides it, and what waited past its use is dropped
 const LINE_LOW = /^(Challenge complete|\d+ kills in a row)$/,

@@ -2,18 +2,22 @@
 // The relay's night at Mill River (the twelfth): Hawk finds you by your signal, and needs it three times. It was the
 // generator to stand beside till dawn, with the dead coming from anywhere and the bridge, the heavy gun and the mines
 // beside it all but idle. Now it's you who starts it, each time, and the night goes by that:
+//  - the Guard left three generators, with fuel for one signal each: by the heavy gun, across the bridge between the
+//    minefields, and by the bridge's box. So each signal is somewhere else, with something else to hold it with
 //  - stand at the generator and it starts. While it runs the signal goes out, and it's loud: that rush comes, and comes for
 //    the generator, past you, unless you're in the way
-//  - then it cuts out and has to cool. No more come till you start it again, so there's time to fetch a belt, lay a trap,
-//    get the bridge ready; but not for ever: left too long they find you without it, and you start it in the thick of them
-//  - and you know where each rush comes from: along the road on your own bank; over the bridge; then both at once
+//  - then it's dry. No more come till you start the next, so there's time to fetch a belt, lay a trap, get the bridge
+//    ready; but not for ever: left too long they find you without it, and you start it in the thick of them
+//  - and you know where each rush comes from: along the road on your own bank; along the road on the far one; then both
+//    at once, half of them over the bridge
+//  - one they break is a signal lost: on to the next. He can do with two
 // What Hawk got is what the last night gives you back: each signal has the helicopter down sooner (evac.js).
-// The generator is the objective's (objectives.js makeObj), its rushes the night's own surges (surges.js).
+// The generator you're on is the objective's (objectives.js makeObj), its rushes the night's own surges (surges.js).
 import { GS } from '../core/gs.js';
 import { TAU, clamp, d2, rand } from '../core/util.js';
 import { GEN, GK } from '../core/scale.js';
 import { MH, MW, TILE, isWall } from '../world/map.js';
-import { SPAN } from '../world/layouts.js';
+import { POST, SPAN } from '../world/layouts.js';
 import { dijk, reachPt } from '../world/nav.js';
 import { viewH, viewW } from '../render/sprites.js';
 import { cam } from './state.js';
@@ -29,40 +33,61 @@ import { showStreak } from '../ui/callouts.js';
 export const CALL = {
   n: 3, // signals in all
   ok: 2, // and how many of them he can do with
-  run: [22, 26, 30], // how long the generator runs for each, s: the clock stands while any of them is at it
-  cool: 8, // and how long it cools after, before it can be started again
-  hit: 2.5, // what they do to it, against any other generator's (objective-update.js): they all come for this one
+  run: [22, 26, 30], // how long each generator runs, s: the clock stands while any of them is at it
+  hit: 2.5, // what they do to it, against any other generator's (objective-update.js): they all come for it
   quick: 3, // (so much faster with none of them left to hold it from)
   hold: 0.9, // standing still at it, before it starts
   near: 26, // how near: so far out from its side
   calm: 5, // this many left about you or fewer: the quiet before the next
-  wait: [40, 30, 30], // how long that lasts before they find you without it
-  last: 15, // the last of them dead and a signal still to send: so long to start it, before the sun's up
-  rate: 0.6, // the time between one pack and the next, against any other night's: the breathers are yours to take here
-  cuts: [0.26, 0.55], // where the night is cut in three
+  wait: [40, 40, 40], // how long that lasts before they find you without it
+  last: 25, // the last of them dead and a signal still to send: so long to start it, before the sun's up
+  rate: [0.85, 0.7, 0.62], // the time between one pack and the next in each rush, against any other night's: the breathers are yours to take here
+  cuts: [0.24, 0.58], // where the night is cut in three
   sides: ['w', 'e', 'we'], // where each rush comes from
+  at: ['by the heavy gun', 'across the bridge', 'by the bridge house'],
   you: 110, // this near you, they go for you; or if you're less than half as far from them as it is
 };
 // the three signals, if that's what tonight is
 export const callOn = () => (GS.obj && GS.obj.call) || null;
 const open = C => C && !GS.obj.done;
 export const callRuns = () => !!(open(callOn()) && GS.obj.call.on);
-// a new one (objectives.js)
+// a new one (objectives.js). i: the generator you're on, n: how many signals he's got; side and far: where the rush that's
+// out comes from, and whether its generator is the one across the river
 export const newCall = () => {
   GS.RUN.signals = 0;
-  return { n: 0, p: 0, on: false, work: 0, late: false, wait: CALL.wait[0] };
+  const gens = POST.gens.map(([x, y]) => ({ x, y, st: 'full' }));
+  return {
+    n: 0,
+    i: 0,
+    gens,
+    p: 0,
+    on: false,
+    work: 0,
+    late: false,
+    wait: CALL.wait[0],
+    side: CALL.sides[0],
+    far: false,
+  };
+};
+// the ones you aren't on: still to start, or run dry (draw-props.js, objective-update.js)
+export const callGens = () => {
+  const C = callOn();
+  return C ? C.gens.filter((g, i) => i !== C.i && g.st !== 'gone') : [];
 };
 // it can be started: nothing more of the last rush to come, or they've found you already
-const canStart = (C, SG) =>
-  !C.on && !(C.cool > 0) && C.n < CALL.n && (C.late || !SG || SG.lull > 0 || !GS.queue.length);
-export const callRate = () => (callOn() ? CALL.rate : 1);
+const canStart = (C, SG) => !C.on && C.i < CALL.n && (C.late || !SG || SG.lull > 0 || !GS.queue.length);
+export const callRate = () => (callOn() ? CALL.rate[Math.min(callOn().i, CALL.n - 1)] : 1);
 export const callReady = () => {
   const C = callOn();
   return open(C) && GS.nightLive && !GS.nightDone && canStart(C, GS.RUN.sg);
 };
 // which way the next ones come, or the ones now
-const sides = i => CALL.sides[Math.min(i, CALL.sides.length - 1)];
-export const callSides = () => sides(GS.RUN.sg ? GS.RUN.sg.i : 0);
+export const callSides = () => CALL.sides[Math.min(callOn().i, CALL.n - 1)];
+// a rush is on its way: to the generator you're on
+function rush(C) {
+  C.side = callSides();
+  C.far = C.gens[C.i].x > SPAN.cx;
+}
 
 // the quiet between the rushes (surges.js surgeLull): true when the next one's to come
 export function callLull(SG, dt) {
@@ -80,16 +105,18 @@ export function callLull(SG, dt) {
   if (C.wait > 0) return false;
   C.late = true;
   C.wait = CALL.wait[1];
+  rush(C);
   showStreak('They found you', 'Start the generator anyway · Hawk still needs the signal', true);
   return true;
 }
 // where the next of them comes from: out of sight, on the road from that side
 export function callSpot(SG) {
-  if (!SG || !callOn()) return null;
-  const s = sides(SG.i),
+  const C = callOn();
+  if (!SG || !C) return null;
+  const s = C.side,
     west = s.length > 1 ? Math.random() < 0.5 : s === 'w';
   for (let k = 0; k < 40; k++) {
-    const x = (west ? rand(3, 9) : rand(35, 42)) * TILE,
+    const x = (west ? rand(3, 9) : C.far ? rand(48, 55) : rand(35, 42)) * TILE,
       y = rand(25, 37) * TILE,
       tx = Math.floor(x / TILE),
       ty = Math.floor(y / TILE);
@@ -128,25 +155,51 @@ function start(O, C) {
   sparks(O.x + 6, O.y - 12, [1, 0.8, 0.45], 5, 180);
   const late = C.late;
   C.late = false;
+  if (!late) rush(C);
   C.go = !late && !!GS.queue.length; // (and that's the next rush on its way)
   if (!late)
     showStreak(
       `Signal ${C.n + 1} of ${CALL.n}`,
-      `They heard it · ${{ w: 'they come along the road', e: 'they come over the bridge', we: 'they come from both sides' }[callSides()]}`,
+      `They heard it · they come ${C.far || C.side === 'w' ? 'along the road' : 'along the road and over the bridge'}`,
       true
     );
 }
 function sent(O, C) {
-  C.on = false;
-  C.p = 0;
-  C.cool = CALL.cool;
+  C.gens[C.i].st = 'dry';
   C.n++;
   GS.RUN.signals = C.n;
   sfx.genStop(O.x, O.y);
-  if (C.n >= CALL.n) return finishObjective(true);
-  C.wait = CALL.wait[C.n];
-  radio(RADIO.signal[C.n - 1], 'Hawk', 2);
-  showStreak(`Signal ${C.n} of ${CALL.n} sent`, 'The generator has to cool · start it again when you are ready');
+  if (!onward(O, C)) return;
+  if (C.n === C.i) radio(RADIO.signal[C.n - 1], 'Hawk', 2);
+  showStreak(`Signal ${C.n} of ${CALL.n} sent`, `That one is out of fuel · the next is ${CALL.at[C.i]}`);
+}
+// broken (objective-update.js): that signal's lost
+export function callBroke() {
+  const O = GS.obj,
+    C = O.call;
+  C.gens[C.i].st = 'gone';
+  if (onward(O, C)) showStreak('They broke the generator', `That signal is lost · the next is ${CALL.at[C.i]}`, true);
+}
+// to the next of them: false if that was the last, or there's no making it now
+function onward(O, C) {
+  C.on = false;
+  C.p = C.work = 0;
+  const left = CALL.n - C.i - 1;
+  if (!left || C.n + left < CALL.ok) {
+    if (C.gens[C.i].st === 'gone') O.hp = 0;
+    finishObjective(callOk(), callWhy());
+    return false;
+  }
+  const g = C.gens[++C.i];
+  O.x = g.x;
+  O.y = g.y;
+  O.hp = O.max;
+  O.hitT = -9;
+  O.warnT = 0;
+  C.at = false;
+  C.end = undefined;
+  C.wait = CALL.wait[C.i];
+  return true;
 }
 // it's gone, or the sun's up: what he has to go by
 export const callOk = () => GS.obj.call.n >= CALL.ok;
@@ -154,8 +207,8 @@ export const callWhy = () => `Hawk got ${GS.obj.call.n} of ${CALL.n} signals`;
 // the last of them is dead, and the night isn't over while a signal is going out, or for a moment while one could
 export function callHold(dt) {
   const C = callOn();
-  if (!open(C) || C.n >= CALL.n || GS.nightDone || !GS.nightLive) return false;
-  if (C.on || C.cool > 0) return true;
+  if (!open(C) || GS.nightDone || !GS.nightLive) return false;
+  if (C.on) return true;
   C.end = (C.end ?? CALL.last) - dt;
   return C.end > 0;
 }
@@ -167,7 +220,7 @@ export function tickCallNight(dt) {
   if (C.on) {
     const left = GS.queue.length || GS.enemies.some(e => !e.dead && e.type !== 'flower' && !e.dormant);
     C.hot = genHot();
-    if (!C.hot) C.p += (dt / CALL.run[C.n]) * (left ? 1 : CALL.quick);
+    if (!C.hot) C.p += (dt / CALL.run[C.i]) * (left ? 1 : CALL.quick);
     if ((C.wayT -= dt) <= 0) {
       C.wayT = 2; // (doors broken, the bridge up or down: the way changes)
       wayTo(O);
@@ -201,7 +254,6 @@ export function tickCallNight(dt) {
     if (C.p >= 1) sent(O, C);
     return;
   }
-  C.cool = Math.max(0, (C.cool || 0) - dt);
   const at = Math.hypot(P.x - O.x, P.y - O.y) < 24 * GEN + (P.cr || P.r) + CALL.near,
     still = at && canStart(C, GS.RUN.sg) && Math.hypot(P.vx || 0, P.vy || 0) < 24 && !P.held && !(P.dashT > 0);
   C.at = at;
@@ -247,10 +299,11 @@ export function callMarks() {
   ];
   if (C.late || !GS.queue.length) return out;
   const s = callSides();
-  if (s.includes('w')) out.push({ x: 6 * TILE, y: 30.5 * TILE, col: '#ff9a6a', label: 'NEXT · ALONG THE ROAD' });
-  if (s.includes('e'))
-    out.push({ x: (SPAN.x1 + 2) * TILE, y: 30.5 * TILE, col: '#ff9a6a', label: 'NEXT · OVER THE BRIDGE' });
+  // (it said NEXT · ALONG THE ROAD, and that read as where you should go)
+  const from = x => out.push({ x: x * TILE, y: 30.5 * TILE, col: '#ff9a6a', label: 'ZOMBIES COME FROM HERE' });
+  if (s.includes('w')) from(6);
+  if (s.includes('e')) from(O.x > SPAN.cx ? 52 : SPAN.x1 + 2);
   return out;
 }
 // the bridge is worth a word from anywhere: this rush comes over it, or the next will (drawbridge.js)
-export const callEast = () => open(callOn()) && callSides().includes('e');
+export const callEast = () => open(callOn()) && callSides().includes('e') && GS.obj.x < SPAN.cx;

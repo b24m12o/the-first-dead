@@ -17,7 +17,7 @@ export async function run(b) {
       lay();
       const K = GS.guard; update(1 / 60);
       const spot = (n, x, y) => { if (blockPt(x, y) || !reachPt(x, y)) out.bad.push([k, n, Math.round(x / 40), Math.round(y / 40)]); };
-      spot('gun', K.x - 25, K.y); K.belts.forEach((b, i) => spot('belt' + i, b.x, b.y)); spot('gen', ...POST.gen);
+      spot('gun', K.x - 25, K.y); K.belts.forEach((b, i) => spot('belt' + i, b.x, b.y)); POST.gens.forEach((g, i) => spot('gen' + i, ...g));
       const stuck = K.mines.filter(m => blockPt(m.x, m.y)).length; if (stuck > 4) out.bad.push([k, 'mines', stuck]);
     }
     const K = GS.guard, P = GS.P;

@@ -1,11 +1,11 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
-// The first three places' own moments (game/moments.js): the diner's crowd held till noise, fire or the last surge lets
-// them out, never more than the night had; the school bell rung and stopped by a round, pulling them to the yard; the
+// Two of the first places' own moments (game/moments.js): the diner's crowd held till noise, fire or the last surge lets
+// them out, never more than the night had; the
 // canopy's light drawing only the ones who haven't found you, and the breaker box putting it out. And each of them shot
 // at as a player does, with the mouse and the pistol: every one has to answer, and say what it is before you do.
 import { openGame, check } from './lib/harness.mjs';
 
-export const name = 'moments: the diner, the school bell, the canopy lights';
+export const name = 'moments: the diner, the canopy lights';
 const setup = (id, w) => `initAudio(); GS.meta.tutDone = true; begin(false); __god(); GS.RUN.journey = true;
   const q = STOPS.findIndex(s => s.id === '${id}'); GS.RUN.stop = q; GS.RUN.layout = '${id}'; GS.RUN.district = STOPS[q].map; newRun(); GS.RUN.tut = null;
   GS.state = 'play'; GS.enemies.length = 0; GS.queue = []; GS.wave = ${w}; GS.nightDone = false; startWave(); GS.obj = null;
@@ -33,13 +33,6 @@ export async function run(b) {
   check(d.more <= 4, `no more of them than the night had: ${d.more} more`);
   check(d.burnt === 'burnt' && d.burning && d.killed >= 4, `a blast at its front burns them in there: ${d.killed} killed`); // prettier-ignore
   check(d.last === 'out', 'on the last night there they come with the last surge');
-  const s =
-    await ev(`(() => { const o = {}; ${setup('clinic', 2)} GS.ev = null; GS.enemies.length = 0; walkers(12, [[24, 31], [18, 45], [24, 50], [40, 31]]); o.has = !!GS.bell;
-    const B = GS.bell, near = () => GS.enemies.filter(e => Math.hypot(e.x - B.x, e.y - B.y - 60) < 160).length;
-    wallHit(B.i, B.x + 2, B.y - 4); o.on = !!(B.f && B.f.alarm > 0); run(60, 56, 28); o.lured = GS.enemies.filter(e => e.lure === B.f).length; run(700, 56, 28); o.near = near();
-    wallHit(B.i, B.x + 2, B.y - 4); run(5, 56, 28); o.off = !(B.f.alarm > 0); GS.time += 2; wallHit(B.i, B.x + 18, B.y - 4); o.miss = !(B.f.alarm > 0); return o; })()`);
-  check(s.has && s.on && s.lured >= 8 && s.near >= 4, `the bell should pull them into the yard: ${JSON.stringify(s)}`);
-  check(s.off && s.miss, `a round stops it, and only one that hits it: ${JSON.stringify(s)}`);
   const c =
     await ev(`(() => { const o = {}; ${setup('gas', 5)} GS.ev = null; GS.enemies.length = 0; walkers(10, [[12, 28], [30, 27], [38, 24], [8, 22]]); const C = GS.canopy; o.has = !!C; o.dark = canopyK();
     const e0 = GS.enemies[0]; e0.aw = 9; momentsSurge(1, false); run(150, 52, 44); o.k = canopyK(); o.hot = lampHot(C.x, C.y + 60); o.lured = GS.enemies.filter(e => e.lure === C.f).length;
@@ -70,9 +63,6 @@ export async function run(b) {
     // in the training, and by day: the door answers and holds; the car burns them
     run = go('main', 0, 19, 31); GS.RUN.tut = { i: 0, q: GS.queue, list: [], t: 0 }; GS.queue = []; const T = GS.RUN.tut; T.t = -1e9; stand(GS.P.x, GS.P.y, GS.diner.x, GS.diner.y - 8, 30, 2); const n0 = GS.enemies.length; shoot(GS.diner.x, GS.diner.y - 8, 3, () => false); o.tut = { chain: GS.diner.chain, shook: GS.time - GS.diner.door.chainT < 2, marks: marks().length }; explode(17 * TILE, 29.5 * TILE, 200, 300); run(5); o.tutSt = GS.diner.st; GS.RUN.tut = null;
     run = go('main', 0, 19, 31); GS.nightDone = true; GS.interT = 999; explode(17 * TILE, 29.5 * TILE, 200, 300); run(60); o.daySt = GS.diner.st; o.dayOut = GS.enemies.length;
-    // the bell
-    run = go('clinic', 2, 31, 36); const B = GS.bell;
-    stand(B.x, B.y + 70, B.x, B.y - 12, 30, 0.8); run(5); o.bellMark = marks(); o.bell = shoot(B.x, B.y - 12, 12, () => B.f && B.f.alarm > 0); o.bellOn = !!(B.f && B.f.alarm > 0); o.bellMark2 = marks(); run(60); o.bell2 = shoot(B.x, B.y - 12, 12, () => !(B.f.alarm > 0)); o.bellOff = !(B.f.alarm > 0);
     // the gas station: its box, and a pump
     run = go('gas', 5, 26, 24); o.gas0 = marks().filter(l => /SHOOT/.test(l) && !/CHAIN/.test(l)).length; momentsSurge(1, false); run(5); const box = crystals.find(q => q.tx === 26 && q.ty === 19); stand(box.x, box.y + 150, box.x, box.y, 30, 1e9); run(5); o.gas = marks(); o.box = shoot(box.x, box.y, 12, () => !box.alive); o.lights = GS.canopy.cut; o.gas2 = marks().filter(l => /BOX|PUMP/.test(l)).length;
     return o; })()`);
@@ -93,9 +83,8 @@ export async function run(b) {
     `in the training the chain holds: ${G}`
   );
   check(g.daySt === 'burnt' && g.dayOut === 0, `by day they burn in there and none come out: ${G}`);
-  check(g.bellMark.some(l => /CALL/.test(l)) && g.bellOn && g.bellMark2.some(l => /STOP/.test(l)) && g.bellOff, `the bell, shot: ${G}`); // prettier-ignore
   check(!g.gas0 && g.gas.some(l => /BOX/.test(l)) && g.gas.some(l => /PUMP/.test(l)) && g.lights && !g.gas2, `the station's box, shot: ${G}`); // prettier-ignore
   await pg.close();
   check(!errs.length, 'page errors: ' + errs.join(' | '));
-  return `diner: glass at stage ${d.crack}, out on noise, ${d.killed} burnt in there; bell: ${s.near} of 12 in the yard; canopy: ${c.lured} to the light, cut by the box`;
+  return `diner: glass at stage ${d.crack}, out on noise, ${d.killed} burnt in there; canopy: ${c.lured} to the light, cut by the box`;
 }

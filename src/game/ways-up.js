@@ -6,6 +6,7 @@
 //    most do. A headstone shakes, then its grave opens
 // They are packs the night had anyway, brought up another way: no more of them than there were. Each shows itself a
 // second before (WAY.lead), so where you stand is what you have to change, not how fast you shoot.
+import { RAMPJOB, rampJob } from './rampjob.js';
 import { GS } from '../core/gs.js';
 import { GK } from '../core/scale.js';
 import { d2, rand } from '../core/util.js';
@@ -105,7 +106,7 @@ export function wayUp(SG, n, runners) {
   const way = SG && !SG.horde && !SG.lull && ownWay(),
     last = way && SG.i >= SG.cuts.length;
   if (!way || SG.i < 1 || (runners && !last)) return null;
-  if (Math.random() > (way === 'rim' ? WAY.rim : WAY.grave[last ? 1 : 0])) return null;
+  if (Math.random() > (way === 'rim' ? (rampJob() ? RAMPJOB.rim : WAY.rim) : WAY.grave[last ? 1 : 0])) return null;
   const at = way === 'rim' ? rimSpots() : graveSpots(Math.ceil(n / WAY.each));
   if (!at) return null;
   if (SG.told !== way) {

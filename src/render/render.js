@@ -84,7 +84,7 @@ import {
 } from './fig3d.js';
 import { occTex } from './lampocc.js';
 import { hazeCollect, hazeSrc } from '../world/physics.js';
-import { drawCasters, drawChutes, drawFlatHatches, drawFlatPits, drawHeli, heliCrew, heliRotor } from './draw-props.js';
+import { drawCasters, drawChutes, drawFlatHatches, drawFlatPits, drawHeli, heliRotor } from './draw-props.js';
 import { drawUI } from '../ui/draw-ui.js';
 import { buildVisGPU, visH, visTex, visW } from './visgpu.js';
 import { drawRoof } from './masonry.js';
@@ -804,7 +804,6 @@ export function render() {
     const e = up;
     setH(e.z + 60);
     drawHeli(e);
-    heliCrew(e);
     heliRotor(e);
   } // airborne: above the roofs (canopies too) and the tree crowns
   drawChutes(); // canopies are the highest thing in the sky: above lamps and roofs
