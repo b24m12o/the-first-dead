@@ -76,13 +76,13 @@ function draw(T) {
 }
 // the plates welded along its sides, if their driver lived to do it (journey.js, story-scenes.js)
 const STEEL = { id: 8992 };
-function steel(T) {
+function turnplate(T) {
   STEEL.eye = T.y;
   drawPick3D(STEEL, 'st_tgsteel', pickTurn(T.a), T.x, T.y, 0, 1, 1, GS.gA ?? 1, 9999);
 }
 // with the truck, straight after it (draw-props.js)
 export function drawTruckGun(T) {
-  if (T.steel) drawOnTruck(steel, T);
+  if (T.steel) drawOnTruck(turnplate, T);
   if (!T.gun) return;
   drawOnTruck(draw, T);
   const K = T.gun;

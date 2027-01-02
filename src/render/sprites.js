@@ -134,12 +134,12 @@ let sIBO;
 let bAdd;
 let SHX, SHY, SHH;
 export let SUNV; // the way the moon's shadows fall, for each unit of height
-const MOON = { v: [0.75, 0.95], from: [-0.48, -0.56, 0.68] }, // over your left shoulder
-  SUN = { v: [-1.75, 0.3], from: [0.84, -0.14, 0.42] }; // (just up, in the east: long shadows)
-let LIT = MOON;
+const MOONLIGHT = { v: [0.75, 0.95], from: [-0.48, -0.56, 0.68] }, // over your left shoulder
+  SUNLIGHT = { v: [-1.75, 0.3], from: [0.84, -0.14, 0.42] }; // (just up, in the east: long shadows)
+let LIT = MOONLIGHT;
 // the end: the sun's light, not the moon's (world/weather.js, once the moon's has gone out of the sky)
 export function sunLit(on) {
-  LIT = on ? SUN : MOON;
+  LIT = on ? SUNLIGHT : MOONLIGHT;
   SUNV = LIT.v;
 }
 export const lightFrom = () => LIT.from;
