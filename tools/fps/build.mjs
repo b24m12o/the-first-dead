@@ -11,7 +11,7 @@ import { ROOT, bundle, rd, strip } from '../lib/source.mjs';
 
 const OUT = join(ROOT, 'build/fps'),
   NOTICE = '/*! The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. A measuring page, not the game. */\n',
-  MINUTES = 4; // what the page says it takes
+  MINUTES = 5; // what the page says it takes
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, 'dist'), { recursive: true });
 const git = c => execSync('git ' + c, { cwd: ROOT, encoding: 'utf8' }).trim(),

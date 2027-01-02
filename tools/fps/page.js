@@ -16,7 +16,7 @@ import { ahead, count, keepUp, load, play, rigged, setUp, step } from './scenes.
 
 const F = window.FPS,
   BUILD = window.FPS_BUILD || {},
-  SETTLE = 1500,
+  SETTLE = 2500, // (long enough for the browser to have cleared out what laying the place out left behind)
   MEASURE = 6000,
   q = s => document.querySelector('#fps ' + s),
   wait = ms => new Promise(r => setTimeout(r, ms)),
@@ -29,8 +29,45 @@ const F = window.FPS,
     });
 
 // ---- the frames
-const M = { on: false, last: 0, ft: [], cpu: [], gpu: [], pend: [], seen: 0, all: 0, down: 0, n: 0, peak: 0 };
+const M = {
+  on: false,
+  last: 0,
+  ft: [],
+  cpu: [],
+  gpu: [],
+  slow: [],
+  spin: [],
+  from: 0,
+  pend: [],
+  seen: 0,
+  all: 0,
+  down: 0,
+  n: 0,
+  peak: 0,
+};
 let tq = null;
+// how fast the processor itself is going just now: the same sum every time, by the clock. A slow frame with a slow sum
+// beside it is the computer (the power running short, another program), one with a quick sum is the game
+const sums = new Float64Array(64);
+function spin() {
+  const t = F.now();
+  for (let i = 0; i < 500000; i++) sums[i & 63] = sums[(i * 7) & 63] * 0.5 + i;
+  return F.now() - t;
+}
+// what Chrome itself saw hold a frame up, and which work it was
+const held = [];
+try {
+  new PerformanceObserver(l => {
+    for (const e of l.getEntries())
+      held.push({
+        at: e.startTime,
+        ms: Math.round(e.duration),
+        by: (e.scripts || []).map(s => `${s.invoker || s.invokerType} ${Math.round(s.duration)}`).slice(0, 4),
+      });
+  }).observe({ type: 'long-animation-frame' });
+} catch {
+  // (not a browser that says)
+}
 function tap(cb, ts) {
   const n0 = GS.frameN;
   rigged(keepUp);
@@ -52,6 +89,16 @@ function tap(cb, ts) {
   if (M.last) M.ft.push(ts - M.last);
   M.last = ts;
   M.cpu.push(t1 - t0);
+  if (M.on) {
+    const ft = M.ft.length ? M.ft[M.ft.length - 1] : 0,
+      slow = ft > 25 || t1 - t0 > 20;
+    if (slow || M.cpu.length % 20 === 1) {
+      const s = spin();
+      if (!slow) M.spin.push(s);
+      else if (M.slow.length < 40)
+        M.slow.push({ at: Math.round(t0 - M.from), ft: r1(ft), cpu: r1(t1 - t0), sum: Math.round(s * 1000) / 1000 });
+    }
+  }
   if (M.on && M.cpu.length % 6 === 1) {
     const c = count();
     M.seen += c.seen;
@@ -72,7 +119,9 @@ function drain() {
 function clear(on) {
   M.on = on;
   M.last = 0;
-  for (const k of ['ft', 'cpu', 'gpu']) M[k] = [];
+  for (const k of ['ft', 'cpu', 'gpu', 'slow', 'spin']) M[k] = [];
+  M.from = F.now();
+  held.length = 0;
   for (const k of ['seen', 'all', 'down', 'n', 'peak']) M[k] = 0;
 }
 const r1 = x => Math.round(x * 10) / 10;
@@ -88,6 +137,8 @@ function stat(a) {
     max: r1(s[s.length - 1]),
   };
 }
+
+const stat3 = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
 
 // the sounds are unpacked in the background once the page may make one: in before the first scene, not during it
 async function sounds() {
@@ -109,7 +160,7 @@ async function scene(sc) {
   await wait(60);
   const t0 = F.now();
   F.sim = F.now() + F.off;
-  const st = { n: 0 };
+  const st = { n: 0, was: [], to: 0, redo: 0 };
   try {
     setUp(sc);
     await breath();
@@ -159,6 +210,10 @@ async function scene(sc) {
     down: Math.round(M.down / n),
     at: r1(st.n / 60),
     settleMax: settle && settle.max,
+    slow: M.slow,
+    sum: Math.round((stat3(M.spin) || 0) * 1000) / 1000,
+    held: held.map(h => ({ ...h, at: Math.round(h.at - M.from) })).slice(0, 20),
+    again: !!st.to,
     aheadMs,
   };
 }

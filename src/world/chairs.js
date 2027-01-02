@@ -168,23 +168,37 @@ function takesLegs(d, e) {
     true
   );
 }
+const near = (o, d) => Math.abs(o.x - d.x) < WIDE * SIZE + 30 && Math.abs(o.y - d.y) < WIDE * SIZE + 30;
+// (the chair in hand, and how hard it has been hit: kept here rather than in functions made afresh for every chair twice
+// a frame, whose quick code the browser threw away and worked out again several times a second)
+let cur = null,
+  curDt = 0,
+  hit = 0;
+const touch = (o, r) => {
+  if (near(o, cur)) hit = Math.max(hit, against(cur, o, r + LEG, curDt));
+};
+const touchDead = e => {
+  if (e.dead || e.fly || e.z > 8) return;
+  if (cur.kicked && !cur.still) takesLegs(cur, e);
+  touch(e, e.cr || e.r);
+};
+const thrown = { x: 0, y: 0, vx: 0, vy: 0 };
 export function chairsTick(dt) {
-  const near = (o, d) => Math.abs(o.x - d.x) < WIDE * SIZE + 30 && Math.abs(o.y - d.y) < WIDE * SIZE + 30;
+  curDt = dt;
   for (const d of GS.chairs) {
-    let hit = 0;
-    const touch = (o, r) => {
-      if (near(o, d)) hit = Math.max(hit, against(d, o, r + LEG, dt));
-    };
+    cur = d;
+    hit = 0;
     if (GS.P && !GS.P.ride && !GS.P.dead) touch(GS.P, GS.P.r);
     for (const b of GS.buddies) touch(b, b.r || 12);
-    query(d.x, d.y, WIDE + 40, e => {
-      if (e.dead || e.fly || e.z > 8) return;
-      if (d.kicked && !d.still) takesLegs(d, e);
-      touch(e, e.cr || e.r);
-    });
+    query(d.x, d.y, WIDE + 40, touchDead);
     for (const e of GS.corpses)
-      if (near(e, d) && !(e.z > 12) && Math.hypot(e.rvx || 0, e.rvy || 0) > 30)
-        touch({ x: e.x, y: e.y, vx: e.rvx, vy: e.rvy }, 9); // (thrown down among them)
+      if (near(e, d) && !(e.z > 12) && Math.hypot(e.rvx || 0, e.rvy || 0) > 30) {
+        thrown.x = e.x;
+        thrown.y = e.y;
+        thrown.vx = e.rvx;
+        thrown.vy = e.rvy;
+        touch(thrown, 9); // (thrown down among them)
+      }
     if (hit > 25 && GS.time - (d.rang || -9) > 0.35) {
       d.rang = GS.time;
       sfx.chair(d.x, d.y, Math.min(1, hit / 130));

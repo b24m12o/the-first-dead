@@ -1,4 +1,5 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
+import { blankYou } from '../actors/player-shape.js';
 import { buildDoors } from './doors.js';
 import { PEOPLE } from '../core/scale.js';
 import { resetAmbience } from '../audio/ambience.js';
@@ -91,7 +92,7 @@ export function newRun(forMenu = false) {
   MUS.cutT = 0;
   MUS.ride = MUS.jump = false;
   MUS.floorT = 0;
-  GS.P = {
+  GS.P = Object.assign(blankYou(), {
     x: WW / 2,
     y: WH / 2 + 40,
     vx: 0,
@@ -119,7 +120,7 @@ export function newRun(forMenu = false) {
     hurt: 0,
     scarf: [],
     ant: { x: 0, y: 0, vx: 0, vy: 0 },
-  };
+  });
   for (let i = 0; i < 8; i++) GS.P.scarf.push({ x: GS.P.x, y: GS.P.y + i * 5, px: GS.P.x, py: GS.P.y + i * 5 });
   armGuns(GS.P);
   GS.P.ant.x = GS.P.x;

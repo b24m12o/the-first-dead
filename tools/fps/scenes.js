@@ -148,6 +148,9 @@ function oneStep() {
   tickWorld(DT);
   Math.random = was;
   updateCamera(DT);
+  // (where the last picture was taken from: none is being taken, and what's off screen is told by it)
+  GS.camX = cam.x;
+  GS.camY = cam.y;
 }
 
 // ---- how busy it is: the dead on screen count most (they are drawn, and think), those off it and the bodies less, fires
@@ -274,15 +277,39 @@ function lay(sc) {
     GS.P._home = null;
   } else startWave();
 }
-// the way to a scene's busiest moment, a slice at a time: true once it is there
+// the way to a scene's busiest moment, a slice at a time: true once it is there. A fight goes its own way in a window of
+// another shape than the one the moments were found in: if it hasn't been as busy as it should by then, it is played once
+// more, up to the busiest it did get (the dice are the same, so it is as good as the same fight again)
+const LOOK = 17; // half seconds: how long a scene is on screen (page.js: SETTLE and MEASURE)
 export function ahead(sc, st, ms) {
   const M = MOMENTS[sc.id] || { at: 40, load: 1e9 },
     t0 = F.now();
+  if (st.redo) {
+    if (t0 < st.redo) return false;
+    st.redo = 0;
+    setUp(sc);
+  }
   while (F.now() - t0 < ms) {
-    for (let i = 0; i < 10; i++, st.n++) step();
+    for (let i = 0; i < 10; i++, st.n++) {
+      if (st.to && st.n >= st.to) return true;
+      step();
+      if (!st.to && st.n % 30 === 29) st.was.push(load());
+    }
+    if (st.to) continue;
     const t = st.n * DT;
-    // (the crowd's way in depends a little on the window's shape: there when it is as busy as it was when found)
-    if (t >= M.at * 1.25 || (t >= M.at * 0.8 && load() >= M.load * 0.92)) return true;
+    if (t >= M.at * 0.8 && load() >= M.load * 0.92) return true;
+    if (GS.state === 'travel' || t >= M.at * 1.25 + LOOK / 2) {
+      const sum = k => st.was.slice(k, k + LOOK).reduce((a, x) => a + x, 0);
+      let best = 0;
+      // (not the first seconds of a boss's night: his entrance stops the fight)
+      for (let k = Math.min(16, st.was.length - LOOK); k + LOOK <= st.was.length; k++)
+        if (!best || sum(k) > sum(best)) best = k;
+      st.to = Math.max(1, best * 30);
+      st.n = 0;
+      // (a ride that got where it was going lays the next place out half a second on, by the clock: that first)
+      st.redo = F.now() + (GS.state === 'travel' ? 1000 : 0);
+      return false;
+    }
   }
   return false;
 }

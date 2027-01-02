@@ -13,269 +13,362 @@ export const SWIPE = 0.55;
 // every frame start as numbers, as a box is made for each number written to a field that began as anything else:
 // 0 where a 0 reads the same as unset (> 0, || 0), the readers' own fallback where they had one (heardT, blkAt), and
 // NaN for the headings that are 'not yet' until first set (set(): NaN or undefined, the fallback)
-// The list was taken from five nights' play; a field not on it still works, as one more step in the layout.
-export const blankEnemy = () => ({
-  id: 0,
-  type: '',
-  x: 0,
-  y: 0,
-  z: 0,
-  vx: 0,
-  vy: 0,
-  kx: 0,
-  ky: 0,
-  r: 0,
-  hp: 0,
-  maxHp: 0,
-  sp: 0,
-  dmg: 0,
-  xp: 0,
-  score: 0,
-  col: null,
-  a: 0,
-  anim: 0,
-  flash: 0,
-  squash: 0,
-  emerge: 0,
-  bdB: null,
-  bdS: 0,
-  bdT: -9,
-  railX: 0,
-  railY: 0,
-  railT: -9,
-  wet: false,
-  sill: null,
-  los: false,
-  losT: 0,
-  st: '',
-  stT: 0,
-  fireT: 0,
-  dead: false,
-  wob: 0,
-  room: undefined,
-  keys: undefined,
-  jT: undefined,
-  cr: undefined,
-  v: 0,
-  hv: 0,
-  sk: 0,
-  pose: 0,
-  limp: 0,
-  stride: 0,
-  cad: 0,
-  swK: 0,
-  hunch: 0,
-  bs: 0,
-  bw: 0,
-  lost: null,
-  legs: undefined,
-  open: undefined,
-  fireproof: undefined,
-  legSpec: undefined,
-  tc: undefined,
-  half: undefined,
-  gi: undefined,
-  big: undefined,
-  elite: undefined,
-  kind: undefined,
-  shield: undefined,
-  riot: undefined,
-  t0: undefined,
-  horde: undefined,
-  shape: undefined,
-  sc: undefined,
-  ph: undefined,
-  trait: undefined,
-  aw: 0,
-  run: undefined,
-  summonT: undefined,
-  idleT: undefined,
-  chargeT: undefined,
-  sp0: undefined,
-  clT: undefined,
-  unaw: undefined,
-  clawT: undefined,
-  hot: undefined,
-  clLos: undefined,
-  svT: 0,
-  prey: undefined,
-  __pa: NaN,
-  okX: NaN,
-  okY: NaN,
-  wade: undefined,
-  claw: undefined,
-  svW: undefined,
-  pickT: undefined,
-  hl: NaN,
-  tailT: undefined,
-  sv: 0,
-  spin: undefined,
-  pin: undefined,
-  lure: undefined,
-  leapT: undefined,
-  progT: 0,
-  mortT: undefined,
-  stk: undefined,
-  btype: undefined,
-  regrab: undefined,
-  sign: undefined,
-  mh: NaN,
-  giant: undefined,
-  tellT: undefined,
-  idle: undefined,
-  noProg: undefined,
-  busyT: undefined,
-  wokeT: undefined,
-  puffT: undefined,
-  lastPD: undefined,
-  cine: undefined,
-  hnT: undefined,
-  charging: undefined,
-  offN: undefined,
-  rev: undefined,
-  own: undefined,
-  fl: undefined,
-  heardT: -1,
-  revT: undefined,
-  blkAt: -9,
-  hpL: undefined,
-  shots: undefined,
-  lurk: undefined,
-  blk: undefined,
-  swell: undefined,
-  hx: undefined,
-  gLosT: undefined,
-  hy: undefined,
-  flowT: undefined,
-  gLos: undefined,
-  tipped2: undefined,
-  hT: undefined,
-  vT: undefined,
-  tipped: undefined,
-  bLosT: undefined,
-  bHeld: undefined,
-  bRun: undefined,
-  bx: undefined,
-  by: undefined,
-  hbT: undefined,
-  lx: undefined,
-  bLos: undefined,
-  wbT: undefined,
-  frenzy: 0,
-  fly: undefined,
-  hbP: undefined,
-  cueSt: undefined,
-  lyG: undefined,
-  scrIn: undefined,
-  ly: undefined,
-  bloodSteps: undefined,
-  hitP: undefined,
-  climbT: undefined,
-  cueT: undefined,
-  lunge: 0,
-  swipeT: 0,
-  landT: -9,
-  swS: 1,
-  struck: false,
-  flT: undefined,
-  scrInT: undefined,
-  _fd: 0,
-  hitHd: undefined,
-  face: undefined,
-  fdx: undefined,
-  wakeT: undefined,
-  _lieT: undefined,
-  _fs: undefined,
-  recT: undefined,
-  fdy: undefined,
-  down: undefined,
-  crawl: undefined,
-  scrPose: undefined,
-  huff: undefined,
-  flS: undefined,
-  fallA: undefined,
-  dT: undefined,
-  rvx: undefined,
-  hitAcc: undefined,
-  burnT: undefined,
-  rvy: undefined,
-  sup: undefined,
-  grip: undefined,
-  burn: undefined,
-  burnV: undefined,
-  waitT: -9,
-  rolled: 0,
-  cold: 0,
-  splay: undefined,
-  rcx: undefined,
-  gT: undefined,
-  stag: undefined,
-  slip: 0,
-  slipOn: undefined,
-  flung: undefined,
-  cfall: undefined,
-  rcy: undefined,
-  roundT: undefined,
-  longT: undefined,
-  grabCd: undefined,
-  scrT: undefined,
-  twv: undefined,
-  hunt: undefined,
-  wounds: undefined,
-  apose: undefined,
-  tw: undefined,
-  dormant: undefined,
-  stWas: undefined,
-  stAge: undefined,
-  wind: undefined,
-  stg: undefined,
-  legW: undefined,
-  turnT: undefined,
-  drip: undefined,
-  recWas: undefined,
-  tvy: undefined,
-  dripT: undefined,
-  pc: undefined,
-  tvx: undefined,
-  stuckT: undefined,
-  av: undefined,
-  wgT: undefined,
-  stepI: undefined,
-  wgX: undefined,
-  wgY: undefined,
-  wgN: undefined,
-  swT: undefined,
-  k2T: undefined,
-  baitT: undefined,
-  hugT: undefined,
-  spT: undefined,
-  act: undefined,
-  tyreT0: undefined,
-  actFn: undefined,
-  tyreN: undefined,
-  actTick: undefined,
-  actFace: undefined,
-  actRec: undefined,
-  clawW: undefined,
-  cueMax: undefined,
-  cueA: undefined,
-  inhDmg: undefined,
-  sa: undefined,
-  spPx: undefined,
-  spSlow: undefined,
-  bait: undefined,
-  spPy: undefined,
-  rc: undefined,
-  stunT: undefined,
-  overranOnce: undefined,
-  swingCd: undefined,
-  ps2: undefined,
-  stompCd: undefined,
-  atk: undefined,
-  signWear: undefined,
-  was: undefined, // (one of your people, turned: turned.js)
-  sayT: undefined,
-  lay: undefined,
-  forBud: undefined,
-  say: undefined,
-});
+// A class, not a { } with them all in it: a literal that long keeps next to none of its fields in the object itself,
+// and the first one added after it turned the whole of it into a table to be searched at every read (all of the dead,
+// once the drawing had put its own on them). Made by a constructor, there's room in it for 250 and as many again after.
+// The list was taken from nine nights' play; a field not on it still works, as one more step in the layout.
+class Dead {
+  constructor() {
+    this.id = 0;
+    this.type = '';
+    this.x = 0;
+    this.y = 0;
+    this.z = 0;
+    this.vx = 0;
+    this.vy = 0;
+    this.kx = 0;
+    this.ky = 0;
+    this.r = 0;
+    this.hp = 0;
+    this.maxHp = 0;
+    this.sp = 0;
+    this.dmg = 0;
+    this.xp = 0;
+    this.score = 0;
+    this.col = null;
+    this.a = 0;
+    this.anim = 0;
+    this.flash = 0;
+    this.squash = 0;
+    this.emerge = 0;
+    this.bdB = null;
+    this.bdS = 0;
+    this.bdT = -9;
+    this.railX = 0;
+    this.railY = 0;
+    this.railT = -9;
+    this.wet = false;
+    this.sill = null;
+    this.los = false;
+    this.losT = 0;
+    this.st = '';
+    this.stT = 0;
+    this.fireT = 0;
+    this.dead = false;
+    this.wob = 0;
+    this.room = undefined;
+    this.keys = undefined;
+    this.jT = undefined;
+    this.cr = undefined;
+    this.v = 0;
+    this.hv = 0;
+    this.sk = 0;
+    this.pose = 0;
+    this.limp = 0;
+    this.stride = 0;
+    this.cad = 0;
+    this.swK = 0;
+    this.hunch = 0;
+    this.bs = 0;
+    this.bw = 0;
+    this.lost = null;
+    this.legs = undefined;
+    this.open = undefined;
+    this.fireproof = undefined;
+    this.legSpec = undefined;
+    this.tc = undefined;
+    this.half = undefined;
+    this.gi = undefined;
+    this.big = undefined;
+    this.elite = undefined;
+    this.kind = undefined;
+    this.shield = undefined;
+    this.riot = undefined;
+    this.t0 = undefined;
+    this.horde = undefined;
+    this.shape = undefined;
+    this.sc = undefined;
+    this.ph = undefined;
+    this.trait = undefined;
+    this.aw = 0;
+    this.run = undefined;
+    this.summonT = undefined;
+    this.idleT = undefined;
+    this.chargeT = undefined;
+    this.sp0 = undefined;
+    this.clT = undefined;
+    this.unaw = undefined;
+    this.clawT = undefined;
+    this.hot = undefined;
+    this.clLos = undefined;
+    this.svT = 0;
+    this.prey = undefined;
+    this.__pa = NaN;
+    this.okX = NaN;
+    this.okY = NaN;
+    this.wade = undefined;
+    this.claw = undefined;
+    this.svW = undefined;
+    this.pickT = undefined;
+    this.hl = NaN;
+    this.tailT = undefined;
+    this.sv = 0;
+    this.spin = undefined;
+    this.pin = undefined;
+    this.lure = undefined;
+    this.leapT = undefined;
+    this.progT = 0;
+    this.mortT = undefined;
+    this.stk = undefined;
+    this.btype = undefined;
+    this.regrab = undefined;
+    this.sign = undefined;
+    this.mh = NaN;
+    this.giant = undefined;
+    this.tellT = undefined;
+    this.idle = undefined;
+    this.noProg = undefined;
+    this.busyT = undefined;
+    this.wokeT = undefined;
+    this.puffT = undefined;
+    this.lastPD = undefined;
+    this.cine = undefined;
+    this.hnT = undefined;
+    this.charging = undefined;
+    this.offN = undefined;
+    this.rev = undefined;
+    this.own = undefined;
+    this.fl = undefined;
+    this.heardT = -1;
+    this.revT = undefined;
+    this.blkAt = -9;
+    this.hpL = undefined;
+    this.shots = undefined;
+    this.lurk = undefined;
+    this.blk = undefined;
+    this.swell = undefined;
+    this.hx = undefined;
+    this.gLosT = undefined;
+    this.hy = undefined;
+    this.flowT = undefined;
+    this.gLos = undefined;
+    this.tipped2 = undefined;
+    this.hT = undefined;
+    this.vT = undefined;
+    this.tipped = undefined;
+    this.bLosT = undefined;
+    this.bHeld = undefined;
+    this.bRun = undefined;
+    this.bx = undefined;
+    this.by = undefined;
+    this.hbT = undefined;
+    this.lx = undefined;
+    this.bLos = undefined;
+    this.wbT = undefined;
+    this.frenzy = 0;
+    this.fly = undefined;
+    this.hbP = undefined;
+    this.cueSt = undefined;
+    this.lyG = undefined;
+    this.scrIn = undefined;
+    this.ly = undefined;
+    this.bloodSteps = undefined;
+    this.hitP = undefined;
+    this.climbT = undefined;
+    this.cueT = undefined;
+    this.lunge = 0;
+    this.swipeT = 0;
+    this.landT = -9;
+    this.swS = 1;
+    this.struck = false;
+    this.flT = undefined;
+    this.scrInT = undefined;
+    this._fd = 0;
+    this.hitHd = undefined;
+    this.face = undefined;
+    this.fdx = undefined;
+    this.wakeT = undefined;
+    this._lieT = undefined;
+    this._fs = undefined;
+    this.recT = undefined;
+    this.fdy = undefined;
+    this.down = undefined;
+    this.crawl = undefined;
+    this.scrPose = undefined;
+    this.huff = undefined;
+    this.flS = undefined;
+    this.fallA = undefined;
+    this.dT = undefined;
+    this.rvx = undefined;
+    this.hitAcc = undefined;
+    this.burnT = undefined;
+    this.rvy = undefined;
+    this.sup = undefined;
+    this.grip = undefined;
+    this.burn = undefined;
+    this.burnV = undefined;
+    this.waitT = -9;
+    this.rolled = 0;
+    this.cold = 0;
+    this.splay = undefined;
+    this.rcx = undefined;
+    this.gT = undefined;
+    this.stag = undefined;
+    this.slip = 0;
+    this.slipOn = undefined;
+    this.flung = undefined;
+    this.cfall = undefined;
+    this.rcy = undefined;
+    this.roundT = undefined;
+    this.longT = undefined;
+    this.grabCd = undefined;
+    this.scrT = undefined;
+    this.twv = undefined;
+    this.hunt = undefined;
+    this.wounds = undefined;
+    this.apose = undefined;
+    this.tw = undefined;
+    this.dormant = undefined;
+    this.stWas = undefined;
+    this.stAge = undefined;
+    this.wind = undefined;
+    this.stg = undefined;
+    this.legW = undefined;
+    this.turnT = undefined;
+    this.drip = undefined;
+    this.recWas = undefined;
+    this.tvy = undefined;
+    this.dripT = undefined;
+    this.pc = undefined;
+    this.tvx = undefined;
+    this.stuckT = undefined;
+    this.av = undefined;
+    this.wgT = undefined;
+    this.stepI = undefined;
+    this.wgX = undefined;
+    this.wgY = undefined;
+    this.wgN = undefined;
+    this.swT = undefined;
+    this.k2T = undefined;
+    this.baitT = undefined;
+    this.hugT = undefined;
+    this.spT = undefined;
+    this.act = undefined;
+    this.tyreT0 = undefined;
+    this.actFn = undefined;
+    this.tyreN = undefined;
+    this.actTick = undefined;
+    this.actFace = undefined;
+    this.actRec = undefined;
+    this.clawW = undefined;
+    this.cueMax = undefined;
+    this.cueA = undefined;
+    this.inhDmg = undefined;
+    this.sa = undefined;
+    this.spPx = undefined;
+    this.spSlow = undefined;
+    this.bait = undefined;
+    this.spPy = undefined;
+    this.rc = undefined;
+    this.stunT = undefined;
+    this.overranOnce = undefined;
+    this.swingCd = undefined;
+    this.ps2 = undefined;
+    this.stompCd = undefined;
+    this.atk = undefined;
+    this.signWear = undefined;
+    this.was = undefined; // (one of your people, turned: turned.js)
+    this.sayT = undefined;
+    this.lay = undefined;
+    this.forBud = undefined;
+    this.say = undefined;
+    // how one falls and lies (combat.js, ragdoll.js)
+    this.dying = undefined;
+    this.dieDir = undefined;
+    this.keep = undefined;
+    this.tilt = undefined;
+    this.rw = undefined;
+    this.limbs = undefined;
+    this.lr = undefined;
+    this.vz = undefined;
+    this.pooled = undefined;
+    this.bowl = undefined;
+    this.bake = undefined;
+    this.bakeW = undefined;
+    this.headless = undefined;
+    this._dk = undefined;
+    this._dl = undefined;
+    this._dm = undefined;
+    this._dph = undefined;
+    this._dc = undefined;
+    this._dT = undefined;
+    // what it's after, and what's in its way
+    this.bNext = undefined;
+    this.bud = undefined;
+    this.hr = undefined;
+    this.hrT = undefined;
+    this.loT = undefined;
+    this.losO = undefined;
+    this.mLosT = undefined;
+    this.mLos = undefined;
+    this.dazedT = undefined;
+    this.boardT = undefined;
+    this.wetSteps = undefined;
+    this.sgT = undefined;
+    this.hs = undefined;
+    this.shoveT = undefined;
+    this.litT = undefined;
+    this.darkT = undefined;
+    this.poundT = undefined;
+    this.cvy = undefined;
+    this.emRate = undefined;
+    // what the drawing keeps on it, the same for every one that has been on screen (fig3d.js, draw-enemies.js)
+    this._lod = undefined;
+    this._f3 = undefined;
+    this._r3 = undefined;
+    this._gm = undefined;
+    this._g = undefined;
+    this._sw = undefined;
+    this.__hx = undefined;
+    this.__hy = undefined;
+    this.__lhx = undefined;
+    this.__lhy = undefined;
+    this.__ha = undefined;
+    this.__hk = undefined;
+    this._ft = undefined;
+    this._lk = undefined;
+    this._mt = undefined;
+    this._mh = undefined;
+    this._mk = undefined;
+    this._kits = undefined;
+    this.__MM = undefined;
+    this._gfk = undefined;
+    this._rk = undefined;
+    this._rg = undefined;
+    this._fkS = undefined;
+    this._in = undefined;
+    this._ease = undefined;
+    this._lv = undefined;
+    this.__ht = undefined;
+    this._lgT = undefined;
+    this._lgX = undefined;
+    this._lgY = undefined;
+    this._mvx = undefined;
+    this._mvy = undefined;
+    this._wmv = undefined;
+    this._fph = undefined;
+    this._zk = undefined;
+    this._flk = undefined;
+    this._hs = undefined;
+    this._sf = undefined;
+    this._chd = undefined;
+    this._cr = undefined;
+    this._grT = undefined;
+    this._gr = undefined;
+    this._grS = undefined;
+    this._hau = undefined;
+    this._burn = undefined;
+    this._wd = undefined;
+  }
+}
+export const blankEnemy = () => new Dead();
