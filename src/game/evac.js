@@ -16,6 +16,7 @@ import { banner, spawnPoint } from './waves.js';
 import { dust, part, shake } from '../render/effects.js';
 import { PK } from '../ui/hangar.js';
 import { renderRunReport } from '../ui/screens.js';
+import { hideCallouts } from '../ui/callouts.js';
 import { renderSummary } from '../ui/summary.js';
 import { WINDX } from '../world/physics.js';
 import { DISTRICTS, INFECTION } from './districts.js';
@@ -325,6 +326,9 @@ function winRun() {
   if (GS.state === 'won') return;
   GS.state = 'won';
   stopHeli();
+  $('ticker').classList.remove('show'); // (what the fight had left to say stayed up over the end screen)
+  hideCallouts();
+  GS.streakQ.length = 0;
   clearSave(); // the evac made: the run is done
   GS.evac.hold = 2.5;
   sfx.level();

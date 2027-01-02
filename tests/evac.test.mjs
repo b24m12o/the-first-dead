@@ -50,11 +50,12 @@ export async function run(b) {
       if (GS.RUN.aboard.length === 1 && o.first === undefined) o.first = +(e.t - e.land).toFixed(2); }
     if (!e.ride) return { err: 'never took off' };
     Object.assign(o, { aboard: GS.RUN.aboard.length, top: 0, t: 0, back: 0, far: 0, scene: GS.state, lift: 0 });
+    ticker('The scanner', 'a magnet'); // (the last thing the fight had to say)
     o.said = 0; const line = storyEnd()[1];
     let d0 = 0;
     for (let i = 0; i < 60 * 40 && GS.state === 'cine'; i++) { if (${skip} && o.t > ${skip}) { cineSkip(); break; } ${fr} o.t += 1 / 60; if (GS.state !== 'cine') break; o.top = Math.max(o.top, e.z); const d = e.hx - e.x; if (d < d0 - 1) o.back++; d0 = Math.max(d0, d); o.lift = Math.max(o.lift, GS.P._lift || 0);
       if (GS.radioCur && GS.radioCur.t === line) o.said = 1; }
-    return Object.assign(o, { state: GS.state, off: Math.round(d0), sun: GS.sunUp, hurt: GS.P.hp < S.maxHp, txt: $('wCrew').textContent, bars: document.body.classList.contains('cine') });
+    return Object.assign(o, { state: GS.state, off: Math.round(d0), sun: GS.sunUp, hurt: GS.P.hp < S.maxHp, txt: $('wCrew').textContent, bars: document.body.classList.contains('cine'), tip: $('ticker').classList.contains('show') });
   })()`);
     await pg.close();
     const at = skip ? `skipped ${skip} s in: ` : '';
@@ -71,7 +72,7 @@ export async function run(b) {
     );
     check(!o.shots, `the helicopter fired ${o.shots} rounds`);
     check(o.scene === 'cine' && o.state === 'won', `${at}the last scene was ${o.scene}, and it ended in ${o.state}`);
-    check(!o.bars && (skip || o.sun === 1) && !o.hurt, `${at}what it left: ${JSON.stringify(o)}`);
+    check(!o.bars && !o.tip && (skip || o.sun === 1) && !o.hurt, `${at}what it left: ${JSON.stringify(o)}`);
     if (!skip) {
       check(
         o.top > 150 && o.off > 400 && !o.back && o.t > 14 && o.t < 24,

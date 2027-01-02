@@ -158,7 +158,7 @@ function hudFade() {
     // and well out of the way of the crosshair: what you're aiming at under a panel was hidden (the gauge only went
     // to 0.8 for anything)
     const aimUnder = mouse.seen && GS.state === 'play' && inRect(mouse.x, mouse.y, q, 18),
-      hid = pts.some(([x, y]) => inRect(x, y, q, 22)),
+      hid = GS.state !== 'cine' && pts.some(([x, y]) => inRect(x, y, q, 22)), // (the words under a scene stay bright)
       hw = q.id === 'wavePlate' && hc.dawnCd, // how to start the night stays readable
       whl = overWheel(q), // the weapon wheel is up, under it: out of the way at once, and back when it's let go
       tgt = aimUnder ? 0.35 : hid ? (q.id === 'gauge' || q.id === 'gunPlate' || hw ? 0.8 : 0.5) : 1, // so do your guns and health
