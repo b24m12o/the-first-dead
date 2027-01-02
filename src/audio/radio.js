@@ -150,7 +150,6 @@ export const RADIO = {
     'Half the county was told to make for St. Mary’s. The other half was told to stay home. Nobody knows who got it right.',
   ],
   evac: 'The helicopter is on its way, nine. Stay by the landing zone and keep shooting.',
-  evacGun: 'Nine, the gunner can see you. Stay close to the smoke and he will help you.',
   evacDown: 'Coming in to land. Keep that landing zone clear!',
   evacHot: 'Too many of them down there, I cannot land. I will come round again. Clear it for me!',
   evacHot2: 'Still too many. One more time round, then I land on top of them.',

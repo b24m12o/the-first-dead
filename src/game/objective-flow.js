@@ -13,7 +13,6 @@ import { RADIO, radio } from '../audio/radio.js';
 import { siegeText } from './siege.js';
 import { callText, callWhy } from './signal.js';
 import { rampText } from './rampjob.js';
-import { rideKills } from './evac-ride.js';
 import { TRAITS, getUp, rollBud } from '../actors/backups.js';
 export const OBJ_TIP = {
   hale: 'Go to Dr. Hale, then keep her alive till dawn. She joins your team as a medic',
@@ -39,9 +38,7 @@ export function objText() {
       ? 'The truck has stopped · kill Roadkill'
       : roadLine(k) || `Truck ${k}% · keep Roadkill away from it`;
   } // (the run for the bridge: chase.js)
-  if (GS.evac && GS.evac.leave) return '';
-  if (GS.evac && GS.evac.ride)
-    return `Shoot from the helicopter · ${rideKills(GS.evac)} kills${GS.evac.ride.saved + GS.evac.ride.lost ? ` · ${GS.evac.ride.saved} people saved` : ''}`;
+  if (GS.evac && GS.evac.ride) return '';
   if (GS.evac) {
     if (GS.evac.t < GS.evac.land)
       return `The helicopter lands in ${Math.ceil(GS.evac.land - GS.evac.t)} s · keep the ring clear`;

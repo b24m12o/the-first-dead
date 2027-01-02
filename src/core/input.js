@@ -120,7 +120,7 @@ export function init() {
     if (GS.state === 'over' && !e.repeat && cutShort()) return e.preventDefault();
     if (GS.state === 'play' && GS.P && GS.P.ride) {
       if (k === 'escape' || k === 'p') setPause(true);
-    } // in the chopper's door: the door gun is all you have
+    } // on the truck the gun is all you have; in the helicopter, nothing
     else if (GS.state === 'play') {
       if (k === ' ' || k === 'shift') tryDash();
       if ((k === 'escape' && !kitHide()) || k === 'p') setPause(true); // (Escape closes the trap kit's panel first)

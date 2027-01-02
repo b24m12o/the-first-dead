@@ -53,7 +53,7 @@ function layRoad(m) {
 }
 function sets() {
   const o = [];
-  if (GS.evac && !GS.evac.ride && !(GS.evac.leave > 0)) o.push(...(GS.evac.fl ??= layLz(GS.evac)));
+  if (GS.evac && !GS.evac.ride) o.push(...(GS.evac.fl ??= layLz(GS.evac)));
   const m = GS.state !== 'menu' && leavesOnFoot() ? roadMouth('e') : null;
   if (m)
     for (const f of (m.fl ??= layRoad(m))) {
