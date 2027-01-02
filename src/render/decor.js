@@ -17,7 +17,7 @@ import { OXY, PARK, PIT, inPool, onSpanT, onHoseT } from '../world/layouts.js';
 import { throughRoof } from '../world/fire.js';
 import { ROOM } from '../world/furnish.js';
 import { chairShot, setChairs } from '../world/chairs.js';
-import { spanOpen, tenderGlow } from '../game/drawbridge.js';
+import { spanRail, tenderGlow } from '../game/drawbridge.js';
 import { query } from '../world/nav.js';
 import { noise, playS } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
@@ -607,7 +607,7 @@ const LITTLE = new Set(['satch0', 'satch1', 'lunchbox', 'kshoe', 'sbook', 'paint
 const FALL = 0.5; // seconds to come down
 function street3D(d) {
   const M = ST[d.kind];
-  if (d.span && spanOpen()) return true; // (gone up with the bridge)
+  if (d.span && pick3dOn('st_rail')) return spanRail(d); // (it goes up with the bridge)
   if (!M || d.taken || !pick3dOn('st_' + (d.kind === 'tlight' ? 'tl0' : M[0]))) return false;
   const tl = d.kind === 'tlight',
     post = tl || d.kind === 'stop',

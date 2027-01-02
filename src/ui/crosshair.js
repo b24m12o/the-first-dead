@@ -30,7 +30,7 @@ export function drawCrosshair() {
   const gx = GS.camX + mx / ZOOM,
     gy = GS.camY + my / ZOOM,
     foe = !!aimedAt(gx, gy),
-    hot = foe || (GS.nightLive && aimedThing(gx, gy)); // (or something a shot sets off: amber)
+    hot = foe || ((GS.nightLive || GS.pool) && aimedThing(gx, gy)); // (or something a shot sets off: amber)
   chHot += ((hot ? 1 : 0) - chHot) * 0.35;
   const c2 = foe ? '#ffffff' : hot ? '#ffb347' : col,
     sp =

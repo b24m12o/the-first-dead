@@ -67,7 +67,24 @@ export function meshFeed(ready) {
     },
   };
 }
+// half of the bridge that lifts: what you see of it beside its road, which the ground draws (ground.js), and its railing,
+// which is the street's own (drawbridge.js spanRail). So the near girder's side, and the end with the teeth
+function leafRims(ix, v) {
+  const at = (i, k) => v.getInt16(i * 16 + k * 2, true) / 256,
+    out = [];
+  for (let t = 0; t < ix.length; t += 3) {
+    const [a, b, c] = [ix[t], ix[t + 1], ix[t + 2]].map(i => [at(i, 0), at(i, 1), at(i, 2)]),
+      [x, y, z] = a.map((q, k) => (q + b[k] + c[k]) / 3),
+      u = b.map((q, k) => q - a[k]),
+      w = c.map((q, k) => q - a[k]),
+      flat = Math.abs(u[0] * w[1] - u[1] * w[0]) > 0.7 * Math.hypot(...cross(u, w));
+    if ((x > 59.6 && z < 1.3 && (!flat || z > -1.5)) || (y > 87.4 && z < 0 && !flat))
+      out.push(ix[t], ix[t + 1], ix[t + 2]);
+  }
+  return new Uint16Array(out);
+}
 function onCard(name, m, { vb: corners, ix }) {
+  if (name === 'st_leaf') ix = leafRims(ix, new DataView(corners.buffer, corners.byteOffset));
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
   const vb = gl.createBuffer();
@@ -92,7 +109,7 @@ function onCard(name, m, { vb: corners, ix }) {
   gl.bindVertexArray(null);
   const X = {
       vao,
-      ni: m.ni,
+      ni: ix.length,
       bones: m.bones,
       par: m.bones.map(b => b[1]),
       rest: m.bones.map(b => b[2]),
@@ -6159,6 +6176,7 @@ const poseFig = (e, D, o) => {
   if (e.emerge < 1 && (e.crawl || e.half) && e.dying === undefined) climbOut(e, D, o);
   if (e.sill && e.sill.tip > 0 && e.dying === undefined) tipOver(e, D, o);
   if (e.wade > 0.1) inWater(e, D, o);
+  if (e.span && e.span.z) raise(e, D, o, e.span.z); // (on the bridge as it goes up: drawbridge.js)
   return r;
 };
 const poseFig0 = (e, D, o) => {

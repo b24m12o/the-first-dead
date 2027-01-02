@@ -1,18 +1,19 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // The world beyond the screen. Under the wind each place on the road has its own sound: the river under the bridge,
 // the wind across the quarry pit, the motel's neon humming, the hospital's dead mains. And now and then, from far
-// off, something happens that has nothing to do with you: a few shots, a siren winding down, a scream, the
-// cemetery bell, a sign creaking. Quiet, wide, and never during a boss: it is the town being bigger than the street
-// you are standing in.
+// off, something happens that has nothing to do with you: a siren winding down, a scream, the cemetery bell, a sign
+// creaking. Quiet, wide, and never during a boss: it is the town being bigger than the street you are standing in.
+// Never a shot: a gun you hear is one that's being fired where you are, by you or your people. (There were a few, from
+// somebody else's fight, and they were taken for your own people shooting at nothing)
 import { GS } from '../core/gs.js';
-import { TAU, pick, rand, randi } from '../core/util.js';
+import { TAU, rand, randi } from '../core/util.js';
 import { AC, FAR as FAR_MODE, noiseBuf, playS, sfxBus, spat } from './audio.js';
 import { alarmNote } from '../game/noise.js';
 import { sfx } from './sfx.js';
 import { placeId } from '../world/places.js';
 
 export const AMB = {
-  gap: [20, 46], // seconds between far-off sounds
+  gap: [28, 60], // seconds between far-off sounds
   first: [7, 14], // and before the first of a night
   fade: 1.6,
   far: [1100, 1700], // how far off they are placed, px
@@ -42,14 +43,12 @@ const BEDS = {
 // far-off sounds by the ground you are on: [what, weight]
 const FAR = {
   town: [
-    ['shots', 3],
     ['siren', 1.2],
     ['scream', 1],
     ['dog', 1.2],
     ['alarm', 0.8],
   ],
   highway: [
-    ['shots', 2.5],
     ['creak', 1.5],
     ['scream', 1],
     ['dog', 0.8],
@@ -57,8 +56,9 @@ const FAR = {
   ],
   cemetery: [
     ['bell', 2],
-    ['shots', 1.5],
-    ['scream', 1.5],
+    ['scream', 1.2],
+    ['creak', 1],
+    ['dog', 0.8],
   ],
 };
 let bed = null; // { id, g, nodes }
@@ -136,17 +136,6 @@ function farPoint() {
   return [GS.P.x + Math.cos(a) * d, GS.P.y + Math.sin(a) * d];
 }
 export const FAR_OFF = {
-  // somebody else's fight: a few shots from one gun, uneven, a long way off
-  shots() {
-    const gun = pick(['rifle_m', 'pistol_m', 'shotgun_m', 'auto_m']),
-      n = gun === 'auto_m' ? randi(4, 7) : randi(2, 4),
-      v = rand(0.09, 0.15); // (heard: they were 30 dB under the calm music)
-    let t = 0;
-    for (let i = 0; i < n; i++) {
-      playS(gun, v * rand(0.8, 1.1), rand(0.86, 0.94), t, 0.7);
-      t += gun === 'auto_m' ? rand(0.09, 0.14) : rand(0.35, 1.1);
-    }
-  },
   siren() {
     const [x, y] = farPoint();
     sfx.siren(x, y, 2, true);

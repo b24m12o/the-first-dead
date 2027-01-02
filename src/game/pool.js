@@ -44,7 +44,8 @@ export const WATER = {
 const DEPTH = 11, // how far a grown body goes down in it
   LIE = 1.01; // how far over the sign ends up (1: flat)
 GS.pool = null;
-const live = () => GS.nightLive && !GS.nightDone && GS.state === 'play' && !(GS.RUN && GS.RUN.tut);
+// (by day as by night: the mains don't know a night's over, and a box that did nothing then looked broken)
+const live = () => GS.state === 'play' && !(GS.RUN && GS.RUN.tut);
 const dark = () => GS.ev === 'blackout'; // no mains, no current
 
 // a new map (run.js)
@@ -237,7 +238,7 @@ export function tickPool(dt) {
       jolt(B);
     }
     if (P.wade > 0) hurtPlayer(WATER.you * (1 + 0.04 * GS.wave), undefined, undefined, 'the current in the pool');
-    if (B.t > WATER.live || dark() || GS.nightDone) {
+    if (B.t > WATER.live || dark()) {
       B.st = 'down';
       B.rest = WATER.rest;
       sfx.breaker(B.box.x, B.box.y);

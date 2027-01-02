@@ -18,9 +18,11 @@ export async function run(b) {
     o.in = T.driver.in; const n0 = GS.enemies.length; o.came = n0;
     { let i = 0; const e = GS.enemies[0]; for (; i < 40; i++) { at(door[0] + 200, door[1] + 60); fr(1); } o.lured = GS.enemies.filter(q => q.lure && q.lure.truck).length; }
     clear(); const e = makeEnemy('skitter', T.x, T.y + 66); e.emerge = 1; const k0 = T.cold.n; let on = 0; for (let i = 0; i < 300; i++) { at(door[0] + 200, door[1] + 90); e.x = T.x; e.y = T.y + 66; e.hp = 99; for (const q of [...GS.enemies]) if (q !== e) q.dead = true; fr(1); on += T.cold.held ? 1 : 0; } o.held = { k0, k1: T.cold.n, on };
-    e.dead = true; clear(); for (let i = 0; i < 300; i++) { at(door[0] + 60, door[1] + 700); clear(); fr(1); } o.away = { k: T.cold.n, away: T.cold.away };
+    e.dead = true; clear(); for (let i = 0; i < 300; i++) { at(door[0] + 60, door[1] + (door[1] > WH / 2 ? -700 : 700)); clear(); fr(1); } o.away = { k: T.cold.n, away: T.cold.away };
     let s = 0; for (; s < 60 * 70 && T.cold; s++) { at(door[0] + 90, door[1] + 10); clear(); fr(1); } o.secs = s / 60; o.started = !T.cold;
-    for (let i = 0; i < 600 && !T.parked; i++) { at(door[0] + 90, door[1] + 10); clear(); fr(1); } o.parked = !!T.parked; o.way = wayOut() && wayOut().label; return JSON.stringify(o); })()`)
+    for (let i = 0; i < 600 && !T.parked; i++) { at(door[0] + 90, door[1] + 10); clear(); fr(1); } o.parked = !!T.parked; o.way = wayOut() && wayOut().label;
+    o.inside = 0; for (const d of [100, 130, 160]) { at(door[0], door[1] - 30 + d); for (let i = 0; i < 60; i++) { at(P.x, P.y); clear(); fr(1); updateCamera(1 / 60); } for (let i = 0; i < 300; i++) { const [x, y] = freeSpot(480, 760, true); if (x > G.x * TILE && x < (G.x + G.w) * TILE && y > G.y * TILE && y < (G.y + G.h) * TILE) o.inside++; } }
+    return JSON.stringify(o); })()`)
   );
   check(
     !o.start.cans && !o.start.dry && o.start.cold && !o.start.open && o.start.way === 'GARAGE',
@@ -30,6 +32,7 @@ export async function run(b) {
     o.open.open && o.open.way === 'TRUCK' && /cold/.test(o.open.says || ''),
     `the door goes up and he tells you: ${JSON.stringify(o.open)}`
   );
+  check(o.inside === 0, `you hold the door and ${o.inside} of 900 come from inside, behind the truck`);
   check(
     o.in && o.came >= 2 && o.lured >= 1,
     `he's in the cab, and a try brings the dead to the truck: ${JSON.stringify([o.in, o.came, o.lured])}`

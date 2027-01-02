@@ -232,9 +232,12 @@ export function aimPoint(p, gx, gy) {
   for (const w of windows || []) if (!w.broke) look(w.x, w.y - 0.6 * TILE, 15, 50); // a lit window: seen over the foot of its wall, so a round fired at it from the side went into the bricks beside it
   for (const c of GS.crates) if (c.landed && !c.open) look(c.x, c.y, 16, 24);
   for (const br of GS.barrels) if (!br.dead) look(br.x, br.y, br.r + 4, 30);
-  for (const cr of crystals) if (cr.alive) look(cr.x, cr.y, 28 * BOX, 44 * BOX);
+  for (const cr of crystals) if (cr.alive) look(...boxSeen(cr));
   return best || [gx, gy + aimH(p) * TILT]; // (bare street: the point at the gun's height under the crosshair)
 }
+// a power box as it's seen, for both: its picture stands 7 px further down than its own spot, and a round aimed at the
+// foot of it went by under it
+const boxSeen = c => [c.x, c.y + 7, 28 * BOX, 44 * BOX + 7 / TILT];
 // something under the crosshair that a round would set off (a chain, a valve, a drum of fuel, the tanker): the
 // crosshair says so (ui/crosshair.js), so that nothing has to be written over it
 export function aimedThing(gx, gy) {
@@ -250,7 +253,7 @@ export function aimedThing(gx, gy) {
   deedAims(look);
   stoneAims(look);
   if (!on) for (const br of GS.barrels) if (!br.dead) look(br.x, br.y, br.r + 4, 30);
-  if (!on) for (const c of crystals) if (c.alive && c.pool) look(c.x, c.y, 28 * BOX, 44 * BOX);
+  if (!on) for (const c of crystals) if (c.alive && c.pool) look(...boxSeen(c));
   const T = on ? null : tanker();
   if (T && !T.dead && !T.burnt) {
     const dx = gx - T.x,

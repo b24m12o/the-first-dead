@@ -370,6 +370,7 @@ export function collide(o, r = o.cr || o.r, only = null) {
       cy = Math.floor(o.y / TILE);
     if (
       isWall(cx, cy) &&
+      !(o.span && onDeck(cy)) && // (on the bridge as it goes up: drawbridge.js)
       (cx < 0 ||
         cy < 0 ||
         cx >= MW ||
@@ -393,6 +394,7 @@ export function collide(o, r = o.cr || o.r, only = null) {
       const inside = tx >= 0 && ty >= 0 && tx < MW && ty < MH,
         t = inside ? ttype[ty * MW + tx] : 1;
       if (only && !only(t)) continue;
+      if (t === 11 && o.span) continue;
       if (t === 11 && !onDeck(Math.floor(o.y / TILE)) && inBanks(tx, ty)) continue; // (the bank, below)
       if (t === 9 && fenceRun(tx, ty)) {
         // a run of fence is a line along the tile, edge to edge: the posts used to be round blocks with gaps between
@@ -479,7 +481,7 @@ export function collide(o, r = o.cr || o.r, only = null) {
         hit = true;
       }
     }
-  if (SPAN.on && (!only || only(11)) && bankOut(o, r)) hit = true;
+  if (SPAN.on && !o.span && (!only || only(11)) && bankOut(o, r)) hit = true;
   if (SPAN.on && !only && railOut(o, r)) hit = true;
   return hit;
 }

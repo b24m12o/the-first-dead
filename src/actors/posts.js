@@ -130,13 +130,16 @@ export function giveTasks(p) {
     key = W ? `${W.key}|${up.map(idOf).join()}` : '';
   if (W && key === given && up.some(b => b.task)) return;
   given = key;
-  for (const b of GS.buddies) if (b.task && (W || !b.task.hab)) drop(b);
+  // (whoever is at the truck with a can, or on their way with one, is left to it: journey.js)
+  for (const b of GS.buddies) if (b.task && (W || !b.task.hab) && !(W && W.keep && W.keep(b))) drop(b);
   if (!W) return giveHabits(p, room, clear); // no job: what each does when it's quiet
-  const free = up.slice();
+  const free = up.filter(b => !b.task),
+    busy = k => GS.buddies.some(b => b.task && b.task.k === k);
   for (const t of W.spots()) {
     if (!free.length) break;
-    if (t.k === 'post' && !room(t.x, t.y)) continue;
-    const s = t.who || free.reduce((a, b) => (d2(b.x, b.y, t.x, t.y) < d2(a.x, a.y, t.x, t.y) ? b : a)); // (whoever is nearest)
+    if ((t.k === 'post' && !room(t.x, t.y)) || (t.k === 'pour' && busy('pour'))) continue;
+    const n = t.first || (() => 0), // (whoever has most of what it takes, and of them the nearest)
+      s = t.who || free.reduce((a, b) => (n(b) - n(a) || d2(a.x, a.y, t.x, t.y) - d2(b.x, b.y, t.x, t.y) > 0 ? b : a));
     if (!free.includes(s)) continue;
     free.splice(free.indexOf(s), 1);
     const way = t.way ? t.way(s) : []; // (it may move the spot to their side)
@@ -169,9 +172,16 @@ export function doTask(s, p, dt) {
     dx = gx - s.x,
     dy = gy - s.y,
     dd = Math.hypot(dx, dy),
-    hands = T.k === 'pour' || T.k === 'help' || T.k === 'tend' || T.k === 'rummage' || T.k === 'vigil', // (both hands on it: the gun waits)
+    hands =
+      (T.k === 'bring' && T.there) ||
+      T.k === 'pour' ||
+      T.k === 'help' ||
+      T.k === 'tend' ||
+      T.k === 'rummage' ||
+      T.k === 'vigil', // (both hands on it: the gun waits)
     pressed = hands && close(s, 130 * GK); // one of the dead right there: the gun comes first
-  T.there = last && (dd < (T.k === 'board' ? 12 : 5) || (T.there && dd < (T.k === 'pour' ? 28 : 14))); // (at the cab's door: whoever is nearest is in. Pouring, they step along to the cans: journey.js)
+  T.there =
+    last && (dd < (T.k === 'board' ? 12 : 5) || (T.there && dd < (T.k === 'pour' ? 28 : T.k === 'bring' ? 60 : 14))); // (at the cab's door: whoever is nearest is in. Pouring, they step along to the cans: journey.js)
   if (H) {
     if (dd < 12) {
       handOver(H, s, dt);
@@ -252,6 +262,9 @@ export function doTask(s, p, dt) {
 // one of them is at the filler with a can up, hands free of anything else
 export const pourer = () =>
   GS.buddies.find(b => b.task && b.task.k === 'pour' && b.task.there && !(b.down > 0) && !close(b, 130 * GK));
+// those at the truck with cans of their own to set down
+export const bringers = () =>
+  GS.buddies.filter(b => b.task && b.task.k === 'bring' && b.task.there && !(b.down > 0) && !close(b, 130 * GK));
 // the medic is down beside this one, working on them
 export const tending = d =>
   GS.buddies.find(
