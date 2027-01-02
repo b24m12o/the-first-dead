@@ -55,6 +55,7 @@ export const RSTEP = {
     [0.9, 'lchClose', 0, 0.8],
   ],
 };
+let rkCall = -99; // (when Roadkill last gave its whole call)
 export const sfx = {
   // a crow's caw, once or twice or three times: a harsh, nasal "kraa", falling at its end (life.js)
   caw(x, y, n = 1 + randi(0, 2)) {
@@ -1035,8 +1036,13 @@ export const sfx = {
     playR('fbody', 0.18 * k, x, y, 0.62);
     noise(0.03, 0.07 * k, 2100, 900, 'bandpass', 0.09, b);
   },
-  roar(x, y, bt = x === undefined ? null : (GS.curBoss && GS.curBoss.btype) || (GS.boss && GS.boss.btype)) {
+  roar(x, y, who) {
+    const bt = who || (x === undefined ? null : (GS.curBoss && GS.curBoss.btype) || (GS.boss && GS.boss.btype));
+    // (Roadkill has something to roar at every couple of seconds on the road: the whole call only now and then, or when it
+    // is asked for by name, and a heavy breath for the rest)
+    if (bt === 'roadkill' && !who && Math.abs(GS.time - rkCall) < 9) return sfx.grunt(x, y, true);
     if (!thr('roar', 400)) return;
+    if (bt === 'roadkill') rkCall = GS.time;
     const b = spat(x, y),
       k = rand(0.9, 1.1),
       mut = !!(GS.curBoss && GS.curBoss.mut);
@@ -1055,60 +1061,38 @@ export const sfx = {
       }
     }
     if (bt === 'roadkill') {
-      // the stag that's in there somewhere: a bellow out of the chest, and over it, breaking through, a bugle that climbs
-      // and holds and falls off, with the air whistling round it
-      throat(b, {
-        f: [
-          [0, 62 * k],
-          [0.25, 92 * k],
-          [0.9, 84 * k],
-          [1.45, 48 * k],
-        ],
-        a: [
-          [0, 0],
-          [0.09, 1],
-          [0.8, 0.85],
-          [1.45, 0],
-        ],
-        rough: 0.85,
-        rate: 24,
-        form: [
-          [230, 1.6, 1.5],
-          [560, 2.6, 1.1],
-          [1150, 4, 0.5],
-        ],
-        vol: 0.25,
-      });
-      for (const [m, v] of [
-        [1, 0.075],
-        [2, 0.03],
-        [3.01, 0.012],
+      // the stag that's in there somewhere, in a chest that size: a bellow, low and torn, that swells and breaks off, and
+      // two short ones after it, as a rutting stag's do. All of it below a man's voice (it broke up into a long high
+      // note, as an elk's does: on the road, over and over, it was a woman screaming)
+      for (const [t, len, lo, hi, v] of [
+        [0, 1.35, 46, 78, 0.3],
+        [1.5, 0.3, 50, 70, 0.2],
+        [1.95, 0.42, 42, 62, 0.16],
       ])
         throat(b, {
-          type: 'triangle',
           f: [
-            [0, 270 * k * m],
-            [0.2, 470 * k * m],
-            [0.36, 610 * k * m],
-            [0.44, 980 * k * m], // (it breaks up into the high note, as a stag's does)
-            [0.62, 1090 * k * m],
-            [0.9, 1160 * k * m],
-            [1.12, 1080 * k * m],
-            [1.3, 760 * k * m],
-            [1.6, 300 * k * m],
+            [0, lo * k],
+            [len * 0.25, hi * k],
+            [len * 0.7, hi * 0.9 * k],
+            [len, lo * 0.85 * k],
           ],
           a: [
             [0, 0],
-            [0.3, 0.35],
-            [0.5, 1],
-            [1.2, 0.9],
-            [1.55, 0],
+            [0.07, 1],
+            [len * 0.7, 0.8],
+            [len, 0],
           ],
-          vib: 9 * m,
-          delay: 0.16,
+          rough: 0.9,
+          rate: 21,
+          form: [
+            [170, 1.6, 1.7],
+            [390, 2.4, 1.1],
+            [760, 4, 0.35],
+          ],
+          delay: t,
           vol: v,
         });
-      noise(1.2, 0.07, 1300, 2400, 'bandpass', 0.3, b);
+      noise(1.3, 0.13, 240, 420, 'bandpass', 0.05, b); // the air of it
       return;
     }
     if (bt === 'grave') {

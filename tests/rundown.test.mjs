@@ -24,6 +24,8 @@ export async function run(b) {
       if (r.block) r.block.hp = 0;
       for (let i = 0; i < 900 && !(GS.boss && GS.boss.chase); i++) fr();
       const B = GS.boss, o = { n: C.stands.length, runs: [], hpT: [] }; if (!B) return { err: 'it never came' };
+      // how it came on: through the car parked for it, which is on its roof and alight, and it's stood looking at the truck
+      if (GS.gate) { const c = GS.gate.car; o.gate = [+(c.roll || 0).toFixed(1), c.fire, Math.round(Math.hypot(c.x - T.x, c.y - T.y)), +Math.abs(angDiff(B.a, Math.atan2(T.y - B.y, T.x - B.x))).toFixed(1)]; }
       const hit = d => { const hp = B.hp; hurtEnemy(B, d, false, 0, 0, 0, 'bolt', B.x, B.y); return hp - B.hp; };
       o.bullet = hit(1000) / 1000; for (let i = 0; i < 200; i++) hit(20000); o.shot = B.hp / B.maxHp; o.alive = !B.dead;
       const only = C.stands.map(k => k.car);
@@ -85,6 +87,10 @@ export async function run(b) {
     fs = JSON.stringify(f);
   check(!o.err, o.err);
   check(o.n >= 2, `cars by the road to run it down by: ${s}`);
+  check(
+    !o.gate || (o.gate[0] === 3.1 && o.gate[1] && o.gate[2] > 90 && o.gate[3] < 0.5),
+    `it came on through the parked car, which is on its roof, burning, clear of the truck, and it faces you: ${s}`
+  );
   check(o.bullet < 0.1 && o.alive && o.shot > (o.n - 1) / o.n, `bullets do next to nothing to it on the road: ${s}`);
   check(o.wide === 0, `a round at a car parked at an angle should strike it: ${o.wide} of 60 didn't`);
   check(o.stands && o.left < 0.95, `left standing there it works the truck over: ${s}`);

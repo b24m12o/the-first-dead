@@ -1,7 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // The run for the bridge, at the roadblock: the ride takes the wrecks that stood there all day (not a second pair
 // while those vanish and stay solid); rammed apart, they block where they're drawn and the gap between is open, the
-// fuel drum shoved off with them; it's well before the end of the road; nobody new off the side streets while the
+// fuel drum beside them, in plain sight of the truck's gun and out of its way; it's well before the end of the road; nobody new off the side streets while the
 // truck stands there; on foot, after, "climb back on". And Roadkill: a new sign pulled out of the road or off the
 // verge, not out of nowhere; in front of the stopped truck at the end, slams it slower and lighter.
 import { openGame, check } from './lib/harness.mjs';
@@ -35,6 +35,12 @@ export async function run(b) {
       o.same = !planned || B === planned; o.room = Math.round(r.path.len - CHASE.hold - B.s);
       C.comeT = 1e9; // (no Roadkill for this part)
       const seen0 = new Set(GS.enemies.map(z => z.id));
+      for (let i = 0; i < 60 * 80 && B.s - r.s > 260; i++) { T.hp = T.max; fr(); }
+      // the drum can be shot from the roof, all the way up to it (it stood behind the wrecks: no round ever reached it)
+      // (the truck held where it is for it: called from the street here, it can start right by them, and not from the garage)
+      { const D = B.drum, hp = D.hp, s0 = r.s; D.hp = 1e7; GS.enemies.length = 0;
+        for (let i = 0; i < 150; i++) { T.hp = T.max; r.s = s0; r.v = 0; r.heat = 0; GS.enemies.length = 0; mouse.seen = true; mouse.x = (D.x - cam.x) * ZOOM; mouse.y = (D.y - cam.y) * ZOOM; mouse.down = true; fr(); }
+        mouse.down = false; GS.pbullets.length = 0; o.drumShot = Math.round(1e7 - D.hp); D.hp = hp; }
       for (let i = 0; i < 60 * 80 && !B.on; i++) { T.hp = T.max; fr(); }
       o.on = B.on; o.drumSaid = [!!drumMark(), baitMark()];
       // stood at the wrecks: once the horn's rush is out, nobody new off the side streets
@@ -43,7 +49,7 @@ export async function run(b) {
       o.fresh = fresh; o.rushN = Math.round(26 + 3 * Math.min(6, GS.wave >> 1)) * 0.25;
       for (let i = 0; i < 60 * 3; i++) { T.hp = T.max; fr(); }
       o.push = Math.round(B.push);
-      // rammed apart: solid where drawn, open between, the drum off the truck's way
+      // rammed apart: solid where drawn, open between, the drum clear of the truck's way
       const P = B.cars.map(c => { const w = wreckPose(c, B); return [w.x, w.y]; });
       o.drawnSolid = P.every(([x, y]) => solidPt(x, y));
       const mx = (P[0][0] + P[1][0]) / 2, my = (P[0][1] + P[1][1]) / 2, px = -B.dy, py = B.dx;
@@ -81,7 +87,8 @@ export async function run(b) {
       o.drawnSolid && o.gapOpen && o.firstOpen,
       `solid where drawn, open between and where they stood: ${JSON.stringify(o)}`
     );
-    check(o.drumOff > 30, `the drum shoved off the truck's way: ${o.drumOff} px off the middle`);
+    check(o.drumShot > 60, `the drum can be shot from the truck: ${o.drumShot} taken off it`);
+    check(o.drumOff > 30, `the drum out of the truck's way: ${o.drumOff} px off the middle`);
     check(o.walked > 40, `on foot, back through the gap: ${o.walked} px past it`);
     check(o.obj === 'Get back in the truck', `the line after: ${o.obj}`);
   } else check(o.noneOk, `no roadblock only on a road too short for one: ${JSON.stringify(o)}`);

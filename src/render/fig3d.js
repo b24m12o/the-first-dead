@@ -2502,6 +2502,13 @@ function beastTarget(e, t, sp) {
     Object.assign(T, { pit: 0.16, low: 7, hp: 0.62, hy: Math.sin(t * 3.1) * 0.3, hr: Math.sin(t * 2.3) * 0.25, k: 34 });
     return T;
   }
+  if (e.heaveT != null) {
+    // its antlers under a car, and up with it over its shoulder (chase-scene.js: heaveT, how long since, below 0)
+    const s = -e.heaveT;
+    if (s < 0.06) Object.assign(T, { pit: 0.1, hp: 0.8, low: 4, bk: 3, k: 300 });
+    else Object.assign(T, { pit: -0.42, hp: -0.85, hy: 0.45, hr: 0.5, by: 0.22, bk: 3, k: 420 });
+    return T;
+  }
   if (e.smashT !== undefined && GS.time - e.smashT < 1.1) {
     const s = GS.time - e.smashT; // its entrance: up over the car's roof, and down on it (boss-flow.js)
     if (s < 0.42) Object.assign(T, { pit: -0.85, hp: 0.35, fr: 1, fl: 0.86, ff: 0.8, k: 90 });
@@ -5790,13 +5797,21 @@ export const vehOf = c =>
             : c.police
               ? 'v_police'
               : 'v_' + (BODY[c.body] || 'car');
+const CAR_MID = 13.5; // (half as high as a car is)
 function poseCar(c, D, o) {
   poolReset();
   c._kits = null;
   const MM = FIG.models[c.veh3d];
   REST = MM.rest;
   MODEL_END = MM.ends;
-  bone(D, o, 0, mul3(Rz(c.a || 0), [1, 1 - 0.2 * (c.crush || 0)]), [c.x, c.y, 0], REST[0]); // (stove in from above: lower)
+  const turn = mul3(Rz(c.a || 0), [1, 1 - 0.2 * (c.crush || 0)]); // (stove in from above: lower)
+  if (c.roll) {
+    // over on its side, or its roof, about its own long middle; and up off the road, thrown (chase-scene.js)
+    const R = mm(Rz(c.a || 0), mul3(rotA(AXX, c.roll), [1, 1 - 0.2 * (c.crush || 0)])),
+      m = mv(R, [0, 0, CAR_MID]),
+      flat = CAR_MID * (1 - 0.2 * (c.crush || 0)) + 8 * Math.abs(Math.sin(c.roll));
+    bone(D, o, 0, R, [c.x - m[0], c.y - m[1], (c.up || 0) + flat - m[2]], REST[0]);
+  } else bone(D, o, 0, turn, [c.x, c.y, c.up || 0], REST[0]);
   for (let b = 1; b < REST.length; b++) bone(D, o, b, [0, 0, 0, 0, 0, 0, 0, 0, 0], [c.x, c.y, 0], REST[b]);
   if (c.veh3d === 'v_engine' || c.veh3d === 'v_truck' || c.veh3d === 'v_rig')
     for (const b of [1, 2]) {

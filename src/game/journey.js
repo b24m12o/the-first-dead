@@ -40,7 +40,7 @@ import { blockPt, carHalf, flow, los, query, reachPt, solidPt, wreckPose } from 
 import { STOPS, stopAt } from './route.js';
 import { deedCans, deedSteel } from './deeds.js';
 import { spanStays } from './drawbridge.js';
-import { parkCars, ramDrive } from './rundown.js';
+import { parkRoad, ramDrive } from './rundown.js';
 import { CHASE, chaseSpeedK, chaseStop, endChase, startChase, tickChase } from './chase.js';
 import { muzzleOf } from '../actors/player-weapons.js';
 import { CAN_MID, carTop, pickTurn, pourU, slerpR } from '../render/fig3d.js';
@@ -1681,6 +1681,11 @@ function startRide(T) {
     if (bd < 90 ** 2) {
       BL.s = bs;
       r.block = BL;
+      const a = along(r.path, bs)[2];
+      if (Math.cos(a) * BL.dx + Math.sin(a) * BL.dy < 0) {
+        BL.dx *= -1; // (come at from the other side than was planned on: shoved on the way it's driven, its drum this side)
+        BL.dy *= -1;
+      }
     } // the wrecks that have stood there since you arrived: the route goes through them (ridePath via: it passes
     // within a car's length of their middle, 36-43 px off on the quarry's road). Not another pair somewhere else
     // while these vanish and stay solid where they stood
@@ -1694,9 +1699,10 @@ function startRide(T) {
   ); // (the place's last night is the ride: chase.js)
   if (chase && !r.block && r.path.len > 900 && !GS.RUN.chase.stands.length) r.block = blockOn(r.path); // (chased, there's always one in the way)
   if (chase && r.block) {
-    // a fuel drum in the gap between the wrecks, just beyond them: shot from the roof, it blows them clear (chase.js)
+    // a fuel drum up against the wrecks, on his side of them, clear of the truck's way: shot from the roof, it blows
+    // them clear (chase.js). (It stood in the gap beyond them, and every round from the truck went into the wrecks)
     const B = r.block,
-      dr = { x: B.cx + B.dx * 30, y: B.cy + B.dy * 30, r: 14, hp: 20, dead: false };
+      dr = { ...drumSpot(B, r.path), r: 14, hp: 20, dead: false };
     GS.barrels.push(dr);
     B.drum = dr;
   }
@@ -1773,6 +1779,17 @@ function blockOn(path, skip = []) {
     })),
   };
 }
+// where its fuel drum stands: against one of the two, on the side the truck comes from, out from the middle of the road
+// (the bumper goes by it), wherever there's ground for it and a clear line to it from up the road
+function drumSpot(B, path) {
+  const px = -B.dy,
+    py = B.dx,
+    spots = [];
+  for (const k of [1, -1])
+    for (const [u, w] of [[-34, 50], [-40, 62], [-52, 56], [-34, 72]]) spots.push({ x: B.cx + B.dx * u + px * k * w, y: B.cy + B.dy * u + py * k * w }); // prettier-ignore
+  const seen = p => [300, 240, 180, 120].filter(d => los(...along(path, Math.max(0, B.s - d)).slice(0, 2), p.x, p.y)).length; // prettier-ignore
+  return spots.map(p => ({ ...p, n: blockPt(p.x, p.y) ? -1 : seen(p) })).sort((p, q) => q.n - p.n)[0];
+}
 // at a place you'll leave by truck, the roadblock is there from the moment you arrive: worked out on the way the
 // truck will take from the garage, and solid (you and the dead go round it) until the truck rams it
 export function planBlockade() {
@@ -1781,7 +1798,7 @@ export function planBlockade() {
   const G = GARAGE,
     path = ridePath({ x: G.tx, y: (G.y + G.h) * TILE + 24 + TL / 2, a: Math.PI / 2 });
   layBlockade(path);
-  if (chaseStop()) parkCars(path, GS.blockade || null); // (and the cars it'll be run down by: rundown.js)
+  if (chaseStop()) parkRoad(path, GS.blockade || null); // (and the cars it'll be run down by: rundown.js)
 }
 function layBlockade(path) {
   // solid where the wrecks stand, but never sealing anything off: where they'd cut a part of the place away (a road
@@ -1986,10 +2003,6 @@ function tickRide(dt, onLeave) {
       }
       B.shove = { k: 1, fwd: B.hp ? 7 : 4, push: B.hp ? 6 : 0 }; // each ram shoves them on a little; he goes on with them
       if (!B.hp) B.pv = 210; // the last one throws them apart: hard, then dragging to a stop on their rims
-      if (!B.hp && B.drum && !B.drum.dead && !B.drum.roll)
-        B.drum.roll = { x: B.drum.x, y: B.drum.y, p0: B.push, k: Math.random() < 0.5 ? 1 : -1 }; // and the drum in the
-      // gap is shoved off with them by the bumper, down the road and to the side: not left standing in the way the
-      // truck just went (it stopped you on foot short of the gap)
       const [fx, fy] = along(r.path, r.s + TL / 2);
       query(fx, fy, 70 * GK, z => {
         if (!z.dead && z.dying === undefined && z.type !== 'queen' && !z.cling)
@@ -2006,14 +2019,6 @@ function tickRide(dt, onLeave) {
   if (r.block && r.block.hp <= 0 && r.block.pv > 0.5) {
     r.block.push += r.block.pv * dt;
     r.block.pv *= Math.exp(-5.2 * dt);
-    const D = r.block.drum,
-      R = D && !D.dead && D.roll,
-      c0 = r.block.cars[0];
-    if (R) {
-      const q = r.block.push - R.p0; // (about 40 by the time they stop)
-      D.x = R.x + c0.px * R.k * q * 1.4 + r.block.dx * q * 1.2;
-      D.y = R.y + c0.py * R.k * q * 1.4 + r.block.dy * q * 1.2;
-    }
   } // shoved aside as he goes through, scraping to a stop (about 40 more: a gap the truck's width and more)
   {
     const [fx, fy] = alongX(r.path, r.s - back + AXF),

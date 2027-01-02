@@ -394,6 +394,7 @@ export function updateFire(dt) {
           } // (the fire itself: render/blaze3d.js)
       if (GS.state === 'play') {
         c.hp -= dt * c.max * (c.burnK || 0.12); // (burnK: a slower burn, Engine 4's)
+        if (c.spilt) c.hp = Math.max(c.hp, 1); // (its fuel's out on the ground: it burns, and never goes up by itself)
         // how charred it is, 0 to 1 as it goes up: by how much of what it had when it caught has burnt, never in a jump
         // (a shot takes a lot of that at once), and kept if it's put out
         c.caughtAt ??= Math.max(c.hp, 1);
