@@ -226,10 +226,15 @@ function alarm(E) {
   startFlare(E.door.x, E.door.y + 34, true, true);
   showStreak('The shop alarm', 'Everything on the street heard that · get the medicine and go', true);
   for (const t of [1.5, 6, 11])
-    GS.later.push({ t, fn: () => GS.nightDone && GS.state === 'play' && knot(4, 420, 700) });
+    GS.later.push({ t, fn: () => GS.nightDone && GS.state === 'play' && knot(4, 560, 900, true) });
 }
-function knot(n, d0, d1) {
-  const [x, y] = freeSpot(d0, d1, true);
+// n of them from out of sight. ahead: from up the street, between you and the road out, if there's a place for them there
+function knot(n, d0, d1, ahead = false) {
+  let [x, y] = freeSpot(d0, d1, true);
+  for (let k = 0; ahead && k < 5; k++) {
+    const q = freeSpot(d0, d1, true);
+    if (q[0] > x) [x, y] = q;
+  }
   for (let i = 0; i < n; i++) {
     const r = Math.random(),
       e = makeEnemy(r < 0.15 ? 'hound' : r < 0.3 && GS.wave > 3 ? 'mini' : 'skitter', x + rand(-26, 26), y + rand(-26, 26)); // prettier-ignore
