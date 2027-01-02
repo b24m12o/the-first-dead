@@ -12,7 +12,6 @@ import { lampK } from '../render/draw-player.js';
 import { underSeen } from './roofs.js';
 import { WHT, WINAT, WST, WSTN, WVAR, WVN, isBlock } from '../render/blocks.js';
 import { startFlare } from '../game/gadgets.js';
-import { bellHit } from '../game/moments.js';
 import { MAS } from '../render/masonry.js';
 import { flicker } from '../render/flames.js';
 import { sfx } from '../audio/sfx.js';
@@ -47,7 +46,6 @@ export function wallHit(i, x, y) {
   L.push(h);
   if (L.length > 10) L.shift();
   if (front) {
-    bellHit(i, x);
     const v = WVN[st] ? WVN[st][WVAR[i]] : '';
     if (v === 'win' && Math.abs(x - cx) < Math.max(14, MAS.win.get(i)?.hw || 0)) breakWindow(i); // (a shop's pane is wider)
   }

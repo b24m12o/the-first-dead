@@ -43,7 +43,7 @@ export function pullField(x, y) {
 // a flare lands: it burns, and every zombie that can get to it goes to it, the way they go to a car alarm
 // noise: the trap noise maker, a ringing alarm clock that only pulls, for 10 s, from further off and the whole time
 // bell: a shop's alarm bell (world/wear.js, a window broken): it pulls as the noise maker does, for longer, ringing
-// opt: a place's own (moments.js): how long (dur), how far it reaches (reach), a school's bell, or a light, which only draws
+// opt: a place's own (moments.js): how long (dur), how far it reaches (reach), or a light, which only draws
 // the ones who haven't found you
 export function startFlare(x, y, noise = false, bell = false, opt = null) {
   const f = {
@@ -61,7 +61,6 @@ export function startFlare(x, y, noise = false, bell = false, opt = null) {
   if (opt) {
     f.alarm = opt.dur;
     f.reach = opt.reach;
-    f.school = !!opt.school;
     f.light = !!opt.light;
   }
   Object.assign(f, pullField(x, y));

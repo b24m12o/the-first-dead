@@ -7,7 +7,6 @@
 // still lifts off the one you walk into and not off the next.
 import { GS } from '../core/gs.js';
 import { GARAGE, LAYOUT, MW, TILE, houses, roofs as canopies } from '../world/map.js';
-import { BELL_AT } from '../world/layouts.js';
 import { WINAT } from './blocks.js';
 import { M, MAS, T, TOP, box, drum, face, hash, reseed, rnd, wall } from './masonry.js';
 
@@ -213,7 +212,6 @@ function windowOf(L, i, k) {
     S = L.outS && L.w && L.e,
     N = L.outN && L.w && L.e;
   if ((!S && !N) || L.n || L.s) return null;
-  if (BELL_AT.on && tx === BELL_AT.tile[0] && ty === BELL_AT.tile[1]) return null; // (the school's bell hangs there)
   if (GARAGE && GARAGE.door.includes(i)) return null;
   const lit = S && WINAT.has(i);
   let t = k.win,
@@ -228,7 +226,6 @@ function windowOf(L, i, k) {
 export function canLight(tx, ty) {
   const L = wallLine(tx, ty);
   if (!L || !L.outS || !L.w || !L.e || L.n || !wall(tx, ty)) return false;
-  if (BELL_AT.on && tx === BELL_AT.tile[0] && ty === BELL_AT.tile[1]) return false;
   const k = lookOf(L.own[0]);
   return k.win === 'room' ? (tx - L.own[0].x) % 4 === 3 : k.win !== 'none' && k.win !== 'high';
 }

@@ -6,7 +6,7 @@
 //  - Mill River bridge: a horde comes along Route 9 from both ends, and the bridge is the only way over
 //  - the Starlite Motel: the Fire Chief walks out of the burnt fire station across the road; the pool, and the neon sign
 //    that comes down in it (pool.js)
-//  - Main Street, St. Mary's and the gas station: the diner, the school bell, the canopy's lights (moments.js)
+//  - Main Street and the gas station: the diner, the canopy's lights (moments.js)
 //  - County Hospital: on the last night the wards empty out, and Patient Zero comes out of the front door
 import { GS } from '../core/gs.js';
 import { GK } from '../core/scale.js';
@@ -24,6 +24,7 @@ import { guardNight } from './guardpost.js';
 import { oxyNight } from './oxygen.js';
 import { hoseReset } from './hose.js';
 import { faceNight } from './quarryshot.js';
+import { RAMPJOB, rampJob } from './rampjob.js';
 
 const inView = (x, y, m = 60) => x > cam.x - m && x < cam.x + viewW + m && y > cam.y - m && y < cam.y + viewH + m;
 // where a boss comes from at a place that has a door for it (tiles)
@@ -45,7 +46,8 @@ export function placeStage(bt) {
 export const PIT_WAY = [0.55, 0.12],
   PIT_NEAR = 15; // (tiles, from the head of the ramp)
 export function pitSpot(minD) {
-  if (LAYOUT !== 'quarry' || !GS.nightLive || GS.nightDone || Math.random() > PIT_WAY[0]) return null;
+  if (LAYOUT !== 'quarry' || !GS.nightLive || GS.nightDone || Math.random() > (rampJob() ? RAMPJOB.pit : PIT_WAY[0]))
+    return null;
   if (d2(GS.P.x, GS.P.y, 30.5 * TILE, 33 * TILE) > (PIT_NEAR * TILE) ** 2) return null;
   const deep = Math.random() < PIT_WAY[1];
   let best = null,

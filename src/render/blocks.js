@@ -9,7 +9,7 @@ import { GARAGE, MH, MW, TILE, cars, houses, ttype } from '../world/map.js';
 import { drawEdge, isBarrier } from '../world/edge.js';
 import { MAS, drawWall, ruinWall, wallShadow } from './masonry.js';
 import { canLight, groups, kindOf, roofedAt } from './houses.js';
-import { drawBell, drawCrowd } from '../game/moments.js';
+import { drawCrowd } from '../game/moments.js';
 import { WBURN, WHOLES } from '../world/wear.js';
 import { WB_SIZES } from './bake.js';
 import { drawStreet3D } from './fig3d.js';
@@ -274,7 +274,6 @@ export function drawBlock(i) {
   }
   if (!wb && !built) quad(R['wt_' + st], x, y - H, 0, 1, 1, bu, bu, bu, 1, 0, 0, 0, 0);
   if (faceShown && GARAGE && !GARAGE.open && GARAGE.door.includes(i)) shutter(x, y, H, i, bu);
-  drawBell(i);
   const hl = WHOLES.get(i);
   if (hl)
     for (const h of hl)

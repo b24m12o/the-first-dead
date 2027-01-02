@@ -255,7 +255,7 @@ export const POST = {
   belts: [],
   fields: [],
   mines: [],
-  gen: [0, 0],
+  gens: [],
   lamps: [],
 };
 // the squares it needs kept clear till the rest is laid out; then put, and the ground made good
@@ -266,7 +266,13 @@ function guardCamp(k) {
     [20.6, 47.2],
     [44.3, 24.4],
   ].map(([x, y]) => [x * TILE, y * TILE]);
-  POST.gen = [18.1 * TILE, 37.6 * TILE];
+  // the three generators the Guard ran its radio off (game/signal.js): by the gun; across the river, at the end of the
+  // bridge, between the two minefields; and by the box on the tender's house
+  POST.gens = [
+    [18.1, 37.6],
+    [39.3, 26.6],
+    [19.2, 26.6],
+  ].map(([x, y]) => [x * TILE, y * TILE]);
   POST.lamps = [
     [14.5 * TILE, 24.7 * TILE],
     [19.4 * TILE, 33.4 * TILE],
@@ -298,6 +304,8 @@ function guardCamp(k) {
     [20, 34, 21, 35],
     [17, 33, 19, 38],
     [11, 24, 18, 24],
+    [18, 25, 21, 27],
+    [37, 25, 41, 27],
     [19, 46, 21, 48],
     [43, 24, 44, 24],
     [11, 35, 16, 39],
@@ -608,8 +616,6 @@ function roadWrecks(k, RX, RY, n) {
   );
 }
 
-// the school's bell: the tile of its front wall it hangs on, no window there (houses.js), and whether this map has it
-export const BELL_AT = { on: false, tile: [32, 42] };
 const shop = (k, x, y, w, h, name, doors) => room(k, x, y, w, h, { style: 'store', shop: name, doors });
 
 // south of Route 9 from the pumps: where the trucks pulled in for the night and never pulled out. The shapes are models of
@@ -765,7 +771,6 @@ export const LAYOUTS = {
   // St. Mary's: an avenue with one cross street; the clinic and its car park north of it, the school and its
   // fenced yard south, a few houses west, a gym the size of a barn
   clinic(k) {
-    BELL_AT.on = true;
     const RX = [16],
       RY = [30];
     k.roads(RX, RY);

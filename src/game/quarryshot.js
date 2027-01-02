@@ -18,6 +18,7 @@ import { glint } from '../render/glint.js';
 import { bleed, distort, dust, flashLight, part, shake, sparks } from '../render/effects.js';
 import { shockStreet } from '../world/shock.js';
 import { lookTo } from '../render/camera.js';
+import { RAMPJOB, underRock, rampMark, rampJob } from './rampjob.js';
 import { sfx } from '../audio/sfx.js';
 import { RADIO, tellPlace } from '../audio/radio.js';
 import { hurtEnemy, hurtPlayer, tripOver } from './combat.js';
@@ -102,6 +103,9 @@ const onRamp = () => {
     if (!e.dead && !e.under && e.emerge >= 1 && inIt(e, 20)) n += e === GS.boss ? FACE.crowd : 1;
   return n;
 };
+export const rampOn = () => onRamp(),
+  rampLeft = () => (GS.face ? left(GS.face) : 0),
+  enough = () => (rampJob() ? RAMPJOB.crowd : FACE.crowd);
 // over the rock, how much of your pace you keep
 export const rockSlow = o => (GS.face && GS.face.k > 0.05 && inIt(o) ? 1 - (1 - FACE.yours) * GS.face.k : 1);
 
@@ -183,6 +187,7 @@ function land(F) {
     else e.stag = Math.max(e.stag || 0, 1);
   }
   F.got = n;
+  underRock(n);
   if (inIt(GS.P)) {
     hurtPlayer(FACE.you, GS.P.x, SHOT.y + 40, 'the rock coming down');
     GS.P.vy -= 90;
@@ -223,7 +228,7 @@ export function tickFace(dt) {
   F.near = d < FACE.near;
   if (live()) F.on = (F.on || 0) + dt;
   if (live() && (d < 420 || F.on > 14)) {
-    if (left(F)) tellPlace('shot', RADIO.place.shot);
+    if (left(F) && !(GS.obj && GS.obj.type === 'ramp')) tellPlace('shot', RADIO.place.shot); // (the night it's the job, that says it)
   }
   if (F.st === 'lit') {
     F.t += dt;
@@ -233,8 +238,8 @@ export function tickFace(dt) {
     const still =
       F.near && F.st === 'up' && live() && !(F.rest > 0) && Math.hypot(P.vx || 0, P.vy || 0) < 70 && !P.held;
     // (walking by it, or standing there for the generator, set one off on an empty ramp)
-    F.wait = F.near ? Math.max(0, FACE.crowd - onRamp()) : 0;
-    const go = still && (!F.wait || F.work > 0);
+    F.wait = F.near ? Math.max(0, enough() - onRamp()) : 0;
+    const go = still && (!F.wait || (F.work > 0 && !rampJob())); // (the night it's the job, gone off the ramp again and it waits)
     if (go && !(F.work > 0)) sfx.plungerUp(SHOT.box[0], SHOT.box[1]);
     F.work = clamp(F.work + (go ? dt / FACE.hold : -dt * 0.6), 0, 1);
     if (go) workHand(SHOT.box[0], SHOT.box[1], 40 + 7 * F.work);
@@ -273,9 +278,11 @@ export function faceMark() {
   if (!F || !live() || !left(F) || F.st !== 'up') return null;
   const m = { x: SHOT.box[0], y: SHOT.box[1] - 14, low: true },
     d = Math.hypot(GS.P.x - m.x, GS.P.y - m.y),
-    told = !F.used && GS.RUN.told && GS.RUN.told.shot; // (told of it, and not been: which way it is)
+    job = rampJob(),
+    told = job || (!F.used && GS.RUN.told && GS.RUN.told.shot); // (told of it, and not been: which way it is)
   if (!F.near && d > 330 && !told) return null;
   if (F.rest > 0) return d < 200 ? { ...m, col: '#c8c2b4', label: `NEXT BLAST IN ${Math.ceil(F.rest)} S` } : null;
+  if (job && !(F.work > 0)) return { ...m, ...rampMark(F.near) };
   if (!F.near) return { ...m, col: '#ffb35c', label: 'BLASTING BOX', on: 'STAND HERE · BLOW UP THE RAMP' };
   if (F.wait && !(F.work > 0))
     return { ...m, col: '#c8c2b4', label: `WAIT FOR THE DEAD ON THE RAMP · ${FACE.crowd - F.wait} / ${FACE.crowd}` };

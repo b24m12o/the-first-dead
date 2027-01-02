@@ -8,6 +8,7 @@
 // garage while the driver cranks it.) The dead that heard the
 // night's fight drift in while you make your way out. The whole run goes with you: gear, guns, ammo, traps, your
 // people and your level.
+import { fuelFewer } from './rampjob.js';
 import { GS } from '../core/gs.js';
 import { CAN_K, GK, TILT } from '../core/scale.js';
 import { $ } from '../core/errors.js';
@@ -127,7 +128,7 @@ export const FUEL_DEAD = { first: 4, gap: [6, 2.8], group: [2, 4], max: 34 };
 function fuelDead(T, dt) {
   T.fdN = T.fdN || 0;
   T.fdT = (T.fdT ?? FUEL_DEAD.first) - dt;
-  if (T.fdT > 0 || T.fdN >= FUEL_DEAD.max) return;
+  if (T.fdT > 0 || T.fdN >= FUEL_DEAD.max * fuelFewer()) return; // (fewer, with the ramp's under the rock: rampjob.js)
   T.fdT = lerp(FUEL_DEAD.gap[0], FUEL_DEAD.gap[1], Math.min(1, T.fdN / 12)) * rand(0.8, 1.2);
   fuelKnot(T, 560, 860);
 }

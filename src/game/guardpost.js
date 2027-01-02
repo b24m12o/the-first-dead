@@ -8,7 +8,7 @@
 //  - three strips of land mines, one by the road on your side and two at the far end of the bridge, wired off and signed.
 //    The dead can't read: led across one, or held up at the water's edge with the bridge up, they find them. So do you,
 //    with a click first and half a second to get clear. Shoot one and it goes too
-// The relay's generator is by the gun, so the night that's about holding it is held from there. Where it all stands is the
+// Three generators stand by the gun, across the bridge and by its box: the night of the three signals goes by those (signal.js). Where it all stands is the
 // layout's (world/layouts.js POST).
 import { GS } from '../core/gs.js';
 import { angDiff, clamp, rand } from '../core/util.js';
@@ -96,8 +96,8 @@ export function guardNight() {
   if (freshWave()) K.again = true;
   keep();
 }
-// where the relay's generator is, here (objectives.js)
-export const guardSpot = job => (GS.guard && job === 'gen' ? POST.gen.slice() : null);
+// where the relay's first generator is, here (objectives.js; the other two: signal.js)
+export const guardSpot = job => (GS.guard && job === 'gen' ? POST.gens[0].slice() : null);
 
 // ground nothing should be put on for you to fetch: among the mines, or in the gun's ring (combat.js, backups.js)
 export function guardKeep(x, y) {

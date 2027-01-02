@@ -107,6 +107,7 @@ import { radioTick } from '../audio/radio.js';
 import { nightCleared, tickMorning } from '../game/night-flow.js';
 import { tutTick } from '../game/tutorial.js';
 import { callOn, callRate, callSpot } from '../game/signal.js';
+import { rampJob, rampRate } from '../game/rampjob.js';
 import { BREATH_MAX, hordeSpot, pairSpot, startWave, surgeLull, surgeRate } from '../game/surges.js';
 import { aheadSpot, dirHold, dirRate, dirTick } from '../game/director.js';
 import { objHold, updateObjective } from '../game/objective-update.js';
@@ -801,6 +802,7 @@ export function update(dt) {
         dirRate() *
         surgeRate(SG) *
         callRate() *
+        rampRate() *
         siegeK(); // (a surge builds: surges.js)
       // spawns quicken toward each boss; a surge comes faster, a horde faster still. They ease off while you are being hurt and press on while you are not, and a boss's company arrives in its own time
       const t0 = GS.queue.shift(),
@@ -812,7 +814,7 @@ export function update(dt) {
             ? hordeSpot(SG.horde)
             : t === 'queen' || edge
               ? spawnPoint(520, edge)
-              : siegeSpot() || callSpot(SG) || pairSpot(SG, t0) || aheadSpot() || spawnRing(); // just out of sight, so they are on you in seconds (backing off with nothing near: where you're heading, director.js)
+              : siegeSpot() || callSpot(SG) || pairSpot(SG, t0) || (!rampJob() && aheadSpot()) || spawnRing(); // just out of sight, so they are on you in seconds (backing off with nothing near: where you're heading, director.js)
       if (SG) {
         SG.n++;
         if (SG.i < SG.cuts.length && (SG.m || 0) - GS.queue.length >= SG.cuts[SG.i] && GS.queue.length) {

@@ -146,7 +146,7 @@ export function newRun(forMenu = false) {
   magReset(); // County's scanner (magnet.js)
   hoseReset(); // the fire station's hose (hose.js)
   crewReset(); // and its crew, on the station's floor (engine4.js)
-  momentsReset(); // the diner, the school bell, the canopy's lights (moments.js)
+  momentsReset(); // the diner, the canopy's lights (moments.js)
   deedsReset(); // what there is to do on the way, and what you did (deeds.js)
   resetSpecials();
   resetAmbience();

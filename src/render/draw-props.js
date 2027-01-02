@@ -6,7 +6,7 @@ import { drawOpened } from '../world/opened.js';
 import { CAN } from '../game/traps.js';
 import { deedPicks } from '../game/deeds.js';
 import { spanProps } from '../game/drawbridge.js';
-import { callRuns } from '../game/signal.js';
+import { callGens, callRuns } from '../game/signal.js';
 import { poolProps } from '../game/pool.js';
 import { parkProps } from '../game/truckpark.js';
 import { faceProps } from '../game/quarryshot.js';
@@ -283,19 +283,25 @@ function drawShutter(b) {
   if (lift < 0.97) drawPick3D(E.a, 'shutter', Rm, b.x + sh, b.y, lift * 28, 1, Math.max(0.03, 1 - lift), 1, 99);
   drawPick3D(E.b, 'shutbox', Rm, b.x, b.y, 0, 1, 1, 1, 99);
 }
-function drawGen() {
-  return scaled(GS.obj.x, GS.obj.y, GEN, drawGen0);
+// g: one of the three at the bridge you aren't on (signal.js), or none: the night's own
+let genAt = null;
+function drawGen(g) {
+  genAt = g || GS.obj;
+  return scaled(genAt.x, genAt.y, GEN, drawGen0);
 }
 function drawGen0() {
-  if (GS.SHMODE && propShadow('o_gen', GS.obj.x, GS.obj.y)) return;
+  const { x: X, y: Y } = genAt,
+    own = genAt === GS.obj;
+  if (GS.SHMODE && propShadow('o_gen', X, Y)) return;
   if (GS.SHMODE) {
     setH(18);
-    quad(R.gen, GS.obj.x, GS.obj.y, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0);
+    quad(R.gen, X, Y, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0);
     return;
   }
   const ok = GS.obj.hp / GS.obj.max,
     fl = Math.sin(GS.time * 9) > 0 ? 1 : 0.3,
     lamp = (x, y) =>
+      own &&
       quad(
         R.glow,
         x,
@@ -312,16 +318,16 @@ function drawGen0() {
         ok > 0.35 ? 0.35 : 0.1,
         0
       ); // green while it runs, a red flicker when it is failing
-  if (drawProp('o_gen', GS.obj.x + (callRuns() ? Math.sin(GS.time * 70) * 0.35 : 0), GS.obj.y)) {
+  if (drawProp('o_gen', X + (own && callRuns() ? Math.sin(GS.time * 70) * 0.35 : 0), Y)) {
     // (shaking, as it runs)
-    lamp(GS.obj.x + 11, GS.obj.y + 2);
+    lamp(X + 11, Y + 2);
     return;
   } // the status lamp on its panel door
   for (let k = 0; k <= 9; k++) {
     const sh = 0.45 + (0.5 * k) / 9;
-    quad(R.gen, GS.obj.x, GS.obj.y - k * 2, 0, 1, 1, sh, sh, sh, 1, 0, 0, 0, 0);
+    quad(R.gen, X, Y - k * 2, 0, 1, 1, sh, sh, sh, 1, 0, 0, 0, 0);
   }
-  lamp(GS.obj.x + 13, GS.obj.y - 10);
+  lamp(X + 13, Y - 10);
 }
 // you, climbing the truck (fig3d.js)
 const drawClimber = p => drawOnTruck(drawRanger, p);
@@ -519,6 +525,7 @@ export function drawCasters() {
   } else if (GS.P && GS.P.ride === 'truck' && GS.truck && !GS.NOHERO) push(carKey(GS.truck) + 0.02, drawClimber, GS.P); // up on the truck, on its gun // aboard the chopper, you're up in its door; dead, you lie where you fell
   for (const s of rideCiv()) push(s.y, drawRanger, s);
   if (GS.obj && GS.obj.type === 'gen' && GS.obj.hp > 0) push(GS.obj.y, drawGen, null);
+  for (const g of callGens()) push(g.y, drawGen, g);
   if (GS.obj && GS.obj.type === 'siege') {
     if (!GS.NOHERO || GS.SHMODE === 1) for (const s of GS.obj.off || GS.obj.civ) push(s.y, drawRanger, s);
   }
