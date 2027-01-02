@@ -29,7 +29,7 @@ import { TURN, lying, nameOf } from '../actors/turned.js';
 import { drawRainUI } from '../world/weather.js';
 import { cars } from '../world/map.js';
 import { HOT, SEARCH } from '../game/evac.js';
-import { doorAt } from '../game/evac-ride.js';
+import { doorAt, doorFree } from '../game/evac-ride.js';
 import { FINAL_NIGHT } from '../game/districts.js';
 import { tankerCrowd } from '../world/fuel.js';
 import { rigTarget } from '../game/traps.js';
@@ -98,7 +98,8 @@ export function markerList() {
   const m = [];
   for (const k of aboard() ? [] : boonDrops())
     m.push({ x: k.x, y: k.y, col: BOONS[k.id].col, label: BOONS[k.id].name.toUpperCase(), low: true }); // a game changer on the ground, while it lasts
-  if (GS.evac && !GS.evac.ride) {
+  // (not over whoever's in the doorway)
+  if (GS.evac && !GS.evac.ride && (GS.evac.hold > 0 || doorFree(GS.evac))) {
     const n = GS.evac.crowd || 0,
       hold = GS.evac.t >= GS.evac.land ? clamp(GS.evac.hold / 2.5, 0, 1) : 0,
       [x, y] = GS.evac.t >= GS.evac.land ? doorAt(GS.evac) : [GS.evac.x, GS.evac.y]; // (down: its door)

@@ -4743,7 +4743,9 @@ function poseHeroFK(p, D, o) {
     job = p.npc || GS.state === 'cine' ? lyS(0.08, 0.5, Math.max(p.kneel || 0, (p.lean || 0) * 1.4, p.bow || 0)) : 0,
     slg = (p._slg = (() => {
       const S = p._slg || 0,
-        climb = !p.npc && (p._lad || p._climbZ > 0 || p.ride === 'truck' || (p.hmg && p.hmg.on) || p.hose);
+        climb =
+          (p._lad && !p._lad.T) ||
+          (!p.npc && (p._lad || p._climbZ > 0 || p.ride === 'truck' || (p.hmg && p.hmg.on) || p.hose));
       if (climb || p.pour || (job > 0.2 && !p.tgt)) p._slT = t;
       const quick = p.tgt || t - (p.lastShotT ?? -9) < 0.3, // (wanted now)
         want = climb || p.pour || (job > 0.2 && !p.tgt) || (S > 0 && !quick && t - (p._slT ?? -9) < 0.7 && t >= p._slT);
@@ -5304,7 +5306,8 @@ function poseHeroFK(p, D, o) {
       // (on the ladder and stepping off it, the foot points the way he climbs, flat on what it's on: not out to the side
       // as he stands with a gun up)
       if (fk > 0)
-        for (const b of [ti + 2, ti + 3]) R[b] = slerpR(R[b], mm(Rz(lad.a + (i ? -0.1 : 0.1)), Ryb(lad.toe[i])), fk);
+        for (const b of [ti + 2, ti + 3])
+          R[b] = slerpR(R[b], mm(Rz((lad.fa ? lad.fa[i] : lad.a) + (i ? -0.1 : 0.1)), Ryb(lad.toe[i])), fk);
       D3(ti + 2, R[ti + 2], E);
       const toe = add(E, mv(R[ti + 2], sc3(sub(r[ti + 3], r[ti + 2]), k)));
       D3(ti + 3, R[ti + 3], toe);
@@ -5417,7 +5420,9 @@ function poseHeroFK(p, D, o) {
 }
 // up the truck's ladder (ladder.js: where all of him is, on the truck), in the street: before the lift, which onBed adds
 // to all of him
+// (into the helicopter, it's all out in the world already: boarding.js)
 function ladIn(L) {
+  if (!L.T) return L;
   const T = L.T,
     c = Math.cos(T.a),
     s = Math.sin(T.a),
@@ -5446,7 +5451,10 @@ function ladIn(L) {
 const LAD_BEND = [0.55, 0.75, 0.9, 1, 0.6, 0.25],
   ladTurn = (L, b) => {
     const f = b < 6 ? LAD_BEND[b] : b === 6 || b === 10 ? 1 : b < 14 ? 0.2 : 0; // (his arms hang down from it, not back along it)
-    return mm(Rz(L.a + L.yaw * (b >= 1 && b < 14 ? -1 : 1)), mm(Ryb(L.bend * f), Rxb(L.roll * (b && b < 14 ? -f : 1))));
+    return mm(
+      Rz(L.a + L.yaw * (b >= 1 && b < 14 ? -1 : 1)),
+      mm(Ryb(L.bend * f), Rxb(b && b < 14 ? f * ((L.side || 0) - L.roll) : L.roll))
+    );
   };
 // one of your people on the ground. SIT: the recorded get-up is taken from where the knees are drawn up (before it, the
 // recorded man lies spread out like a star), helped they sit up as far as `up` and wait for the pull; `back`: how far

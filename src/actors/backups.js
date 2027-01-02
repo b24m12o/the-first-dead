@@ -18,7 +18,7 @@ import { showStreak } from '../ui/callouts.js';
 import { bleed, dust, floatText, pool } from '../render/effects.js';
 import { shoveEnemy } from '../game/combat.js';
 import { STOPS } from '../game/route.js';
-import { climbIn, doorAt } from '../game/evac-ride.js';
+import { climbIn, doorAt, doorFree } from '../game/evac-ride.js';
 import { HLOOK, blow } from '../render/draw-player.js';
 import { BLOOD } from '../render/draw-enemies.js';
 import { makeNoise } from '../game/noise.js';
@@ -716,18 +716,32 @@ export function budBoard(s, dt) {
   // others wait to the sides of it
   const e = GS.evac,
     [x, y] = doorAt(e),
-    near = b => d2(b.x, b.y, x, y),
-    i = GS.buddies.filter(b => b !== s && !(b.down > 0) && near(b) < near(s)).length,
-    gx = x + [0, -30, 30, -52][Math.min(i, 3)],
-    gy = y + [0, 9, 9, 16][Math.min(i, 3)],
+    // (in the order they came to it, each on the side of the door they came from, and there till it's their turn)
+    line = (e.line = (e.line || []).filter(b => GS.buddies.includes(b) && !(b.down > 0)));
+  if (!line.includes(s) && d2(s.x, s.y, x, y) < 120 ** 2) {
+    s.boardV = s.x < x ? -1 : 1;
+    line.push(s);
+  }
+  const i = line.includes(s) ? line.indexOf(s) : line.length,
+    turn = !i && doorFree(e), // (whoever's on the step has it to himself)
+    sd = s.boardV || (s.x < x ? -1 : 1),
+    ahead = line.slice(0, i).filter(b => b.boardV === sd).length,
+    gx = turn ? x : x + sd * (28 + 23 * ahead),
+    gy = turn ? y : y + 8 + 6 * ahead,
     dx = gx - s.x,
     dy = gy - s.y,
     dd = Math.hypot(dx, dy) || 0.01;
-  if (!s.boardSaid) {
-    s.boardSaid = true;
+  if (!e.boardSaid) {
+    e.boardSaid = true; // (one of them says it: all of them at once lay over the door)
     bark(s, 'chopper');
   }
-  if (!i && dd < 7 && climbIn(e, s)) {
+  if (!i && dd < 60 && doorFree(e, 0.7)) {
+    // (his turn: the gun onto his back on the way, and both hands free)
+    s.tgt = null;
+    s._slT = GS.time;
+    s._slg = Math.max(0.01, s._slg || 0);
+  }
+  if (turn && dd < 9 && climbIn(e, s)) {
     GS.buddies.splice(GS.buddies.indexOf(s), 1);
     GS.RUN.aboard.push(s);
     return true;
@@ -766,7 +780,7 @@ export function budBoard(s, dt) {
   } // round the walls by your own path: you are at the chopper
   const ox = s.x,
     oy = s.y,
-    v = Math.min(280 * GK, dd * 6);
+    v = Math.min(280 * GK, Math.max(dd * 6, turn ? 44 : 0)); // (and he walks on into it)
   s.x += ux * v * dt;
   s.y += uy * v * dt;
   collide(s);
