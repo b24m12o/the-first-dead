@@ -831,6 +831,37 @@ export const sfx = {
       tone(f, 0.1, 'square', 0.008, 1, t, 2200);
     }
   },
+  // the relay's generator (game/signal.js): a pull on its cord, catching, running (a beat at a time), cutting out; and the
+  // signal going out on it
+  genTug(x, y) {
+    const b = spat(x, y);
+    noise(0.16, 0.09, 700, 2100, 'bandpass', 0, b);
+    tone(58, 0.14, 'sawtooth', 0.05, 0.8, 0.07, 260, b);
+  },
+  genStart(x, y) {
+    const b = spat(x, y);
+    for (let k = 0; k < 7; k++) tone(44 + k * 5, 0.1, 'sawtooth', 0.07, 1, k * (0.13 - k * 0.008), 300, b);
+    noise(0.5, 0.1, 420, 160, 'lowpass', 0.1, b);
+  },
+  genRun(x, y) {
+    const b = spat(x, y);
+    tone(rand(68, 72), 0.11, 'sawtooth', 0.026, 1, 0, 280, b);
+    noise(0.05, 0.016, 520, 260, 'bandpass', 0, b);
+  },
+  genStop(x, y) {
+    const b = spat(x, y);
+    for (let k = 0; k < 5; k++) tone(66 - k * 9, 0.13, 'sawtooth', 0.05 - k * 0.006, 0.9, k * 0.13, 260, b);
+    noise(0.4, 0.04, 2600, 900, 'bandpass', 0.6, b);
+  },
+  genPips(x, y, bad) {
+    const b = spat(x, y);
+    for (const [t, d] of [
+      [0, 0.06],
+      [0.13, 0.06],
+      [0.26, 0.19],
+    ])
+      bad ? noise(d, 0.03, 1500, 2300, 'bandpass', t, b) : tone(790, d, 'sine', 0.022, 1, t, 0, b); // (nothing but static)
+  },
   // a round into the world, from where it struck: a car's panel or a fence's wire rings, wood thocks, brick and
   // concrete crack and spit grit
   impact(x, y, kind) {

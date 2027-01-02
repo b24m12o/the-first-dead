@@ -567,7 +567,7 @@ export function roadSoFar() {
   if (d.knock && d.knock.st !== 'asked')
     add('The Starlite Motel', d.knock.st === 'lost' ? `Nobody opened ${roomNo(d.knock.i)} in time. ${d.knock.who.nm} died in there.` : `You got ${d.knock.who.nm} out of ${roomNo(d.knock.i)}.`); // prettier-ignore
   if (d.charges) add('The quarry', `You took ${d.charges === 1 ? 'the last charge' : d.charges + ' charges'} with you.`); // prettier-ignore
-  if (R.relayOk) add('Mill River bridge', 'You kept the radio on the air for the pilot.');
+  if (R.relayOk) add('Mill River bridge', 'You gave the pilot a signal to find you by.');
   if (d.bridge === 'up') add('Mill River bridge', 'You raised the bridge behind you. The convoy lost its trucks.');
   else if (d.bridge === 'down') add('Mill River bridge', past(13) ? 'You left the bridge down. The convoy got across.' : 'You left the bridge down for the convoy.'); // prettier-ignore
   return out;

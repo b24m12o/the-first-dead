@@ -679,3 +679,12 @@ window.__bot2 = () => {
     __kmApply();
   };
 }
+
+// the relay's night at the bridge: to the generator, and stand there till it starts (game/signal.js)
+window.__callGoal = () => {
+  const o = GS.obj,
+    p = GS.P;
+  if (!o || !callReady() || p.held) return null;
+  if (GS.enemies.some(e => !e.dead && Math.hypot(e.x - p.x, e.y - p.y) < 50)) return null;
+  return { x: o.x - 30, y: o.y + 4, stop: 9, label: 'JOB' };
+};

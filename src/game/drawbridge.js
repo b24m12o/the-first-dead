@@ -24,6 +24,7 @@ import { showStreak } from '../ui/callouts.js';
 import { radarTile } from '../ui/radar.js';
 import { startFlare } from './gadgets.js';
 import { workHand } from './hands.js';
+import { callEast } from './signal.js';
 import { drowned } from './combat.js';
 import { askBridge, bridgeUp, overBridge } from './deeds.js';
 
@@ -286,7 +287,7 @@ export function spanMark() {
   }
   if (B.rest > 0) return d < 200 ? { ...m, col: '#c8c2b4', label: `BRIDGE READY IN ${Math.ceil(B.rest)} S` } : null;
   if (B.near) return { ...m, label: B.work > 0.02 ? 'RAISING THE BRIDGE' : 'STAND STILL', f: Math.max(0.01, B.work) };
-  return d < 330 || (GS.horde && GS.horde.spawned && !GS.horde.done)
+  return d < 330 || callEast() || (GS.horde && GS.horde.spawned && !GS.horde.done)
     ? { ...m, label: 'RAISE THE BRIDGE', on: 'STAND HERE · RAISE THE BRIDGE' }
     : null;
 }

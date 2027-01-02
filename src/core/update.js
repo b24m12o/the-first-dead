@@ -106,6 +106,7 @@ import { tickTurned } from '../actors/turned.js';
 import { radioTick } from '../audio/radio.js';
 import { nightCleared, tickMorning } from '../game/night-flow.js';
 import { tutTick } from '../game/tutorial.js';
+import { callOn, callRate, callSpot } from '../game/signal.js';
 import { BREATH_MAX, hordeSpot, pairSpot, startWave, surgeLull, surgeRate } from '../game/surges.js';
 import { aheadSpot, dirHold, dirRate, dirTick } from '../game/director.js';
 import { objHold, updateObjective } from '../game/objective-update.js';
@@ -799,6 +800,7 @@ export function update(dt) {
         (bossNight(GS.wave) ? 1.7 : 1) *
         dirRate() *
         surgeRate(SG) *
+        callRate() *
         siegeK(); // (a surge builds: surges.js)
       // spawns quicken toward each boss; a surge comes faster, a horde faster still. They ease off while you are being hurt and press on while you are not, and a boss's company arrives in its own time
       const t0 = GS.queue.shift(),
@@ -810,7 +812,7 @@ export function update(dt) {
             ? hordeSpot(SG.horde)
             : t === 'queen' || edge
               ? spawnPoint(520, edge)
-              : siegeSpot() || pairSpot(SG, t0) || aheadSpot() || spawnRing(); // just out of sight, so they are on you in seconds (backing off with nothing near: where you're heading, director.js)
+              : siegeSpot() || callSpot(SG) || pairSpot(SG, t0) || aheadSpot() || spawnRing(); // just out of sight, so they are on you in seconds (backing off with nothing near: where you're heading, director.js)
       if (SG) {
         SG.n++;
         if (SG.i < SG.cuts.length && (SG.m || 0) - GS.queue.length >= SG.cuts[SG.i] && GS.queue.length) {
@@ -1279,6 +1281,7 @@ function sewerPack(SG) {
     GS.queue.length < 2 || // never the night's last: the night would clear before they came up
     GS.queue[0] !== 'skitter' ||
     (SG && SG.horde) ||
+    callOn() || // (they come from the side you've been told: game/signal.js)
     GS.RUN.tut ||
     GS.wave < 2 ||
     GS.evac ||

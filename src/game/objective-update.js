@@ -16,6 +16,7 @@ import { showStreak } from '../ui/callouts.js';
 import { explode } from './combat.js';
 import { buddyHurt, buddySlot } from '../actors/backups.js';
 import { finishObjective } from './objective-flow.js';
+import { CALL, callHold, callOk, callTarget, callWhy, tickCallNight } from './signal.js';
 export function budTarget(e, pd2) {
   // a survivor standing nearer than you is the one they go for: your people draw some of the night off you, and need you
   // for it. (One of yours that has turned comes for you)
@@ -52,6 +53,7 @@ export function budTarget(e, pd2) {
 export function objTarget(e) {
   if (!GS.obj || GS.obj.done || e.big || e.type === 'wasp' || e.type === 'flower') return null;
   if (GS.obj.type === 'siege') return siegeTarget(e);
+  if (GS.obj.call) return callTarget(e);
   if (GS.obj.type === 'gen') {
     const dg = d2(e.x, e.y, GS.obj.x, GS.obj.y);
     if (dg < (300 * GK) ** 2 && dg < d2(e.x, e.y, GS.P.x, GS.P.y) * 1.1) return GS.obj;
@@ -63,6 +65,7 @@ export function objTarget(e) {
   return null;
 }
 export function objHold(dt) {
+  if (GS.obj && GS.obj.call) return callHold(dt);
   // the last zombie down doesn't end the night while you are still out for the cans or the survivor: a short grace, with stragglers
   if (
     !GS.obj ||
@@ -168,19 +171,22 @@ export function updateObjective(dt) {
           o.y += ((o.y - GS.obj.y) / d) * (rr2 - d);
         } // pushed off it; still at it, just behind, until it walks back in
         if (o !== GS.P && o.dmg > 0) {
-          GS.obj.hp -= o.dmg * dt * GEN_HIT;
+          GS.obj.hp -= o.dmg * dt * GEN_HIT * (GS.obj.call ? CALL.hit : 1);
           GS.obj.hitT = GS.time;
           if (Math.random() < dt * 6) sparks(GS.obj.x, GS.obj.y - 10, [1, 0.8, 0.4], 2, 160);
         }
       }
     }
-    GS.obj.hp = Math.max(GS.obj.hp, hp0 - (GS.obj.max / GEN_LAST) * dt);
+    GS.obj.hp = Math.max(GS.obj.hp, hp0 - ((GS.obj.max * (GS.obj.call ? CALL.hit : 1)) / GEN_LAST) * dt);
     genWarn(dt);
+    if (GS.obj.call && GS.obj.hp > 0) tickCallNight(dt);
     if (GS.obj.hp <= 0) {
       explode(GS.obj.x, GS.obj.y, 90, 0, false);
       GS.obj.hp = 0;
       GS.ev = 'blackout';
-      finishObjective(false, 'The generator broke. The street lamps went out');
+      if (GS.obj.call)
+        finishObjective(callOk(), `The generator broke · ${callWhy()}`); // (what he has, he has)
+      else finishObjective(false, 'The generator broke. The street lamps went out');
     }
   } else if (GS.obj.type === 'rescue') {
     const s = GS.obj.s;

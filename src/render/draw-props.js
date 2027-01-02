@@ -6,6 +6,7 @@ import { drawOpened } from '../world/opened.js';
 import { CAN } from '../game/traps.js';
 import { deedPicks } from '../game/deeds.js';
 import { spanProps } from '../game/drawbridge.js';
+import { callRuns } from '../game/signal.js';
 import { poolProps } from '../game/pool.js';
 import { parkProps } from '../game/truckpark.js';
 import { faceProps } from '../game/quarryshot.js';
@@ -311,7 +312,8 @@ function drawGen0() {
         ok > 0.35 ? 0.35 : 0.1,
         0
       ); // green while it runs, a red flicker when it is failing
-  if (drawProp('o_gen', GS.obj.x, GS.obj.y)) {
+  if (drawProp('o_gen', GS.obj.x + (callRuns() ? Math.sin(GS.time * 70) * 0.35 : 0), GS.obj.y)) {
+    // (shaking, as it runs)
     lamp(GS.obj.x + 11, GS.obj.y + 2);
     return;
   } // the status lamp on its panel door

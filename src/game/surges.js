@@ -27,6 +27,7 @@ import { BOSS_PRE, bossEntrance, bossName, bossType } from './boss-flow.js';
 import { digPits } from '../actors/grave-pits.js';
 import { tutStart, tutWanted } from './tutorial.js';
 import { dirReset } from './director.js';
+import { CALL, callLull, callOn } from './signal.js';
 import { turnedNight } from '../actors/turned.js';
 import { freeSpot } from '../actors/backups.js';
 import { LV } from './state.js';
@@ -74,6 +75,12 @@ function surgePlan(w) {
       horde: null,
       piece: null,
     };
+  if (callOn()) {
+    // (the relay's night: each rush waits for you to start the generator, the first too. signal.js)
+    sg.cuts = CALL.cuts.map(f => Math.round(m * f));
+    sg.lull = BREATH_MAX;
+    return sg;
+  }
   if (w >= 3 && GS.RUN.sig !== 'siege' && sg.cuts.length >= 2) pairSurge(sg, w);
   if (GS.RUN.sig === 'alarm') sg.piece = GS.RUN.sig;
   else if (w >= 6 && !GS.RUN.sig && !ownWay() && Math.random() < 0.3)
@@ -127,6 +134,8 @@ export function pairSpot(SG, t) {
   return spawnRing(560, 900, SG.pair.a, 0.4);
 }
 export function surgeLull(SG, dt) {
+  const go = callLull(SG, dt);
+  if (go !== null) return go ? surgeGo(SG) : undefined;
   SG.lull -= dt;
   let alive = 0; // only the ones still in it: near you, or onto you. A few wandering far off, unaware, don't hold the next surge back
   for (const e of GS.enemies)
