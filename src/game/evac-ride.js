@@ -2,7 +2,7 @@
 // Into the helicopter, and away. Down on its wheels, your people go in by its side door one at a time and sit down on its
 // bench (boarding.js). Then the last scene: you go in last, one of them gives you a hand up, you sit down in the doorway,
 // it lifts off as the dead get to it, and it goes off east, where the sun is coming up for the first time. They're left standing
-// in the light. A quarter of a minute or so, as long as the radio has something to say; any key skips it (cine.js)
+// in the light. A quarter of a minute or so, as long as the radio has something to say; it can be skipped (skip.js)
 import { GS } from '../core/gs.js';
 import { $ } from '../core/errors.js';
 import { TAU, angDiff, clamp, lerp, rand } from '../core/util.js';

@@ -1629,6 +1629,70 @@ body[data-st='cine'] #radio {
 #cineCard span:empty {
   display: none;
 }
+/* holding to skip it (game/skip.js): a ring in the lower bar that fills */
+#cineSkip {
+  position: fixed;
+  right: 3vw;
+  bottom: 0;
+  height: 10.5vh;
+  z-index: 33;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s;
+  color: #e6e1d6;
+  font-family: var(--font-hud);
+  font-weight: 600;
+  font-size: clamp(13px, 1.15vw, 18px);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+#cineSkip.show {
+  opacity: 1;
+}
+#cineSkip svg {
+  height: clamp(34px, 5.4vh, 60px);
+  fill: none;
+  stroke: rgba(230, 225, 214, 0.28);
+  stroke-width: 3;
+}
+#cineSkip .k {
+  stroke: var(--ember);
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+#cineSkip .m {
+  stroke: #e6e1d6;
+  stroke-width: 1.5;
+}
+#cineSkip path {
+  fill: #e6e1d6;
+}
+#cineSkip text {
+  display: none;
+  fill: #e6e1d6;
+  stroke: none;
+  font-size: 15px;
+  text-anchor: middle;
+}
+#cineSkip.pad .m {
+  display: none;
+}
+#cineSkip.pad text {
+  display: inline;
+}
+/* (a narrow window: clear of the words in the bar) */
+@media (max-width: 1160px) {
+  #cineSkip {
+    bottom: 10.5vh;
+    height: 64px;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  }
+}
 
 /* the sign over the gas station that hasn't been looked at since the power went: lit, then a stutter */
 @keyframes sign {
