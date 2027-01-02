@@ -32,11 +32,11 @@ const ease = (a, b, t) => {
   const k = clamp((t - a) / (b - a), 0, 1);
   return k * k * (3 - 2 * k);
 };
-const SCENE = { quarry: convoyScene, hospital: danielScene };
+const ARRIVAL = { quarry: convoyScene, hospital: danielScene };
 // the scene for coming to this place, if it has one you haven't seen: over, or skipped, then() is the rest of arriving
 export function arrivalScene(id, stop, then) {
   const seen = GS.meta.bossSeen || {}; // (cine.js keeps it)
-  return !!SCENE[id] && !seen['at-' + id] && journeyOn() && !!SCENE[id](then, ARRIVE[stop]);
+  return !!ARRIVAL[id] && !seen['at-' + id] && journeyOn() && !!ARRIVAL[id](then, ARRIVE[stop]);
 }
 
 // ---- on their feet, where the scene wants them ----
@@ -82,7 +82,7 @@ function openOn(x, y) {
   fromBlack();
 }
 // a clear way for you to (x, y), from about `from` off: where it starts; and the nearest free ground to there first
-function wayTo(x, y, from, angles) {
+function wayIn(x, y, from, angles) {
   const ok = (x, y) => [-9, 9].every(u => [-9, 9].every(v => !solidPt(x + u, y + v)));
   for (const du of [0, -40, 40, -80, 80, -120, 120])
     if (ok(x + du, y))
@@ -102,7 +102,7 @@ function wayTo(x, y, from, angles) {
 // you and your people, coming up to where you'll be standing: [set down where you start, each frame of it, and there]
 function comeUp(x, y, from, angles, side = [-34, 36, -66], back = [20, 26, 34]) {
   const P = GS.P,
-    [end, start] = wayTo(x, y, from, angles),
+    [end, start] = wayIn(x, y, from, angles),
     yours = [end.slice()],
     at = (i, n) => [n[0] + side[i % 3], n[1] - back[i % 3]];
   clearPass();
@@ -138,7 +138,7 @@ function comeUp(x, y, from, angles, side = [-34, 36, -66], back = [20, 26, 34]) 
 // who's on the trucks, in what they had on when they left: nobody you've met. The first is Corporal Reyes, in what's left
 // of her uniform
 const REYES = { fem: true, sk: [0.6, 0.43, 0.32], sh: [0.3, 0.33, 0.21], pa: [0.29, 0.31, 0.2], ha: [0.23, 0.25, 0.16], sl: 2, pat: 5, hat: 7 + 16 * 7, kits: ['cap'] }, // prettier-ignore
-  PEOPLE = [
+  CONVOY = [
     { civ: true, sk: [0.8, 0.62, 0.52], sh: [0.34, 0.3, 0.27], pa: [0.22, 0.21, 0.2], ha: [0.6, 0.59, 0.57], sl: 2, pat: 0, kits: [] }, // prettier-ignore
     { civ: true, fem: true, sk: [0.45, 0.31, 0.22], sh: [0.5, 0.27, 0.2], pa: [0.2, 0.22, 0.28], ha: [0.08, 0.06, 0.05], sl: 2, pat: 0, kits: ['bun'] }, // prettier-ignore
     { civ: true, sk: [0.76, 0.56, 0.44], sh: [0.22, 0.29, 0.38], pa: [0.3, 0.27, 0.22], ha: [0.26, 0.2, 0.16], sl: 2, pat: 1, hat: 7 + 16, kits: ['beanie'] }, // prettier-ignore
@@ -147,7 +147,7 @@ const REYES = { fem: true, sk: [0.6, 0.43, 0.32], sh: [0.3, 0.33, 0.21], pa: [0.
   ];
 // seconds: you come to the edge; the line; she lifts her arm, and you yours; into the trucks; she goes too; each truck's
 // lamps out; and yours again
-const PIT = { you: 1.5, say: 0.9, arm: [1.5, 4.7], back: [3.5, 5.4], in: 4.9, she: 6.3, dark: [8, 8.5], end: 9.8 };
+const PIT_T = { you: 1.5, say: 0.9, arm: [1.5, 4.7], back: [3.5, 5.4], in: 4.9, she: 6.3, dark: [8, 8.5], end: 9.8 };
 function convoyScene(then, [, line]) {
   const P = GS.P,
     f = fires.find(q => q.tx === 20 && q.ty === 39),
@@ -180,13 +180,13 @@ function convoyScene(then, [, line]) {
     },
     R = dress(f.x - 72, f.y + 26, -0.3, REYES),
     civ = spots.map(([a, d, c, sd, late], i) => {
-      const s = dress(f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, a + Math.PI, PEOPLE[i]);
+      const s = dress(f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, a + Math.PI, CONVOY[i]);
       s.kneel = i === 3 ? 1 : 0;
       return Object.assign(s, { seat: [c, sd], late, way: [door(c, sd)] });
     });
   civ[4].way.unshift(nose(B, -1)); // (round the front of it, to its far door)
   for (const i of [0, 3]) civ[i].way.unshift([R.x + 2, R.y - 46]); // (round her, not through her)
-  Object.assign(R, { seat: [A, 1], late: PIT.she - PIT.in, way: [nose(A, 1), door(A, 1)] });
+  Object.assign(R, { seat: [A, 1], late: PIT_T.she - PIT_T.in, way: [nose(A, 1), door(A, 1)] });
   const all = [R, ...civ],
     come = comeUp(f.x - 46, 35.35 * TILE, 170, [-2.3, -2, -1.6, -2.6, -1.2, 3], undefined, [8, 11, 20]),
     end = come.end;
@@ -216,8 +216,8 @@ function convoyScene(then, [, line]) {
       for (const [i, s] of civ.entries()) {
         s._slT = GS.time; // (nothing in their hands)
         if (s.getIn || s.in) continue;
-        const go = t > PIT.in + s.late;
-        if (s.kneel) s.kneel = clamp(s.kneel - (go || t > PIT.in - 0.5 ? dt * 2.4 : 0), 0, 1);
+        const go = t > PIT_T.in + s.late;
+        if (s.kneel) s.kneel = clamp(s.kneel - (go || t > PIT_T.in - 0.5 ? dt * 2.4 : 0), 0, 1);
         if (go) {
           const [c, sd] = s.seat,
             q = (c.getting || []).some(o => o.getIn.sd === sd);
@@ -253,23 +253,23 @@ function convoyScene(then, [, line]) {
       // she has the handset up; round to the edge, and an arm to you; then to them: in, all of you
       if (!R.getIn && !R.in) {
         R._slT = GS.time;
-        if (t > PIT.she) {
+        if (t > PIT_T.she) {
           if (walkOn(R, R.way, 92, dt)) getIn(A, R, 1);
         } else {
           const rim = Math.atan2(P.y - R.y, P.x - R.x),
             them = Math.atan2(f.y - R.y, f.x - R.x),
-            k = ease(PIT.arm[0], PIT.arm[0] + 0.5, t) * (1 - ease(PIT.arm[1] - 0.5, PIT.arm[1], t)),
-            call = ease(PIT.in - 0.1, PIT.in + 0.3, t) * (1 - ease(PIT.she - 0.4, PIT.she, t));
-          face(R, t < 0.9 ? them : t < PIT.in - 0.2 ? rim : them + 0.3, dt, 5);
+            k = ease(PIT_T.arm[0], PIT_T.arm[0] + 0.5, t) * (1 - ease(PIT_T.arm[1] - 0.5, PIT_T.arm[1], t)),
+            call = ease(PIT_T.in - 0.1, PIT_T.in + 0.3, t) * (1 - ease(PIT_T.she - 0.4, PIT_T.she, t));
+          face(R, t < 0.9 ? them : t < PIT_T.in - 0.2 ? rim : them + 0.3, dt, 5);
           const c = Math.cos(R.bodyA),
             s = Math.sin(R.bodyA),
-            sw = Math.sin((t - PIT.in) * 6.5);
+            sw = Math.sin((t - PIT_T.in) * 6.5);
           wave(R, k, t, {
             kr: Math.max(Math.min(1, k * 1.6), call),
             ...(call > 0 ? { R: on(R, lerp(6, 15, call) + 3 * sw * call, 8 - 7 * sw * call, 25 + 3 * sw * call) } : {}),
             L: on(R, 5.6, -3.4, 30.2),
             onL: { k: 'bar', b: [0, 0, 1], a: [-s, c, 0], wa: 0.3 },
-            kl: 1 - ease(PIT.she - 0.5, PIT.she, t),
+            kl: 1 - ease(PIT_T.she - 0.5, PIT_T.she, t),
             nod: -0.22 * k + 0.08,
           });
         }
@@ -279,10 +279,10 @@ function convoyScene(then, [, line]) {
       GS.folk = all.filter(o => !o.in);
     },
     you = (t, dt) => {
-      if (t < PIT.you) return;
+      if (t < PIT_T.you) return;
       come.tick(dt, R.in ? [f.x, f.y] : [f.x - 50, R.y]);
-      const k = ease(PIT.back[0], PIT.back[0] + 0.5, t) * (1 - ease(PIT.back[1] - 0.5, PIT.back[1], t));
-      if (t > PIT.back[0] - 0.7 && t < PIT.back[1]) P._slT = GS.time; // (the gun on your back for it)
+      const k = ease(PIT_T.back[0], PIT_T.back[0] + 0.5, t) * (1 - ease(PIT_T.back[1] - 0.5, PIT_T.back[1], t));
+      if (t > PIT_T.back[0] - 0.7 && t < PIT_T.back[1]) P._slT = GS.time; // (the gun on your back for it)
       if (k > 0) wave(P, k, t + 0.4, { nod: 0.2 });
     },
     x0 = f.x - 20,
@@ -295,12 +295,12 @@ function convoyScene(then, [, line]) {
     key: 'at-quarry',
     name: 'The quarry',
     sub: 'The convoy, and everyone on it',
-    reveal: PIT.end - 1.5, // (once they're gone from sight)
-    end: PIT.end,
+    reveal: PIT_T.end - 1.5, // (once they're gone from sight)
+    end: PIT_T.end,
     steps: [
-      [PIT.say, () => radio(line, 'Reyes', 2, { cine: true, story: true })],
-      [PIT.dark[0], () => (B.lights = 0)],
-      [PIT.dark[1], () => (A.lights = 0)],
+      [PIT_T.say, () => radio(line, 'Reyes', 2, { cine: true, story: true })],
+      [PIT_T.dark[0], () => (B.lights = 0)],
+      [PIT_T.dark[1], () => (A.lights = 0)],
     ],
     onTick: t => {
       const dt = Math.max(0, t - was);
@@ -308,7 +308,7 @@ function convoyScene(then, [, line]) {
       folk(t, dt);
       you(t, dt);
       const out = ease(1.1, 3.9, t),
-        home = ease(PIT.end - 1.9, PIT.end, t);
+        home = ease(PIT_T.end - 1.9, PIT_T.end, t);
       CINE.zoom = lerp(lerp(2, 0.76, out), 1, home);
       cam.cine.x = lerp(lerp(x0, f.x - 8, out), end[0], home);
       cam.cine.y = lerp(lerp(y0, f.y - 42, out), end[1], home);

@@ -9,7 +9,7 @@ export async function run(b) {
   const { errs, ev } = await openGame(b, { noFrames: true });
   const o = JSON.parse(
     await ev(`(() => {
-    initAudio(); GS.meta.tutDone = true; begin(false); GS.RUN.tut = null; __god(); const out = { places: [] };
+    initAudio(); GS.meta.tutDone = true; begin(false); GS.RUN.tut = null; GS.meta.bossSeen = { ...GS.meta.bossSeen, 'at-quarry': 1, 'at-hospital': 1 }; __god(); const out = { places: [] };
     const wait = () => { GS.luOpenT = 0; };
     for (let q = 0; q < STOPS.length; q++) {
       if (q) { GS.RUN.stop = q - 1; GS.wave = STOPS[q - 1].to; leaveStop('foot'); travelStep(); wait(); }
