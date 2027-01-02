@@ -1,7 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
-// Into the helicopter, and away. Down on its wheels, your people go in by its side door one at a time: up on the step, in
-// under the roof, down on a knee inside. Then the last scene: you go in last, one of them gives you a hand up, it lifts off
-// as the dead get to it, and it goes off east, where the sun is coming up for the first time. They're left standing
+// Into the helicopter, and away. Down on its wheels, your people go in by its side door one at a time and sit down on its
+// bench (boarding.js). Then the last scene: you go in last, one of them gives you a hand up, you sit down in the doorway,
+// it lifts off as the dead get to it, and it goes off east, where the sun is coming up for the first time. They're left standing
 // in the light. A quarter of a minute or so, as long as the radio has something to say; any key skips it (cine.js)
 import { GS } from '../core/gs.js';
 import { $ } from '../core/errors.js';
@@ -12,11 +12,11 @@ import { MUS, noise } from '../audio/audio.js';
 import { radio, storyEnd } from '../audio/radio.js';
 import { part, shake } from '../render/effects.js';
 import { heliAt } from '../render/heli.js';
+import { DOOR, PLACES, board, boardAt, boarding } from '../render/boarding.js';
 import { viewH, viewW } from '../render/sprites.js';
 import { updateEnemy } from '../actors/enemy-ai.js';
 import { releaseGrab } from './combat.js';
 import { CINE, cinePlay } from './cine.js';
-import { atTask } from './hands.js';
 import { cam } from './state.js';
 import { heliVolume } from './evac.js';
 
@@ -24,88 +24,72 @@ const ease = (a, b, t) => {
   const k = clamp((t - a) / (b - a), 0, 1);
   return k * k * (3 - 2 * k);
 };
-// the way in, in its own measure (u toward the nose from the mast, v out of its right-hand side, toward you, w up): the
-// foot of the door, the step under it, its floor; and the places inside, the last of them the one by the door with a hand
-// free. You have the doorway
-const DOOR = { u: 5, v: 44, step: 31, sill: 17, up: 9.2, floor: 14.8, t: 1.5 },
-  SEATS = [
-    [-13, 20, 1.35],
-    [20, 9, 1.75],
-    [-15, 0, 1.5],
-    [10, -9, 1.6],
-  ],
-  YOURS = [7, 22, 1.5];
 export const doorAt = e => heliAt(e, DOOR.u, DOOR.v, 0);
-// put where he is in it: u, v, how high over its wheels, which way he faces from its heading
-function put(e, o, u, v, w, face, dt) {
-  const [x, y, z] = heliAt(e, u, v, w);
-  o.x = x;
-  o.y = y;
-  o._lift = Math.max(0, z);
-  const a = (e.ha || 0) + face;
-  o.bodyA += angDiff(o.bodyA, a) * (dt ? 1 - Math.exp(-9 * dt) : 1);
-  o.aim = o.aimA = o.moveA = o.bodyA;
-  o.vx = o.vy = 0;
+// how he stands as he starts up it, on the helicopter: his feet where they were last put down (fig3d.js _flk)
+function standing(e, o) {
+  const a = e.ha || 0,
+    c = Math.cos(a),
+    s = Math.sin(a),
+    on = (x, y, z) => [(x - e.hx) * c + (y - e.hy) * s, (y - e.hy) * c - (x - e.hx) * s, z],
+    face = angDiff(a, o.bodyA),
+    hip = on(o.x, o.y, 0);
+  return {
+    hip: [hip[0], hip[1]],
+    a: face,
+    feet: [1, 0].map(i => {
+      const L = o._flk && o._flk[i],
+        q = i ? -3.6 : 3.6; // (none drawn yet: under him)
+      return L && Math.hypot(L.lx - o.x, L.ly - o.y) < 26
+        ? on(L.lx, L.ly, L.lz)
+        : [hip[0] - Math.sin(face) * q, hip[1] + Math.cos(face) * q, 2.4];
+    }),
+  };
 }
-// k of the way in (0 at the foot of the door, 1 in his place): a foot on the step, the other on its floor, ducking in
-// under the roof, across to his place and down on a knee (past 1, he comes up out of the stoop he went in with)
-function wayIn(e, o, q, [su, sv, sa], dt) {
-  const k = Math.min(1, q),
-    bent = ease(0.3, 0.5, q) * (1 - ease(1, 1.2, q)),
-    go = ease(0.62, 1, k),
-    v = lerp(lerp(DOOR.v, DOOR.step, ease(0, 0.3, k)), DOOR.sill, ease(0.34, 0.66, k));
-  put(
-    e,
-    o,
-    lerp(DOOR.u, su, go),
-    lerp(v, sv, go),
-    DOOR.up * ease(0.1, 0.32, k) + (DOOR.floor - DOOR.up) * ease(0.4, 0.62, k),
-    lerp(-Math.PI / 2, sa > 0 && k > 0.62 ? sa : -Math.PI / 2, ease(0.62, 0.9, k)),
-    dt
-  );
-  o.low = ease(0.8, 1, k);
-  if (bent > 0) atTask(o, { kr: 0, kl: 0, lean: 0.75 * bent, dip: 0.34 * bent, nod: -0.25 * bent });
-  return bent;
-}
+// (t: or will be, soon enough to get ready)
+export const doorFree = (e, t = DOOR.in) => !(e.cab || []).some(o => o.cabT < t);
 // one of your people goes in, if the door is free (actors/backups.js budBoard: at the foot of it); out of the fight
 export function climbIn(e, s) {
   e.cab = e.cab || [];
-  if (e.cab.some(o => o.cabT < DOOR.t * 0.72)) return false;
-  const after = GS.buddies.filter(b => b !== s && !(b.down > 0)).length;
-  s.seat = SEATS.slice(Math.min(after, SEATS.length - 1)).concat(SEATS).find(q => !e.cab.some(o => o.seat === q)); // prettier-ignore
-  s.hid = !s.seat; // (more of them than there are places to be seen in: in under the roof)
+  if (!doorFree(e)) return false;
+  const after = GS.buddies.filter(b => b !== s && !(b.down > 0)).length,
+    free = PLACES.filter(v => !e.cab.some(o => o.seat === v)); // (by the door the last)
+  s.seat = PLACES.slice(Math.min(after, PLACES.length - 1)).find(v => free.includes(v)) ?? free[free.length - 1];
+  s.hid = s.seat === undefined; // (more of them than there are places: in under the roof)
   s.cabT = 0;
-  s.task = s.slot = s.say = null;
+  s._bd = boarding(standing(e, s), s.seat ?? PLACES[3]);
+  s.task = s.slot = s.say = s.tgt = null;
   e.cab.push(s);
   return true;
 }
-export function cabIn(e, dt) {
+// (give: how far the one by the door is reaching you a hand, and to where)
+export function cabIn(e, dt, give = 0, hand = null) {
   for (const o of e.cab || []) {
     const was = o.cabT;
-    o.cabT = Math.min(DOOR.t * 1.5, was + dt);
-    if (was < 0.2 && o.cabT >= 0.2) noise(0.05, 0.1, 240, 90, 'lowpass'); // a boot on the step
-    if (was < 0.75 && o.cabT >= 0.75) noise(0.07, 0.12, 180, 70, 'lowpass');
-    wayIn(e, o, o.cabT / DOOR.t, o.seat || SEATS[2], dt);
+    o.cabT = Math.min(o._bd.end, was + dt);
+    if (was < 0.34 && o.cabT >= 0.34) noise(0.05, 0.1, 240, 90, 'lowpass'); // a boot on the step
+    if (was < 0.88 && o.cabT >= 0.88) noise(0.07, 0.12, 180, 70, 'lowpass');
+    board(e, o, boardAt(o._bd, o.cabT, o.seat === PLACES[0] ? give : 0, hand));
   }
 }
-export const gettingIn = e => (e.cab || []).some(o => o.cabT < DOOR.t);
+export const gettingIn = e => (e.cab || []).some(o => o.cabT < o._bd.end);
 
 // ---- the last scene ----
 // seconds: you're at the foot of the door; in it; it lifts; the line; nose down and away; gone; and the least it lasts
-const END = { foot: 0.75, in: 2.75, lift: 3.3, say: 4.2, go: 7.6, gone: 13.2, end: 16.4, dawn: [2.9, 11] };
+const END = { foot: 0.75, in: 3.25, lift: 3.6, say: 4.3, go: 7.6, gone: 13.2, end: 16.4, dawn: [2.9, 11] };
 export function endScene(e, done) {
   const P = GS.P,
     x0 = P.x,
     y0 = P.y,
     a0 = P.aimA,
     eye = [cam.x + viewW / 2, cam.y + viewH / 2],
-    hand = (e.cab || []).find(o => o.seat === SEATS[0]),
+    mate = (e.cab || []).find(o => o.seat === PLACES[0]),
     names = (GS.RUN.aboard || []).map(b => b.nm).filter(Boolean),
     X = e.hx,
     Y = e.hy,
     [line, who] = (([w, l]) => [l, w])(storyEnd());
   let was = 0,
     vel = 0,
+    up = null,
     talk = false,
     dark = false,
     lampsOut = false;
@@ -143,50 +127,33 @@ export function endScene(e, done) {
       P._slT = GS.time; // (the gun on your back: both hands for it)
       P._slg = Math.min(1, (P._slg || 0) + dt * 4);
       if (t < END.foot) {
-        const k = ease(0, END.foot, t),
-          [fx, fy] = doorAt(e);
+        // (a step or two, as you'd walk it)
+        const k = ease(0, END.foot + 0.1, t),
+          [fx, fy] = doorAt(e),
+          x = P.x,
+          y = P.y;
         P.x = lerp(x0, fx, k);
         P.y = lerp(y0, fy, k);
-        P.aimA = a0 + angDiff(a0, e.ha - Math.PI / 2) * k;
+        P.vx = dt > 0 ? (P.x - x) / dt : 0;
+        P.vy = dt > 0 ? (P.y - y) / dt : 0;
+        P.aimA = a0 + angDiff(a0, e.ha - Math.PI / 2) * ease(0, END.foot, t);
         P.bodyA = P.moveA = P.aimA;
         return;
       }
-      const k = (t - END.foot) / (END.in - END.foot),
-        bent = wayIn(e, P, k, YOURS, dt);
-      const reach = ease(0.02, 0.16, k) * (1 - ease(0.56, 0.72, k));
-      if (reach > 0) {
-        const [hx, hy, hz] = heliAt(
-            e,
-            hand ? -3 : 24,
-            lerp(31, 20, ease(0.25, 0.6, k)),
-            lerp(36, 44, ease(0.3, 0.6, k))
-          ),
-          [rx, ry, rz] = heliAt(e, 25, lerp(31, 27, ease(0.25, 0.6, k)), 42), // (and the other on the door's frame)
-          n = [0, -1, 0];
-        atTask(P, {
-          L: [hx, hy, hz - P._lift],
-          R: [rx, ry, rz - P._lift],
-          onL: { k: 'bar', b: [1, 0, 0.3], a: n, wa: 0.5 },
-          onR: { k: 'bar', b: [0, 0, 1], a: n, wa: 0.5 },
-          kl: hand ? reach : 0,
-          kr: reach,
-          lean: Math.max(0.25 * reach, 0.75 * bent),
-          dip: 0.34 * bent,
-          nod: -0.1,
-        });
-        if (hand)
-          atTask(hand, {
-            R: [hx, hy, hz - hand._lift + 1],
-            onR: { k: 'bar', b: [1, 0, 0.3], a: [0, 1, 0], wa: 0.5 },
-            kr: reach,
-            kl: 0,
-            lean: 0.45 * reach,
-            turn: -0.25 * reach,
-            look: -0.2,
-            nod: 0.3,
-          });
-      }
+      up = up || boarding(standing(e, P));
+      const s = t - END.foot,
+        was = s - dt;
+      if (was < 0.34 && s >= 0.34) noise(0.05, 0.1, 240, 90, 'lowpass');
+      if (was < 0.88 && s >= 0.88) noise(0.07, 0.12, 180, 70, 'lowpass');
+      board(e, P, boardAt(up, s, 0, hand(t), mate ? taken(t) : 0));
     },
+    // the hand up: where it is, how far he's reaching it out, and how much of yours is in it
+    hand = t => {
+      const k = ease(END.foot + 0.3, END.foot + 0.95, t);
+      return [lerp(1.5, -0.5, k), lerp(30.5, 20, k), lerp(36, 42, k)];
+    },
+    given = t => ease(END.foot - 0.5, END.foot + 0.1, t) * (1 - ease(END.foot + 1.05, END.foot + 1.5, t)),
+    taken = t => ease(END.foot + 0.04, END.foot + 0.3, t) * (1 - ease(END.foot + 0.88, END.foot + 1.22, t)),
     // the dead: kept off it by the wash while it stands there; then in under it, reaching; and when it's gone, after it,
     // the way the sound went
     ghost = Object.create(P),
@@ -252,7 +219,7 @@ export function endScene(e, done) {
       const dt = Math.max(0, t - was);
       was = t;
       fly(t, dt);
-      cabIn(e, dt);
+      cabIn(e, dt, mate ? given(t) : 0, hand(t));
       you(t, dt);
       dead(t, dt);
       if (t > END.dawn[0]) GS.ev = null; // (whatever the night was: it's over)
@@ -283,8 +250,8 @@ export function endScene(e, done) {
       }
     },
     onEnd: () => {
-      P._lift = P.low = 0;
-      P.task = null;
+      P._lift = 0;
+      P._lad = null;
       P.hid = true; // (away, with the rest of them)
       e.cab = [];
       e.hx = WW + 2000;

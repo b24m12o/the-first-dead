@@ -41,7 +41,7 @@ function lean(e) {
   return L;
 }
 // which way it's turned: yaw · pitch · roll, row by row
-function turned(e) {
+export function heliTurn(e) {
   const a = e.ha ?? 2.4,
     c = Math.cos(a),
     s = Math.sin(a),
@@ -54,7 +54,7 @@ function turned(e) {
   return [c * P[0] - s * P[3], c * P[1] - s * P[4], c * P[2] - s * P[5], s * P[0] + c * P[3], s * P[1] + c * P[4], s * P[2] + c * P[5], P[6], P[7], P[8]]; // prettier-ignore
 }
 // where a place on it is out in the world: u toward its nose from the mast, v out to its right-hand side, w up from its wheels
-export function heliAt(e, u, v, w, M = turned(e)) {
+export function heliAt(e, u, v, w, M = heliTurn(e)) {
   const S = scaleOf(e),
     h = w - MID;
   return [
@@ -72,7 +72,7 @@ export const withHeli = (e, o) => void (o._eye = e ? eyeOf(e) : undefined);
 export function drawHeli(e) {
   const S = scaleOf(e);
   if (pick3dOn('heli')) {
-    const M = turned(e),
+    const M = heliTurn(e),
       eye = eyeOf(e);
     BODY.eye = eye;
     drawPick3D(BODY, 'heli', M, e.hx, e.hy, upOf(e) + MID * S, 2 * S, 2 * S, 1, 99, [0, 0, MID / 2]); // (made at half size)
