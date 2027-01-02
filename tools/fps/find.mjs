@@ -13,7 +13,7 @@ import { SCENES } from './list.js';
 const oi = process.argv.indexOf('--only'),
   only = oi > 0 ? process.argv[oi + 1].split(',') : null,
   SECS = 120, // of the game, into each scene
-  WIN = 15; // half seconds: what the test shows of it, settling and measuring
+  WIN = 17; // half seconds: what the test shows of it, settling and measuring
 const srv = await serve(join(ROOT, 'build/fps'), 0),
   url = `http://127.0.0.1:${srv.address().port}/index.html`,
   found = { ...MOMENTS },

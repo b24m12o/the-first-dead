@@ -13,7 +13,7 @@ export const MOMENTS = {
   n9: { at: 113, load: 81 },
   n10: { at: 19, load: 102 },
   n11: { at: 40.5, load: 321 },
-  n12: { at: 73, load: 118 },
+  n12: { at: 82, load: 125 },
   n13: { at: 56, load: 151 },
   n14: { at: 73.5, load: 135 },
   r14: { at: 8, load: 102 },
