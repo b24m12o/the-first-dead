@@ -1,12 +1,11 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // How Roadkill comes on, on the run for the bridge (chase.js). The truck pulls out past a parked car, and sets off its
-// alarm: lights going, in the dark off the road. Something heavy is running out there, and the car shakes with every step
-// of it. It comes out of the dark head down and goes through the car: gets its antlers under it, throws it over its
+// alarm: lights going, in the dark off the road. Something heavy is running out there, nearer with every step. It comes out of the dark head down and goes through the car: gets its antlers under it, throws it over its
 // shoulder on to its roof, and the alarm dies. It pulls up behind you, goes up on its hind legs, comes down and bellows
 // at you. So you've seen what an alarm does to it, which is what it's beaten by (rundown.js).
 // The car has stood there since you got to the place, like the ones it's run down by: the same one all through
 import { GS } from '../core/gs.js';
-import { angDiff, clamp, d2, lerp, rand } from '../core/util.js';
+import { angDiff, clamp, d2, lerp } from '../core/util.js';
 import { MH, MW, TILE, cars, fires, lamps } from '../world/map.js';
 import { blockPt, query } from '../world/nav.js';
 import { chips, dent, dust, flashLight, ring, shake, sparks } from '../render/effects.js';
@@ -123,15 +122,15 @@ export function runIn(T, w, got) {
   const C0 = c && { x: c.x, y: c.y, a: c.a },
     L = g && lands(g.cx, g.cy, g.a, g.sd),
     steps = [[0.2, () => c && startAlarm(c)]]; // (the truck going by sets it off)
-  // its feet, off in the dark, nearer and nearer: and the car feels each of them
+  // its feet, off in the dark, nearer and nearer. (The car stands as it stood: shaken by each of them, a ton and a half of it
+  // jiggled about like a toy)
   for (let t = 0.25, k = 0; t < tH - 0.1; t += k < 4 ? 0.3 : 0.22, k++)
     steps.push([
       t,
       () => {
         const f = clamp(t / tH, 0, 1);
         sfx.thump(sx - ux * lerp(900, 200, f), sy - uy * lerp(900, 200, f));
-        shake(0.03 + 0.14 * f * f);
-        if (c) (c.jvx = (c.jvx || 0) + rand(-1, 1) * (20 + 60 * f)), (c.jva = (c.jva || 0) + rand(-0.25, 0.25) * f);
+        shake(0.14 * f ** 3); // (the ground under you, only as it gets close)
       },
     ]);
   const wreck = () => {

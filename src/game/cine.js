@@ -2,7 +2,7 @@
 // A boss's entrance, staged: the fight holds still (nothing walks, nothing hurts you), black bars come in, the camera
 // goes over to where it will come from, the place does what it does before it comes (the lights die, the bell, the
 // siren), it comes out, its name, and the camera comes back to you. The first time it's the whole thing; after that
-// only the moment it comes out. Any key, click or button skips it.
+// only the moment it comes out. Holding the mouse button skips it, as it does every scene (skip.js).
 import { GS } from '../core/gs.js';
 import { $ } from '../core/errors.js';
 import { cam } from './state.js';
@@ -11,6 +11,7 @@ import { radioTick } from '../audio/radio.js';
 import { physTick } from '../world/physics.js';
 import { updateEnemy } from '../actors/enemy-ai.js';
 import { saveMeta } from '../core/settings.js';
+import { skipEnd, skipStart, skipTick } from './skip.js';
 
 const CINE_FOLLOW = 0.5;
 export const CINE = { t: 0, end: 0, steps: [], boss: null, card: null, cardAt: 0, prev: 'play', zoom: 1 };
@@ -52,7 +53,7 @@ export function cinePlay({ x, y, steps, reveal, end, name, sub, key, onTick = nu
   CINE.key = key;
   CINE.zoom = zoom;
   GS.state = 'cine';
-  padWas = padDown();
+  skipStart(whole);
   cam.cine = { x, y };
   const c = el();
   c.classList.remove('show');
@@ -68,6 +69,7 @@ function run(s) {
   if (r && r.type === 'queen') CINE.boss = r;
 }
 export function cineTick(dt) {
+  if (skipTick(dt)) return cineSkip();
   radioTick(dt);
   GS.time += dt; // the place breathes on (fires, lamps, the way they sway where they stand): only nobody moves
   CINE.t += dt;
@@ -145,28 +147,5 @@ function cineEnd() {
   const c = $('cineCard');
   if (c) setTimeout(() => c.classList.remove('show'), 900); // the name stays a moment as the camera comes back
   GS.P.inv = Math.max(GS.P.inv, 0.6);
-}
-
-// any key, click or pad button skips; it doesn't reach the game (no shot fired, no pause opened)
-let padWas = false;
-function skipKey(ev) {
-  if (GS.state !== 'cine' || ev.repeat || CINE.age < 0.3) return; // a key held from before (moving) doesn't skip it
-  ev.preventDefault();
-  ev.stopImmediatePropagation();
-  cineSkip();
-}
-if (typeof window !== 'undefined') {
-  window.addEventListener('keydown', skipKey, true);
-  window.addEventListener('mousedown', skipKey, true);
-}
-function padDown() {
-  const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
-  for (const p of pads) if (p) for (const b of p.buttons) if (b.pressed) return true;
-  return false;
-}
-export function cinePad() {
-  if (GS.state !== 'cine') return;
-  const down = padDown();
-  if (down && !padWas && CINE.age >= 0.3) cineSkip(); // a button held from before (the trigger) doesn't skip it
-  padWas = down;
+  skipEnd();
 }

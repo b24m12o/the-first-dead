@@ -1,6 +1,6 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
-// The story, in scenes: the game's own people in the game's own places, a quarter of a minute at most, any key skips
-// them (cine.js), and only where nothing is going on anyway.
+// The story, in scenes: the game's own people in the game's own places, a quarter of a minute at most, each of
+// which can be skipped (skip.js), and only where nothing is going on anyway.
 //  - the opening: before the first night, at the crossroads on Main Street. You're on your knees over the last letter of
 //    HELP with a roller. A helicopter comes up the street, its light finds the word, and it stops over it: you're up, back
 //    a few steps off your letter, both arms going. It has seen you, and it can't put down; it turns away, and the convoy

@@ -12,7 +12,7 @@ import { TILE, houses } from './map.js';
 const HIGH = 40; // how high up the wall they are
 // how bright one is now: a slow hum in it; a bad one drops out, catches, and drops out again
 export function wardLit(l, t) {
-  return lit(l, t) * (GS.wardK ?? 1); // (the lot of them failing: game/arrivals.js)
+  return lit(l, t) * Math.max(0, GS.wardK ?? 1); // (the lot of them failing: game/arrivals.js)
 }
 function lit(l, t) {
   const hum = 0.94 + 0.06 * Math.sin(t * 5.1 + l.x);

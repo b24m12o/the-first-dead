@@ -1,7 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // A boss's entrance is a scene: the fight holds still (nobody walks, nothing hurts you), it comes out, its name, and
-// the fight goes on. The first time it's the whole thing, after that only the moment it comes out; a key skips it,
-// but a key held from before (moving) doesn't.
+// the fight goes on. The first time it's the whole thing, after that only the moment it comes out; holding the mouse
+// button (or Space, or Enter) skips it, but a click doesn't, nor letting go early, nor a key held from before (moving).
 import { openGame, check } from './lib/harness.mjs';
 
 export const name = 'entrance: a boss comes on in a scene that holds the fight still';
@@ -35,14 +35,17 @@ export async function run(b) {
     // its crate is graded: quick and clean, 3 picks; slow and costly, 1
     boss.t0 = GS.time - 20; boss.took = 0; bossDown(boss, true); out.best = GS.RUN.bossPicks;
     boss.t0 = GS.time - 400; boss.took = S.maxHp; bossDown(boss, true); out.worst = GS.RUN.bossPicks;
-    // the second time: short, and a key skips it
+    // the second time: short, and the mouse button held skips it: a click doesn't, nor does letting go of it early
     for (const e of GS.enemies) e.dead = true; GS.enemies.length = 0; GS.boss = null;
     bossEntrance('abom', true);
     for (let i = 0; i < 300 && GS.state !== 'cine'; i++) { update(1 / 60); tickWorld(1 / 60); updateCamera(1 / 60); }
     out.len2 = +(CINE.end - CINE.t).toFixed(1);
     ${step(30)}
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', code: 'KeyX' }));
-    out.skipped = GS.state === 'play';
+    const m = (t, b = 0) => $('gl').dispatchEvent(new MouseEvent(t, { button: b, bubbles: true, cancelable: true })), ring = () => $('cineSkip').classList.contains('show');
+    out.ring0 = ring(); m('mousedown'); ${step(2)} m('mouseup'); ${step(2)}
+    out.click = GS.state; out.ring = ring(); CINE.t = CINE.rev; // (time enough left in it)
+    m('mousedown'); ${step(40)} m('mouseup'); ${step(25)} out.early = GS.state; out.fired = mouse.down; CINE.t = CINE.rev;
+    m('mousedown'); ${step(40)} out.not = GS.state; ${step(18)} out.skipped = GS.state === 'play'; out.gone = !ring(); out.trigger = mouse.down; m('mouseup');
     out.boss2 = GS.enemies.some(e => e.type === 'queen' && !e.dead);
     return out;
   })()`);
@@ -59,7 +62,16 @@ export async function run(b) {
   );
   check(o.len >= 3 && o.len <= 7, `the first time the whole thing (3-7 s): ${o.len} s`);
   check(o.len2 <= 2.2, `after that only the moment it comes out: ${o.len2} s`);
-  check(o.skipped && o.boss2, `a key skips it, and it's still there: skipped ${o.skipped}, boss ${o.boss2}`);
+  check(
+    !o.ring0 && o.click === 'cine' && o.ring,
+    `one click only brings up the ring: ${o.click}, the ring ${o.ring0}, ${o.ring}`
+  );
+  check(o.early === 'cine' && !o.fired, `let go early it plays on, and nothing is fired: ${o.early}, ${o.fired}`);
+  check(
+    o.not === 'cine' && o.skipped && o.boss2,
+    `held it skips it, and it's still there: ${o.not}, skipped ${o.skipped}, boss ${o.boss2}`
+  );
+  check(o.gone && !o.trigger, `skipped, the ring should go (${o.gone}) and the gun keep quiet (${!o.trigger})`);
   check(!errs.length, 'page errors: ' + errs.join(' | '));
   return `first ${o.len} s, then ${o.len2} s; the fight held still; skippable`;
 }

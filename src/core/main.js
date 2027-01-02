@@ -3,7 +3,8 @@ import { fig3dOn } from '../render/fig3d.js';
 import { clothPrep } from '../render/canopy.js';
 import { visPrep } from '../render/visgpu.js';
 import { picAhead } from '../ui/gunpics.js';
-import { cinePad, cineZoom } from '../game/cine.js';
+import { cineZoom } from '../game/cine.js';
+import { skipPad } from '../game/skip.js';
 import { savedRun } from '../game/save.js';
 import { breathe, loadStep, loadedAway, watchGear } from '../ui/loading.js';
 import { fitOverlays } from '../ui/fit.js';
@@ -182,7 +183,7 @@ function frame(now) {
     updateCamera(dt);
     if (GS.state === 'play') updateHud();
   } else if (GS.state === 'cine') {
-    cinePad();
+    skipPad();
     update(dt);
     tickWorld(dt);
     updateCamera(dt);

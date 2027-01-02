@@ -1,7 +1,7 @@
 /* The First Dead · Copyright (c) 2026 b24m12o. All rights reserved. See LICENSE. */
 // Coming to a new place, as a scene: only where there is something there the story has been on its way to, and only the
 // first time. It comes up out of the black between two places, which is there anyway, plays in one shot, and leaves you
-// standing where there's something to do, past the walk in; any key skips it (cine.js).
+// standing where there's something to do, past the walk in; and it can be skipped (skip.js).
 //  - the quarry: the convoy. Eight nights of Reyes on the radio, and here they are, down in the pit round a fire with
 //    their trucks drawn up about it. You come to the edge above them and she lifts an arm to you. Then they're into the
 //    trucks and the lamps go out, one truck after the other: that's how they sit out a night, and why nobody is to be
@@ -331,7 +331,7 @@ function convoyScene(then, [, line]) {
 
 // ---- County Hospital ----
 // seconds: into the lobby; the lamp fails, and he's turned; fails again, and he's gone; out to you; what Hawk has to say
-const WARD_T = { in: 3.5, dark: [4.9, 6.35], lit: [5.25, 6.95], out: 7.5, say: 7.7, end: 9.6 };
+const WARD_T = { in: 3.5, dark: [4.9, 6.6], lit: [5.6, 7.15], out: 7.6, say: 7.8, end: 9.7 };
 function danielScene(then, [who, line]) {
   const hall = houses.find(o => o.style === 'store' && o.x === 24 && o.y === 12);
   if (!hall) return false;
@@ -367,7 +367,7 @@ function danielScene(then, [who, line]) {
       [WARD_T.dark[0], () => sfx.lampPop(him[0], him[1] - 120)],
       [WARD_T.dark[0] + 0.06, () => (e.a = e.face = Math.PI / 2)],
       [WARD_T.dark[1], () => sfx.lampPop(him[0], him[1] - 120)],
-      [WARD_T.dark[1] + 0.2, gone],
+      [WARD_T.dark[1], gone],
       [WARD_T.out, () => (GS.seeIn = 0)],
       [WARD_T.say, () => radio(line, who, 2, { cine: true, story: true })],
     ],
@@ -381,7 +381,8 @@ function danielScene(then, [who, line]) {
       }
       const off = t >= WARD_T.dark[0] && t < WARD_T.lit[0] ? 0 : t >= WARD_T.dark[1] && t < WARD_T.lit[1] ? 1 : -1;
       // (struck again, it stutters)
-      GS.wardK = off >= 0 ? 0 : WARD_T.lit.some(s => t >= s && t < s + 0.16 && (t - s) % 0.08 > 0.04) ? 0.3 : 1;
+      GS.wardK =
+        off >= 0 ? -0.06 * off : WARD_T.lit.some(s => t >= s && t < s + 0.16 && (t - s) % 0.08 > 0.04) ? 0.3 : 1;
       if (t > WARD_T.out - 0.5) come.tick(dt, [hall.x * TILE + 210, him[1]]);
       const k = ease(0.7, WARD_T.in, t) * 3,
         i = Math.min(2, Math.floor(k)),

@@ -515,7 +515,8 @@ export function drawCasters() {
   if (GS.pits) for (const p of GS.pits) if (!p.sunk && vis(p.x, p.y, 70)) push(p.y - 30, drawSpoil, p);
   tombProps(push); // (the Gravekeeper under a headstone)
   for (const h of heaves()) if (vis(h.x, h.y, 40)) push(h.y - 6 - (1 - heaveK(GS.boss, h)) * 4, drawHeave, h);
-  for (const c of crows) if (vis(c.x, c.y - c.z * 0.5, 60)) push(c.y + (c.z > 30 ? 60 + c.z : 0), drawCrow, c);
+  if (!GS.seeIn)
+    for (const c of crows) if (vis(c.x, c.y - c.z * 0.5, 60)) push(c.y + (c.z > 30 ? 60 + c.z : 0), drawCrow, c);
   {
     let L = GS.enemies.filter(e => (!e.fly || e.hid) && vis(e.x, e.y));
     if (GS.SHMODE === 2) {

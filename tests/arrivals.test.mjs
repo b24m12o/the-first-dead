@@ -7,7 +7,10 @@ import { openGame, check } from './lib/harness.mjs';
 export const name = 'arrivals: the scenes at the quarry and the hospital, watched and skipped';
 export const parts = ['quarry', 'hospital', 'plain'];
 // on the road from the place before it, until you're standing there, with two of your people
-const coming = (id, seen) => `(() => { initAudio(); GS.meta.tutDone = true; begin(false); GS.RUN.tut = null; window.setTimeout = (f, m) => (m < 100 && f(), 0);
+const coming = (
+  id,
+  seen
+) => `(() => { initAudio(); GS.meta.tutDone = true; begin(false); GS.RUN.tut = null; window.setTimeout = (f, m) => (m < 100 && f(), 0);
   if (${!!seen}) (GS.meta.bossSeen ||= {})['at-${id}'] = 1;
   const to = STOPS.findIndex(s => s.id === '${id}'), A = STOPS[to - 1]; Object.assign(GS.RUN, { stop: to - 1, layout: A.id, district: A.map, haleOk: 1, deeds: {} }); newRun(); placeArrival();
   GS.state = 'play'; GS.queue = []; GS.enemies.length = 0; GS.wave = A.to; GS.nightDone = true; GS.radioQ.length = 0;
@@ -30,7 +33,10 @@ const clean = (o, at) => {
 export async function run(b, part) {
   if (part === 'plain') {
     // seen before; a place without a scene; and nothing of them in Horde Mode
-    for (const [id, seen] of [['quarry', 1], ['motel', 0]]) {
+    for (const [id, seen] of [
+      ['quarry', 1],
+      ['motel', 0],
+    ]) {
       const { pg, errs, ev } = await openGame(b, { noFrames: true });
       await ev(coming(id, seen));
       clean(await ev(left), `${id}, ${seen ? 'seen before' : 'which has no scene'}`);
@@ -39,11 +45,12 @@ export async function run(b, part) {
     }
     return;
   }
-  const long = { quarry: 9.8, hospital: 9.6 }[part];
+  const long = { quarry: 9.8, hospital: 9.7 }[part];
   for (const skip of [0, 0.6, 3, 5.5, 7.2]) {
     const { pg, errs, ev } = await openGame(b, { noFrames: true });
     await ev(coming(part));
-    const o = await ev(`(() => { const o = { st: GS.state, key: CINE.key, t: 0, folk: GS.folk.length, in: 0, pz: 0, turned: 0, said: 0 };
+    const o =
+      await ev(`(() => { const o = { st: GS.state, key: CINE.key, t: 0, folk: GS.folk.length, in: 0, pz: 0, turned: 0, said: 0 };
       for (let i = 0; i < 60 * 20 && GS.state === 'cine'; i++) {
         if (${skip} && o.t > ${skip}) { cineSkip(); break; }
         fr(); o.t += 1 / 60;
@@ -61,7 +68,9 @@ export async function run(b, part) {
       check(o.said, `${at}: the line for the place wasn't said`);
       if (part === 'quarry') {
         check(o.folk === 6 && o.in && o.in < long - 1.2, `${at}: ${o.folk} people, all in the trucks at ${o.in} s`);
-        const c = await ev(`(() => { const c = cars.find(c => c.convoy); damageCar(c, 1e6); return [c.hp, !!c.burnt, c.dead]; })()`);
+        const c = await ev(
+          `(() => { const c = cars.find(c => c.convoy); damageCar(c, 1e6); return [c.hp, !!c.burnt, c.dead]; })()`
+        );
         check(!c[1] && !c[2], `the convoy's truck, with its people in it, can be wrecked (${c.join(', ')})`);
       } else check(o.pz && o.turned && o.pz < long - 2, `${at}: he was there until ${o.pz} s, turned: ${o.turned}`);
     }
