@@ -39,6 +39,9 @@ export async function run(b) {
     // the breaker back in: it goes straight to the water, and a boss in it is held once
     B.rest = 0; GS.enemies.length = 0; const c = mk(840, 840, 'queen'); c.btype = 'chief'; c.maxHp = c.hp = 10000; put.length = 0; put.push([c, 840, 840]);
     go(0.1, hold(deck)); poolBox(B.box, 999); out.again = B.st; go(0.1, hold(deck)); out.stun = c.stunT > 1; go(2, hold(deck)); out.boss = c.maxHp - c.hp;
+    // your own rounds, the crosshair on any part of the box as it's drawn, by night and once it's over (at its foot they went by under it)
+    { const was = [B.st, B.fell], K = B.box, fire = (y, day) => { B.st = 'up'; B.fell = B.rest = B.t = 0; K.hp = WATER.box; GS.pbullets.length = 0; for (let i = 0; i < 150 && B.st === 'up'; i++) { GS.state = 'play'; GS.nightLive = !day; GS.nightDone = !!day; GS.queue = []; GS.enemies.length = 0; P.x = 836; P.y = 792; P.vx = P.vy = 0; P.mag[P.gun] = 9; updateCamera(1 / 60); mouse.seen = true; mouse.x = (K.x + 4 - cam.x) * ZOOM; mouse.y = (K.y + y - cam.y) * ZOOM; mouse.down = true; update(1 / 60); tickWorld(1 / 60); } mouse.down = false; return B.st; };
+      out.fired = [-16, -4, 6, 9].map(y => fire(y)); out.day = fire(6, true); [B.st, B.fell] = was; }
     return JSON.stringify(out); })()`)
   );
   await pg.close();
@@ -54,5 +57,6 @@ export async function run(b) {
   check(o.down === 'down' && o.rest > 30 && o.early === 'down', 'the breaker: ' + s);
   check(o.bodies === 0, 'bodies left in the water: ' + s);
   check(o.again === 'live' && o.stun && o.boss === 500, 'the boss in it: ' + s);
+  check(o.fired.every(q => q === 'fall') && o.day === 'fall', 'rounds fired at the box set it off: ' + s);
   check(!errs.length, 'page errors: ' + errs.join(' | '));
 }
