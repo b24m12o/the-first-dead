@@ -13,6 +13,7 @@
 import { GS } from '../core/gs.js';
 import { $ } from '../core/errors.js';
 import { angDiff, clamp, damp, lerp } from '../core/util.js';
+import { opt } from '../core/settings.js';
 import { TILE, cars, fires, houses } from '../world/map.js';
 import { solidPt } from '../world/nav.js';
 import { viewH, viewW, zoomK } from '../render/sprites.js';
@@ -333,6 +334,10 @@ function convoyScene(then, [, line]) {
 // ---- County Hospital ----
 // seconds: into the lobby; the lamp fails, and he's turned; fails again, and he's gone; out to you; what Hawk has to say
 const WARD_T = { in: 3.5, dark: [4.9, 6.6], lit: [5.6, 7.15], out: 7.5, say: 7.7, end: 9.5 };
+// how bright it is, so long after it catches again: it takes, drops back once, and burns (one even rise with Reduce
+// flashes on)
+const struck = u =>
+  u < 0 ? 1 : opt.flash ? ease(0, 0.4, u) : u < 0.05 ? 0.6 : u < 0.14 ? 0.25 : lerp(0.25, 1, ease(0.14, 0.26, u));
 function danielScene(then, [who, line]) {
   const hall = houses.find(o => o.style === 'store' && o.x === 24 && o.y === 12);
   if (!hall) return false;
@@ -380,9 +385,7 @@ function danielScene(then, [who, line]) {
         sfx.monitor(...him);
       }
       const off = t >= WARD_T.dark[0] && t < WARD_T.lit[0] ? 0 : t >= WARD_T.dark[1] && t < WARD_T.lit[1] ? 1 : -1;
-      // (struck again, it stutters)
-      GS.wardK =
-        off >= 0 ? -0.06 * off : WARD_T.lit.some(s => t >= s && t < s + 0.16 && (t - s) % 0.08 > 0.04) ? 0.3 : 1;
+      GS.wardK = off >= 0 ? -0.06 * off : struck(t - WARD_T.lit[t >= WARD_T.lit[1] ? 1 : 0]);
       if (t > WARD_T.out - 0.5) come.tick(dt, [hall.x * TILE + 210, him[1]]);
       const k = ease(0.7, WARD_T.in, t) * 3,
         i = Math.min(2, Math.floor(k)),
