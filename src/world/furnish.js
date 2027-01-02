@@ -18,15 +18,15 @@ const files = (y, ...xs) => xs.map(x => ['files', x, y, 0, 1, BACK]);
 const tables = (...at) => at.map(([x, y]) => ['table', x, y, 0, 1]);
 const SETS = {
   main: [
-    // the laundromat
-    ...[4, 5, 6, 7, 8].map(x => ['washer', x, 23, 0, 1, -8]),
-    ['table', 8, 25, 0, 1],
+    // the pharmacy
+    ...shelves(0, 23, 4, 5, 6, 7, 8),
+    till(4, 25),
     // the diner
     till(18, 23),
     ...tables([16, 24], [21, 22], [21, 24]),
-    // the pharmacy
-    ...shelves(0, 23, 23, 24, 25, 26),
-    till(23, 25),
+    // the laundromat
+    ...[23, 24, 25, 26].map(x => ['washer', x, 23, 0, 1, -8]),
+    ['table', 26, 25, 0, 1],
     // the hardware store
     ...shelves(1, 22, 34, 35, 36, 37, 38),
     ...shelves(1, 24, 34, 35),
@@ -93,9 +93,9 @@ const E = -WEST,
   N = NORTH;
 const LOOSE = {
   main: [
-    ...[['c', 6.6, 25.4, E], ['c', 4.6, 26.4, N - 0.2], ['c', 5.4, 25.3, 1.1, 1]], // prettier-ignore
+    ...[['s', 5.1, 24.45], ['b', 8.5, 25.6, WEST]], // prettier-ignore
     ...[['s', 18.25, 24.3], ['s', 18.95, 24.36], ['s', 19.7, 24.26], ['c', 17.4, 22.6, 0.7, 1]], // prettier-ignore
-    ...[['s', 24.1, 24.45], ['b', 26.5, 25.6, WEST], ['s', 37.9, 23.45]], // prettier-ignore
+    ...[['c', 24.6, 25.4, E], ['c', 23.6, 26.4, N - 0.2], ['c', 24.4, 24.7, 1.1, 1], ['s', 37.9, 23.45]], // prettier-ignore
     ...[['c', 41.5, 24.7, N], ['c', 40.7, 24.5, 2.4, 1]], // prettier-ignore
     ...[['s', 52, 22.45], ['s', 55, 22.5], ['b', 51.4, 25.7, E + 0.2], ['b', 55.5, 25.3, WEST], ['b', 53.4, 25.9, 0.5, 1]], // prettier-ignore
   ],
