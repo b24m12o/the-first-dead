@@ -285,10 +285,14 @@ export function endScene(e, done) {
     onEnd: () => {
       P._lift = P.low = 0;
       P.task = null;
-      GS.sunUp = 1;
-      GS.ear = null;
+      P.hid = true; // (away, with the rest of them)
+      e.cab = [];
       e.hx = WW + 2000;
       e.z = 300;
+      GS.ear = null;
+      $('fade').classList.add('on'); // (till the end screen's up: evac.js)
+      if (GS.sunUp > 0.9) GS.sunUp = 1;
+      else setTimeout(() => GS.state === 'won' && (GS.sunUp = 1), 500); // (skipped: it's day when the picture's back, not with a jump)
       CINE.prev = 'won';
       done();
     },

@@ -71,7 +71,7 @@ export async function run(b) {
     );
     check(!o.shots, `the helicopter fired ${o.shots} rounds`);
     check(o.scene === 'cine' && o.state === 'won', `${at}the last scene was ${o.scene}, and it ended in ${o.state}`);
-    check(!o.bars && o.sun === 1 && !o.hurt, `${at}what it left: ${JSON.stringify(o)}`);
+    check(!o.bars && (skip || o.sun === 1) && !o.hurt, `${at}what it left: ${JSON.stringify(o)}`);
     if (!skip) {
       check(
         o.top > 150 && o.off > 400 && !o.back && o.t > 14 && o.t < 24,
