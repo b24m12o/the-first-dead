@@ -45,7 +45,7 @@ export async function run(b, part) {
     }
     return;
   }
-  const long = { quarry: 9.8, hospital: 9.7 }[part];
+  const long = { quarry: 9.8, hospital: 9.5 }[part];
   for (const skip of [0, 0.6, 3, 5.5, 7.2]) {
     const { pg, errs, ev } = await openGame(b, { noFrames: true });
     await ev(coming(part));

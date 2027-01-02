@@ -167,8 +167,8 @@ function convoyScene(then, [, line]) {
     // [round the fire: where, how far off it; the truck, its side; a word late]
     spots = [
       [-2.5, 31, A, -1, 0.1],
-      [-1.75, 29, B, 1, 0],
-      [-0.85, 31, B, 1, 0.35],
+      [-1.75, 29, B, 1, 0.5],
+      [-0.85, 31, B, 1, 0],
       [3.0, 27, A, -1, 0.45],
       [0.25, 30, B, -1, 0.2],
     ],
@@ -185,6 +185,7 @@ function convoyScene(then, [, line]) {
       return Object.assign(s, { seat: [c, sd], late, way: [door(c, sd)] });
     });
   civ[4].way.unshift(nose(B, -1)); // (round the front of it, to its far door)
+  for (const i of [0, 3]) civ[i].way.unshift([R.x + 2, R.y - 46]); // (round her, not through her)
   Object.assign(R, { seat: [A, 1], late: PIT.she - PIT.in, way: [nose(A, 1), door(A, 1)] });
   const all = [R, ...civ],
     come = comeUp(f.x - 46, 35.35 * TILE, 170, [-2.3, -2, -1.6, -2.6, -1.2, 3], undefined, [8, 11, 20]),
@@ -331,7 +332,7 @@ function convoyScene(then, [, line]) {
 
 // ---- County Hospital ----
 // seconds: into the lobby; the lamp fails, and he's turned; fails again, and he's gone; out to you; what Hawk has to say
-const WARD_T = { in: 3.5, dark: [4.9, 6.6], lit: [5.6, 7.15], out: 7.6, say: 7.8, end: 9.7 };
+const WARD_T = { in: 3.5, dark: [4.9, 6.6], lit: [5.6, 7.15], out: 7.5, say: 7.7, end: 9.5 };
 function danielScene(then, [who, line]) {
   const hall = houses.find(o => o.style === 'store' && o.x === 24 && o.y === 12);
   if (!hall) return false;
@@ -368,7 +369,6 @@ function danielScene(then, [who, line]) {
       [WARD_T.dark[0] + 0.06, () => (e.a = e.face = Math.PI / 2)],
       [WARD_T.dark[1], () => sfx.lampPop(him[0], him[1] - 120)],
       [WARD_T.dark[1], gone],
-      [WARD_T.out, () => (GS.seeIn = 0)],
       [WARD_T.say, () => radio(line, who, 2, { cine: true, story: true })],
     ],
     onTick: t => {

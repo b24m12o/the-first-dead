@@ -16,7 +16,7 @@ import { releaseGrab } from './combat.js';
 import { workHand } from './hands.js';
 import { S } from './state.js';
 
-export const WAY = {
+export const PASSAGE = {
   near: 44, // how far short of the barriers it begins, going out
   side: 78, // and how far to either side of the gap's middle
   pace: 0.72, // of your full run: a jog
@@ -29,7 +29,7 @@ export const passing = () => !!W;
 export const outX = () => WW - DEEP - 18; // where to go to leave: up against the gap
 export function atWayOut(P) {
   const m = roadMouth('e');
-  return !!m && P.x > WW - DEEP - WAY.near && Math.abs(P.y - m.c) < WAY.side;
+  return !!m && P.x > WW - DEEP - PASSAGE.near && Math.abs(P.y - m.c) < PASSAGE.side;
 }
 // each of you: a way through the gap of your own, close to its middle, then straight on down the road
 const LANE = [0, -6, 8, -3, 5];
@@ -71,7 +71,7 @@ export function clearPass() {
 export function passMove() {
   const P = GS.P,
     a = heading(P, 0);
-  return [Math.cos(a) * WAY.pace, Math.sin(a) * WAY.pace];
+  return [Math.cos(a) * PASSAGE.pace, Math.sin(a) * PASSAGE.pace];
 }
 export const passAim = () => heading(GS.P, 0);
 // one of your people in the walk: on their own way through, no nearer the one in front than a stride. False: not here yet
@@ -83,7 +83,7 @@ export function passBud(s, i, dt) {
   if (!near) return false;
   const a = heading(s, i + 1),
     ahead = Math.min(P.x, ...GS.buddies.slice(0, i).map(b => (b.down > 0 ? 1e9 : b.x + 6))) - s.x, // (to the last one on ahead)
-    v = S.speed * WAY.pace * clamp((ahead - 10) / 14, 0, 1.25),
+    v = S.speed * PASSAGE.pace * clamp((ahead - 10) / 14, 0, 1.25),
     k = damp(8, dt);
   s.cvx = lerp(s.cvx || 0, Math.cos(a) * v, k);
   s.cvy = lerp(s.cvy || 0, Math.sin(a) * v, k);
@@ -119,11 +119,11 @@ export function tickPass(dt) {
     }
   }
   if (W.out) {
-    if (!W.dim && (P.x > WW - WAY.dark || W.t > 2.6)) {
+    if (!W.dim && (P.x > WW - PASSAGE.dark || W.t > 2.6)) {
       W.dim = W.t;
       W.fade(true);
     }
-    if (W.dim && W.t - W.dim >= WAY.fade) {
+    if (W.dim && W.t - W.dim >= PASSAGE.fade) {
       const go = W.onLeave;
       clearPass();
       go('foot', true);
@@ -131,5 +131,5 @@ export function tickPass(dt) {
     return;
   }
   const [mx, my] = moveInput();
-  if (P.x > DEEP + WAY.in - 80 || (P.x > DEEP + 16 && (mx || my)) || W.t > 4) clearPass();
+  if (P.x > DEEP + PASSAGE.in - 80 || (P.x > DEEP + 16 && (mx || my)) || W.t > 4) clearPass();
 }

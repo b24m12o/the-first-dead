@@ -1945,6 +1945,7 @@ function bakeMap() {
             (id === 'main' &&
               (Math.hypot(x - cx, y - cy) < 300 ||
                 (Math.abs(x - 19 * TILE) < 200 && Math.abs(y - 28.5 * TILE) < 70))) || // clear of the HELP at the crossroads, and of the diner's own
+            (id === 'hospital' && Math.abs(x - 29.5 * TILE) < 400 && Math.abs(y - 27.3 * TILE) < 60) || // of the EMERGENCY at the bay
             (id === 'gas' && Math.abs(x - 18.5 * TILE) < 300 && Math.abs(y - 24.3 * TILE) < 70) || // and of the NO FUEL
             (id === 'gas' && x > 14 * TILE && x < 32 * TILE && y > 43 * TILE && y < 48 * TILE), // and of what's written before the trailers
         })
