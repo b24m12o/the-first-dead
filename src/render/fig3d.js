@@ -8169,7 +8169,7 @@ const programOf = (nm, who, thing, M) =>
       : 'thing'
     : who || nm.includes('+')
       ? 'gear'
-      : /^(hero|hand)/.test(nm)
+      : /^(hero|civ|hand)/.test(nm)
         ? 'live'
         : ODDS.test(nm)
           ? 'odd'
@@ -8191,9 +8191,9 @@ function groupOf(name, who, row = -1) {
       M,
       kn,
       kb: (who && FIG.models[nm.replace(/\+.*/, '')]?.kn) || kn,
-      live: /^(hero|hand)/.test(who || nm) || GUNSHAPE.test(nm) ? 1 : 0,
+      live: /^(hero|civ|hand)/.test(who || nm) || GUNSHAPE.test(nm) ? 1 : 0,
       car: CARS[nm] || null,
-      dead: !!(FIG.models[who || nm.replace(/@.*/, '')] || M).rest14 && !/^hero/.test(who || nm), // one of the dead, or what one wears
+      dead: !!(FIG.models[who || nm.replace(/@.*/, '')] || M).rest14 && !/^(hero|civ)/.test(who || nm), // one of the dead, or what one wears
       by: programOf(nm, who, thing, FIG.models[nm.replace(/@.*/, '')] || M),
       cut: 0,
       rows: [],

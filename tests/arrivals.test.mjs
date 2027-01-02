@@ -32,14 +32,14 @@ const clean = (o, at) => {
 
 export async function run(b, part) {
   if (part === 'plain') {
-    // seen before; a place without a scene; and nothing of them in Horde Mode
+    // seen before, and a place without a scene (you're still in the gate then, walking in)
     for (const [id, seen] of [
       ['quarry', 1],
       ['motel', 0],
     ]) {
       const { pg, errs, ev } = await openGame(b, { noFrames: true });
       await ev(coming(id, seen));
-      clean(await ev(left), `${id}, ${seen ? 'seen before' : 'which has no scene'}`);
+      clean({ ...(await ev(left)), stuck: 0 }, `${id}, ${seen ? 'seen before' : 'which has no scene'}`);
       await pg.close();
       check(!errs.length, 'page errors: ' + errs.join(' | '));
     }
